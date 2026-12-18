@@ -1259,9 +1259,8 @@ export class EventAdminApp {
     this.updateMetaNote();
     this.updateDocumentTitle();
     this.ensureSelectedEvent(previousEventId);
-    this.renderEvents();
-    this.updateScheduleStateFromSelection(previousScheduleId);
-    this.navigationManager.updateFlowButtons();
+    // 選択中のイベント・日程が一覧から消えた場合も含め、表示と購読を選択に合わせる
+    this.refreshSelectionViews({ preferredScheduleId: previousScheduleId });
 
     if (this.stage === "tabs") {
       const activeConfig = PANEL_CONFIG[this.activePanel] || PANEL_CONFIG.events;
@@ -1274,16 +1273,10 @@ export class EventAdminApp {
 
     const eventChanged = previousEventId !== this.selectedEventId;
     const scheduleChanged = previousScheduleId !== this.selectedScheduleId;
-    if (eventChanged) {
-      // 選択中のイベントが削除されたときなど。selectEvent と同じく、割り当ての購読を切り替える
-      this.scheduleConflictManager.syncSubscription();
-    }
     if (eventChanged || scheduleChanged) {
       this.notifySelectionListeners("host");
     }
     this.notifyEventListeners();
-    this.syncOperatorPresenceSubscription();
-    this.updateScheduleConflictState();
     this.logFlowState("イベントと日程のロードが完了しました", {
       eventCount: this.events.length,
       scheduleCount: this.schedules.length
@@ -1480,22 +1473,28 @@ export class EventAdminApp {
         eventId: normalized || ""
       });
     }
-    this.renderEvents();
-    this.updateScheduleStateFromSelection();
-    this.updateEventSummary();
-    this.updateStageHeader();
-    this.navigationManager.updateFlowButtons();
-    this.navigationManager.updateSidebarButtons();
-    this.updateSelectionNotes();
-    this.showPanel(this.activePanel);
-    this.tools.prepareContextForSelection();
-    this.updateScheduleConflictState();
-    this.syncOperatorPresenceSubscription();
-    this.scheduleConflictManager.syncSubscription();
-    this.updateEventActionPanelState();
+    this.refreshSelectionViews();
     if (changed) {
       this.notifySelectionListeners("host");
     }
+  }
+
+  /**
+   * 選択中のイベント・日程から導かれる表示と購読を、まとめて今の状態に合わせます。
+   * 選択が変わりうる経路（selectEvent・selectSchedule・loadEvents）は、すべてこれを呼びます。
+   * 経路ごとに呼ぶ更新が違うと、ある経路だけ表示や購読が古いまま残るため（B15 など）。
+   * @param {{ preferredScheduleId?: string }} [options] 日程の選択を保ちたいときの日程ID（loadEvents 用）
+   */
+  refreshSelectionViews({ preferredScheduleId = "" } = {}) {
+    this.renderEvents();
+    // 日程一覧・日程のまとめ・見出し・フローボタン・選択の注記・パネル・ツールの文脈・競合の表示を更新する
+    this.updateScheduleStateFromSelection(preferredScheduleId);
+    this.updateEventSummary();
+    this.navigationManager.updateSidebarButtons();
+    this.syncOperatorPresenceSubscription();
+    this.scheduleConflictManager.syncSubscription();
+    this.updateEventActionPanelState();
+    this.updateScheduleActionPanelState();
   }
 
   confirmEventSelection({ reason = "event-confirm" } = {}) {
@@ -1821,17 +1820,8 @@ export class EventAdminApp {
         scheduleId: normalized || ""
       });
     }
-    this.renderScheduleList();
-    this.updateScheduleSummary();
-    this.updateStageHeader();
-    this.navigationManager.updateFlowButtons();
-    this.updateSelectionNotes();
-    this.showPanel(this.activePanel);
-    this.tools.prepareContextForSelection();
-    this.updateScheduleConflictState();
-    this.updateScheduleActionPanelState();
+    this.refreshSelectionViews();
     if (changed) {
-      this.syncOperatorPresenceSubscription();
       this.notifySelectionListeners("host");
     }
   }
