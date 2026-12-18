@@ -2,6 +2,7 @@
 import { database, dictionaryRef, onValue, ref, set, update, get } from "../firebase.js";
 import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { escapeHtml } from "../utils.js";
+import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
 import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";
 
 const DICTIONARY_LOADER_STEPS = [
@@ -501,52 +502,6 @@ export async function handleDictionaryEditSubmit(app, event) {
       cancelButton.disabled = false;
     }
   }
-}
-
-function normalizeDictionaryEntries(data) {
-  const list = Array.isArray(data)
-    ? data
-    : data && typeof data === "object"
-      ? Object.values(data)
-      : [];
-  const seenUids = new Set();
-  const entriesByTerm = new Map();
-  list.forEach((item) => {
-    const term = String(item?.term ?? "").trim();
-    const ruby = String(item?.ruby ?? "").trim();
-    if (!term || !ruby) {
-      return;
-    }
-    const rawUid = item?.uid ?? item?.UID ?? item?.id ?? item?.Id ?? item?.ID;
-    let uid = String(rawUid ?? "").trim();
-    if (!uid) {
-      uid = `${term}::${ruby}`;
-    }
-    if (seenUids.has(uid)) {
-      return;
-    }
-    seenUids.add(uid);
-    const enabledValue = item?.enabled;
-    let enabled = true;
-    if (typeof enabledValue === "boolean") {
-      enabled = enabledValue;
-    } else if (typeof enabledValue === "string") {
-      enabled = enabledValue.trim().toLowerCase() !== "false";
-    } else if (typeof enabledValue === "number") {
-      enabled = enabledValue !== 0;
-    }
-    const entry = { uid, term, ruby, enabled };
-    const existing = entriesByTerm.get(term);
-    if (!existing) {
-      entriesByTerm.set(term, entry);
-      return;
-    }
-    const preferNew = (!existing.enabled && enabled) || existing.enabled === enabled;
-    if (preferNew) {
-      entriesByTerm.set(term, entry);
-    }
-  });
-  return Array.from(entriesByTerm.values());
 }
 
 function sortDictionaryEntries(entries) {
