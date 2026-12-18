@@ -99,6 +99,8 @@ export function queryDom() {
     addTermForm: resolve("add-term-form"),
     newTermInput: resolve("new-term"),
     newRubyInput: resolve("new-ruby"),
+    dictionaryAddDialog: resolve("dictionary-add-dialog"),
+    dictionaryOpenAddButton: resolve("dictionary-open-add-button"),
     dictionaryEditDialog: resolve("dictionary-edit-dialog"),
     dictionaryEditForm: resolve("dictionary-edit-form"),
     dictionaryEditTermInput: resolve("dictionary-edit-term"),

@@ -579,7 +579,7 @@ export class ChannelManager {
     const assetChecked = this.app.state.isDisplayAssetChecked === true;
     const assetAvailable = this.app.state.displayAssetAvailable !== false;
     if (assetChecked && !assetAvailable) {
-      const message = "表示端末ページ（display.html）が配置されていないため固定できません。";
+      const message = "ディスプレイのページ（display.html）が配置されていないため固定できません。";
       if (!silent) {
         this.app.toast(message, "error");
       }

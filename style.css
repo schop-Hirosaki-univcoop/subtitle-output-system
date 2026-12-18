@@ -837,7 +837,6 @@ body.logs-open #logs-panel{ display:flex; }
   min-height:0;
 }
 
-#op-dictionary-panel .dictionary-form,
 #op-logs-panel .logs-toolbar{
   display:flex;
   flex-wrap:wrap;
@@ -849,9 +848,6 @@ body.logs-open #logs-panel{ display:flex; }
   background:linear-gradient(145deg, rgba(16,26,44,.8), rgba(10,18,32,.85));
   box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.05);
 }
-
-.dictionary-form .input{ flex:1 1 16rem; min-width:8rem; }
-.dictionary-form .btn{ flex:0 0 auto; }
 
 .pickup-body{ position:relative; display:flex; flex-direction:column; gap:1rem; }
 .pickup-add-body textarea{ min-height:clamp(4rem, 18vh,16rem); }
@@ -998,13 +994,6 @@ input[type="checkbox"]{
   flex-wrap:wrap;
 }
 .logs-toolbar .input{ flex:1 1 16rem; min-width:0; max-width:32rem; }
-
-.dictionary-form{
-  display:flex;
-  flex-wrap:wrap;
-  gap:1rem;
-}
-.dictionary-form .input{ flex:1 1 16rem; min-width:8rem; }
 
 .table-scroller{
   overflow:auto;
@@ -6380,7 +6369,6 @@ body.sidebar-overlay-open{
   position:relative;
 }
 
-#op-dictionary-panel .dictionary-form,
 #op-logs-panel .logs-toolbar{
   padding:0;
   border:none;
@@ -6388,10 +6376,6 @@ body.sidebar-overlay-open{
   background:none;
   box-shadow:none;
   gap:0.5rem;
-}
-
-#op-add-term-form.dictionary-form{
-  padding:0;
 }
 
 #op-logs-toolbar.logs-toolbar{

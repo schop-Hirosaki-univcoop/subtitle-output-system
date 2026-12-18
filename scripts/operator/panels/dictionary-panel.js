@@ -960,6 +960,45 @@ export function toggleDictionaryDrawer(app, force, persist = true) {
   }
 }
 
+/**
+ * 「語句を追加」のダイアログを開きます（パネルの追加は、見出しのボタンからダイアログで行う。ほかのパネルと同じ）。
+ */
+export function openDictionaryAddDialog(app, event) {
+  const dialog = app.dom.dictionaryAddDialog;
+  if (!dialog) return;
+  if (!app.dictionaryAddDialogSetup) {
+    // 背景・キャンセルを押す／Esc で閉じる
+    dialog.addEventListener("click", (clickEvent) => {
+      const target = clickEvent.target instanceof HTMLElement ? clickEvent.target : null;
+      if (target?.dataset.dialogDismiss) {
+        clickEvent.preventDefault();
+        closeDictionaryAddDialog(app);
+      }
+    });
+    dialog.addEventListener("keydown", (keyEvent) => {
+      if (keyEvent.key === "Escape") {
+        keyEvent.preventDefault();
+        closeDictionaryAddDialog(app);
+      }
+    });
+    app.dictionaryAddDialogSetup = true;
+  }
+  const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
+  app.dictionaryAddLastFocused = trigger instanceof HTMLElement ? trigger : null;
+  dialog.hidden = false;
+  app.dom.newTermInput?.focus();
+}
+
+export function closeDictionaryAddDialog(app) {
+  const dialog = app.dom.dictionaryAddDialog;
+  if (!dialog || dialog.hidden) return;
+  dialog.hidden = true;
+  app.dom.addTermForm?.reset();
+  const lastFocused = app.dictionaryAddLastFocused;
+  app.dictionaryAddLastFocused = null;
+  if (lastFocused instanceof HTMLElement) lastFocused.focus();
+}
+
 export async function addTerm(app, event) {
   event.preventDefault();
   const term = app.dom.newTermInput?.value.trim();
@@ -985,6 +1024,7 @@ export async function addTerm(app, event) {
     });
     if (app.dom.newTermInput) app.dom.newTermInput.value = "";
     if (app.dom.newRubyInput) app.dom.newRubyInput.value = "";
+    closeDictionaryAddDialog(app);
     const result = await app.api.apiPost({ action: "addTerm", term, ruby, uid });
     if (!result?.success) {
       throw new Error(result?.error || "辞書の更新に失敗しました。");
