@@ -49,6 +49,9 @@ export function collectPaddingBySelector(root) {
 }
 
 export function findPadding(rule, paddingBySelector) {
+  // 同じ規則の中（@media の中など）で padding を付けていれば、それを使う
+  const own = (rule?.nodes || []).filter((node) => node.type === "decl" && node.prop === "padding").pop();
+  if (own) return own.value;
   for (const selector of (rule.selector || "").split(",")) {
     const value = paddingBySelector.get(selector.trim());
     if (value) return value;
