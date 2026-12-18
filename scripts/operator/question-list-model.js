@@ -1,7 +1,7 @@
 // question-list-model.js: 質問一覧（Vue の QuestionList）の表示に使う純粋関数をまとめます。
 // Firebase や DOM に依存しないため、Node のテストから直接読み込めます。
 import { GENRE_ALL_VALUE } from "./constants.js";
-import { normalizeScheduleId } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getQuestionStatusPath } from "../shared/channel-paths.js";
 
 /**
  * Pick Up Question（運営が用意した質問）かどうかを判定します。
@@ -124,4 +124,83 @@ export function isLiveQuestion(question, liveRef) {
     }
   }
   return false;
+}
+
+const trimText = (value) => String(value ?? "").trim();
+
+/**
+ * 質問の状態（questionStatus）を置くイベントと日程を返します。
+ * - Pick Up Question は全日程で共有する質問なので、送出しているチャンネルの日程に置きます。
+ * - 通常の質問は、その質問の日程に置きます（分からなければチャンネルの日程）。
+ * @param {Record<string, unknown>} question 一覧の質問（UID・イベントID・日程ID・ピックアップ）
+ * @param {{ eventId: string, scheduleId: string }} channel 送出しているチャンネル
+ * @returns {{ eventId: string, scheduleId: string }}
+ */
+export function resolveQuestionStatusLocation(question, channel) {
+  const channelEventId = trimText(channel?.eventId);
+  const channelScheduleId = trimText(channel?.scheduleId);
+  if (isPickUpQuestion(question)) {
+    return { eventId: channelEventId, scheduleId: channelScheduleId };
+  }
+  return {
+    eventId: trimText(question?.["イベントID"]) || channelEventId,
+    scheduleId: trimText(question?.["日程ID"]) || channelScheduleId
+  };
+}
+
+/**
+ * 質問がこのチャンネルのイベントのものかどうか（Pick Up Question はどのイベントでも使うので true）。
+ * @param {Record<string, unknown>} question
+ * @param {{ eventId: string }} channel
+ * @returns {boolean}
+ */
+export function belongsToChannelEvent(question, channel) {
+  return isPickUpQuestion(question) || trimText(question?.["イベントID"]) === trimText(channel?.eventId);
+}
+
+/**
+ * 表示中（nowShowing）が指している質問を一覧から探します。
+ * uid を持たない古いデータは、ラジオネームと質問文で探します。
+ * @param {Array<Record<string, unknown>>} questions
+ * @param {{ uid?: string, name?: string, question?: string } | null} nowShowing
+ * @returns {Record<string, unknown> | null}
+ */
+export function findQuestionForNowShowing(questions, nowShowing) {
+  if (!nowShowing || typeof nowShowing !== "object" || !Array.isArray(questions)) {
+    return null;
+  }
+  const uid = trimText(nowShowing.uid);
+  if (uid) {
+    return questions.find((item) => trimText(item?.UID) === uid) || null;
+  }
+  if (nowShowing.name && nowShowing.question) {
+    return (
+      questions.find(
+        (item) => item?.["ラジオネーム"] === nowShowing.name && item?.["質問・お悩み"] === nowShowing.question
+      ) || null
+    );
+  }
+  return null;
+}
+
+/**
+ * 質問の状態の更新を、RTDB のルートからのパス（multi-path update の形）で updates に書き足します。
+ * 同じ質問に後から書き足した値が優先されます。
+ * @param {Record<string, unknown>} updates
+ * @param {Record<string, unknown>} question UID を持つ質問
+ * @param {{ eventId: string, scheduleId: string }} channel
+ * @param {Record<string, unknown>} fields 例: { selecting: false, answered: true, updatedAt }
+ * @returns {Record<string, unknown>} updates（同じオブジェクト）
+ */
+export function addQuestionStatusUpdates(updates, question, channel, fields) {
+  const uid = trimText(question?.UID);
+  if (!uid) {
+    return updates;
+  }
+  const { eventId, scheduleId } = resolveQuestionStatusLocation(question, channel);
+  const basePath = `${getQuestionStatusPath(eventId, isPickUpQuestion(question), scheduleId)}/${uid}`;
+  Object.entries(fields).forEach(([field, value]) => {
+    updates[`${basePath}/${field}`] = value;
+  });
+  return updates;
 }

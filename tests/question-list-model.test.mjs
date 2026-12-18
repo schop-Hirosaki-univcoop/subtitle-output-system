@@ -7,7 +7,11 @@ import {
   resolveDisplayScheduleKey,
   filterQuestionList,
   normalizeLiveReference,
-  isLiveQuestion
+  isLiveQuestion,
+  resolveQuestionStatusLocation,
+  belongsToChannelEvent,
+  findQuestionForNowShowing,
+  addQuestionStatusUpdates
 } from "../scripts/operator/question-list-model.js";
 
 const q = (overrides = {}) => ({
@@ -95,4 +99,44 @@ test("isLiveQuestion: uid が無ければ参加者IDまたはラジオネーム�
   assert.equal(isLiveQuestion(q(), normalizeLiveReference({ name: "たろう", question: "違う質問" })), false);
   assert.equal(isLiveQuestion(q({ "ラジオネーム": "" }), normalizeLiveReference({ name: "", question: "質問です" })), false);
   assert.equal(isLiveQuestion(q(), normalizeLiveReference(null)), false);
+});
+
+test("resolveQuestionStatusLocation: Pick Up Question はチャンネルの日程、通常の質問はその質問の日程", () => {
+  const channel = { eventId: "ev", scheduleId: "s1" };
+  assert.deepEqual(resolveQuestionStatusLocation({ UID: "p", "ピックアップ": true, "日程ID": "s9" }, channel), { eventId: "ev", scheduleId: "s1" });
+  assert.deepEqual(resolveQuestionStatusLocation({ UID: "n", "イベントID": "ev", "日程ID": "s2" }, channel), { eventId: "ev", scheduleId: "s2" });
+  assert.deepEqual(resolveQuestionStatusLocation({ UID: "n" }, channel), { eventId: "ev", scheduleId: "s1" });
+});
+
+test("belongsToChannelEvent: 同じイベントの質問と Pick Up Question だけ true", () => {
+  const channel = { eventId: "ev", scheduleId: "s1" };
+  assert.equal(belongsToChannelEvent({ "イベントID": "ev" }, channel), true);
+  assert.equal(belongsToChannelEvent({ "イベントID": "other" }, channel), false);
+  assert.equal(belongsToChannelEvent({ "イベントID": "", "ピックアップ": true }, channel), true);
+});
+
+test("findQuestionForNowShowing: uid で探し、uid の無い古いデータはラジオネームと質問文で探す", () => {
+  const questions = [
+    { UID: "a", "ラジオネーム": "A", "質問・お悩み": "qa" },
+    { UID: "b", "ラジオネーム": "B", "質問・お悩み": "qb" }
+  ];
+  assert.equal(findQuestionForNowShowing(questions, { uid: "b" }).UID, "b");
+  assert.equal(findQuestionForNowShowing(questions, { uid: "zzz" }), null);
+  assert.equal(findQuestionForNowShowing(questions, { name: "A", question: "qa" }).UID, "a");
+  assert.equal(findQuestionForNowShowing(questions, { uid: "" }), null);
+  assert.equal(findQuestionForNowShowing(questions, null), null);
+});
+
+test("addQuestionStatusUpdates: 置き場所のパスで書き足し、後から書いた値が優先される", () => {
+  const channel = { eventId: "ev", scheduleId: "s1" };
+  const updates = {};
+  addQuestionStatusUpdates(updates, { UID: "n", "イベントID": "ev", "日程ID": "s2" }, channel, { selecting: false });
+  addQuestionStatusUpdates(updates, { UID: "p", "ピックアップ": true }, channel, { selecting: false, answered: true });
+  addQuestionStatusUpdates(updates, { UID: "n", "イベントID": "ev", "日程ID": "s2" }, channel, { selecting: true });
+  addQuestionStatusUpdates(updates, { UID: "" }, channel, { selecting: true });
+  assert.deepEqual(updates, {
+    "questionStatus/ev/s2/n/selecting": true,
+    "questionStatus/ev/s1/p/selecting": false,
+    "questionStatus/ev/s1/p/answered": true
+  });
 });
