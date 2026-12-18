@@ -811,46 +811,6 @@ export async function handleDisplay(app) {
     });
     // selecting の付け外しは上の update で済んでいる（以前は GAS の updateSelectingStatus も呼んでいたが、
     // 重複していたうえ、通常質問の状態を見つけられず失敗していたため呼ばない）
-    // previousUidまたはprevのupdateStatus API呼び出し
-    if (previousUid && previousUidItem) {
-      // PUQの場合はscheduleIdが必須（空文字列も無効）
-      const prevScheduleId = previousUidIsPickup ? (scheduleId && String(scheduleId).trim() ? String(scheduleId).trim() : undefined) : undefined;
-      if (previousUidIsPickup && !prevScheduleId) {
-        console.warn(`[handleDisplay] scheduleId is required for pickup question UID: ${previousUid}, but scheduleId is empty. Skipping API call.`, {
-          scheduleId,
-          scheduleIdTrimmed: scheduleId ? String(scheduleId).trim() : "",
-          eventId,
-          previousUidItem: previousUidItem ? { UID: previousUidItem.UID, 日程ID: previousUidItem["日程ID"] } : null
-        });
-      } else {
-      app.api.fireAndForgetApi({ 
-        action: "updateStatus", 
-        uid: previousUid, 
-        status: true, 
-        eventId,
-          scheduleId: prevScheduleId
-      });
-      }
-    } else if (prev) {
-      // PUQの場合はscheduleIdが必須（空文字列も無効）
-      const prevScheduleId = prevIsPickup ? (scheduleId && String(scheduleId).trim() ? String(scheduleId).trim() : undefined) : undefined;
-      if (prevIsPickup && !prevScheduleId) {
-        console.warn(`[handleDisplay] scheduleId is required for pickup question UID: ${prev.UID}, but scheduleId is empty. Skipping API call.`, {
-          scheduleId,
-          scheduleIdTrimmed: scheduleId ? String(scheduleId).trim() : "",
-          eventId,
-          prev: prev ? { UID: prev.UID, 日程ID: prev["日程ID"] } : null
-        });
-      } else {
-      app.api.fireAndForgetApi({ 
-        action: "updateStatus", 
-        uid: prev.UID, 
-        status: true, 
-        eventId,
-          scheduleId: prevScheduleId
-      });
-      }
-    }
     app.state.lastDisplayedUid = selected.uid;
     app.api.logAction("DISPLAY", `RN: ${selected.name}`);
     const displayLabel = formatOperatorName(selected.name) || selected.name;
@@ -942,23 +902,6 @@ export async function handleUnanswer(app) {
     const statusPath = getQuestionStatusPath(questionEventId, isPickup, questionScheduleId);
     console.log("[未回答にする] questionStatus更新用JSON:", JSON.stringify({ [`${statusPath}/${uid}`]: unanswerPayload }, null, 2));
     await update(statusRef, { [`${uid}`]: unanswerPayload });
-    // PUQの場合はscheduleIdが必須
-    const apiScheduleId = isPickup ? scheduleId : undefined;
-    if (isPickup && !apiScheduleId) {
-      console.warn(`[handleUnanswer] scheduleId is required for pickup question UID: ${uid}, but scheduleId is empty. Skipping API call.`, {
-        scheduleId,
-        eventId,
-        currentItem: currentItem ? { UID: currentItem.UID, 日程ID: currentItem["日程ID"] } : null
-      });
-    } else {
-    app.api.fireAndForgetApi({
-      action: "updateStatus",
-      uid: app.state.selectedRowData.uid,
-      status: false,
-      eventId,
-        scheduleId: apiScheduleId
-    });
-    }
     app.api.logAction("UNANSWER", `UID: ${uid}, RN: ${displayLabel}`);
     
     // Firebaseの更新が反映されるまで少し待つ（最大5秒）
@@ -1138,13 +1081,6 @@ export async function handleBatchUnanswer(app) {
       console.log("[チェックしたものをまとめて未回答にする] questionStatus更新用JSON:", JSON.stringify({ [pathKey]: updates }, null, 2));
       await update(statusRef, updates);
     }
-    app.api.fireAndForgetApi({ 
-      action: "batchUpdateStatus", 
-      uids: uidsToUpdate, 
-      status: false,
-      eventId: eventId,
-      scheduleId: scheduleId
-    });
     if (uidsToUpdate.length) {
       app.api.logAction("BATCH_UNANSWER", `Count: ${uidsToUpdate.length}`);
     }
@@ -1375,60 +1311,6 @@ export async function clearNowShowing(app) {
         const group = updatesByPath.get(pathKey);
         group.updates[`${prevUid}/answered`] = true;
         group.updates[`${prevUid}/updatedAt`] = serverTimestamp();
-
-        // PUQの場合はscheduleIdが必須
-        // バックエンド側でpickup questionと判定される可能性があるため、
-        // previousNowShowing.pickupがtrueの場合は常にscheduleIdを送る
-        // prevItemが見つからない場合でも、バックエンド側でpickup questionと判定される可能性があるため
-        if (isPickup) {
-          // apiScheduleIdを計算（優先順位: pickupScheduleId > scheduleId > previousNowShowing.scheduleId）
-          // ただし、空の場合はAPI呼び出しをスキップするため、空文字列を許可
-        const apiScheduleId = String(
-          pickupScheduleId ||
-          scheduleId ||
-          previousNowShowing.scheduleId ||
-          ""
-        ).trim();
-          // scheduleIdが空の場合はAPI呼び出しをスキップ
-          // normalizeScheduleIdは空の場合__default_schedule__を返すため、直接チェックする
-          if (!apiScheduleId) {
-            console.warn(`[clearNowShowing] scheduleId is required for pickup question UID: ${prevUid}, but scheduleId is empty or invalid. Skipping API call.`, {
-              finalScheduleId,
-              scheduleId,
-              previousNowShowingScheduleId: previousNowShowing.scheduleId,
-              prevItem: prevItem ? { UID: prevItem.UID, 日程ID: prevItem["日程ID"] } : null
-            });
-            // API呼び出しをスキップ（ただし、Firebaseのansweredフラグは既に設定済み）
-          } else {
-            app.api.fireAndForgetApi({ 
-              action: "updateStatus", 
-              uid: prevUid, 
-              status: true, 
-              eventId,
-              scheduleId: apiScheduleId
-            });
-          }
-        } else {
-          // 通常質問として扱う場合でも、実際にはpickup questionである可能性に備えてscheduleIdを付与
-          const apiScheduleId = String(
-            scheduleId ||
-            previousNowShowing.scheduleId ||
-            ""
-          ).trim();
-          // 通常質問として扱う場合でも、実際にはpickup questionである可能性に備えてscheduleIdを付与
-          // scheduleIdが空の場合は従来通りスキップ
-          if (!apiScheduleId) {
-            console.warn(`[clearNowShowing] scheduleId is required for potential pickup question UID: ${prevUid}, but scheduleId is empty. Skipping API call.`);
-          } else {
-            app.api.fireAndForgetApi({ 
-              action: "updateStatus", 
-              uid: prevUid, 
-              status: true, 
-              eventId,
-              scheduleId: apiScheduleId
-            });
-          }
-        }
       }
     }
     // 各パスごとに更新を実行
