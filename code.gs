@@ -218,9 +218,6 @@ function doPost(e) {
         return ok(
           updateAnswerStatus(req.uid, req.status, req.eventId, req.scheduleId)
         );
-      case "editQuestion":
-        assertOperator_(principal);
-        return ok(editQuestionText(req.uid, req.text));
       case "batchUpdateStatus":
         assertOperator_(principal);
         return ok(
@@ -3023,88 +3020,6 @@ function batchUpdateStatus(uids, status, eventId, scheduleId, principal) {
 
   patchRtdb_(updates, token);
   return { success: true, message: `${updatedCount} items updated.` };
-}
-
-function editQuestionText(uid, newText) {
-  const normalizedUid = String(uid || "").trim();
-  if (!normalizedUid) {
-    throw new Error("UID is required.");
-  }
-  if (typeof newText === "undefined") {
-    throw new Error("New text is required.");
-  }
-  const trimmed = String(newText || "").trim();
-  if (!trimmed) {
-    throw new Error("質問内容を入力してください。");
-  }
-
-  const token = getFirebaseAccessToken_();
-  const { branch, record } = resolveQuestionRecordForUid_(normalizedUid, token);
-  if (!branch || !record) {
-    throw new Error(`UID: ${normalizedUid} not found.`);
-  }
-
-  const isPickup = branch === "pickup";
-
-  // イベントIDを確認（Pick Up Questionも通常質問も同じ構造でイベントごとに分離）
-  // record.eventIdは削除されているため、tokenから取得
-  const questionToken = String(record.token || "").trim();
-  let eventId = "";
-  if (questionToken) {
-    const tokenRecord =
-      fetchRtdb_(`questionIntake/tokens/${questionToken}`, token) || {};
-    eventId = String(tokenRecord.eventId || "").trim();
-  }
-  if (!eventId) {
-    // pickupquestionにはtokenがない場合があるため、エラーを投げる
-    throw new Error(`UID: ${normalizedUid} has no eventId.`);
-  }
-
-  const now = Date.now();
-  const updates = {};
-  updates[`questions/${branch}/${normalizedUid}/question`] = trimmed;
-  updates[`questions/${branch}/${normalizedUid}/updatedAt`] = now;
-
-  if (isPickup) {
-    // pickupquestionの場合は、全日程のquestionStatus/${eventId}/${scheduleId}/${normalizedUid}/updatedAtを更新
-    // または、現在のscheduleIdのみを更新する（実装方針による）
-    // ここでは、questionStatus/${eventId}配下の全scheduleIdノードを走査し、該当するuidのupdatedAtを更新
-    const questionStatusBasePath = `questionStatus/${eventId}`;
-    const statusBranch = fetchRtdb_(questionStatusBasePath, token) || {};
-    Object.entries(statusBranch).forEach(([key, value]) => {
-      // keyがscheduleIdノードの場合（通常質問のUIDではない場合）
-      const isScheduleIdNode =
-        value &&
-        typeof value === "object" &&
-        !(value.answered !== undefined || value.selecting !== undefined) &&
-        Object.values(value).some(
-          (v) =>
-            v &&
-            typeof v === "object" &&
-            (v.answered !== undefined || v.selecting !== undefined)
-        );
-      if (isScheduleIdNode && value[normalizedUid]) {
-        // このscheduleIdノードの配下のuidのupdatedAtを更新
-        updates[`${questionStatusBasePath}/${key}/${normalizedUid}/updatedAt`] =
-          now;
-      }
-    });
-  } else {
-    // 通常質問は日程の中に置く。状態がまだ無ければ作らない
-    const statusPath = resolveNormalQuestionStatusPath_(
-      record,
-      normalizedUid,
-      token,
-      eventId,
-      ""
-    );
-    if (statusPath && fetchRtdb_(statusPath, token)) {
-      updates[`${statusPath}/updatedAt`] = now;
-    }
-  }
-
-  patchRtdb_(updates, token);
-  return { success: true, message: `UID: ${normalizedUid} question updated.` };
 }
 
 // === レガシーパスから新規パスへのデータ移行スクリプト =========
