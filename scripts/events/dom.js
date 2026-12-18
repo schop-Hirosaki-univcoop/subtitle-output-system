@@ -37,7 +37,6 @@ export function queryDom() {
     fullscreenPromptDialog: document.getElementById("flow-fullscreen-dialog"),
     fullscreenPromptEnterButton: document.getElementById("flow-fullscreen-enter-button"),
     fullscreenPromptStayButton: document.getElementById("flow-fullscreen-stay-button"),
-    fullscreenPromptSupportNote: document.getElementById("flow-fullscreen-support-note"),
     metaNote: document.getElementById("events-meta"),
     logoutButton: document.getElementById("flow-logout-button"),
     userLabel: document.getElementById("flow-user-label"),
