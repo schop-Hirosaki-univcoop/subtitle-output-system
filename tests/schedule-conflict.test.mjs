@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { buildScheduleKey } from "../scripts/shared/channel-paths.js";
 import {
-  buildScheduleKey,
   parseActiveSchedule,
   evaluateScheduleConflict,
   parseLockResponse,

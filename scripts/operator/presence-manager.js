@@ -12,7 +12,7 @@ import {
   get
 } from "./firebase.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
-import { normalizeScheduleId } from "../shared/channel-paths.js";
+import { normalizeScheduleId, buildScheduleKey } from "../shared/channel-paths.js";
 import { isTelopMode } from "../shared/operator-modes.js";
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
@@ -506,7 +506,7 @@ export class PresenceManager {
         scheduleKey = intentScheduleKey;
       }
       if (!scheduleKey && scheduleId && eventId) {
-        scheduleKey = `${eventId}::${normalizeScheduleId(scheduleId)}`;
+        scheduleKey = buildScheduleKey(eventId, scheduleId);
       }
       if (!scheduleKey && allowPresenceFallback) {
         scheduleKey = ensureString(previousPresence?.scheduleKey);
@@ -732,7 +732,7 @@ export class PresenceManager {
     const normalizedEvent = String(eventId || "").trim();
     const normalizedSchedule = normalizeScheduleId(scheduleId || "");
     const label = String(scheduleLabel || "").trim();
-    const scheduleKey = normalizedEvent && normalizedSchedule ? `${normalizedEvent}::${normalizedSchedule}` : "";
+    const scheduleKey = normalizedEvent && normalizedSchedule ? buildScheduleKey(normalizedEvent, normalizedSchedule) : "";
     this.app.state.operatorPresenceIntentId = normalizedSchedule;
     this.app.state.operatorPresenceIntentLabel = label || normalizedSchedule;
     this.app.state.operatorPresenceIntentKey = scheduleKey;

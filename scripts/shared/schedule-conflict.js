@@ -5,7 +5,7 @@
 // 判定には使わない。詳しくは docs/schedule-conflict.md を参照。
 //
 // このファイルは Firebase に依存しない純粋な関数だけを置く（node --test でテストできるようにするため）。
-import { normalizeEventId, normalizeScheduleId } from "./channel-paths.js";
+import { normalizeEventId, normalizeScheduleId, buildScheduleKey } from "./channel-paths.js";
 
 /**
  * 競合判定の結果。
@@ -27,21 +27,6 @@ import { normalizeEventId, normalizeScheduleId } from "./channel-paths.js";
  */
 
 const ensureString = (value) => String(value ?? "").trim();
-
-/**
- * イベントIDと日程IDから日程キー（`${eventId}::${scheduleId}`）を作ります。
- * GAS の buildScheduleKey_ と同じ規則です。
- * @param {unknown} eventId
- * @param {unknown} scheduleId
- * @returns {string}
- */
-export function buildScheduleKey(eventId, scheduleId) {
-  const eventKey = normalizeEventId(eventId);
-  if (!eventKey) {
-    return "";
-  }
-  return `${eventKey}::${normalizeScheduleId(scheduleId)}`;
-}
 
 /**
  * activeSchedule / assignment の生データを、境界で一度だけ解釈します。

@@ -172,3 +172,48 @@ export function getQuestionStatusPath(eventId, isPickup = false, scheduleId = ""
   const scheduleKey = normalizeScheduleId(scheduleId);
   return `questionStatus/${eventKey}/${scheduleKey}`;
 }
+
+/**
+ * イベントIDと日程IDから日程キー（`${eventId}::${scheduleId}`）を作ります。
+ * GAS の buildScheduleKey_ と同じ規則です（日程IDは normalizeScheduleId で正規化する）。
+ * 日程キーは必ずこの関数で作ってください（手で組み立てると、空の日程IDの扱いがずれます）。
+ * @param {unknown} eventId
+ * @param {unknown} scheduleId
+ * @returns {string}
+ */
+export function buildScheduleKey(eventId, scheduleId) {
+  const eventKey = normalizeEventId(eventId);
+  if (!eventKey) {
+    return "";
+  }
+  return `${eventKey}::${normalizeScheduleId(scheduleId)}`;
+}
+
+/**
+ * 日程キー（buildScheduleKey の結果、または presence の `eventId::label::…` 形式）を分解して、eventId・scheduleId・label を取り出します。
+ * @param {any} value
+ * @returns {{ eventId: string, scheduleId: string, label: string }}
+ */
+export function extractScheduleKeyParts(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) {
+    return { eventId: "", scheduleId: "", label: "" };
+  }
+  const segments = raw.split("::");
+  if (segments.length <= 1) {
+    return { eventId: "", scheduleId: raw, label: "" };
+  }
+  const [first = "", second = "", ...rest] = segments;
+  const eventId = String(first || "").trim();
+  const marker = String(second || "").trim();
+  if (!marker) {
+    return { eventId, scheduleId: "", label: "" };
+  }
+  if (marker === "label") {
+    return { eventId, scheduleId: "", label: rest.join("::").trim() };
+  }
+  if (marker === "session") {
+    return { eventId, scheduleId: "", label: "" };
+  }
+  return { eventId, scheduleId: marker, label: "" };
+}

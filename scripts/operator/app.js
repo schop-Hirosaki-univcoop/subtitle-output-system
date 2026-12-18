@@ -26,7 +26,7 @@ import {
   ref,
   database
 } from "./firebase.js";
-import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, getQuestionStatusPath } from "../shared/channel-paths.js";
+import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, getQuestionStatusPath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { OPERATOR_MODE_TELOP, normalizeOperatorMode, isTelopMode } from "../shared/operator-modes.js";
 import { goToLogin } from "../shared/routes.js";
@@ -49,7 +49,7 @@ import * as SideTelop from "./panels/side-telop-panel.js";
 import { ContextManager } from "./context-manager.js";
 import { AuthManager } from "./auth-manager.js";
 import { PresenceManager } from "./presence-manager.js";
-import { ChannelManager, extractScheduleKeyParts } from "./channel-manager.js";
+import { ChannelManager } from "./channel-manager.js";
 import { UIRenderer } from "./ui-renderer.js";
 
 // ============================================================================
@@ -931,7 +931,7 @@ export class OperatorApp {
       const fallbackScheduleLabel = String(assignment.scheduleLabel || "").trim();
       const scheduleId = String(assignment.scheduleId || "").trim();
       const eventId = String(assignment.eventId || "").trim();
-      const derivedScheduleKey = scheduleKey || assignment.scheduleKey || (eventId && scheduleId ? `${eventId}::${scheduleId}` : "");
+      const derivedScheduleKey = scheduleKey || assignment.scheduleKey || (eventId && scheduleId ? buildScheduleKey(eventId, scheduleId) : "");
       const normalizedScheduleKey = String(derivedScheduleKey || "").trim();
       const scheduleLabel = normalizedScheduleKey && typeof this.resolveScheduleLabel === "function"
         ? this.resolveScheduleLabel(normalizedScheduleKey, fallbackScheduleLabel, scheduleId) || fallbackScheduleLabel || scheduleId || "(未設定)"
@@ -1857,7 +1857,7 @@ export class OperatorApp {
       const eventKey = String(eventId);
       const eventName = String(eventsMap.get(eventKey)?.name || "").trim();
       Object.entries(scheduleBranch).forEach(([scheduleId, scheduleValue]) => {
-        const scheduleKey = `${eventKey}::${String(scheduleId)}`;
+        const scheduleKey = buildScheduleKey(eventKey, scheduleId);
         const labelValue = String(scheduleValue?.label || "").trim();
         const dateValue = String(scheduleValue?.date || "").trim();
         const startValue = String(scheduleValue?.startAt || "").trim();
@@ -1906,7 +1906,7 @@ export class OperatorApp {
           const scheduleId = String(tokenRecord.scheduleId || "").trim();
           if (eventId && scheduleId) {
             const normalizedScheduleId = normalizeScheduleId(scheduleId);
-            const scheduleKey = `${eventId}::${normalizedScheduleId}`;
+            const scheduleKey = buildScheduleKey(eventId, normalizedScheduleId);
             tokensMap.set(token, {
               eventId,
               scheduleId: normalizedScheduleId,
@@ -1981,9 +1981,9 @@ export class OperatorApp {
                     eventId: sessionEventId,
                     scheduleId: normalizedScheduleId,
                     scheduleLabel: scheduleLabel,
-                    scheduleKey: `${sessionEventId}::${normalizedScheduleId}`,
+                    scheduleKey: buildScheduleKey(sessionEventId, normalizedScheduleId),
                     canonicalScheduleId: normalizedScheduleId,
-                    canonicalScheduleKey: `${sessionEventId}::${normalizedScheduleId}`
+                    canonicalScheduleKey: buildScheduleKey(sessionEventId, normalizedScheduleId)
                   };
                 }
               }

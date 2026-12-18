@@ -1,7 +1,7 @@
 // side-telop-panel.js: 右サイドテロップ操作パネルの実装です。 右サイドテロップのプリセット管理と送出更新を扱います。
 import { get, onValue, serverTimestamp, update } from "../firebase.js";
 import { getSideTelopsRef } from "../firebase.js";
-import { normalizeScheduleId } from "../../shared/channel-paths.js";
+import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
 import { resolveNowShowingReference } from "../questions.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn } from "../../shared/display-link-logger.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
@@ -93,7 +93,7 @@ async function pushActiveSideTelopToDisplay(app, expectedChannelKey = null) {
   if (expectedChannelKey !== null) {
     const currentChannel = resolveSideTelopChannel(app);
     const currentChannelKey = currentChannel.eventId && currentChannel.scheduleId
-      ? `${currentChannel.eventId}::${currentChannel.scheduleId}`
+      ? buildScheduleKey(currentChannel.eventId, currentChannel.scheduleId)
       : "";
     if (currentChannelKey !== expectedChannelKey) {
       // チャンネルが変更された場合は処理を中断
@@ -138,7 +138,7 @@ async function persistSideTelops(app, items, activeIndex = 0) {
     app.toast("日程が未選択のため右サイドテロップを保存できません。", "error");
     return;
   }
-  const channelKey = `${eventId}::${scheduleId}`;
+  const channelKey = buildScheduleKey(eventId, scheduleId);
   const normalizedItems = normalizeItems(items);
   const normalizedActiveIndex = clampActiveIndex(activeIndex, normalizedItems);
   try {
@@ -152,7 +152,7 @@ async function persistSideTelops(app, items, activeIndex = 0) {
     // 保存後にチャンネルが変更されていないか確認
     const currentChannel = resolveSideTelopChannel(app);
     const currentChannelKey = currentChannel.eventId && currentChannel.scheduleId
-      ? `${currentChannel.eventId}::${currentChannel.scheduleId}`
+      ? buildScheduleKey(currentChannel.eventId, currentChannel.scheduleId)
       : "";
     if (currentChannelKey !== channelKey) {
       // チャンネルが変更された場合は状態を更新しない
@@ -164,7 +164,7 @@ async function persistSideTelops(app, items, activeIndex = 0) {
     // 再度チャンネルを確認
     const finalChannel = resolveSideTelopChannel(app);
     const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
-      ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
+      ? buildScheduleKey(finalChannel.eventId, finalChannel.scheduleId)
       : "";
     if (finalChannelKey === channelKey) {
       app.state.sideTelopLastPushedText = getActiveSideTelopText(app);
@@ -193,7 +193,7 @@ export async function startSideTelopListener(app) {
     renderSideTelopList(app);
     return;
   }
-  const channelKey = `${eventId}::${scheduleId}`;
+  const channelKey = buildScheduleKey(eventId, scheduleId);
   const channelChangedBeforeSubscribe = app.state.sideTelopChannelKey !== channelKey;
   if (channelChangedBeforeSubscribe) {
     renderSideTelopControls(app, false);
@@ -213,7 +213,7 @@ export async function startSideTelopListener(app) {
       // チャンネルが変更されていないか再確認
       const currentChannel = resolveSideTelopChannel(app);
       const currentChannelKey = currentChannel.eventId && currentChannel.scheduleId
-        ? `${currentChannel.eventId}::${currentChannel.scheduleId}`
+        ? buildScheduleKey(currentChannel.eventId, currentChannel.scheduleId)
         : "";
       if (currentChannelKey !== channelKey) {
         // チャンネルが変更された場合は処理を中断
@@ -244,7 +244,7 @@ export async function startSideTelopListener(app) {
           // チャンネルが変更されていないか再確認
           const finalChannel = resolveSideTelopChannel(app);
           const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
-            ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
+            ? buildScheduleKey(finalChannel.eventId, finalChannel.scheduleId)
             : "";
           if (finalChannelKey === channelKey) {
             app.state.sideTelopLastPushedText = nextText;

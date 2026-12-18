@@ -1,4 +1,4 @@
-import { normalizeScheduleId } from "./channel-paths.js";
+import { normalizeScheduleId, buildScheduleKey } from "./channel-paths.js";
 
 const normalizeString = (value) => String(value ?? "").trim();
 
@@ -21,7 +21,7 @@ export function derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
 
   const scheduleId = normalizeString(source.scheduleId);
   if (normalizedEvent && scheduleId) {
-    return `${normalizedEvent}::${normalizeScheduleId(scheduleId)}`;
+    return buildScheduleKey(normalizedEvent, scheduleId);
   }
   if (scheduleId) {
     return normalizeScheduleId(scheduleId);
