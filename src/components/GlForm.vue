@@ -334,13 +334,11 @@
 import { ref, computed, onMounted } from 'vue';
 import { getDatabase, ref as dbRef, get, push, set, serverTimestamp } from '../../scripts/shared/firebase/sdk-database.js';
 import { getFirebaseApp } from '../../scripts/shared/firebase/app.js';
+import { loadGlFormContext, submitGlApplication } from '../../scripts/gl-form/gl-form-service.js';
 import {
   CUSTOM_OPTION_VALUE,
   ensureString,
-  parseTimestamp,
   formatPeriod,
-  parseFaculties,
-  parseSchedules,
   formatScheduleOption,
   parseUnitLevel,
 } from '../../scripts/gl-form/gl-form-utils.js';
@@ -579,93 +577,21 @@ const collectShifts = () => {
 const prepareForm = async () => {
   clearContextGuard();
   const params = new URLSearchParams(window.location.search || '');
-  const extractedSlug = ensureString(params.get('evt'));
-  if (!extractedSlug) {
-    setContextGuard('このフォームは専用URLからアクセスしてください。');
+  const context = await loadGlFormContext({
+    database,
+    slug: params.get('evt'),
+    ops: { ref: dbRef, get },
+  });
+  if (context.status !== 'ready') {
+    setContextGuard(context.message);
     return;
   }
-  slug.value = extractedSlug;
-  const slugRef = dbRef(database, `glIntake/slugIndex/${extractedSlug}`);
-  const slugSnap = await get(slugRef);
-  if (!slugSnap.exists()) {
-    setContextGuard('募集が終了したか、URLが無効です。運営までお問い合わせください。');
-    return;
-  }
-  const extractedEventId = ensureString(slugSnap.val());
-  if (!extractedEventId) {
-    setContextGuard('イベント情報を特定できませんでした。運営までお問い合わせください。');
-    return;
-  }
-  eventId.value = extractedEventId;
-  let catalogFaculties = [];
-  try {
-    const catalogRef = dbRef(database, 'glIntake/facultyCatalog');
-    const catalogSnap = await get(catalogRef);
-    if (catalogSnap.exists()) {
-      const catalogData = catalogSnap.val();
-      catalogFaculties = parseFaculties(catalogData.faculties || []);
-    }
-  } catch (error) {
-    console.error('Failed to fetch faculty catalog:', error);
-  }
-  const configRef = dbRef(database, `glIntake/events/${extractedEventId}`);
-  const configSnap = await get(configRef);
-  const config = configSnap.val() || {};
-  const now = Date.now();
-  const startAt = parseTimestamp(config.startAt);
-  const endAt = parseTimestamp(config.endAt);
-  if (startAt && now < startAt) {
-    setContextGuard('まだ募集開始前です。募集開始までお待ちください。');
-    return;
-  }
-  if (endAt && now > endAt) {
-    setContextGuard('募集期間が終了しました。運営までお問い合わせください。');
-    return;
-  }
-  facultyOptions.value = catalogFaculties.length > 0 ? catalogFaculties : parseFaculties(config.faculties || []);
-  const scheduleSources = [config.schedules, config.scheduleSummary, config.scheduleOptions];
-  let parsedSchedules = [];
-  for (const source of scheduleSources) {
-    parsedSchedules = parseSchedules(source);
-    if (parsedSchedules.length) {
-      break;
-    }
-  }
-  if (parsedSchedules.length > 0) {
-    try {
-      const schedulesRef = dbRef(database, `questionIntake/schedules/${extractedEventId}`);
-      const schedulesSnap = await get(schedulesRef);
-      if (schedulesSnap.exists()) {
-        const schedulesData = schedulesSnap.val() || {};
-        parsedSchedules = parsedSchedules.map((schedule) => {
-          const scheduleData = schedulesData[schedule.id];
-          if (scheduleData && typeof scheduleData === 'object') {
-            return {
-              ...schedule,
-              recruitGl: scheduleData.recruitGl !== false,
-            };
-          }
-          return schedule;
-        });
-      }
-    } catch (error) {
-      console.warn('Failed to fetch schedule recruitGl info, using defaults', error);
-    }
-  }
-  schedules.value = parsedSchedules;
-  let extractedEventName = extractedEventId;
-  try {
-    const eventRef = dbRef(database, `questionIntake/events/${extractedEventId}`);
-    const eventSnap = await get(eventRef);
-    if (eventSnap.exists()) {
-      const eventData = eventSnap.val() || {};
-      extractedEventName = ensureString(eventData.name || extractedEventId);
-    }
-  } catch (error) {
-    console.warn('Failed to fetch event name, using eventId as fallback', error);
-  }
-  eventName.value = extractedEventName;
-  periodText.value = formatPeriod(startAt, endAt);
+  slug.value = context.slug;
+  eventId.value = context.eventId;
+  eventName.value = context.eventName;
+  facultyOptions.value = context.faculties;
+  schedules.value = context.schedules;
+  periodText.value = formatPeriod(context.startAt, context.endAt);
   clearContextGuard();
 };
 
@@ -868,9 +794,7 @@ const handleSubmit = async (event) => {
   setSubmitting(true);
   setFeedback('送信しています…', 'progress');
   try {
-    const applicationsRef = dbRef(database, `glIntake/applications/${eventId.value}`);
-    const recordRef = push(applicationsRef);
-    await set(recordRef, payload);
+    await submitGlApplication({ database, eventId: eventId.value, payload, ops: { ref: dbRef, push, set } });
     setFeedback('応募を受け付けました。ご協力ありがとうございます。', 'success');
     // フォームをリセット
     name.value = '';

@@ -1,0 +1,135 @@
+// gl-form-service.js: GL 応募フォームの Realtime Database とのやり取りをまとめます。
+// 画面（GlForm.vue）は、ここが返す結果を表示するだけにします。
+// データベースの関数（ref・get・push・set）は引数で受け取るため、Firebase なしでテストできます。
+import { ensureString, parseTimestamp, parseFaculties, parseSchedules } from "./gl-form-utils.js";
+
+/**
+ * @typedef {Object} GlFormContext
+ * @property {"ready"} status
+ * @property {string} slug
+ * @property {string} eventId
+ * @property {string} eventName
+ * @property {number} startAt 受付開始（ミリ秒。未設定なら 0）
+ * @property {number} endAt 受付終了（ミリ秒。未設定なら 0）
+ * @property {Array<Record<string, unknown>>} faculties
+ * @property {Array<Record<string, unknown>>} schedules
+ */
+
+/**
+ * @typedef {Object} GlFormUnavailable
+ * @property {"missing-link" | "invalid-link" | "unknown-event" | "not-started" | "ended"} status
+ * @property {string} message 利用者に見せる案内
+ */
+
+const UNAVAILABLE_MESSAGES = {
+  "missing-link": "このフォームは専用URLからアクセスしてください。",
+  "invalid-link": "募集が終了したか、URLが無効です。運営までお問い合わせください。",
+  "unknown-event": "イベント情報を特定できませんでした。運営までお問い合わせください。",
+  "not-started": "まだ募集開始前です。募集開始までお待ちください。",
+  ended: "募集期間が終了しました。運営までお問い合わせください。"
+};
+
+const unavailable = (status) => ({ status, message: UNAVAILABLE_MESSAGES[status] });
+
+/**
+ * 募集 URL の slug から、フォームに必要な情報を読み込みます。
+ * 受付期間外・リンクが無効などで応募できない場合は、理由（status）と案内（message）を返します。
+ * 学部の一覧・日程の GL 募集の有無・イベント名は、読めなくてもフォームは出せるため、既定値で続けます。
+ * @param {{
+ *   database: unknown,
+ *   slug: string,
+ *   ops: { ref: Function, get: Function },
+ *   now?: number,
+ *   logger?: Pick<Console, "warn" | "error">
+ * }} params
+ * @returns {Promise<GlFormContext | GlFormUnavailable>}
+ */
+export async function loadGlFormContext({ database, slug, ops, now = Date.now(), logger = console }) {
+  const { ref, get } = ops;
+  const normalizedSlug = ensureString(slug);
+  if (!normalizedSlug) {
+    return unavailable("missing-link");
+  }
+  const slugSnap = await get(ref(database, `glIntake/slugIndex/${normalizedSlug}`));
+  if (!slugSnap.exists()) {
+    return unavailable("invalid-link");
+  }
+  const eventId = ensureString(slugSnap.val());
+  if (!eventId) {
+    return unavailable("unknown-event");
+  }
+
+  const configSnap = await get(ref(database, `glIntake/events/${eventId}`));
+  const config = configSnap.val() || {};
+  const startAt = parseTimestamp(config.startAt);
+  const endAt = parseTimestamp(config.endAt);
+  if (startAt && now < startAt) {
+    return unavailable("not-started");
+  }
+  if (endAt && now > endAt) {
+    return unavailable("ended");
+  }
+
+  let catalogFaculties = [];
+  try {
+    const catalogSnap = await get(ref(database, "glIntake/facultyCatalog"));
+    if (catalogSnap.exists()) {
+      catalogFaculties = parseFaculties(catalogSnap.val()?.faculties || []);
+    }
+  } catch (error) {
+    logger.error("Failed to fetch faculty catalog:", error);
+  }
+  const faculties = catalogFaculties.length > 0 ? catalogFaculties : parseFaculties(config.faculties || []);
+
+  let schedules = [];
+  for (const source of [config.schedules, config.scheduleSummary, config.scheduleOptions]) {
+    schedules = parseSchedules(source);
+    if (schedules.length) {
+      break;
+    }
+  }
+  if (schedules.length > 0) {
+    try {
+      const schedulesSnap = await get(ref(database, `questionIntake/schedules/${eventId}`));
+      if (schedulesSnap.exists()) {
+        const schedulesData = schedulesSnap.val() || {};
+        schedules = schedules.map((schedule) => {
+          const scheduleData = schedulesData[schedule.id];
+          return scheduleData && typeof scheduleData === "object"
+            ? { ...schedule, recruitGl: scheduleData.recruitGl !== false }
+            : schedule;
+        });
+      }
+    } catch (error) {
+      logger.warn("Failed to fetch schedule recruitGl info, using defaults", error);
+    }
+  }
+
+  let eventName = eventId;
+  try {
+    const eventSnap = await get(ref(database, `questionIntake/events/${eventId}`));
+    if (eventSnap.exists()) {
+      eventName = ensureString(eventSnap.val()?.name || eventId);
+    }
+  } catch (error) {
+    logger.warn("Failed to fetch event name, using eventId as fallback", error);
+  }
+
+  return { status: "ready", slug: normalizedSlug, eventId, eventName, startAt, endAt, faculties, schedules };
+}
+
+/**
+ * GL の応募を保存します（glIntake/applications/{eventId}/{自動のID}）。
+ * @param {{ database: unknown, eventId: string, payload: Record<string, unknown>, ops: { ref: Function, push: Function, set: Function } }} params
+ * @returns {Promise<string>} 保存した応募のID
+ */
+export async function submitGlApplication({ database, eventId, payload, ops }) {
+  const { ref, push, set } = ops;
+  const normalizedEventId = ensureString(eventId);
+  if (!normalizedEventId) {
+    throw new Error("イベント情報を特定できませんでした。");
+  }
+  const recordRef = push(ref(database, `glIntake/applications/${normalizedEventId}`));
+  await set(recordRef, payload);
+  return recordRef.key;
+}
