@@ -8,7 +8,7 @@ import {
   assertFails,
   assertSucceeds
 } from "@firebase/rules-unit-testing";
-import { ref, get, set, update } from "firebase/database";
+import { ref, get, set, update, query, orderByChild, equalTo } from "firebase/database";
 
 import { buildSubmissionPayload, submitQuestionRecord } from "../../scripts/question-form/submission-service.js";
 import {
@@ -388,4 +388,16 @@ test("内部スタッフの削除: 旧形式の割り当てがあっても、応
     assert.equal((await get(ref(db, "glAssignments/ev/s1/i1"))).exists(), false);
     assert.equal((await get(ref(db, "glAssignments/ev/i1"))).exists(), false);
   });
+});
+
+test("質問の読み方: オペレーターは、イベントの token を eventId で、質問を token で絞って読める。それ以外は読めない", async () => {
+  const tokensOfEvent = (db) => get(query(ref(db, "questionIntake/tokens"), orderByChild("eventId"), equalTo("ev")));
+  const questionsOfToken = (db) => get(query(ref(db, "questions/normal"), orderByChild("token"), equalTo("tok-valid")));
+  const tokens = await assertSucceeds(tokensOfEvent(asAdmin()));
+  assert.deepEqual(Object.keys(tokens.val()).sort(), ["tok-expired", "tok-revoked", "tok-valid"]);
+  const questions = await assertSucceeds(questionsOfToken(asAdmin()));
+  assert.deepEqual(Object.keys(questions.val()), ["q0"]);
+  await assertFails(tokensOfEvent(asGoogleUser()));
+  await assertFails(questionsOfToken(asGoogleUser()));
+  await assertFails(questionsOfToken(asGuest()));
 });

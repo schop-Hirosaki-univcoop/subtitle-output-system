@@ -415,6 +415,7 @@
     "questions": {
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true)",
       "normal": {
+        ".indexOn": ["token"],
         "$uid": {
           ".read": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true || root.child('screens/approved').child(auth.uid).val() == true)",
           ".write": "(auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true)) || (!data.exists() && newData.child('uid').isString() && newData.child('uid').val() == $uid && newData.child('token').isString() && newData.child('token').val().length > 0 && root.child('questionIntake/tokens').child(newData.child('token').val()).exists() && root.child('questionIntake/tokens').child(newData.child('token').val()).child('revoked').val() != true && (!root.child('questionIntake/tokens').child(newData.child('token').val()).child('expiresAt').exists() || root.child('questionIntake/tokens').child(newData.child('token').val()).child('expiresAt').val() >= now) && newData.child('type').isString() && newData.child('type').val() == 'normal')",
@@ -551,6 +552,7 @@
       },
 
       "tokens": {
+        ".indexOn": ["eventId"],
         "$token": {
           ".read": true,
           ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",

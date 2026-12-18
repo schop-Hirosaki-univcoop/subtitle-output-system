@@ -756,6 +756,10 @@ export class ChannelManager {
    * アクティブなチャンネルに基づいてレンダリング状態の監視を開始または更新します。
    */
   refreshChannelSubscriptions() {
+    // 選んでいるイベントが変わっていたら、そのイベントの質問を購読し直す（同じイベントなら何もしない）
+    if (typeof this.app.startQuestionsStream === "function") {
+      this.app.startQuestionsStream();
+    }
     const { eventId, scheduleId } = this.getActiveChannel();
     // eventIdが必須のため、空の場合は購読を解除
     if (!eventId || !String(eventId).trim()) {
