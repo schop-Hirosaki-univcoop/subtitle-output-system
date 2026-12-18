@@ -799,23 +799,17 @@ export class EventFirebaseManager {
     const uid = ensureString(user?.uid);
     if (!uid) {
       this.clearHostPresence();
-      this.app.logFlowState("在席情報をクリアしました (未ログイン)", { reason });
       return;
     }
 
     const eventId = ensureString(this.app.selectedEventId);
     if (!eventId) {
       this.clearHostPresence();
-      this.app.logFlowState("在席情報をクリアしました (イベント未選択)", { reason });
       return;
     }
 
     if (!this.app.eventSelectionCommitted) {
       this.clearHostPresence();
-      this.app.logFlowState("イベント未確定のため在席情報の更新を保留します", {
-        reason,
-        eventId
-      });
       return;
     }
 
@@ -838,7 +832,6 @@ export class EventFirebaseManager {
     const storedSessionId = ensureString(this.loadStoredHostPresenceSessionId(uid, eventId));
     const preferredEntry = hostEntries.length > 0 ? hostEntries[0] : null;
     const preferredSessionId = ensureString(preferredEntry?.sessionId || preferredEntry?.entryId);
-    const baselineSessionId = previousSessionId || storedSessionId || "";
 
     let sessionId = "";
     let reusedSessionId = "";
@@ -871,12 +864,6 @@ export class EventFirebaseManager {
     }
 
     if (reusedSessionId) {
-      this.app.logFlowState("既存の在席セッションを引き継ぎます", {
-        reason,
-        eventId,
-        previousSessionId: baselineSessionId || "",
-        sessionId
-      });
     }
 
     const event = this.app.getSelectedEvent();
@@ -918,14 +905,6 @@ export class EventFirebaseManager {
     });
     if (reason !== "heartbeat" && signature === this.hostPresenceLastSignature) {
       this.scheduleHostPresenceHeartbeat();
-      this.app.logFlowState("在席情報に変更はありません", {
-        reason,
-        eventId,
-        scheduleId: presenceScheduleId,
-        committedScheduleId,
-        scheduleKey,
-        sessionId
-      });
       return;
     }
     this.hostPresenceLastSignature = signature;
@@ -955,13 +934,6 @@ export class EventFirebaseManager {
       source: "events"
     };
 
-    if (this.app.logOperatorPresenceDebug) {
-      this.app.logOperatorPresenceDebug("Write operator presence entry", {
-        eventId,
-        sessionId,
-        payload: this.app.describeOperatorPresencePayload ? this.app.describeOperatorPresencePayload(payload) : payload
-      });
-    }
 
     set(entryRef, payload).catch((error) => {
       console.error("Failed to persist host presence:", error);
@@ -986,14 +958,6 @@ export class EventFirebaseManager {
     }
 
     this.scheduleHostPresenceHeartbeat();
-    this.app.logFlowState("在席情報を更新しました", {
-      reason,
-      eventId,
-      scheduleId: presenceScheduleId,
-      committedScheduleId,
-      scheduleKey,
-      sessionId
-    });
 
     this.reconcileHostPresenceSessions(eventId, uid, sessionId).catch(() => {});
   }

@@ -22,8 +22,7 @@ import {
   buildGlShiftTablePrintHtml,
   logPrintInfo,
   logPrintWarn,
-  logPrintError,
-  logPrintDebug
+  logPrintError
 } from '../scripts/shared/print-utils.js';
 
 test('PRINT_LOG_PREFIX is defined', () => {
@@ -226,11 +225,6 @@ function reproducedLogPrintError(message, details, mockConsole) {
   reproducedLogPrint("error", message, details, mockConsole);
 }
 
-function reproducedLogPrintDebug(message, details, mockConsole) {
-  // 元のコードではコメントアウトされているが、ロジックを再現
-  // logPrint("debug", message, details);
-  reproducedLogPrint("debug", message, details, mockConsole);
-}
 
 test('logPrintInfo logs to console.info when console is available', () => {
   const mockConsole = {
@@ -286,23 +280,11 @@ test('logPrintError logs to console.error when console is available', () => {
   reproducedLogPrintError('Error message', undefined, mockConsole);
 });
 
-test('logPrintDebug logs to console.debug when console is available', () => {
-  const mockConsole = {
-    debug: (message) => {
-      assert(message.includes(PRINT_LOG_PREFIX_REPRODUCED));
-      assert(message.includes('Debug message'));
-    },
-    log: () => {}
-  };
-  reproducedLogPrintDebug('Debug message', undefined, mockConsole);
-});
-
 test('logPrint functions handle undefined console gracefully', () => {
   // console が undefined の場合は何もしない
   reproducedLogPrintInfo('Test', undefined, undefined);
   reproducedLogPrintWarn('Test', undefined, undefined);
   reproducedLogPrintError('Test', undefined, undefined);
-  reproducedLogPrintDebug('Test', undefined, undefined);
   // エラーが発生しないことを確認
   assert(true);
 });

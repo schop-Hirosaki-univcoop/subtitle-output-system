@@ -50,10 +50,6 @@ export class EventQuestionLinkManager {
       }),
       [questionIntakeScheduleTokenPath(normalizedEventId, normalizedScheduleId)]: token
     });
-    this.app.logFlowState("質問フォームの共通リンクを発行しました", {
-      eventId: normalizedEventId,
-      scheduleId: normalizedScheduleId
-    });
     return token;
   }
 

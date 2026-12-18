@@ -3,7 +3,6 @@ import { get, onValue, serverTimestamp, update } from "../firebase.js";
 import { getSideTelopsRef } from "../firebase.js";
 import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
 import { resolveNowShowingReference } from "../questions.js";
-import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn } from "../../shared/display-link-logger.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
 
 const DEFAULT_SIDE_TELOP_ITEMS = [
@@ -125,10 +124,8 @@ async function pushActiveSideTelopToDisplay(app, expectedChannelKey = null) {
           updatedAt: serverTimestamp()
         }
       });
-      logDisplayLinkInfo("Updated side telop (right) active index for display", { eventId, scheduleId, activeIndex: newActiveIndex });
     }
   } catch (error) {
-    logDisplayLinkWarn("Failed to update side telop text", error);
   }
 }
 
@@ -171,7 +168,6 @@ async function persistSideTelops(app, items, activeIndex = 0) {
     }
   } catch (error) {
     app.toast("サイドテロップの保存に失敗しました。", "error");
-    logDisplayLinkWarn("Failed to persist side telops", error);
   }
 }
 
@@ -250,12 +246,10 @@ export async function startSideTelopListener(app) {
             app.state.sideTelopLastPushedText = nextText;
           }
         } catch (error) {
-          logDisplayLinkWarn("Failed to push side telop to display in listener", error);
         }
       }
     },
     (error) => {
-      logDisplayLinkWarn("Side telop listener error", error);
       renderSideTelopControls(app, false);
     }
   );
@@ -267,7 +261,6 @@ export async function startSideTelopListener(app) {
       await persistSideTelops(app, DEFAULT_SIDE_TELOP_ITEMS, 0);
     }
   } catch (error) {
-    logDisplayLinkWarn("Failed to seed side telops", error);
   }
 }
 

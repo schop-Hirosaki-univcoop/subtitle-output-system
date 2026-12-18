@@ -3,8 +3,7 @@ import {
   DEFAULT_PRINT_SETTINGS,
   logPrintInfo,
   logPrintWarn,
-  logPrintError,
-  logPrintDebug
+  logPrintError
 } from "./print-utils.js";
 
 const DEFAULT_PREVIEW_NOTE = "印刷設定を選ぶとここに最新のプレビューが表示されます。";
@@ -116,7 +115,6 @@ function createPrintPreviewController({
     if (previewFrame && errorHandler) {
       previewFrame.removeEventListener("error", errorHandler);
     }
-    logPrintDebug("printPreview clearLoadHandlers", { hasLoadHandler: Boolean(loadHandler), hasErrorHandler: Boolean(errorHandler) });
     previewLoadAbort = null;
   };
 
@@ -124,14 +122,6 @@ function createPrintPreviewController({
     { html = "", title = "", metaText = "", printSettings = null, forcePopupFallback } = {},
     { preserveFallbackFlag = false } = {}
   ) => {
-    logPrintDebug("printPreview cachePreview called", {
-      hasHtml: Boolean(html),
-      title,
-      metaText,
-      printSettings,
-      forcePopupFallback,
-      preserveFallbackFlag
-    });
     const nextForcePopupFallback =
       forcePopupFallback !== undefined
         ? Boolean(forcePopupFallback)
@@ -195,14 +185,12 @@ function createPrintPreviewController({
   };
 
   const setBusy = (isBusy) => {
-    logPrintDebug("printPreview setBusy", { isBusy });
     if (previewContainer) {
       previewContainer.setAttribute("aria-busy", isBusy ? "true" : "false");
     }
   };
 
   const setNote = (text = defaultNote, options = {}) => {
-    logPrintDebug("printPreview setNote", { text, options });
     const { forceAnnounce = false, politeness, role } = options || {};
     if (!previewNote) {
       return;
@@ -379,7 +367,6 @@ function createPrintPreviewController({
       clearLoadHandlers();
       const hasWindow = Boolean(previewFrame?.contentWindow);
       const hasDocument = Boolean(previewFrame?.contentDocument);
-      logPrintDebug("printPreview frame load", { hasWindow, hasDocument });
       if (previewContainer) {
         previewContainer.classList.remove("print-preview--fallback");
       }

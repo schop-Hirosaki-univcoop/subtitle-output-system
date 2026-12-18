@@ -405,8 +405,6 @@ export class EventAdminApp {
     this.scheduleSelectionCommitted = false;
     this.lastScheduleCommitChanged = false;
     this.scheduleConflictRadioName = generateShortId("flow-conflict-radio-");
-    this.flowDebugEnabled = false;
-    this.operatorPresenceDebugEnabled = false;
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
@@ -457,128 +455,9 @@ export class EventAdminApp {
     void detail;
   }
 
-  logFlowEvent(message, detail = null) {
-    if (!this.flowDebugEnabled) {
-      return;
-    }
-    const timestamp = new Date().toISOString();
-    const prefix = `[Flow] ${timestamp} ${message}`;
-    if (detail && typeof detail === "object" && Object.keys(detail).length > 0) {
-      console.info(prefix, detail);
-    } else if (typeof detail !== "undefined" && detail !== null) {
-      console.info(prefix, detail);
-    } else {
-      console.info(prefix);
-    }
-  }
-
   generatePresenceSessionId() {
     // EventFirebaseManager に委譲
     return this.firebaseManager.generatePresenceSessionId();
-  }
-
-  logFlowState(message, detail = null) {
-    const state = this.stateManager.buildFlowState();
-    const payload = {};
-    if (detail && typeof detail === "object" && !Array.isArray(detail)) {
-      Object.assign(payload, detail);
-    } else if (typeof detail !== "undefined" && detail !== null) {
-      payload.detail = detail;
-    }
-    payload.flowState = state;
-    this.logFlowEvent(message, payload);
-  }
-
-  buildOperatorPresenceDebugSummary(detail) {
-    if (!detail || typeof detail !== "object") {
-      return "";
-    }
-
-    const candidates = [];
-    if (detail.payload && typeof detail.payload === "object") {
-      candidates.push(detail.payload);
-    }
-    if (detail.entry && typeof detail.entry === "object") {
-      candidates.push(detail.entry);
-    }
-    if (Array.isArray(detail.entries)) {
-      const entry = detail.entries.length === 1 ? detail.entries[0] : null;
-      if (entry && typeof entry === "object") {
-        candidates.push(entry);
-      }
-    }
-    if (!candidates.length && Object.keys(detail).length > 0) {
-      candidates.push(detail);
-    }
-
-    const candidate = candidates.find((item) => item && typeof item === "object");
-    if (!candidate) {
-      return "";
-    }
-
-    const operatorName =
-      ensureString(candidate.displayName) ||
-      ensureString(candidate.email) ||
-      ensureString(candidate.uid) ||
-      "";
-
-    const eventLabel =
-      ensureString(candidate.eventName) || ensureString(candidate.eventId) || "";
-
-    const scheduleLabel = ensureString(candidate.scheduleLabel);
-    const scheduleId = ensureString(candidate.scheduleId);
-    const selectedScheduleLabel = ensureString(candidate.selectedScheduleLabel);
-    const selectedScheduleId = ensureString(candidate.selectedScheduleId);
-
-    let scheduleSummary = scheduleLabel || selectedScheduleLabel || "";
-    const idForSummary = scheduleId || selectedScheduleId || "";
-    if (scheduleSummary && idForSummary && scheduleSummary !== idForSummary) {
-      scheduleSummary = `${scheduleSummary} (${idForSummary})`;
-    } else if (!scheduleSummary) {
-      scheduleSummary = idForSummary;
-    }
-
-    const parts = [
-      `operator=${operatorName || "(unknown)"}`,
-      `event=${eventLabel || "(none)"}`,
-      `schedule=${scheduleSummary || "(none)"}`
-    ];
-
-    return ` ${parts.join(" ")}`;
-  }
-
-  logOperatorPresenceDebug(message, detail = null) {
-    if (!this.operatorPresenceDebugEnabled) {
-      return;
-    }
-    const timestamp = new Date().toISOString();
-    const suffix = this.buildOperatorPresenceDebugSummary(detail);
-    const prefix = `[Presence] ${timestamp} ${message}${suffix}`;
-    if (detail && typeof detail === "object" && Object.keys(detail).length > 0) {
-      console.info(prefix, detail);
-    } else if (typeof detail !== "undefined" && detail !== null) {
-      console.info(prefix, detail);
-    } else {
-      console.info(prefix);
-    }
-  }
-
-  describeOperatorPresenceEntries(entries = []) {
-    if (!Array.isArray(entries) || entries.length === 0) {
-      return [];
-    }
-    return entries.map((entry) => ({
-      sessionId: ensureString(entry?.sessionId || entry?.entryId),
-      uid: ensureString(entry?.uid),
-      displayName: ensureString(entry?.displayName),
-      scheduleId: ensureString(entry?.scheduleId),
-      scheduleLabel: ensureString(entry?.scheduleLabel),
-      scheduleKey: ensureString(entry?.scheduleKey),
-      selectedScheduleId: ensureString(entry?.selectedScheduleId),
-      selectedScheduleLabel: ensureString(entry?.selectedScheduleLabel),
-      source: ensureString(entry?.source),
-      isSelf: Boolean(entry?.isSelf)
-    }));
   }
 
   describeOperatorPresencePayload(payload = null) {
@@ -1060,10 +939,6 @@ export class EventAdminApp {
       this.notifySelectionListeners("host");
     }
     this.notifyEventListeners();
-    this.logFlowState("イベントと日程のロードが完了しました", {
-      eventCount: this.events.length,
-      scheduleCount: this.schedules.length
-    });
     this.syncHostPresence(
       eventChanged ? "event-change" : scheduleChanged ? "schedule-change" : "events-sync"
     );
@@ -1193,15 +1068,7 @@ export class EventAdminApp {
   selectEvent(eventId) {
     const previous = this.selectedEventId;
     const normalized = ensureString(eventId);
-    this.logFlowEvent("イベント選択が要求されました", {
-      requestedEventId: normalized || "",
-      previousEventId: previous || "",
-      totalEvents: this.events.length
-    });
     if (normalized && !this.events.some((event) => event.id === normalized)) {
-      this.logFlowState("指定されたイベントが見つからないため選択を維持します", {
-        requestedEventId: normalized
-      });
       return;
     }
 
@@ -1213,16 +1080,9 @@ export class EventAdminApp {
       this.clearHostPresence();
     }
     if (changed) {
-      this.logFlowState("イベント選択を更新しました", {
-        eventId: normalized || "",
-        previousEventId: previous || ""
-      });
       this.tools.resetContext({ reason: "event-change" });
       this.setHostCommittedSchedule("", { reason: "event-change", sync: false, updateContext: false, force: true });
     } else {
-      this.logFlowState("イベント選択は既に最新の状態です", {
-        eventId: normalized || ""
-      });
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -1251,16 +1111,13 @@ export class EventAdminApp {
   confirmEventSelection({ reason = "event-confirm" } = {}) {
     const eventId = ensureString(this.selectedEventId);
     if (!eventId) {
-      this.logFlowState("イベント未選択のため確定できません", { reason });
       return false;
     }
     if (!this.eventSelectionCommitted) {
       this.eventSelectionCommitted = true;
       this.scheduleSelectionCommitted = false;
       this.hostPresenceLastSignature = "";
-      this.logFlowState("イベント選択を確定しました", { eventId, reason });
     } else {
-      this.logFlowState("イベント選択は既に確定済みです", { eventId, reason });
     }
     this.syncHostPresence(reason);
     
@@ -1280,18 +1137,10 @@ export class EventAdminApp {
     const desiredId = preferredId || this.selectedScheduleId;
     if (desiredId && availableIds.has(desiredId)) {
       this.selectedScheduleId = desiredId;
-      this.logFlowState("利用可能な日程選択を維持しました", {
-        scheduleId: this.selectedScheduleId,
-        preferredScheduleId: preferredId || ""
-      });
     } else {
       const previousScheduleId = this.selectedScheduleId;
       this.selectedScheduleId = "";
       this.tools.resetContext({ clearDataset: true });
-      this.logFlowState("利用可能な日程が見つからないため選択をクリアしました", {
-        previousScheduleId: previousScheduleId || "",
-        preferredScheduleId: preferredId || ""
-      });
       if (previousScheduleId && previousScheduleId === this.hostCommittedScheduleId) {
         this.setHostCommittedSchedule("", {
           reason: "schedule-unavailable",
@@ -1433,7 +1282,6 @@ export class EventAdminApp {
     }
 
     if (!targetScheduleId) {
-      this.logFlowState("テロップ操作用日程が未確定のため日程選択パネルを案内します", {});
       const fallbackPanel = this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules: true });
       const normalizedTarget = fallbackPanel === "operator" ? "schedules" : fallbackPanel;
       this.showPanel(normalizedTarget);
@@ -1443,9 +1291,6 @@ export class EventAdminApp {
 
     const schedule = this.firebaseManager.findScheduleByIdOrAlias(targetScheduleId);
     if (!schedule) {
-      this.logFlowState("テロップ操作有効日程が現在のイベントに見つかりません", {
-        scheduleId: targetScheduleId
-      });
       const fallbackPanel = this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules: true });
       const normalizedTarget = fallbackPanel === "operator" ? "schedules" : fallbackPanel;
       this.showPanel(normalizedTarget);
@@ -1454,10 +1299,6 @@ export class EventAdminApp {
     }
 
     if (schedule.id !== ensureString(this.selectedScheduleId)) {
-      this.logFlowState("テロップ操作有効日程へ選択を切り替えます", {
-        scheduleId: schedule.id,
-        scheduleLabel: schedule.label || ""
-      });
       this.selectSchedule(schedule.id);
     }
 
@@ -1498,15 +1339,7 @@ export class EventAdminApp {
   selectSchedule(scheduleId) {
     const previous = this.selectedScheduleId;
     const normalized = ensureString(scheduleId);
-    this.logFlowEvent("日程選択が要求されました", {
-      requestedScheduleId: normalized || "",
-      previousScheduleId: previous || "",
-      totalSchedules: this.schedules.length
-    });
     if (normalized && !this.schedules.some((schedule) => schedule.id === normalized)) {
-      this.logFlowState("指定された日程が見つからないため選択を維持します", {
-        requestedScheduleId: normalized
-      });
       return;
     }
 
@@ -1516,16 +1349,9 @@ export class EventAdminApp {
     this.rememberLastScheduleLocation(selectedSchedule?.location);
     this.rememberLastScheduleTimeRange(selectedSchedule?.startAt, selectedSchedule?.endAt);
     if (changed) {
-      this.logFlowState("日程選択を更新しました", {
-        scheduleId: normalized || "",
-        previousScheduleId: previous || ""
-      });
       this.tools.resetContext({ reason: "schedule-change" });
       this.scheduleSelectionCommitted = false;
     } else {
-      this.logFlowState("日程選択は既に最新の状態です", {
-        scheduleId: normalized || ""
-      });
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -1536,11 +1362,6 @@ export class EventAdminApp {
   updateScheduleStateFromSelection(preferredScheduleId = "") {
     const event = this.getSelectedEvent();
     this.schedules = event ? [...event.schedules] : [];
-    this.logFlowState("イベント選択に基づいて日程一覧を更新します", {
-      selectedEventId: event?.id || "",
-      scheduleCount: this.schedules.length,
-      preferredScheduleId
-    });
     this.ensureSelectedSchedule(preferredScheduleId);
     const selectedSchedule = this.getSelectedSchedule();
     this.rememberLastScheduleLocation(selectedSchedule?.location);
@@ -2326,10 +2147,6 @@ export class EventAdminApp {
     this.clearPendingNavigationTimer();
     this.pendingNavigationTarget = "";
     this.pendingNavigationMeta = null;
-    this.logFlowState("フローナビゲーションが要求されました", {
-      target: normalized,
-      originPanel
-    });
     // 日程の管理で「確定」したとき（テロップ操作パネルへ進む）。日程をテロップ操作に使うものとして確定する
     const isScheduleConfirm =
       normalized === "operator" && originPanel === "schedules" && Boolean(this.selectedEventId);
@@ -2340,20 +2157,7 @@ export class EventAdminApp {
         originPanel,
         reason: "flow-navigation"
       };
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[handleFlowNavigation] About to call commitSelectedScheduleForTelop", {
-          selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)",
-          selectedEventId: ensureString(this.selectedEventId) || "(empty)",
-          hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)"
-        });
-      }
       const committed = this.commitSelectedScheduleForTelop({ reason: "navigation" });
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[handleFlowNavigation] commitSelectedScheduleForTelop returned", {
-          committed,
-          selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)"
-        });
-      }
       if (!committed) {
         this.pendingNavigationTarget = "";
         this.pendingNavigationMeta = null;
@@ -2381,10 +2185,6 @@ export class EventAdminApp {
       }
     }
     this.showPanel(normalized);
-    this.logFlowState("フローナビゲーションを実行しました", {
-      target: normalized,
-      originPanel
-    });
   }
 
   updateScheduleConflictState() {
@@ -2454,11 +2254,6 @@ export class EventAdminApp {
       this.uiRenderer.updateScheduleConflictState();
     }
     if (changed) {
-      this.logFlowState("テロップ操作用のコミット済み日程を更新しました", {
-        scheduleId: normalizedId || "",
-        scheduleLabel: this.hostCommittedScheduleLabel || "",
-        reason
-      });
       this.renderScheduleList();
       this.uiRenderer.updateScheduleSummary();
       this.navigationManager.updateStageHeader();
@@ -2508,7 +2303,6 @@ export class EventAdminApp {
     }
     this.clearScheduleConsensusState({ reason: "presence-reset" });
     this.lastScheduleCommitChanged = false;
-    this.logFlowState("オペレーター選択状況をリセットしました");
     this.updateScheduleConflictState();
   }
 
@@ -2519,18 +2313,8 @@ export class EventAdminApp {
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
     const scheduleId = ensureString(this.selectedScheduleId);
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[commitSelectedScheduleForTelop] Called", {
-        reason,
-        scheduleId: scheduleId || "(empty)",
-        selectedEventId: ensureString(this.selectedEventId) || "(empty)",
-        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
-        scheduleSelectionCommitted: this.scheduleSelectionCommitted
-      });
-    }
     this.lastScheduleCommitChanged = false;
     if (!scheduleId) {
-      this.logFlowState("日程未選択のためテロップ操作の日程を確定できません", { reason });
       return false;
     }
     const schedule = this.getSelectedSchedule();
@@ -2543,22 +2327,6 @@ export class EventAdminApp {
     });
     this.lastScheduleCommitChanged = changed;
     this.scheduleSelectionCommitted = true;
-    this.logFlowState("テロップ操作の日程の確定リクエストを処理しました", {
-      scheduleId,
-      scheduleLabel: schedule?.label || scheduleId,
-      reason,
-      changed
-    });
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[commitSelectedScheduleForTelop] About to sync operator context", {
-        scheduleId,
-        eventId: ensureString(this.selectedEventId) || "(empty)",
-        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
-        scheduleSelectionCommitted: this.scheduleSelectionCommitted,
-        hasTools: Boolean(this.tools),
-        hasSyncOperatorContext: Boolean(this.tools?.syncOperatorContext)
-      });
-    }
     if (this.tools?.syncOperatorContext) {
       this.tools
         .syncOperatorContext({ force: true, reason: "schedule-commit" })

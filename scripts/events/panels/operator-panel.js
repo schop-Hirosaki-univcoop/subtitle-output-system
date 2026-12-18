@@ -118,54 +118,16 @@ export class OperatorToolManager {
         (payload.scheduleLabel && String(payload.scheduleLabel).trim())
     );
     const hasEmbed = typeof window !== "undefined" && window.operatorEmbed?.app;
-    const summary = {
-      eventId: payload.eventId || "",
-      scheduleId: payload.scheduleId || "",
-      scheduleLabel: payload.scheduleLabel || ""
-    };
-    this.app?.logFlowEvent?.("テロップ操作パネルへのコンテキスト適用リクエストを受け付けました", {
-      hasSelection,
-      hasEmbed,
-      summary
-    });
     if (!hasSelection && !hasEmbed) {
-      this.app?.logFlowEvent?.("テロップ操作パネルへのコンテキスト適用をスキップします", {
-        reason: "no-selection",
-        summary
-      });
       return;
     }
     try {
       const app = await this.ensureReady();
-      this.app?.logFlowEvent?.("テロップ操作パネルにコンテキストを適用します", {
-        summary,
-        ready: Boolean(app)
-      });
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[OperatorToolManager.applyContext] Calling setContext with payload", {
-          eventId: payload.eventId || "(empty)",
-          scheduleId: payload.scheduleId || "(empty)",
-          committedScheduleId: payload.committedScheduleId || "(empty)",
-          selectionConfirmed: payload.selectionConfirmed,
-          summary
-        });
-      }
       
       // window.operatorEmbed.setContextを直接呼ぶ（appオブジェクトにはsetContextメソッドがない）
       const operatorEmbed = window.operatorEmbed;
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[OperatorToolManager.applyContext] About to call setContext", {
-          hasApp: !!app,
-          hasOperatorEmbed: !!operatorEmbed,
-          hasSetContext: !!(operatorEmbed && typeof operatorEmbed.setContext === "function"),
-          payload
-        });
-      }
       if (operatorEmbed && typeof operatorEmbed.setContext === "function") {
         operatorEmbed.setContext(payload);
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[OperatorToolManager.applyContext] setContext called successfully");
-        }
       } else {
         if (typeof console !== "undefined" && typeof console.warn === "function") {
           console.warn("[OperatorToolManager.applyContext] Cannot call setContext", {
@@ -175,14 +137,7 @@ export class OperatorToolManager {
           });
         }
       }
-      this.app?.logFlowEvent?.("テロップ操作パネルへのコンテキスト適用が完了しました", {
-        summary
-      });
     } catch (error) {
-      this.app?.logFlowEvent?.("テロップ操作パネルへのコンテキスト適用に失敗しました", {
-        summary,
-        error: error instanceof Error ? error.message : String(error ?? "")
-      });
       logError("Failed to sync operator tool", error);
     }
   }

@@ -1,5 +1,4 @@
 // display.js: テロップ表示画面への状態配信やレンダリング制御を担います。
-import { info as logDisplayLinkInfo } from "../shared/display-link-logger.js";
 import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
 import { isPickUpQuestion } from "./question-list-model.js";
 
@@ -44,11 +43,6 @@ export function handleRenderUpdate(app, snapshot) {
   const normalizedNow = normalizeNowShowing(now, app);
   // 正規化後のnowShowingを使ってstatus-barを更新
   renderNowShowingSummary(app, normalizedNow, phase);
-  logDisplayLinkInfo("Render state updated", {
-    phase,
-    nowShowing: normalizedNow,
-    updatedAt: updatedAt || null
-  });
   if (exists) {
     app.state.renderState = { ...snapshotData, nowShowing: normalizedNow };
   } else {

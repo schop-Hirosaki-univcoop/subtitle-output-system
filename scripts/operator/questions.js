@@ -1,7 +1,7 @@
 // questions.js: 質問キューの操作と選択ロジックを管理します。
 import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp } from "./firebase.js";
-import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
+import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
@@ -132,7 +132,6 @@ async function ensureChannelAligned(app) {
       return true;
     }
   } catch (error) {
-    logDisplayLinkWarn("Failed to auto-align display schedule", error);
   }
 
   showMismatchToast();
@@ -221,15 +220,6 @@ export function updateScheduleContext(app, options = {}) {
   const contextScheduleKey = ensureString(context.scheduleKey);
   
   // デバッグログ: contextの値を確認
-  if (typeof console !== "undefined" && typeof console.log === "function") {
-    console.log("[updateScheduleContext] Context values", {
-      contextEventId: contextEventId || "(empty)",
-      contextScheduleId: contextScheduleId || "(empty)",
-      contextScheduleKey: contextScheduleKey || "(empty)",
-      contextSelectionConfirmed,
-      selectionConfirmedOption
-    });
-  }
   
   let eventId = contextEventId;
   let scheduleId = contextScheduleId;
@@ -359,14 +349,6 @@ export function updateScheduleContext(app, options = {}) {
   app.state.activeScheduleLabel = scheduleLabel;
   
   // デバッグログ: activeEventIdの設定を確認
-  if (typeof console !== "undefined" && typeof console.log === "function") {
-    console.log("[Operator] updateScheduleContext: Setting activeEventId", {
-      eventId: eventId || "(empty)",
-      scheduleId: scheduleId || "(empty)",
-      activeEventId: app.state.activeEventId || "(empty)",
-      activeScheduleId: app.state.activeScheduleId || "(empty)"
-    });
-  }
 
   if (eventLabelEl) {
     eventLabelEl.textContent = eventName || "イベント未選択";
@@ -396,17 +378,6 @@ export function updateScheduleContext(app, options = {}) {
       : false;
   
   // デバッグログ: 選択状態を確認
-  if (typeof console !== "undefined" && typeof console.log === "function") {
-    console.log("[updateScheduleContext] Selection state", {
-      nextSelectionConfirmed,
-      eventId: eventId || "(empty)",
-      scheduleId: scheduleId || "(empty)",
-      applySelection,
-      contextSelectionConfirmed,
-      assignmentDerivedSelection,
-      selectionConfirmedOption
-    });
-  }
 
   // コンテキストが実際に変更されるかどうかをチェック（forceオプションが指定されている場合はスキップ）
   let shouldSkipUpdate = false;
@@ -493,20 +464,8 @@ export function updateScheduleContext(app, options = {}) {
       const displayActive = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : false;
       if (displayActive && typeof app.lockDisplayToSchedule === "function") {
         // デバッグ用ログ
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[DisplaySchedule] Auto-locking display schedule", {
-            eventId,
-            scheduleId: normalizedScheduleId,
-            scheduleLabel: scheduleLabel || scheduleId,
-            displayActive,
-            currentAssignment: currentAssignment ? { eventId: assignmentEventId, scheduleId: assignmentScheduleId } : null
-          });
-        }
         // エラーが発生してもログに残すだけで、UI更新を阻害しない
         app.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel || scheduleId, { silent: true }).then((result) => {
-          if (typeof console !== "undefined" && typeof console.log === "function") {
-            console.log("[DisplaySchedule] Auto-lock completed", result);
-          }
         }).catch((err) => {
           if (typeof console !== "undefined" && typeof console.warn === "function") {
             console.warn("[DisplaySchedule] Failed to auto-lock display schedule:", err);
@@ -514,36 +473,12 @@ export function updateScheduleContext(app, options = {}) {
         });
       } else {
         // デバッグ用ログ：なぜ実行されなかったか
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[DisplaySchedule] Auto-lock skipped", {
-            eventId,
-            scheduleId: normalizedScheduleId,
-            displayActive,
-            hasLockDisplayToSchedule: typeof app.lockDisplayToSchedule === "function"
-          });
-        }
       }
     } else {
       // デバッグ用ログ：既に一致している場合
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[DisplaySchedule] Assignment already matches", {
-          eventId,
-          scheduleId: normalizedScheduleId,
-          assignmentEventId,
-          assignmentScheduleId
-        });
-      }
     }
   } else {
     // デバッグ用ログ：条件を満たしていない場合
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[DisplaySchedule] Auto-lock conditions not met", {
-        nextSelectionConfirmed,
-        eventId: eventId || "(empty)",
-        scheduleId: scheduleId || "(empty)",
-        assignmentDerivedSelection
-      });
-    }
   }
 }
 
@@ -673,18 +608,7 @@ export async function handleDisplay(app) {
     // 完全正規化: nowShowing は uid だけを書く（name, question などは uid から取得できる）
     const rootUpdates = { ...statusUpdates };
     rootUpdates[`${getNowShowingPath(eventId, scheduleId)}/uid`] = selected.uid;
-    logDisplayLinkInfo("Sending nowShowing payload", {
-      eventId,
-      scheduleId,
-      uid: selected.uid
-    });
-    console.log("[送出] 更新用JSON:", JSON.stringify(rootUpdates, null, 2));
     await update(ref(database), rootUpdates);
-    logDisplayLinkInfo("Display nowShowing updated", {
-      eventId,
-      scheduleId,
-      uid: selected.uid
-    });
     app.state.lastDisplayedUid = selected.uid;
     app.api.logAction("DISPLAY", `RN: ${selected.name}`);
     const displayLabel = formatOperatorName(selected.name) || selected.name;
@@ -842,7 +766,6 @@ async function revertQuestionsToUnanswered(app, questions) {
   const now = serverTimestamp();
   questions.forEach((q) => addQuestionStatusUpdates(statusUpdates, q, channel, { answered: false, updatedAt: now }));
   try {
-    console.log("[未回答に戻す] 更新用JSON:", JSON.stringify(statusUpdates, null, 2));
     await update(ref(database), statusUpdates);
     setTimeout(() => {
       if (uids.some((uid) => loadingUids.has(uid))) {
@@ -891,7 +814,6 @@ export async function clearNowShowing(app) {
   const previousNowShowing = snapshot.val();
   const channel = { eventId, scheduleId };
   try {
-    logDisplayLinkInfo("Clearing nowShowing payload", { eventId, scheduleId });
     const statusUpdates = {};
     const now = serverTimestamp();
     // 1. このイベントで選択中の質問の selecting を外す
@@ -917,9 +839,7 @@ export async function clearNowShowing(app) {
     // 質問の状態と nowShowing のクリアを、1回の multi-path update でまとめて書き込む
     // 完全正規化: クリア時は uid を空文字にする
     const rootUpdates = { ...statusUpdates, [`${getNowShowingPath(eventId, scheduleId)}/uid`]: "" };
-    console.log("[送出クリア] 更新用JSON:", JSON.stringify(rootUpdates, null, 2));
     await update(ref(database), rootUpdates);
-    logDisplayLinkInfo("Display nowShowing cleared", { eventId, scheduleId });
     app.api.logAction("CLEAR");
     app.toast("送出をクリアしました。", "success");
   } catch (error) {
@@ -1000,61 +920,6 @@ function readButtonSummary(state) {
   return parts.join(" ");
 }
 
-function buildActionPanelDebug(app, base = {}) {
-  const getText = (node) => (node && typeof node.textContent === "string" ? node.textContent.trim() : "");
-  const actionButtons = Array.isArray(app.dom.actionButtons)
-    ? app.dom.actionButtons.map((button) => readActionButtonState(button)).filter(Boolean)
-    : [];
-  const clearButton = readActionButtonState(app.dom.clearButton);
-  const batchButton = readActionButtonState(app.dom.batchUnanswerBtn);
-  return {
-    ...base,
-    panelMode: app.dom.actionPanel ? String(app.dom.actionPanel.dataset.selection || "").trim() : "",
-    selectedInfoText: getText(app.dom.selectedInfo),
-    selectedInfoPresent: Boolean(app.dom.selectedInfo),
-    actionButtons,
-    clearButton,
-    batchUnanswerButton: batchButton
-  };
-}
-
-function summarizeActionPanelDebug(debug) {
-  const reason = debug.reason || "";
-  const mode = debug.mode || debug.panelMode || "";
-  const summaryParts = [];
-  if (reason) summaryParts.push(`reason=${reason}`);
-  if (mode) summaryParts.push(`mode=${mode}`);
-  summaryParts.push(`displayOnline=${debug.displayOnline}`);
-  summaryParts.push(`sessionActive=${debug.sessionActive}`);
-  summaryParts.push(`channelAligned=${debug.channelAligned}`);
-  summaryParts.push(`assetAvailable=${debug.assetAvailable}`);
-  summaryParts.push(`selection=${debug.selectionUid || "(none)"}`);
-  summaryParts.push(`checked=${debug.checkedCount || 0}`);
-  const buttonSummaries = Array.isArray(debug.actionButtons)
-    ? debug.actionButtons.map((button) => readButtonSummary(button)).join(", ")
-    : "";
-  if (buttonSummaries) {
-    summaryParts.push(`buttons=[${buttonSummaries}]`);
-  }
-  const clearSummary = readButtonSummary(debug.clearButton);
-  if (clearSummary) {
-    summaryParts.push(`clear=${clearSummary}`);
-  }
-  const batchSummary = readButtonSummary(debug.batchUnanswerButton);
-  if (batchSummary) {
-    summaryParts.push(`batch=${batchSummary}`);
-  }
-  return {
-    message: summaryParts.join(" "),
-    details: {
-      selectedInfoText: debug.selectedInfoText,
-      actionButtons: debug.actionButtons,
-      clearButton: debug.clearButton,
-      batchUnanswerButton: debug.batchUnanswerButton
-    }
-  };
-}
-
 /**
  * 操作パネル（送出・未回答に戻す・一括操作のボタンと「すべて選択」）を、今の状態に合わせて更新します。
  * 選択やチェック、接続状態が変わったときは、個別の更新関数ではなくこれを呼びます。
@@ -1089,32 +954,6 @@ export function updateActionAvailability(app) {
 
   setActionPanelMode(app, mode);
 
-  const debugBase = {
-    renderOnline,
-    sessionActive,
-    displayOnline,
-    assetChecked,
-    assetAvailable,
-    channelAligned,
-    hasSelection: Boolean(selection),
-    hasBatchSelection,
-    checkedCount,
-    mode,
-    selectionUid: selection ? String(selection.uid || "").trim() : "",
-    selectionIsAnswered: Boolean(selection?.isAnswered),
-    selectionConfirmed: app.state?.selectionConfirmed === true
-  };
-  const logAvailability = (reason, extra = {}) => {
-    const payload = { ...debugBase, reason, ...extra };
-    const panelDebug = buildActionPanelDebug(app, payload);
-    if (typeof app.logScheduleDebug === "function") {
-      app.logScheduleDebug("updateActionAvailability", panelDebug);
-    }
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      const { message, details } = summarizeActionPanelDebug(panelDebug);
-//      console.log(`[Operator] action-availability ${message}`, details);
-    }
-  };
 
   app.dom.actionButtons.forEach((button) => {
     if (button) button.disabled = true;
@@ -1128,25 +967,21 @@ export function updateActionAvailability(app) {
   }
   if (!app.dom.selectedInfo) {
     updateBatchButtonVisibility(app, checkedCount);
-    logAvailability("missing-selected-info");
     return;
   }
   if (assetChecked && !assetAvailable) {
     app.dom.selectedInfo.textContent = "ディスプレイのページ（display.html）が見つかりません";
     updateBatchButtonVisibility(app, 0);
-    logAvailability("asset-unavailable", { effectiveCheckedCount: 0 });
     return;
   }
   if (!renderOnline) {
     app.dom.selectedInfo.textContent = "ディスプレイの画面との接続が切れています";
     updateBatchButtonVisibility(app, 0);
-    logAvailability("render-offline", { effectiveCheckedCount: 0 });
     return;
   }
   if (!sessionActive) {
     app.dom.selectedInfo.textContent = "ディスプレイが接続されていません";
     updateBatchButtonVisibility(app, checkedCount);
-    logAvailability("display-session-inactive");
     return;
   }
   if (!channelAligned) {
@@ -1155,13 +990,11 @@ export function updateActionAvailability(app) {
       ? `ディスプレイは${summary}に固定されています。`
       : "ディスプレイの日程が未確定です";
     updateBatchButtonVisibility(app, 0);
-    logAvailability("channel-mismatch", { assignmentSummary: summary, effectiveCheckedCount: 0 });
     return;
   }
   if (hasBatchSelection) {
     app.dom.selectedInfo.textContent = `${checkedCount}件の質問を選択中`;
     updateBatchButtonVisibility(app, checkedCount);
-    logAvailability("batch-selection", { effectiveCheckedCount: checkedCount });
     return;
   }
   // 現在送出中の質問を取得
@@ -1195,7 +1028,6 @@ export function updateActionAvailability(app) {
       }
     }
     updateBatchButtonVisibility(app, checkedCount);
-    logAvailability("no-selection", { hasNowShowing, nowShowingUid });
     return;
   }
 
@@ -1234,13 +1066,6 @@ export function updateActionAvailability(app) {
   const safeName = formatOperatorName(selection.name) || "—";
   app.dom.selectedInfo.textContent = `選択中: ${safeName}`;
   updateBatchButtonVisibility(app, checkedCount);
-  logAvailability("ready-single-selection", { 
-    effectiveCheckedCount: checkedCount,
-    hasNowShowing,
-    nowShowingUid,
-    selectedUid,
-    isSelectedNowShowing
-  });
 }
 
 export function updateBatchButtonVisibility(app, providedCount) {

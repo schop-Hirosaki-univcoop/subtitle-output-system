@@ -18,19 +18,10 @@ export class UIRenderer {
   renderChannelBanner() {
     const banner = this.app.dom.channelBanner;
     if (!banner) {
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[Operator] renderChannelBanner: banner element not found");
-      }
       return;
     }
     const eventId = String(this.app.state?.activeEventId || "").trim();
     if (!eventId || !this.app.isAuthorized) {
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[Operator] renderChannelBanner: early return", {
-          eventId: eventId || "(empty)",
-          isAuthorized: this.app.isAuthorized
-        });
-      }
       banner.hidden = true;
       return;
     }
@@ -49,23 +40,6 @@ export class UIRenderer {
     const assignment = rawAssignment && String(rawAssignment.eventId || "").trim() === eventId ? rawAssignment : null;
     
     // デバッグログ: assignmentの取得状況を確認
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[Operator] renderChannelBanner assignment check", {
-        eventId,
-        hasChannelAssignment: !!this.app.state?.channelAssignment,
-        channelAssignmentEventId: this.app.state?.channelAssignment ? String(this.app.state.channelAssignment.eventId || "").trim() : null,
-        channelAssignmentScheduleId: this.app.state?.channelAssignment ? String(this.app.state.channelAssignment.scheduleId || "").trim() : null,
-        hasDisplaySession: !!this.app.state?.displaySession,
-        displaySessionEventId: this.app.state?.displaySession ? String(this.app.state.displaySession.eventId || "").trim() : null,
-        displaySessionScheduleId: this.app.state?.displaySession ? String(this.app.state.displaySession.scheduleId || "").trim() : null,
-        hasDisplaySessionAssignment: this.app.state?.displaySession ? !!(this.app.state.displaySession.assignment && typeof this.app.state.displaySession.assignment === "object") : false,
-        rawAssignmentEventId: rawAssignment ? String(rawAssignment.eventId || "").trim() : null,
-        rawAssignmentScheduleId: rawAssignment ? String(rawAssignment.scheduleId || "").trim() : null,
-        assignmentEventId: assignment ? String(assignment.eventId || "").trim() : null,
-        assignmentScheduleId: assignment ? String(assignment.scheduleId || "").trim() : null,
-        assignmentMatches: rawAssignment ? String(rawAssignment.eventId || "").trim() === eventId : false
-      });
-    }
     const channelAligned = !this.app.hasChannelMismatch();
     const assetChecked = this.app.state.isDisplayAssetChecked === true;
     const assetAvailable = this.app.state.displayAssetAvailable !== false;
@@ -98,28 +72,6 @@ export class UIRenderer {
       // assignmentがnullの場合は空文字列を表示
       const summary = assignment ? this.app.describeChannelAssignment() : "";
       assignmentEl.textContent = summary || "—";
-    }
-    
-    // ログ出力: ディスプレイの日程情報
-    if (assignment && assignment.eventId) {
-      const scheduleKey = assignment.canonicalScheduleKey || buildScheduleKey(assignment.eventId, assignment.scheduleId || "");
-      const formattedDate = this.app.formatScheduleDateForLog(assignment, scheduleKey);
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log(`[Operator] ディスプレイの日程は${formattedDate}です`, {
-          eventId: assignment.eventId,
-          scheduleId: assignment.scheduleId,
-          scheduleLabel: assignment.scheduleLabel,
-          scheduleKey,
-          formattedDate
-        });
-      }
-    } else {
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[Operator] ディスプレイの日程は(未設定)です", {
-          hasAssignment: !!assignment,
-          eventId: assignment?.eventId || null
-        });
-      }
     }
     
     if (lockButton) {

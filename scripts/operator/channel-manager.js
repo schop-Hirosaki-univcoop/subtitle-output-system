@@ -132,9 +132,6 @@ export class ChannelManager {
     const session = this.app.state?.displaySession || null;
     const rawAssignment = session && typeof session === "object" ? session.assignment || null : null;
     const candidate = rawAssignment && typeof rawAssignment === "object" ? rawAssignment : null;
-    // デバッグ: sessionから直接eventIdを取得することを優先
-    const sessionEventId = session && typeof session === "object" ? String(session.eventId || "").trim() : "";
-    const sessionScheduleId = session && typeof session === "object" ? String(session.scheduleId || "").trim() : "";
     // 割り当ては GAS が固定（承認）のときに書いた assignment だけ。ディスプレイ自身の URL の日程（session.eventId など）は
     // 割り当てではない（それを使うと、承認されていないのに「固定済み」と出た。B18）
     if (!candidate) {
@@ -146,35 +143,14 @@ export class ChannelManager {
     }
     
     // デバッグログ: getDisplayAssignmentの処理状況
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[Operator] getDisplayAssignment processing", {
-        hasSession: !!session,
-        hasRawAssignment: !!rawAssignment,
-        hasCandidate: !!candidate,
-        sessionEventId: sessionEventId || "(empty)",
-        sessionScheduleId: sessionScheduleId || "(empty)",
-        candidateEventId: candidate ? String(candidate.eventId || "").trim() : null,
-        resolvedEventId: eventId || "(empty)",
-        activeEventId: String(this.app.state?.activeEventId || "").trim() || "(empty)"
-      });
-    }
     
     if (!eventId) {
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[Operator] getDisplayAssignment returning null: no eventId");
-      }
       return null;
     }
     // 現在選択中のイベントと一致しない場合はnullを返す
     // これにより、イベントを選んでいない場合や別のイベントの情報が表示されることを防ぐ
     const activeEventId = String(this.app.state?.activeEventId || "").trim();
     if (activeEventId && eventId !== activeEventId) {
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[Operator] getDisplayAssignment returning null: eventId mismatch", {
-          resolvedEventId: eventId,
-          activeEventId: activeEventId
-        });
-      }
       return null;
     }
     // デバッグ: sessionから直接scheduleIdを取得することを優先
@@ -322,14 +298,6 @@ export class ChannelManager {
       : null;
     const activeChannel = this.getActiveChannel();
     if (!assignment || (!assignment.eventId && !assignment.scheduleKey && !assignment.canonicalScheduleKey)) {
-      if (typeof this.app.logScheduleDebug === "function") {
-        this.app.logScheduleDebug("hasChannelMismatch", {
-          assignment: debugAssignment,
-          activeChannel,
-          reason: "missing-assignment",
-          result: true
-        });
-      }
       return true;
     }
 
@@ -481,9 +449,6 @@ export class ChannelManager {
     details.reason = reason;
     details.result = mismatch;
 
-    if (typeof this.app.logScheduleDebug === "function") {
-      this.app.logScheduleDebug("hasChannelMismatch", details);
-    }
     return mismatch;
   }
 
@@ -563,14 +528,6 @@ export class ChannelManager {
    * @returns {Promise<object|null>}
    */
   async lockDisplayToSchedule(eventId, scheduleId, scheduleLabel, options = {}) {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[lockDisplayToSchedule] Called", {
-        eventId,
-        scheduleId,
-        scheduleLabel,
-        options
-      });
-    }
     const normalizedEvent = String(eventId || "").trim();
     const normalizedSchedule = String(scheduleId || "").trim();
     const label = String(scheduleLabel || "").trim();
@@ -676,19 +633,7 @@ export class ChannelManager {
         selectionConfirmed: true
       });
       const summary = this.describeChannelAssignment();
-      
-      // ログ出力: ディスプレイの日程情報
-      const scheduleKey = committedKey || buildScheduleKey(committedEventId, committedScheduleId);
-      const formattedDate = this.app.formatScheduleDateForLog(appliedAssignment, scheduleKey);
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log(`[Operator] ディスプレイの日程は${formattedDate}です (lockDisplayToSchedule完了)`, {
-          eventId: committedEventId,
-          scheduleId: committedScheduleId,
-          scheduleLabel: committedLabel,
-          scheduleKey,
-          formattedDate
-        });
-      }
+
       
       if (!silent) {
         this.app.toast(summary ? `${summary}に固定しました。` : "ディスプレイのチャンネルを固定しました。", "success");
@@ -793,11 +738,6 @@ export class ChannelManager {
     if (this.app.currentRenderPath !== path) {
       const normalizedEvent = String(eventId || "").trim();
       const normalizedSchedule = normalizeScheduleId(scheduleId || "");
-      // logDisplayLinkInfo("Switching render subscription", {
-      //   path,
-      //   eventId: normalizedEvent || null,
-      //   scheduleId: normalizedSchedule || null
-      // });
     }
     if (this.app.currentRenderPath === path && this.app.renderUnsubscribe) {
       return;
