@@ -167,8 +167,27 @@ function formatDate(date, timeZone, pattern) {
     .replace("XXX", offset);
 }
 
+// CacheService のスクリプトキャッシュ（メモリに置く。期限が来たら消える）
+const scriptCacheEntries = new Map();
+const scriptCache = {
+  get: (key) => {
+    const entry = scriptCacheEntries.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      scriptCacheEntries.delete(key);
+      return null;
+    }
+    return entry.value;
+  },
+  put: (key, value, seconds = 600) => {
+    scriptCacheEntries.set(key, { value: String(value), expiresAt: Date.now() + Number(seconds) * 1000 });
+  },
+  remove: (key) => scriptCacheEntries.delete(key)
+};
+
 const gasServices = {
   console,
+  CacheService: { getScriptCache: () => scriptCache },
   Logger: { log: (...args) => console.log("[GAS]", ...args) },
   UrlFetchApp: { fetch: fetchSync },
   PropertiesService: {
@@ -208,6 +227,9 @@ const gasServices = {
     base64DecodeWebSafe: (value) => toSignedBytes(Buffer.from(value, "base64url")),
     newBlob: (value) => ({ getDataAsString: () => toBytes(value).toString("utf8"), getBytes: () => toSignedBytes(toBytes(value)) }),
     computeRsaSha256Signature: () => [],
+    DigestAlgorithm: { SHA_256: "sha256" },
+    Charset: { UTF_8: "utf8" },
+    computeDigest: (algorithm, value) => toSignedBytes(crypto.createHash(algorithm).update(toBytes(value)).digest()),
     formatDate
   }
 };

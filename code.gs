@@ -1052,9 +1052,52 @@ function parseParameterObject_(parameter, parameters) {
   return result;
 }
 
+// ログインの確認（identitytoolkit への問い合わせ）の結果を、同じ idToken の間だけ使い回す。
+// 画面は操作のたびに GAS を呼ぶので、毎回問い合わせると UrlFetch の往復がそのまま待ち時間になる。
+// 使い回すのは確認に通った結果だけで、長くても AUTH_CACHE_SECONDS_ 秒、idToken の期限まで。
+const AUTH_CACHE_SECONDS_ = 300;
+
 function requireAuth_(idToken, options) {
   options = options || {};
   if (!idToken) throw new Error("Missing idToken");
+  const allowAnonymousOption = options.allowAnonymous === true;
+  const authCacheKey = buildAuthCacheKey_(idToken, allowAnonymousOption);
+  const cachedPrincipal = cacheGetJson_(authCacheKey);
+  if (cachedPrincipal && cachedPrincipal.uid) {
+    return cachedPrincipal;
+  }
+  const principal = lookupAuth_(idToken, options);
+  cachePutJson_(authCacheKey, principal, authCacheSeconds_(idToken));
+  return principal;
+}
+
+function buildAuthCacheKey_(idToken, allowAnonymous) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(idToken),
+    Utilities.Charset.UTF_8
+  );
+  return (
+    "auth:v1:" +
+    (allowAnonymous ? "a:" : "n:") +
+    Utilities.base64EncodeWebSafe(digest)
+  );
+}
+
+// idToken の残りの期限（秒）と AUTH_CACHE_SECONDS_ の短い方。期限が読めなければ使い回さない
+function authCacheSeconds_(idToken) {
+  try {
+    const payload = parseJwt_(idToken);
+    const remaining = Math.floor(Number(payload && payload.exp) - Date.now() / 1000);
+    if (!Number.isFinite(remaining) || remaining <= 0) return 0;
+    return Math.min(AUTH_CACHE_SECONDS_, remaining);
+  } catch (e) {
+    return 0;
+  }
+}
+
+function lookupAuth_(idToken, options) {
+  options = options || {};
 
   const KEY = PropertiesService.getScriptProperties().getProperty(
     "FIREBASE_WEB_API_KEY"
@@ -1160,19 +1203,55 @@ function getAllowedDomains_() {
     .filter(Boolean);
 }
 
+// オペレーターかどうか（usersシートに載っているか）の確認は操作のたびに走るので、
+// シートの中身（メールアドレスの一覧）を OPERATOR_EMAILS_CACHE_SECONDS_ 秒だけ使い回す。
+// ログインのとき（ensureAdmin_）と定期の権限の整理（pruneAdmins_）は、使い回さずにシートを読む。
+const OPERATOR_EMAILS_CACHE_KEY_ = "operatorEmails:v1";
+const OPERATOR_EMAILS_CACHE_SECONDS_ = 300;
+
 function assertOperator_(principal) {
   const email = String((principal && principal.email) || "")
     .trim()
     .toLowerCase();
   if (!email) throw new Error("Forbidden: missing email");
-  const users = getSheetData_("users");
-  const ok = users.some(
-    (row) =>
-      String(row["メールアドレス"] || row["email"] || "")
-        .trim()
-        .toLowerCase() === email
-  );
-  if (!ok) throw new Error("Forbidden: not in users sheet");
+  let emails = cacheGetJson_(OPERATOR_EMAILS_CACHE_KEY_);
+  if (!Array.isArray(emails)) {
+    emails = Array.from(getAdminEmailSet_());
+    cachePutJson_(OPERATOR_EMAILS_CACHE_KEY_, emails, OPERATOR_EMAILS_CACHE_SECONDS_);
+  }
+  if (emails.indexOf(email) === -1) throw new Error("Forbidden: not in users sheet");
+}
+
+// === 結果の使い回し（CacheService のスクリプトキャッシュ）=================
+// 使えないとき（容量・一時的な失敗）は使い回さずに、毎回読む。
+function scriptCache_() {
+  try {
+    return CacheService.getScriptCache();
+  } catch (e) {
+    return null;
+  }
+}
+
+function cacheGetJson_(key) {
+  const cache = scriptCache_();
+  if (!cache) return null;
+  try {
+    const raw = cache.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function cachePutJson_(key, value, seconds) {
+  const cache = scriptCache_();
+  const ttl = Math.floor(Number(seconds) || 0);
+  if (!cache || ttl <= 0) return;
+  try {
+    cache.put(key, JSON.stringify(value), Math.min(ttl, 21600));
+  } catch (e) {
+    console.warn("cache put failed", key, e);
+  }
 }
 
 function jsonOk(payload, requestOrigin) {
@@ -2389,7 +2468,25 @@ function dailyCheckAndResetUserForm() {
 // Googleのトークンエンドポイントに対してOAuthトークンを発行してもらう。
 // fetchRtdb_ / patchRtdb_ / postRtdb_ でAuthorization: Bearer に
 // セットするための短命アクセストークンを返す。
+// 発行したトークン（1時間有効）は、期限の5分前まで使い回す。
+// 以前は GAS を呼ぶたびに（logAction では2回）署名とトークンの発行をしていた。
+const FIREBASE_TOKEN_CACHE_KEY_ = "firebaseAccessToken:v1";
+
 function getFirebaseAccessToken_() {
+  const cached = cacheGetJson_(FIREBASE_TOKEN_CACHE_KEY_);
+  if (cached && typeof cached.token === "string" && cached.token) {
+    return cached.token;
+  }
+  const issued = issueFirebaseAccessToken_();
+  cachePutJson_(
+    FIREBASE_TOKEN_CACHE_KEY_,
+    { token: issued.token },
+    issued.expiresIn - 300
+  );
+  return issued.token;
+}
+
+function issueFirebaseAccessToken_() {
   const properties = PropertiesService.getScriptProperties();
   const CLIENT_EMAIL = properties.getProperty("CLIENT_EMAIL");
   const privateKeyFromProperties = properties.getProperty("PRIVATE_KEY");
@@ -2433,7 +2530,10 @@ function getFirebaseAccessToken_() {
   });
 
   const responseData = JSON.parse(response.getContentText());
-  return responseData.access_token;
+  return {
+    token: responseData.access_token,
+    expiresIn: Number(responseData.expires_in) || 3600,
+  };
 }
 
 function notifyUpdate(kind, maybeKind) {
@@ -2468,41 +2568,36 @@ function notifyUpdate(kind, maybeKind) {
     .replace(/^-|-$/g, "");
   const safeKind = sanitizedKind || "misc";
 
-  const lock = LockService.getScriptLock();
-  if (lock.tryLock(10000)) {
-    try {
-      const properties = PropertiesService.getScriptProperties();
-      const FIREBASE_DB_URL = properties.getProperty("FIREBASE_DB_URL");
-      if (!FIREBASE_DB_URL) {
-        throw new Error("FIREBASE_DB_URL script property is not configured.");
-      }
-      const accessToken = getFirebaseAccessToken_();
-
-      const baseUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
-      const url = `${baseUrl}/signals/${encodeURIComponent(safeKind)}.json`;
-      const payload = {
-        triggeredAt: new Date().getTime(),
-        resolvedKind: safeKind,
-      };
-
-      const options = {
-        method: "put",
-        contentType: "application/json",
-        payload: JSON.stringify(payload),
-        headers: {
-          Authorization: "Bearer " + accessToken,
-        },
-        muteHttpExceptions: true,
-      };
-
-      const response = UrlFetchApp.fetch(url, options);
-      Logger.log(
-        "Firebase notified via OAuth2. Response: " + response.getContentText()
-      );
-    } finally {
-      lock.releaseLock();
-    }
+  // 通知は同じ場所に「いつ変わったか」を上書きするだけなので、鍵で順番を待たない
+  // （以前は鍵を取っていて、ほかの GAS の処理と順番待ちになっていた）
+  const properties = PropertiesService.getScriptProperties();
+  const FIREBASE_DB_URL = properties.getProperty("FIREBASE_DB_URL");
+  if (!FIREBASE_DB_URL) {
+    throw new Error("FIREBASE_DB_URL script property is not configured.");
   }
+  const accessToken = getFirebaseAccessToken_();
+
+  const baseUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
+  const url = `${baseUrl}/signals/${encodeURIComponent(safeKind)}.json`;
+  const payload = {
+    triggeredAt: new Date().getTime(),
+    resolvedKind: safeKind,
+  };
+
+  const options = {
+    method: "put",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    headers: {
+      Authorization: "Bearer " + accessToken,
+    },
+    muteHttpExceptions: true,
+  };
+
+  const response = UrlFetchApp.fetch(url, options);
+  Logger.log(
+    "Firebase notified via OAuth2. Response: " + response.getContentText()
+  );
 }
 function toIsoJst_(d) {
   return Utilities.formatDate(d, "Asia/Tokyo", "yyyy-MM-dd'T'HH:mm:ssXXX");
