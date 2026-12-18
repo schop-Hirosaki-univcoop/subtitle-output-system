@@ -135,8 +135,9 @@ export class GlConfigManager {
     // 完全正規化: eventNameは削除（eventIdから取得可能）
     const configPayload = {
       slug,
-      startAt: formData.startAt,
-      endAt: formData.endAt,
+      // 受付期間はルールで判定するため数値で保存する（未入力なら null で項目を消す）
+      startAt: Number.isFinite(formData.startAt) ? formData.startAt : null,
+      endAt: Number.isFinite(formData.endAt) ? formData.endAt : null,
       faculties: formData.faculties,
       teams,
       defaultTeams: teams,

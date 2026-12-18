@@ -107,18 +107,21 @@ test('toDateTimeLocalString handles invalid input', () => {
   assert.equal(toDateTimeLocalString(0), '');
 });
 
-test('toTimestamp converts value to ISO string', () => {
+test('toTimestamp converts value to epoch milliseconds', () => {
   const date = new Date(2025, 4, 10, 14, 30);
   const timestamp = date.getTime();
-  const result = toTimestamp(timestamp);
-  assert(result.includes('2025-05-10'));
+  assert.equal(toTimestamp(timestamp), timestamp);
+  assert.equal(toTimestamp(String(timestamp)), timestamp);
+  assert.equal(toTimestamp('2025-05-10T14:30'), timestamp);
+  assert.equal(toTimestamp(date.toISOString()), timestamp);
 });
 
 test('toTimestamp handles invalid input', () => {
-  assert.equal(toTimestamp(null), '');
-  assert.equal(toTimestamp(undefined), '');
-  assert.equal(toTimestamp('invalid'), '');
-  assert.equal(toTimestamp(0), '');
+  assert.equal(toTimestamp(null), null);
+  assert.equal(toTimestamp(undefined), null);
+  assert.equal(toTimestamp(''), null);
+  assert.equal(toTimestamp('invalid'), null);
+  assert.equal(toTimestamp(0), null);
 });
 
 test('parseTeamCount parses team count', () => {
