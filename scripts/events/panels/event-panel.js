@@ -6,7 +6,8 @@ import {
   ref,
   get,
   set,
-  update
+  update,
+  getNormalQuestionsByTokens
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
@@ -14,7 +15,6 @@ import { buildEventCleanupUpdates } from "./event-cleanup.js";
 import {
   QUESTION_INTAKE_EVENTS_PATH,
   QUESTION_INTAKE_SCHEDULES_PATH,
-  NORMAL_QUESTIONS_PATH,
   questionIntakeEventPath,
   questionIntakeSchedulesPath,
   questionIntakeSchedulePath,
@@ -296,13 +296,13 @@ export class EventPanelManager {
   async deleteEventRelatedData(eventId, questionTokens = []) {
     try {
       const hasTokens = questionTokens.some((token) => String(token || "").trim());
-      const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot, questionsSnapshot] =
+      const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot, normalQuestions] =
         await Promise.all([
           get(ref(database, glEventConfigPath(eventId))),
           get(ref(database, glApplicationsPath(eventId))),
           get(ref(database, glAssignmentsPath(eventId))),
           get(ref(database, renderEventPath(eventId))),
-          hasTokens ? get(ref(database, NORMAL_QUESTIONS_PATH)) : Promise.resolve(null)
+          hasTokens ? getNormalQuestionsByTokens(questionTokens) : Promise.resolve(null)
         ]);
       const updates = buildEventCleanupUpdates({
         eventId,
@@ -311,7 +311,7 @@ export class EventPanelManager {
         glAssignments: glAssignmentsSnapshot.exists() ? glAssignmentsSnapshot.val() : null,
         renderBranch: renderSnapshot.exists() ? renderSnapshot.val() : null,
         questionTokens,
-        normalQuestions: questionsSnapshot && questionsSnapshot.exists() ? questionsSnapshot.val() : null
+        normalQuestions
       });
       await update(ref(database), updates);
       return true;

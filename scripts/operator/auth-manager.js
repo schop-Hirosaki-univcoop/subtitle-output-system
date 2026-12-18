@@ -1,6 +1,6 @@
 // auth-manager.js: 認証管理とユーザー権限チェックを担当します。
 import { auth, provider, signInWithPopup, signOut, onAuthStateChanged } from "./firebase.js";
-import { questionsRef, questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "./firebase.js";
+import { questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "./firebase.js";
 import { goToLogin } from "../shared/routes.js";
 import {
   loadAuthPreflightContext,
@@ -146,18 +146,7 @@ export class AuthManager {
       await this.renderLoggedInUi(user);
       this.app.setLoaderStep(3, this.app.isEmbedded ? "初期データを準備しています…" : "初期ミラーを確認しています…");
       this.app.updateLoader("初期データを準備しています…");
-      let questionsSnapshot = null;
-      try {
-        questionsSnapshot = await get(questionsRef);
-      } catch (error) {
-        console.warn("Failed to load questions before subscriptions", error);
-      }
-
-      const hasQuestions = questionsSnapshot?.exists?.() && questionsSnapshot.exists();
-      if (!hasQuestions) {
-        this.app.setLoaderStep(3, this.app.isEmbedded ? "プリフライト済みの空データを適用しています…" : "プリフライトの結果を適用しています…");
-      }
-
+      // 質問は、選んでいるイベントの分だけを購読で読む（startQuestionsStream）。ここで全件は読まない
       this.app.setLoaderStep(4, this.app.isEmbedded ? "リアルタイム購読を開始しています…" : "購読開始…");
       this.app.updateLoader("データ同期中…");
       // questionStatusはイベントごとに分離されているため、初期ロード時は取得しない
@@ -166,10 +155,8 @@ export class AuthManager {
         get(questionIntakeEventsRef),
         get(questionIntakeSchedulesRef)
       ]);
-      const questionsValue = hasQuestions && questionsSnapshot?.val ? questionsSnapshot.val() || {} : {};
       this.app.eventsBranch = eventsSnapshot.val() || {};
       this.app.schedulesBranch = schedulesSnapshot.val() || {};
-      this.app.applyQuestionsBranch(questionsValue);
       // questionStatusはstartQuestionStatusStreamで取得するため、ここでは空にする
       this.app.setQuestionStatusEvent(null);
       this.app.rebuildScheduleMetadata();

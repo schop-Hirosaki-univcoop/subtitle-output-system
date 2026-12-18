@@ -13,6 +13,7 @@ import {
   query,
   limitToLast,
   orderByChild,
+  equalTo,
   child,
   onDisconnect,
   runTransaction,
@@ -34,7 +35,7 @@ import {
 import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../shared/channel-paths.js";
 import {
   DISPLAY_PRESENCE_PATH,
-  QUESTIONS_PATH,
+  NORMAL_QUESTIONS_PATH,
   PICKUP_QUESTIONS_PATH,
   QUESTION_INTAKE_EVENTS_PATH,
   QUESTION_INTAKE_SCHEDULES_PATH,
@@ -74,7 +75,6 @@ export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
 export const displayPresenceRootRef = ref(database, DISPLAY_PRESENCE_PATH);
-export const questionsRef = ref(database, QUESTIONS_PATH);
 export const pickupQuestionsRef = ref(database, PICKUP_QUESTIONS_PATH);
 export const questionIntakeEventsRef = ref(database, QUESTION_INTAKE_EVENTS_PATH);
 export const questionIntakeSchedulesRef = ref(database, QUESTION_INTAKE_SCHEDULES_PATH);
@@ -185,6 +185,19 @@ export function getGlAssignmentsRef(eventId) {
   return ref(database, glAssignmentsPath(eventId));
 }
 
+/**
+ * 質問フォームのリンク（token）から投稿された質問だけを読みます（questions/normal を token で絞る。全件は読まない）。
+ * @param {Iterable<string>} tokens
+ * @returns {Promise<Record<string, object>>} uid ごとの質問
+ */
+export async function getNormalQuestionsByTokens(tokens) {
+  const unique = Array.from(new Set(Array.from(tokens || [], (token) => String(token || "").trim()).filter(Boolean)));
+  const snapshots = await Promise.all(
+    unique.map((token) => get(query(ref(database, NORMAL_QUESTIONS_PATH), orderByChild("token"), equalTo(token))))
+  );
+  return snapshots.reduce((all, snapshot) => Object.assign(all, snapshot.exists() ? snapshot.val() || {} : {}), {});
+}
+
 export {
   ref,
   update,
@@ -197,6 +210,7 @@ export {
   query,
   limitToLast,
   orderByChild,
+  equalTo,
   child,
   onDisconnect,
   runTransaction,

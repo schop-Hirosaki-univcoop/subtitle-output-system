@@ -5,14 +5,14 @@ import {
   database,
   ref,
   get,
-  update
+  update,
+  getNormalQuestionsByTokens
 } from "../../operator/firebase.js";
 import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
 import { normalizeDateInputValue } from "../schedule-calendar.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
 import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
 import {
-  NORMAL_QUESTIONS_PATH,
   questionIntakeEventPath,
   questionIntakeSchedulePath,
   questionIntakeScheduleTokenPath,
@@ -271,10 +271,10 @@ export class SchedulePanelManager {
   async deleteScheduleRelatedData(eventId, scheduleId, questionTokens = []) {
     try {
       const hasTokens = questionTokens.some((token) => String(token || "").trim());
-      const [activeScheduleSnapshot, glAssignmentsSnapshot, questionsSnapshot] = await Promise.all([
+      const [activeScheduleSnapshot, glAssignmentsSnapshot, normalQuestions] = await Promise.all([
         get(ref(database, activeSchedulePath(eventId))),
         get(ref(database, glScheduleAssignmentsPath(eventId, scheduleId))),
-        hasTokens ? get(ref(database, NORMAL_QUESTIONS_PATH)) : Promise.resolve(null)
+        hasTokens ? getNormalQuestionsByTokens(questionTokens) : Promise.resolve(null)
       ]);
       const activeSchedule = activeScheduleSnapshot.exists() ? activeScheduleSnapshot.val() : null;
       const updates = buildScheduleCleanupUpdates({
@@ -283,7 +283,7 @@ export class SchedulePanelManager {
         activeSchedule,
         glAssignments: glAssignmentsSnapshot.exists() ? glAssignmentsSnapshot.val() : null,
         questionTokens,
-        normalQuestions: questionsSnapshot && questionsSnapshot.exists() ? questionsSnapshot.val() : null
+        normalQuestions
       });
       await update(ref(database), updates);
       return true;

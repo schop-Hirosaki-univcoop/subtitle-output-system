@@ -7,11 +7,9 @@ import {
   onAuthStateChanged,
   onValue,
   get,
-  questionsRef,
   getQuestionStatusRef,
   questionIntakeEventsRef,
   questionIntakeSchedulesRef,
-  questionIntakeTokensRef,
   displayPresenceRootRef,
   getDisplayPresenceEntryRef,
   getRenderRef,
@@ -23,13 +21,20 @@ import {
   serverTimestamp,
   onDisconnect,
   ref,
-  database
+  database,
+  query,
+  orderByChild
 } from "./firebase.js";
+import { equalTo } from "../shared/firebase/sdk-database.js";
+import { createEventQuestionSource } from "./event-question-source.js";
 import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
   questionStatusEventPath,
-  displaySessionsPath
+  displaySessionsPath,
+  QUESTION_INTAKE_TOKENS_PATH,
+  NORMAL_QUESTIONS_PATH,
+  PICKUP_QUESTIONS_PATH
 } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
 import { info as logDisplayLinkInfo, error as logDisplayLinkError } from "../shared/display-link-logger.js";
@@ -431,7 +436,13 @@ export class OperatorApp {
 
     this.lastUpdatedAt = 0;
     this.renderTicker = null;
-    this.questionsUnsubscribe = null;
+    // 選んでいるイベントの質問だけを購読する（event-question-source.js）
+    this.questionSource = createEventQuestionSource({
+      database,
+      ops: { ref, query, orderByChild, equalTo, onValue },
+      paths: { tokens: QUESTION_INTAKE_TOKENS_PATH, normal: NORMAL_QUESTIONS_PATH, pickup: PICKUP_QUESTIONS_PATH },
+      onChange: (questions) => this.applyEventQuestions(questions)
+    });
     this.displaySessionUnsubscribe = null;
     this.displaySessionSubscribedEventId = "";
     this.displayPresenceUnsubscribe = null;
@@ -1340,10 +1351,7 @@ export class OperatorApp {
    */
   cleanupRealtime() {
     this.presenceManager.clearOperatorPresence();
-    if (this.questionsUnsubscribe) {
-      this.questionsUnsubscribe();
-      this.questionsUnsubscribe = null;
-    }
+    this.questionSource.stop();
     if (this.displaySessionUnsubscribe) {
       this.displaySessionUnsubscribe();
       this.displaySessionUnsubscribe = null;
@@ -1375,10 +1383,6 @@ export class OperatorApp {
     if (this.schedulesUnsubscribe) {
       this.schedulesUnsubscribe();
       this.schedulesUnsubscribe = null;
-    }
-    if (this.tokensUnsubscribe) {
-      this.tokensUnsubscribe();
-      this.tokensUnsubscribe = null;
     }
     if (typeof this.stopDictionaryListener === "function") {
       this.stopDictionaryListener();
@@ -1499,13 +1503,26 @@ export class OperatorApp {
   }
 
   /**
-   * 質問一覧のリアルタイム購読を開始します。
+   * 質問一覧の購読を、選んでいるイベントに合わせます（同じイベントなら何もしない）。
+   * 選んでいるイベントの質問と、Pick Up Question だけを購読する。
    */
   startQuestionsStream() {
-    if (this.questionsUnsubscribe) this.questionsUnsubscribe();
-    this.questionsUnsubscribe = onValue(questionsRef, (snapshot) => {
-      this.applyQuestionsBranch(snapshot.val());
+    this.questionSource.setEvent(String(this.state?.activeEventId || "").trim());
+  }
+
+  /**
+   * 購読している質問（選んでいるイベントの分）と、そのイベントの質問フォームのリンク（token）を取り込みます。
+   * @param {import("./event-question-source.js").EventQuestions} questions
+   */
+  applyEventQuestions({ normal, pickup, tokens }) {
+    const tokensMap = new Map();
+    tokens.forEach(({ eventId, scheduleId }, token) => {
+      if (!eventId || !scheduleId) return;
+      const normalizedScheduleId = normalizeScheduleId(scheduleId);
+      tokensMap.set(token, { eventId, scheduleId: normalizedScheduleId, scheduleKey: buildScheduleKey(eventId, normalizedScheduleId) });
     });
+    this.state.tokensByToken = tokensMap;
+    this.applyQuestionsBranch({ normal, pickup });
   }
 
   /**
@@ -1740,28 +1757,6 @@ export class OperatorApp {
     this.schedulesUnsubscribe = onValue(questionIntakeSchedulesRef, (snapshot) => {
       this.schedulesBranch = snapshot.val() || {};
       this.rebuildScheduleMetadata();
-    });
-    if (this.tokensUnsubscribe) this.tokensUnsubscribe();
-    this.tokensUnsubscribe = onValue(questionIntakeTokensRef, (snapshot) => {
-      const tokensValue = snapshot.val() || {};
-      const tokensMap = new Map();
-      Object.entries(tokensValue).forEach(([token, tokenRecord]) => {
-        if (tokenRecord && typeof tokenRecord === "object") {
-          const eventId = String(tokenRecord.eventId || "").trim();
-          const scheduleId = String(tokenRecord.scheduleId || "").trim();
-          if (eventId && scheduleId) {
-            const normalizedScheduleId = normalizeScheduleId(scheduleId);
-            const scheduleKey = buildScheduleKey(eventId, normalizedScheduleId);
-            tokensMap.set(token, {
-              eventId,
-              scheduleId: normalizedScheduleId,
-              scheduleKey
-            });
-          }
-        }
-      });
-      this.state.tokensByToken = tokensMap;
-      this.rebuildQuestions();
     });
   }
 

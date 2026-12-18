@@ -2,9 +2,7 @@
 import { createApiClient } from "../operator/api-client.js";
 import {
   auth as sharedAuth,
-  onAuthStateChanged as sharedOnAuthStateChanged,
-  get,
-  questionsRef
+  onAuthStateChanged as sharedOnAuthStateChanged
 } from "../operator/firebase.js";
 
 const STORAGE_KEY = "sos:authPreflightContext";
@@ -163,14 +161,6 @@ function isNotInUsersSheetError(error) {
   return false;
 }
 
-function countQuestions(data) {
-  if (!data || typeof data !== "object") {
-    return 0;
-  }
-  const keys = Object.keys(data).filter((key) => key !== "pickup");
-  return keys.length;
-}
-
 async function ensureUser(authInstance, onAuthStateChangedFn) {
   if (authInstance?.currentUser) {
     return authInstance.currentUser;
@@ -251,24 +241,11 @@ export async function runAuthPreflight({
   }
 
   const now = getNow();
-  let mirrorInfo = null;
-  try {
-    report("mirror", "start");
-    let snapshot = null;
-    try {
-      snapshot = await get(questionsRef);
-    } catch (error) {
-      console.warn("Failed to read questions during preflight", error);
-    }
-
-    const data = snapshot?.exists?.() && snapshot.exists() ? snapshot.val() || {} : {};
-    mirrorInfo = { syncedAt: now, questionCount: countQuestions(data) };
-    report("mirror", "success", { questionCount: mirrorInfo.questionCount, fallback: false });
-  } catch (error) {
-    console.warn("Failed to determine mirror state during preflight", error);
-    mirrorInfo = null;
-    report("mirror", "success", { questionCount: null, fallback: true });
-  }
+  // 以前はここで質問を全件読んで数を数えていた（ログイン画面の案内に出すだけ）。
+  // 全イベントの質問を読むのは重いので読まない。質問はオペレーター画面で、選んでいるイベントの分だけ読む
+  report("mirror", "start");
+  const mirrorInfo = { syncedAt: now, questionCount: null };
+  report("mirror", "success", { questionCount: null, fallback: false });
 
   const context = {
     version: CONTEXT_VERSION,
