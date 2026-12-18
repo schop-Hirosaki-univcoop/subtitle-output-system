@@ -726,11 +726,9 @@ async function deleteDictionaryEntries(app, uids) {
     applyDictionarySnapshot(app, nextEntries);
     appliedRealtime = true;
     await update(ref(database), updates);
-    const action = unique.length > 1 ? "batchDeleteTerms" : "deleteTerm";
-    const payload = unique.length > 1
-      ? { action: "batchDeleteTerms", uids: unique }
-      : { action: "deleteTerm", uid: unique[0] };
-    const result = await app.api.apiPost(payload);
+    // 1件でも batchDeleteTerms を使う。上で先に DB から消しているので、GAS の deleteTerm は
+    // 「見つからない」とエラーにし、画面が削除を取り消してしまっていた（batchDeleteTerms は、無いものは飛ばして成功にする）
+    const result = await app.api.apiPost({ action: "batchDeleteTerms", uids: unique });
     if (!result?.success) {
       throw new Error(result?.error || "辞書の削除に失敗しました。");
     }
