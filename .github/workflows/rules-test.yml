@@ -1,0 +1,49 @@
+name: Firebase Rules Test
+
+# firebase.rules.json を Firebase のエミュレータに読み込み、tests/rules/ のテストを実行する。
+# ルールの書き方の誤り（読み込めない式など）も、ここで見つかる。本番には何も反映しない。
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # firebase-tools 16 は Node.js 22 以上が必要
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          # Firebase のエミュレータは Java 25 以上が必要
+          distribution: "temurin"
+          java-version: "25"
+
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test rules
+        run: npm run test:rules
