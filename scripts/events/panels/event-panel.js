@@ -12,6 +12,7 @@ import {
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
+import { buildEventCleanupUpdates } from "./event-cleanup.js";
 
 /**
  * イベント管理パネルのマネージャークラス
@@ -325,15 +326,50 @@ export class EventPanelManager {
       });
 
       await update(ref(database), updates);
+      // イベント本体を消したあとで、ほかの場所に残るデータを消す。
+      // 失敗してもイベントの削除は済んでいるので、記録して知らせるだけにする。
+      const cleanedUp = await this.deleteEventRelatedData(trimmedEventId);
       if (reload) {
         await this.app.loadEvents();
-        this.app.showAlert(`イベント「${label}」を削除しました。`);
+        this.app.showAlert(
+          cleanedUp
+            ? `イベント「${label}」を削除しました。`
+            : `イベント「${label}」を削除しました。GL の応募などの関連データの一部は削除できませんでした。`
+        );
       }
       return true;
     } catch (error) {
       throw new Error(error?.message || "イベントの削除に失敗しました。");
     } finally {
       this.app.endEventsLoading();
+    }
+  }
+
+  /**
+   * イベントに紐づくデータ（GL・GL の割り当て・質問の状態・表示用データ）を削除する
+   * @param {string} eventId
+   * @returns {Promise<boolean>} すべて削除できた場合は true
+   */
+  async deleteEventRelatedData(eventId) {
+    try {
+      const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot] = await Promise.all([
+        get(ref(database, `glIntake/events/${eventId}`)),
+        get(ref(database, `glIntake/applications/${eventId}`)),
+        get(ref(database, `glAssignments/${eventId}`)),
+        get(ref(database, `render/events/${eventId}`))
+      ]);
+      const updates = buildEventCleanupUpdates({
+        eventId,
+        glConfig: glConfigSnapshot.exists() ? glConfigSnapshot.val() : null,
+        glApplications: glApplicationsSnapshot.exists() ? glApplicationsSnapshot.val() : null,
+        glAssignments: glAssignmentsSnapshot.exists() ? glAssignmentsSnapshot.val() : null,
+        renderBranch: renderSnapshot.exists() ? renderSnapshot.val() : null
+      });
+      await update(ref(database), updates);
+      return true;
+    } catch (error) {
+      logError("Failed to delete event related data", { eventId, error });
+      return false;
     }
   }
 
