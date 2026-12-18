@@ -9,6 +9,7 @@ import {
   normalizeLiveReference,
   isLiveQuestion,
   resolveQuestionStatusLocation,
+  selectQuestionStatus,
   belongsToChannelEvent,
   findQuestionForNowShowing,
   addQuestionStatusUpdates
@@ -139,4 +140,53 @@ test("addQuestionStatusUpdates: 置き場所のパスで書き足し、後から
     "questionStatus/ev/s1/p/selecting": false,
     "questionStatus/ev/s1/p/answered": true
   });
+});
+
+test("selectQuestionStatus: Pick Up Question はチャンネルの日程の状態だけを使う（ほかの日程で回答済みでも未回答）", () => {
+  const eventStatus = {
+    eventId: "ev",
+    branch: {
+      s1: { p1: { answered: true, selecting: false, updatedAt: 1 } },
+      s2: { p1: { answered: false, selecting: true, updatedAt: 2 } }
+    }
+  };
+  const puq = { UID: "p1", ピックアップ: true, イベントID: "", 日程ID: "" };
+  assert.deepEqual(selectQuestionStatus(eventStatus, puq, { eventId: "ev", scheduleId: "s2" }), {
+    answered: false,
+    selecting: true,
+    updatedAt: 2
+  });
+  assert.equal(selectQuestionStatus(eventStatus, puq, { eventId: "ev", scheduleId: "s3" }), null);
+});
+
+test("selectQuestionStatus: 通常の質問は、その質問の日程の状態を使う", () => {
+  const eventStatus = { eventId: "ev", branch: { s1: { q1: { answered: true } }, s2: {} } };
+  const question = { UID: "q1", ピックアップ: false, イベントID: "ev", 日程ID: "s1" };
+  assert.equal(selectQuestionStatus(eventStatus, question, { eventId: "ev", scheduleId: "s2" }).answered, true);
+});
+
+test("selectQuestionStatus: ほかのイベントの状態は使わない", () => {
+  const eventStatus = { eventId: "ev-old", branch: { s1: { p1: { answered: true } } } };
+  const puq = { UID: "p1", ピックアップ: true };
+  assert.equal(selectQuestionStatus(eventStatus, puq, { eventId: "ev", scheduleId: "s1" }), null);
+  assert.equal(selectQuestionStatus(null, puq, { eventId: "ev", scheduleId: "s1" }), null);
+});
+
+test("selectQuestionStatus: 書き込む場所（addQuestionStatusUpdates）と読む場所が同じ", () => {
+  const channel = { eventId: "ev", scheduleId: "" };
+  const cases = [
+    { UID: "p1", ピックアップ: true, イベントID: "", 日程ID: "" },
+    { UID: "q1", ピックアップ: false, イベントID: "ev", 日程ID: "s1" },
+    { UID: "q2", ピックアップ: false, イベントID: "ev", 日程ID: "" }
+  ];
+  for (const question of cases) {
+    const updates = addQuestionStatusUpdates({}, question, channel, { answered: true });
+    const branch = {};
+    for (const path of Object.keys(updates)) {
+      const [, eventId, scheduleId, uid] = path.split("/");
+      assert.equal(eventId, "ev");
+      branch[scheduleId] = { ...branch[scheduleId], [uid]: { answered: true } };
+    }
+    assert.equal(selectQuestionStatus({ eventId: "ev", branch }, question, channel)?.answered, true, question.UID);
+  }
 });

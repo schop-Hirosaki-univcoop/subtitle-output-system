@@ -204,3 +204,36 @@ export function addQuestionStatusUpdates(updates, question, channel, fields) {
   });
   return updates;
 }
+
+/**
+ * 質問の状態を、書き込むときと同じ場所（resolveQuestionStatusLocation）から読み取ります。
+ * - Pick Up Question はチャンネルの日程の状態だけを使います（ほかの日程で回答済みでも、この日程では未回答）。
+ * - 通常の質問は、その質問の日程の状態を使います。
+ * 状態が無ければ null（未回答・未選択として扱う）。
+ * @param {{ eventId: string, branch: Record<string, unknown> } | null} eventStatus
+ *   購読している questionStatus/{eventId} の中身と、そのイベントID
+ * @param {Record<string, unknown>} question 一覧の質問（UID・イベントID・日程ID・ピックアップ）
+ * @param {{ eventId: string, scheduleId: string }} channel 送出しているチャンネル
+ * @returns {{ answered: boolean, selecting: boolean, updatedAt: number } | null}
+ */
+export function selectQuestionStatus(eventStatus, question, channel) {
+  const uid = trimText(question?.UID);
+  const branch = eventStatus?.branch;
+  if (!uid || !branch || typeof branch !== "object") {
+    return null;
+  }
+  const { eventId, scheduleId } = resolveQuestionStatusLocation(question, channel);
+  if (!eventId || eventId !== trimText(eventStatus.eventId)) {
+    return null;
+  }
+  const scheduleNode = branch[normalizeScheduleId(scheduleId)];
+  const status = scheduleNode && typeof scheduleNode === "object" ? scheduleNode[uid] : null;
+  if (!status || typeof status !== "object") {
+    return null;
+  }
+  return {
+    answered: status.answered === true,
+    selecting: status.selecting === true,
+    updatedAt: Number(status.updatedAt || 0)
+  };
+}
