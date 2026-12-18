@@ -561,25 +561,16 @@
     </div>
   </div>
 
-  <!-- Firebase スクリプトは既存のまま（IDも同じ） -->
+  <!-- Firebase の接続設定は scripts/shared/firebase-config.js にまとめています -->
   <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getDatabase, ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
         import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
+        import { FIREBASE_CONFIG } from "./scripts/shared/firebase-config.js";
         import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "./scripts/shared/display-link-logger.js";
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyBh54ZKsM6uNph61QrP-Ypu7bzU_PHbNcY",
-            authDomain: "subtitle-output-system-9bc14.firebaseapp.com",
-            databaseURL: "https://subtitle-output-system-9bc14-default-rtdb.asia-southeast1.firebasedatabase.app",
-            projectId: "subtitle-output-system-9bc14",
-            storageBucket: "subtitle-output-system-9bc14.firebasestorage.app",
-            messagingSenderId: "378400426909",
-            appId: "1:378400426909:web:f1549aad61e3f7aacebd74"
-         };
-
-        const app = initializeApp(firebaseConfig);
+        const app = initializeApp(FIREBASE_CONFIG);
         const urlSearchParams = new URL(location.href).searchParams;
         // 低負荷モード (?lowgpu=1) を有効化
         if (urlSearchParams.get('lowgpu') === '1') {
