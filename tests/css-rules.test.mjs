@@ -56,6 +56,20 @@ test("checkCss: ルールに合わないものを見つける", () => {
   assert.deepEqual(problems(":root{--pad:0.5rem 1rem; --font-size-body:0.875rem} a{padding:var(--pad); font-size:var(--font-size-body)}"), []);
   assert.match(problems(":root{--pad:0.5rem 0.5rem} a{padding:var(--pad)}")[0], /2倍/);
   assert.match(problems(":root{--font-size-x:0.8rem}")[0], /字の大きさ/);
+  // 角丸は padding の小さい方の 1/2。丸い形と、padding の分からない要素はそのまま
+  assert.deepEqual(problems("a{padding:0.5rem 1rem; border-radius:0.25rem}"), []);
+  assert.match(problems("a{padding:0.5rem 1rem; border-radius:0.5rem}")[0], /角丸/);
+  assert.match(problems("a{padding:0.5rem 1rem} a{border-radius:1rem}")[0], /角丸/);
+  assert.deepEqual(problems("a{padding:0.5rem 1rem; border-radius:64rem}"), []);
+  assert.deepEqual(problems("a{padding:0.5rem 1rem; border-radius:50%}"), []);
+  assert.deepEqual(problems("a{padding:0; border-radius:0}"), []);
+  assert.match(problems("a{padding:0; border-radius:0.5rem}")[0], /角丸/);
+  assert.deepEqual(problems("a{border-radius:1rem}"), []);
+  assert.deepEqual(problems("a{padding:0.5rem 1rem; border-radius:0.25rem 0.25rem 0.25rem 0.0625rem}"), []);
+  assert.deepEqual(
+    problems(":root{--padding-chip:0.25rem 0.5rem; --radius-chip:0.125rem} a{padding:var(--padding-chip); border-radius:var(--radius-chip)}"),
+    []
+  );
 });
 
 test("convert: 2のべき乗にそろえる・画面の大きさで変わる値を評価する", () => {
