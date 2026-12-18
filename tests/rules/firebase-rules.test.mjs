@@ -265,3 +265,99 @@ test("イベントの削除: オペレーターは、イベントに紐づくデ
   await assertSucceeds(update(ref(asAdmin()), updates));
   await assertFails(update(ref(asGoogleUser()), updates));
 });
+
+// ---------------------------------------------------------------------------
+// 表示用データ（render/events）の読み取り範囲
+// ---------------------------------------------------------------------------
+
+async function seedRenderData() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await update(ref(context.database()), {
+      "render/events/ev/s1/state": { phase: "visible", updatedAt: NOW },
+      "render/events/ev/s1/nowShowing": { uid: "q0" },
+      "render/events/ev/activeSchedule": { eventId: "ev", scheduleId: "s1", lockedByUid: "admin1", lockedByEmail: "admin@example.com" },
+      "render/events/ev/rotationAssignments": { eventId: "ev", entries: [] },
+      "render/events/ev/sessions/display1": { uid: "display1", sessionId: "x", status: "active" }
+    });
+  });
+}
+
+test("表示用データ: 日程ごとの表示データは誰でも読める（ディスプレイ用）", async () => {
+  await seedRenderData();
+  await assertSucceeds(get(ref(asGuest(), "render/events/ev/s1/state")));
+  await assertSucceeds(get(ref(asGuest(), "render/events/ev/s1/nowShowing")));
+  await assertSucceeds(get(ref(asApprovedDisplay(), "render/events/ev/s1/state")));
+});
+
+test("表示用データ: 割り当て・ローテーション・セッションとイベント全体は、オペレーターだけが読める", async () => {
+  await seedRenderData();
+  for (const path of [
+    "render/events/ev",
+    "render/events/ev/activeSchedule",
+    "render/events/ev/rotationAssignments",
+    "render/events/ev/sessions"
+  ]) {
+    await assertFails(get(ref(asGuest(), path)));
+    await assertFails(get(ref(asGoogleUser(), path)));
+    await assertFails(get(ref(asUnapprovedDisplay(), path)));
+    await assertSucceeds(get(ref(asAdmin(), path)));
+  }
+});
+
+test("表示用データ: ディスプレイは自分のセッションだけを読み書きできる", async () => {
+  await seedRenderData();
+  await assertSucceeds(get(ref(asApprovedDisplay(), "render/events/ev/sessions/display1")));
+  await assertFails(get(ref(asUnapprovedDisplay(), "render/events/ev/sessions/display1")));
+});
+
+test("割り当て: オペレーターは書けて、それ以外は書けない", async () => {
+  const value = { eventId: "ev", scheduleId: "s2" };
+  await assertSucceeds(set(ref(asAdmin(), "render/events/ev/activeSchedule"), value));
+  await assertFails(set(ref(asGoogleUser(), "render/events/ev/activeSchedule"), value));
+  await assertFails(set(ref(asApprovedDisplay(), "render/events/ev/activeSchedule"), value));
+});
+
+// ---------------------------------------------------------------------------
+// そのほかの書き込み範囲
+// ---------------------------------------------------------------------------
+
+test("signals: クライアントからは書き込めない（GAS だけが書く）", async () => {
+  await assertFails(set(ref(asGuest(), "signals/logs"), { triggeredAt: NOW }));
+  await assertFails(set(ref(asUnapprovedDisplay(), "signals/logs"), { triggeredAt: NOW }));
+  await assertFails(set(ref(asAdmin(), "signals/logs"), { triggeredAt: NOW }));
+});
+
+test("質問フォーム: ラジオネームと質問が長すぎると、受付記録も質問も書き込めない", async () => {
+  await assertSubmissionDenied(submitAsGuest("tok-valid", { radioName: "あ".repeat(51) }));
+  await assertSubmissionDenied(submitAsGuest("tok-valid", { question: "あ".repeat(201) }));
+  await assertSucceeds(submitAsGuest("tok-valid", { radioName: "あ".repeat(20), question: "あ".repeat(60) }));
+});
+
+test("質問の状態: 日程を挟まない場所には、ログインしていない人は書けない", async () => {
+  await assertFails(
+    set(ref(asGuest(), "questionStatus/ev/q0"), { answered: false, selecting: false, updatedAt: NOW })
+  );
+});
+
+test("GL 応募: フォームの項目（同意を含む）は書けて、知らない項目は書けない", async () => {
+  const path = "glIntake/applications/ev-open";
+  const full = glApplication("ev-open", {
+    phonetic: "おうぼ たろう",
+    grade: "学部1年",
+    gender: "回答しない",
+    club: "",
+    studentId: "12345",
+    note: "よろしくお願いします",
+    academicPath: [{ label: "学部", value: "人文社会科学部" }],
+    privacyConsent: true
+  });
+  await assertSucceeds(set(ref(asGuest(), `${path}/a1`), full));
+  await assertFails(set(ref(asGuest(), `${path}/a2`), { ...full, unknownField: "x" }));
+  await assertFails(set(ref(asGuest(), `${path}/a3`), { ...full, sourceType: "internal" }));
+});
+
+test("GL 応募: オペレーターは内部スタッフを登録できる", async () => {
+  await assertSucceeds(
+    set(ref(asAdmin(), "glIntake/applications/ev-after/i1"), glApplication("ev-after", { sourceType: "internal", shifts: { __default__: true } }))
+  );
+});
