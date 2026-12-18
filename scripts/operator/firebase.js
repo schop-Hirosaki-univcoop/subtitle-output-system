@@ -1,8 +1,7 @@
 // firebase.js: オペレーター向けのFirebase初期化と参照ユーティリティをまとめています。
 import { getApps } from "../shared/firebase/sdk-app.js";
-import { getFirebaseApp } from "../shared/firebase/app.js";
+import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "../shared/firebase/app.js";
 import {
-  getDatabase,
   ref,
   update,
   remove,
@@ -61,14 +60,16 @@ import {
 // 認証の初期化（initializeAuth）は最初の1回だけ行うため、アプリを作る前に既存のアプリがあるかを見ておく
 const apps = getApps();
 export const app = getFirebaseApp();
-export const database = getDatabase(app);
+export const database = getFirebaseDatabase();
 
-export const auth = apps.length
-  ? getAuth(app)
-  : initializeAuth(app, {
-      persistence: inMemoryPersistence,
-      popupRedirectResolver: browserPopupRedirectResolver
-    });
+export const auth = prepareAuth(
+  apps.length
+    ? getAuth(app)
+    : initializeAuth(app, {
+        persistence: inMemoryPersistence,
+        popupRedirectResolver: browserPopupRedirectResolver
+      })
+);
 export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
