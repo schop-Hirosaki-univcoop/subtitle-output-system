@@ -3,7 +3,7 @@
   <section class="privacy-notice" aria-labelledby="gl-privacy-notice-title">
     <h3 id="gl-privacy-notice-title" class="privacy-notice__title">個人情報の取扱いについて</h3>
     <p class="privacy-notice__lead">
-      このフォームで入力いただく個人情報は、弘前大学生活協同組合が、次のとおり取り扱います。
+      このフォームで入力いただく個人情報は、弘前大学生活協同組合 学生委員会が、次のとおり取り扱います。
     </p>
     <dl class="privacy-notice__list">
       <div>
@@ -16,7 +16,7 @@
       </div>
       <div>
         <dt>利用する人</dt>
-        <dd>このイベントを運営する生協のスタッフだけが利用します。</dd>
+        <dd>このイベントを運営する弘前大学生活協同組合 学生委員会だけが利用します。</dd>
       </div>
       <div>
         <dt>第三者への提供</dt>
