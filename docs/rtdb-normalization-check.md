@@ -154,7 +154,6 @@ Firebase Realtime Database（RTDB）のデータ構造が第 3 正規形（3NF�
 - `updatedAt` (任意)
 - `reason` (任意)
 - `sessionId` (任意)
-- `skipTelop` (任意)
 - `source` (任意)
 
 **削除されたフィールド**（正規化により）:

@@ -5,7 +5,7 @@
 // - 自分がテロップ操作の日程を確定したら、GAS に「この日程にして」と頼む（claim）。
 //   そのとき「自分が知っている今の割り当て」を一緒に送り、GAS 側で一致したときだけ書き換える。
 // - 割り当てが自分の日程と違う（mismatch）になったら、ダイアログで利用者に選んでもらう。
-//   1) ディスプレイの日程に合わせる  2) ディスプレイを自分の日程に切り替える  3) テロップ操作なしで続ける
+//   1) ディスプレイの日程に合わせる  2) ディスプレイを自分の日程に切り替える  3) この日程のテロップ操作をやめる（日程の確定を外す）
 // - presence（誰がどの日程を見ているか）はダイアログで見せるだけで、判定には使わない。
 //
 // 状態は this.status の1つの文字列で持つ（evaluateScheduleConflict の戻り値）。
@@ -19,12 +19,12 @@ import {
   isLegacyLockedByOtherError,
   isDisplayUnavailableError
 } from "../../shared/schedule-conflict.js";
-import { OPERATOR_MODE_SUPPORT, OPERATOR_MODE_TELOP } from "../../shared/operator-modes.js";
 import { formatScheduleRange } from "../../operator/utils.js";
 
 const CHOICE_FOLLOW = "follow";
 const CHOICE_SWITCH = "switch";
-const CHOICE_SUPPORT = "support";
+/** この日程のテロップ操作をやめる（日程の確定を外す。イベントのツールはそのまま使える） */
+const CHOICE_RELEASE = "release";
 
 export class EventScheduleConflictManager {
   constructor(app) {
@@ -114,7 +114,6 @@ export class EventScheduleConflictManager {
     return evaluateScheduleConflict({
       eventId: this.app.selectedEventId,
       scheduleId: this.app.hostCommittedScheduleId,
-      telopEnabled: this.app.operatorMode === OPERATOR_MODE_TELOP,
       assignment: this.assignment
     });
   }
@@ -243,7 +242,7 @@ export class EventScheduleConflictManager {
    */
   async claimForNavigation(navigation) {
     const scheduleId = ensureString(this.app.hostCommittedScheduleId);
-    if (!scheduleId || this.app.operatorMode !== OPERATOR_MODE_TELOP) {
+    if (!scheduleId) {
       return true;
     }
     const current = this.evaluate();
@@ -319,7 +318,6 @@ export class EventScheduleConflictManager {
     const others = this.getPresenceEntries().filter(
       (entry) =>
         !entry.isSelf &&
-        !entry.skipTelop &&
         ensureString(entry.scheduleId) === assignment.scheduleId
     );
     return others.length === 0;
@@ -472,12 +470,6 @@ export class EventScheduleConflictManager {
           badge.textContent = "自分";
           name.appendChild(badge);
         }
-        if (member.skipTelop) {
-          const badge = document.createElement("span");
-          badge.className = "channel-presence-support";
-          badge.textContent = "テロップ操作なし";
-          name.appendChild(badge);
-        }
         names.appendChild(name);
       });
       item.appendChild(names);
@@ -508,9 +500,9 @@ export class EventScheduleConflictManager {
         description: "ディスプレイの表示が切り替わります。ほかのオペレーターにも、日程が変わったことが通知されます。"
       },
       {
-        value: CHOICE_SUPPORT,
-        title: "テロップ操作なしで続ける",
-        description: "テロップは操作せず、GL リストなどの補助ツールだけを利用します。"
+        value: CHOICE_RELEASE,
+        title: "この日程のテロップ操作をやめる",
+        description: "日程の確定を外します。ディスプレイはそのままです。GL リストなど、イベントのツールは続けて使えます。"
       }
     ];
     const radioName = this.app.scheduleConflictRadioName;
@@ -570,9 +562,8 @@ export class EventScheduleConflictManager {
         }
         return;
       }
-      if (choice === CHOICE_SUPPORT) {
-        this.app.setOperatorMode(OPERATOR_MODE_SUPPORT, { fromControl: true });
-        this.app.setHostCommittedSchedule("", { reason: "support-mode", sync: true, force: true });
+      if (choice === CHOICE_RELEASE) {
+        this.app.setHostCommittedSchedule("", { reason: "release-schedule", sync: true, force: true });
         this.finish();
         return;
       }

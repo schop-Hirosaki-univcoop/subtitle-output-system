@@ -67,7 +67,6 @@ export class UIRenderer {
       });
     }
     const channelAligned = !this.app.hasChannelMismatch();
-    const telopEnabled = this.app.isTelopEnabled();
     const assetChecked = this.app.state.isDisplayAssetChecked === true;
     const assetAvailable = this.app.state.displayAssetAvailable !== false;
     let statusText = "";
@@ -75,9 +74,6 @@ export class UIRenderer {
     if (assetChecked && !assetAvailable) {
       statusText = "表示端末ページ（display.html）が見つかりません。";
       statusClass += " is-alert";
-    } else if (!telopEnabled) {
-      statusText = "テロップ操作なしモードです。送出・固定は行えません。";
-      statusClass += " is-muted";
     } else if (!renderOnline) {
       statusText = "送出端末の表示画面が切断されています。";
       statusClass += " is-alert";
@@ -130,9 +126,6 @@ export class UIRenderer {
       if (assetChecked && !assetAvailable) {
         lockButton.textContent = "ページ未配置";
         lockButton.disabled = true;
-      } else if (!telopEnabled) {
-        lockButton.textContent = "テロップ操作なし";
-        lockButton.disabled = true;
       } else {
         const { eventId: activeEventId, scheduleId } = this.app.getActiveChannel();
         const canLock =
@@ -183,7 +176,6 @@ export class UIRenderer {
       if (valueEventId && valueEventId !== eventId) return;
       const scheduleKey = this.app.derivePresenceScheduleKey(eventId, value, entryId);
       const label = this.app.resolveScheduleLabel(scheduleKey, value.scheduleLabel, value.scheduleId);
-      const skipTelop = Boolean(value.skipTelop);
       const entry = groups.get(scheduleKey) || {
         key: scheduleKey,
         scheduleId: String(value.scheduleId || ""),
@@ -201,8 +193,7 @@ export class UIRenderer {
       entry.members.push({
         uid: memberUid || fallbackId,
         name: String(value.displayName || value.email || memberUid || fallbackId || "").trim() || memberUid || fallbackId,
-        isSelf: Boolean(isSelfSession || isSelfUid),
-        skipTelop
+        isSelf: Boolean(isSelfSession || isSelfUid)
       });
     });
     const items = Array.from(groups.values());
@@ -238,12 +229,6 @@ export class UIRenderer {
             const badge = document.createElement("span");
             badge.className = "channel-presence-self";
             badge.textContent = "自分";
-            entry.appendChild(badge);
-          }
-          if (member.skipTelop) {
-            const badge = document.createElement("span");
-            badge.className = "channel-presence-support";
-            badge.textContent = "テロップ操作なし";
             entry.appendChild(badge);
           }
           members.appendChild(entry);

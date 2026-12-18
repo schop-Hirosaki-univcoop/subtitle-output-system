@@ -41,11 +41,6 @@ import {
   createScheduleDialogCalendarController,
   normalizeDateInputValue
 } from "./schedule-calendar.js";
-import {
-  OPERATOR_MODE_TELOP,
-  OPERATOR_MODE_SUPPORT,
-  normalizeOperatorMode
-} from "../shared/operator-modes.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
 import { operatorChatReadPath } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
@@ -365,7 +360,6 @@ export class EventAdminApp {
     this.eventCountNote = "";
     this.stageNote = "";
     this.chat = new EventChat(this);
-    this.operatorMode = OPERATOR_MODE_TELOP;
     // 認証管理を初期化
     this.authManager = new EventAuthManager(this);
     // 状態管理を初期化
@@ -411,15 +405,12 @@ export class EventAdminApp {
     this.scheduleSelectionCommitted = false;
     this.lastScheduleCommitChanged = false;
     this.scheduleConflictRadioName = generateShortId("flow-conflict-radio-");
-    this.operatorModeRadioName = generateShortId("flow-operator-mode-radio-");
     this.flowDebugEnabled = false;
     this.operatorPresenceDebugEnabled = false;
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
     this.scheduleConsensusHideTimer = 0;
-    this.operatorModeChoiceContext = null;
-    this.operatorModeChoiceResolver = null;
     this._internalStaffRegistrationSubmitHandler = null;
     this._internalStaffRegistrationCancelHandler = null;
     this._internalStaffRegistrationFacultyChangeHandler = null;
@@ -451,8 +442,6 @@ export class EventAdminApp {
     this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
     this.handleFullscreenError = this.handleFullscreenError.bind(this);
     this.handleScheduleConflictSubmit = this.handleScheduleConflictSubmit.bind(this);
-    this.handleOperatorModeSubmit = this.handleOperatorModeSubmit.bind(this);
-    this.resolveOperatorModeChoice = this.resolveOperatorModeChoice.bind(this);
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -587,8 +576,6 @@ export class EventAdminApp {
       scheduleKey: ensureString(entry?.scheduleKey),
       selectedScheduleId: ensureString(entry?.selectedScheduleId),
       selectedScheduleLabel: ensureString(entry?.selectedScheduleLabel),
-      mode: normalizeOperatorMode(entry?.mode),
-      skipTelop: Boolean(entry?.skipTelop),
       source: ensureString(entry?.source),
       isSelf: Boolean(entry?.isSelf)
     }));
@@ -612,8 +599,6 @@ export class EventAdminApp {
       scheduleKey: ensureString(payload.scheduleKey),
       selectedScheduleId: ensureString(payload.selectedScheduleId),
       selectedScheduleLabel: ensureString(payload.selectedScheduleLabel),
-      mode: normalizeOperatorMode(payload.mode),
-      skipTelop: Boolean(payload.skipTelop),
       reason: ensureString(payload.reason),
       source: ensureString(payload.source)
     };
@@ -771,16 +756,6 @@ export class EventAdminApp {
       });
     });
 
-    if (this.dom.operatorModeForm) {
-      this.dom.operatorModeForm.addEventListener("submit", this.handleOperatorModeSubmit);
-    }
-
-    if (this.dom.operatorModeCancelButton) {
-      this.dom.operatorModeCancelButton.addEventListener("click", () => {
-        this.resolveOperatorModeChoice(null);
-      });
-    }
-
     if (this.dom.eventForm) {
       this.dom.eventForm.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -809,39 +784,10 @@ export class EventAdminApp {
     this.bindDialogDismiss(this.dom.scheduleDialog);
     this.bindDialogDismiss(this.dom.confirmDialog);
     this.bindDialogDismiss(this.dom.scheduleConflictDialog);
-    this.bindDialogDismiss(this.dom.operatorModeDialog);
     this.bindDialogDismiss(this.dom.fullscreenPromptDialog);
-    this.bindDialogDismiss(this.dom.scheduleCompletionDialog);
     // 内部スタッフ登録モーダルは必須登録のため、バックドロップクリックで閉じない
     // this.bindDialogDismiss(this.dom.internalStaffRegistrationDialog);
     
-    if (this.dom.scheduleCompletionCloseButton) {
-      this.dom.scheduleCompletionCloseButton.addEventListener("click", () => {
-        if (this.dom.scheduleCompletionDialog) {
-          this.closeDialog(this.dom.scheduleCompletionDialog);
-        }
-      });
-    }
-    
-    if (this.dom.scheduleCompletionCopyButton) {
-      this.dom.scheduleCompletionCopyButton.addEventListener("click", () => {
-        void this.handleScheduleCompletionCopyUrl();
-      });
-    }
-    
-    if (this.dom.scheduleCompletionButtons) {
-      this.dom.scheduleCompletionButtons.forEach((button) => {
-        if (!button) return;
-        button.addEventListener("click", () => {
-          const target = button.dataset.panelTarget || "";
-          if (target && this.dom.scheduleCompletionDialog) {
-            this.closeDialog(this.dom.scheduleCompletionDialog);
-            this.showPanel(target);
-          }
-        });
-      });
-    }
-
     if (this.dom.confirmAcceptButton) {
       this.dom.confirmAcceptButton.addEventListener("click", () => {
         this.resolveConfirm(true);
@@ -1529,42 +1475,8 @@ export class EventAdminApp {
       this.scheduleSelectionCommitted = true;
     }
 
-    if (this.operatorMode !== OPERATOR_MODE_TELOP) {
-      this.setOperatorMode(OPERATOR_MODE_TELOP);
-    }
-
     if (this.navigationManager.canActivatePanel("operator", PANEL_CONFIG.operator)) {
       this.showPanel("operator");
-    }
-  }
-
-  setOperatorMode(mode, { fromControl = false } = {}) {
-    const normalized = normalizeOperatorMode(mode);
-    const previous = this.operatorMode;
-    this.operatorMode = normalized;
-    this.uiRenderer.syncOperatorModeUi();
-    if (previous === normalized) {
-      return;
-    }
-    if (normalized === OPERATOR_MODE_SUPPORT && this.activePanel === "operator") {
-      this.showPanel("operator");
-    }
-    // テロップ操作の有無で競合の判定が変わるため再判定する
-    this.scheduleConflictManager.refresh();
-    this.tools
-      .syncOperatorContext({ force: true })
-      .catch((error) => logError("Failed to apply operator mode to embed", error));
-    const hasSelection = Boolean(this.selectedEventId && this.selectedScheduleId);
-    if (!hasSelection) {
-      return;
-    }
-    const activeConfig = PANEL_CONFIG[this.activePanel] || PANEL_CONFIG.events;
-    if (activeConfig.stage === "tabs") {
-      this.tools
-        .syncEmbeddedTools({ reason: "operator-mode-changed" })
-        .catch((error) => logError("Failed to resync tools after mode change", error));
-    } else {
-      this.tools.setPendingSync(true);
     }
   }
 
@@ -2428,86 +2340,46 @@ export class EventAdminApp {
       target: normalized,
       originPanel
     });
-    // 日程の管理で「確定」したとき（テロップ操作パネルへ進む）。モードを選んでもらい、日程を確定する
+    // 日程の管理で「確定」したとき（テロップ操作パネルへ進む）。日程をテロップ操作に使うものとして確定する
     const isScheduleConfirm =
       normalized === "operator" && originPanel === "schedules" && Boolean(this.selectedEventId);
-    if (!isScheduleConfirm && normalized === "operator" && this.operatorMode !== OPERATOR_MODE_TELOP) {
-      const fallbackTarget = this.navigationManager.getOperatorPanelFallbackTarget();
-      this.logFlowState("テロップ操作なしモードのためテロップ操作パネルへの移動をスキップします", {
-        requestedTarget: normalized,
-        fallbackTarget
-      });
-      if (!fallbackTarget || fallbackTarget === "operator") {
-        return;
-      }
-      normalized = fallbackTarget;
-      config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
-    }
     if (isScheduleConfirm) {
-      const modeChoice = await this.requestOperatorModeChoice({
-        schedule: this.getSelectedSchedule(),
-        defaultMode: this.operatorMode,
-        reason: "navigation"
-      });
-      if (!modeChoice) {
-        this.lastScheduleCommitChanged = false;
-        return;
+      this.pendingNavigationTarget = normalized;
+      this.pendingNavigationMeta = {
+        target: normalized,
+        originPanel,
+        reason: "flow-navigation"
+      };
+      if (typeof console !== "undefined" && typeof console.log === "function") {
+        console.log("[handleFlowNavigation] About to call commitSelectedScheduleForTelop", {
+          selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)",
+          selectedEventId: ensureString(this.selectedEventId) || "(empty)",
+          hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)"
+        });
       }
-      const normalizedModeChoice = normalizeOperatorMode(modeChoice);
-      if (normalizedModeChoice !== this.operatorMode) {
-        this.setOperatorMode(normalizedModeChoice, { fromControl: true });
+      const committed = this.commitSelectedScheduleForTelop({ reason: "navigation" });
+      if (typeof console !== "undefined" && typeof console.log === "function") {
+        console.log("[handleFlowNavigation] commitSelectedScheduleForTelop returned", {
+          committed,
+          selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)"
+        });
       }
-      if (normalizedModeChoice === OPERATOR_MODE_SUPPORT) {
+      if (!committed) {
         this.pendingNavigationTarget = "";
         this.pendingNavigationMeta = null;
-        this.setHostCommittedSchedule("", {
-          reason: "support-mode",
-          sync: true,
-          updateContext: true,
-          force: true
-        });
         this.lastScheduleCommitChanged = false;
-        // テロップ操作をしない場合は、使うツール（GL リスト・ルビ辞書など）を選んでもらう
-        this.openScheduleCompletionDialog();
         return;
-      } else {
-        this.pendingNavigationTarget = normalized;
-        this.pendingNavigationMeta = {
-          target: normalized,
-          originPanel,
-          reason: "flow-navigation"
-        };
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[handleFlowNavigation] About to call commitSelectedScheduleForTelop", {
-            selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)",
-            selectedEventId: ensureString(this.selectedEventId) || "(empty)",
-            hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)"
-          });
-        }
-        const committed = this.commitSelectedScheduleForTelop({ reason: "navigation" });
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[handleFlowNavigation] commitSelectedScheduleForTelop returned", {
-            committed,
-            selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)"
-          });
-        }
-        if (!committed) {
-          this.pendingNavigationTarget = "";
-          this.pendingNavigationMeta = null;
-          this.lastScheduleCommitChanged = false;
-          return;
-        }
-        // ディスプレイの割り当てを自分の日程にするよう GAS に頼む。
-        // 他の人が別の日程を表示中なら、ダイアログで判断してもらってから遷移する（遷移は manager が続ける）
-        this.clearPendingNavigationTimer();
-        const canProceed = await this.scheduleConflictManager.claimForNavigation({
-          target: normalized,
-          originPanel
-        });
-        this.lastScheduleCommitChanged = false;
-        if (!canProceed) {
-          return;
-        }
+      }
+      // ディスプレイの割り当てを自分の日程にするよう GAS に頼む。
+      // 他の人が別の日程を表示中なら、ダイアログで判断してもらってから遷移する（遷移は manager が続ける）
+      this.clearPendingNavigationTimer();
+      const canProceed = await this.scheduleConflictManager.claimForNavigation({
+        target: normalized,
+        originPanel
+      });
+      this.lastScheduleCommitChanged = false;
+      if (!canProceed) {
+        return;
       }
     }
     this.schedulePendingNavigationClear();
@@ -2650,272 +2522,9 @@ export class EventAdminApp {
     this.updateScheduleConflictState();
   }
 
-  clearOperatorModeChoiceError() {
-    if (this.dom.operatorModeError) {
-      this.dom.operatorModeError.hidden = true;
-      this.dom.operatorModeError.textContent = "";
-    }
-  }
-
-  setOperatorModeChoiceError(message = "") {
-    if (!this.dom.operatorModeError) {
-      return;
-    }
-    const trimmed = String(message || "").trim();
-    if (!trimmed) {
-      this.clearOperatorModeChoiceError();
-      return;
-    }
-    this.dom.operatorModeError.hidden = false;
-    this.dom.operatorModeError.textContent = trimmed;
-  }
-
-  renderOperatorModeDialog(context = null) {
-    const summary = this.dom.operatorModeSummary;
-    const scheduleLabel = ensureString(context?.scheduleLabel) || ensureString(context?.scheduleId);
-    const scheduleRange = ensureString(context?.scheduleRange);
-    if (summary) {
-      if (!summary.dataset.defaultText) {
-        summary.dataset.defaultText = summary.textContent || "";
-      }
-      if (scheduleLabel) {
-        summary.textContent = scheduleRange
-          ? `日程「${scheduleLabel}」（${scheduleRange}）をどのモードで扱うか選択してください。`
-          : `日程「${scheduleLabel}」をどのモードで扱うか選択してください。`;
-      } else {
-        summary.textContent = summary.dataset.defaultText || "テロップ操作を行うかどうかを選択してください。";
-      }
-    }
-    const container = this.dom.operatorModeOptions;
-    if (container) {
-      const legend = container.querySelector("legend");
-      container.innerHTML = "";
-      if (legend) {
-        container.appendChild(legend);
-      }
-      const options = [
-        {
-          value: OPERATOR_MODE_TELOP,
-          title: "テロップ操作ありで進行する",
-          description: scheduleLabel
-            ? `テロップ操作パネルを日程「${scheduleLabel}」で開きます。`
-            : "テロップ操作パネルを利用します。"
-        },
-        {
-          value: OPERATOR_MODE_SUPPORT,
-          title: "テロップ操作なしモードで進行する",
-          description: scheduleLabel
-            ? `日程「${scheduleLabel}」はテロップ操作パネルで扱わず、GL リストなどの補助ツールだけを利用します。`
-            : "テロップ操作を行わず、補助ツールのみ利用します。"
-        }
-      ];
-      const radioName = this.operatorModeRadioName;
-      const defaultMode = normalizeOperatorMode(context?.defaultMode || this.operatorMode);
-      const updateSelectionState = () => {
-        const wrappers = container.querySelectorAll(".conflict-option");
-        wrappers.forEach((wrapperEl) => {
-          const input = wrapperEl.querySelector(`input[name="${radioName}"]`);
-          wrapperEl.classList.toggle("is-selected", Boolean(input?.checked));
-        });
-      };
-      options.forEach((option, index) => {
-        const optionId = `flow-operator-mode-option-${index}`;
-        const wrapper = document.createElement("label");
-        wrapper.className = "conflict-option";
-
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = radioName;
-        radio.id = optionId;
-        radio.value = option.value;
-        radio.className = "visually-hidden";
-        radio.required = true;
-        if (option.value === defaultMode || (!defaultMode && index === 0)) {
-          radio.checked = true;
-        }
-        radio.addEventListener("change", updateSelectionState);
-        wrapper.appendChild(radio);
-
-        const header = document.createElement("div");
-        header.className = "conflict-option__header";
-        const title = document.createElement("span");
-        title.className = "conflict-option__title";
-        title.textContent = option.title;
-        header.appendChild(title);
-        wrapper.appendChild(header);
-
-        if (option.description) {
-          const meta = document.createElement("div");
-          meta.className = "conflict-option__meta";
-          meta.textContent = option.description;
-          wrapper.appendChild(meta);
-        }
-
-        container.appendChild(wrapper);
-      });
-      updateSelectionState();
-    }
-    this.clearOperatorModeChoiceError();
-  }
-
-  resolveOperatorModeChoice(result) {
-    const resolver = this.operatorModeChoiceResolver;
-    this.operatorModeChoiceResolver = null;
-    const normalized = result ? normalizeOperatorMode(result) : null;
-    if (this.dom.operatorModeDialog) {
-      this.closeDialog(this.dom.operatorModeDialog);
-    }
-    if (typeof resolver === "function") {
-      resolver(normalized);
-    }
-    this.operatorModeChoiceContext = null;
-  }
-
-  handleOperatorModeSubmit(event) {
-    if (event) {
-      event.preventDefault();
-    }
-    if (!this.dom.operatorModeForm) {
-      return;
-    }
-    const container = this.dom.operatorModeOptions;
-    const inputs = Array.from(
-      container?.querySelectorAll(`input[name="${this.operatorModeRadioName}"]`) || []
-    );
-    const selected = inputs.find((input) => input.checked);
-    if (!selected) {
-      this.setOperatorModeChoiceError("モードを選択してください。");
-      return;
-    }
-    this.clearOperatorModeChoiceError();
-    this.resolveOperatorModeChoice(selected.value || OPERATOR_MODE_TELOP);
-  }
-
-  async requestOperatorModeChoice(context = null) {
-    if (!context) {
-      context = {};
-    }
-    const schedule = context.schedule || this.getSelectedSchedule?.();
-    if (schedule) {
-      context.scheduleId = ensureString(schedule.id);
-      context.scheduleLabel = ensureString(schedule.label) || context.scheduleId || "";
-      context.scheduleRange = formatScheduleRange(schedule.startAt, schedule.endAt);
-    } else {
-      context.scheduleId = ensureString(context.scheduleId);
-      context.scheduleLabel = ensureString(context.scheduleLabel) || context.scheduleId || "";
-      context.scheduleRange = ensureString(context.scheduleRange);
-    }
-    context.defaultMode = normalizeOperatorMode(context.defaultMode || this.operatorMode);
-    if (!this.dom.operatorModeDialog || !this.dom.operatorModeForm || !this.dom.operatorModeOptions) {
-      return context.defaultMode;
-    }
-    if (this.operatorModeChoiceResolver) {
-      this.resolveOperatorModeChoice(null);
-    }
-    this.operatorModeChoiceContext = context;
-    this.renderOperatorModeDialog(context);
-    this.openDialog(this.dom.operatorModeDialog);
-    return await new Promise((resolve) => {
-      this.operatorModeChoiceResolver = resolve;
-    });
-  }
-
   handleScheduleConflictSubmit(event) {
     // EventScheduleConflictManager に委譲
     void this.scheduleConflictManager.handleSubmit(event);
-  }
-
-  openScheduleCompletionDialog() {
-    if (!this.dom.scheduleCompletionDialog) {
-      return;
-    }
-    this.updateScheduleCompletionButtons();
-    this.openDialog(this.dom.scheduleCompletionDialog);
-  }
-
-  updateScheduleCompletionButtons() {
-    const buttons = this.dom.scheduleCompletionButtons || [];
-    buttons.forEach((button) => {
-      if (!button) return;
-      const target = button.dataset.panelTarget || "";
-      const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const canActivate = this.navigationManager.canActivatePanel(target, config);
-      button.disabled = !canActivate;
-    });
-  }
-
-  async handleScheduleCompletionCopyUrl() {
-    if (!this.dom.scheduleCompletionCopyButton) {
-      return;
-    }
-    const button = this.dom.scheduleCompletionCopyButton;
-    if (button.disabled) {
-      return;
-    }
-    const eventId = ensureString(this.selectedEventId);
-    if (!eventId) {
-      this.announceScheduleCompletionCopy(false);
-      return;
-    }
-    const url = this.getDisplayUrlForEvent(eventId);
-    if (!url) {
-      this.announceScheduleCompletionCopy(false);
-      return;
-    }
-    button.disabled = true;
-    let success = false;
-    try {
-      if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(url);
-        success = true;
-      }
-    } catch (error) {
-      console.warn("navigator.clipboard.writeText failed", error);
-    }
-    if (!success) {
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = url;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "absolute";
-        textarea.style.left = "-9999px";
-        document.body.appendChild(textarea);
-        textarea.select();
-        success = document.execCommand("copy");
-        document.body.removeChild(textarea);
-      } catch (error) {
-        console.warn("Fallback clipboard copy failed", error);
-        success = false;
-      }
-    }
-    this.announceScheduleCompletionCopy(success, url);
-    button.disabled = false;
-  }
-
-  announceScheduleCompletionCopy(success, url = "") {
-    const status = this.dom.scheduleCompletionCopyStatus;
-    if (!status) {
-      return;
-    }
-    if (success) {
-      status.textContent = "表示URLをコピーしました。";
-      status.removeAttribute("hidden");
-      setTimeout(() => {
-        if (status) {
-          status.setAttribute("hidden", "");
-          status.textContent = "";
-        }
-      }, 2000);
-    } else {
-      status.textContent = "表示URLのコピーに失敗しました。";
-      status.removeAttribute("hidden");
-      setTimeout(() => {
-        if (status) {
-          status.setAttribute("hidden", "");
-          status.textContent = "";
-        }
-      }, 3000);
-    }
   }
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
@@ -3864,9 +3473,6 @@ export class EventAdminApp {
           this.resolveConfirm(false);
         } else if (element === this.dom.scheduleConflictDialog) {
           return;
-        } else if (element === this.dom.operatorModeDialog) {
-          this.resolveOperatorModeChoice(null);
-          return;
         } else {
           this.closeDialog(element);
         }
@@ -3942,17 +3548,6 @@ export class EventAdminApp {
       });
       this._internalStaffRegistrationAcademicChangeHandlers.clear();
     }
-    if (element === this.dom.operatorModeDialog) {
-      if (this.dom.operatorModeForm) {
-        this.dom.operatorModeForm.reset();
-      }
-      if (this.dom.operatorModeOptions) {
-        this.dom.operatorModeOptions.innerHTML = "";
-      }
-      this.clearOperatorModeChoiceError();
-      this.operatorModeChoiceContext = null;
-      this.operatorModeChoiceResolver = null;
-    }
   }
 
   handleGlobalKeydown(event) {
@@ -3992,10 +3587,6 @@ export class EventAdminApp {
         event.preventDefault();
         if (this.activeDialog === this.dom.confirmDialog) {
           this.resolveConfirm(false);
-        } else if (this.activeDialog === this.dom.operatorModeDialog) {
-          this.resolveOperatorModeChoice(null);
-        } else {
-          // その他のダイアログの処理
         }
       }
       return;
@@ -4021,8 +3612,6 @@ export class EventAdminApp {
         event.preventDefault();
         if (this.activeDialog === this.dom.confirmDialog) {
           this.resolveConfirm(false);
-        } else if (this.activeDialog === this.dom.operatorModeDialog) {
-          this.resolveOperatorModeChoice(null);
         } else {
           this.closeDialog(this.activeDialog);
         }

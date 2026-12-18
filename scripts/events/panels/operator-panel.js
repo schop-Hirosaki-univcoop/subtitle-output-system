@@ -121,8 +121,7 @@ export class OperatorToolManager {
     const summary = {
       eventId: payload.eventId || "",
       scheduleId: payload.scheduleId || "",
-      scheduleLabel: payload.scheduleLabel || "",
-      operatorMode: payload.operatorMode || ""
+      scheduleLabel: payload.scheduleLabel || ""
     };
     this.app?.logFlowEvent?.("テロップ操作パネルへのコンテキスト適用リクエストを受け付けました", {
       hasSelection,

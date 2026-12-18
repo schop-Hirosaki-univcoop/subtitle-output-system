@@ -14,7 +14,6 @@ import {
 } from "./firebase.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { normalizeScheduleId, buildScheduleKey } from "../shared/channel-paths.js";
-import { isTelopMode } from "../shared/operator-modes.js";
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 
@@ -530,7 +529,6 @@ export class PresenceManager {
     const eventName = publishEvent
       ? String(this.app.state?.activeEventName || (selectionConfirmed ? context.eventName : "") || "").trim()
       : "";
-    const skipTelop = !this.app.isTelopEnabled();
     this.app.operatorPresenceSessionId = sessionId;
     const nextKey = `${eventId}/${sessionId}`;
 
@@ -543,8 +541,7 @@ export class PresenceManager {
       scheduleId,
       scheduleKey,
       scheduleLabel,
-      sessionId,
-      skipTelop
+      sessionId
     });
     if (reason !== "heartbeat" && signature === this.app.operatorPresenceLastSignature) {
       this.scheduleOperatorPresenceHeartbeat();
@@ -565,7 +562,6 @@ export class PresenceManager {
       eventId: publishEvent ? eventId : "",
       scheduleId,
       scheduleKey,
-      skipTelop,
       updatedAt: serverTimestamp(),
       clientTimestamp: Date.now(),
       reason,
