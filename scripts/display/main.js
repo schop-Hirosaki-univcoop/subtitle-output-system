@@ -68,7 +68,13 @@ const displaySession = createDisplaySessionController({
   ops: { ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp },
   getChannel: () => ({ eventId: channelEventId, scheduleId: channelScheduleId }),
   getRenderRef: () => renderRef,
-  onSession: (session) => applyChannelFromSession(session),
+  onSession: (session) => {
+    applyChannelFromSession(session);
+    // 承認されたら（GAS がセッションに割り当てを書いたら）、承認前に読めなかった質問を読み直す（B19）
+    if (session?.assignment) {
+      nowShowingWatcher.retryFailed();
+    }
+  },
   logger: { info: logDisplayLinkInfo, warn: logDisplayLinkWarn, error: logDisplayLinkError }
 });
 

@@ -135,10 +135,14 @@ export class ChannelManager {
     // デバッグ: sessionから直接eventIdを取得することを優先
     const sessionEventId = session && typeof session === "object" ? String(session.eventId || "").trim() : "";
     const sessionScheduleId = session && typeof session === "object" ? String(session.scheduleId || "").trim() : "";
-    let eventId = String((candidate && candidate.eventId) || sessionEventId || "").trim();
+    // 割り当ては GAS が固定（承認）のときに書いた assignment だけ。ディスプレイ自身の URL の日程（session.eventId など）は
+    // 割り当てではない（それを使うと、承認されていないのに「固定済み」と出た。B18）
+    if (!candidate) {
+      return null;
+    }
+    let eventId = String(candidate.eventId || "").trim();
     if (!eventId) {
-      const fallbackFromKey = extractScheduleKeyParts((candidate && candidate.scheduleKey) || (session && session.scheduleKey));
-      eventId = fallbackFromKey.eventId || "";
+      eventId = extractScheduleKeyParts(candidate.scheduleKey).eventId || "";
     }
     
     // デバッグログ: getDisplayAssignmentの処理状況
@@ -174,10 +178,8 @@ export class ChannelManager {
       return null;
     }
     // デバッグ: sessionから直接scheduleIdを取得することを優先
-    let scheduleId = String((candidate && candidate.scheduleId) || sessionScheduleId || "").trim();
-    const rawScheduleKey = String(
-      (candidate && candidate.scheduleKey) || (session && session.scheduleKey) || ""
-    ).trim();
+    let scheduleId = String(candidate.scheduleId || "").trim();
+    const rawScheduleKey = String(candidate.scheduleKey || "").trim();
     if (!scheduleId && rawScheduleKey) {
       const parsedFromKey = extractScheduleKeyParts(rawScheduleKey);
       if (parsedFromKey.scheduleId) {

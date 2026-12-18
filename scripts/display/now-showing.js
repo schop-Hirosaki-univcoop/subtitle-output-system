@@ -47,7 +47,7 @@ export function resolveTelopContent({ data, normal, pickup }) {
  * }} deps
  */
 export function createNowShowingWatcher({ database, ops, paths, onContent, logger = console }) {
-  let current = { uid: "", data: null, normal: null, pickup: null, unsubscribes: [] };
+  let current = { uid: "", data: null, normal: null, pickup: null, unsubscribes: [], failed: new Set() };
 
   function emit() {
     if (current.uid && (current.normal === undefined || current.pickup === undefined)) {
@@ -79,7 +79,9 @@ export function createNowShowingWatcher({ database, ops, paths, onContent, logge
       },
       (error) => {
         if (current !== target) return;
+        // 承認される前のディスプレイは質問を読めない（ルール）。読めなかったものは retryFailed で読み直す（B19）
         logger.warn("Failed to watch question for nowShowing", { uid: target.uid, error });
+        target.failed.add(key);
         current[key] = null;
         emit();
       }
@@ -100,7 +102,7 @@ export function createNowShowingWatcher({ database, ops, paths, onContent, logge
       return;
     }
     stopWatchingQuestion();
-    current = { uid, data, normal: uid ? undefined : null, pickup: uid ? undefined : null, unsubscribes: [] };
+    current = { uid, data, normal: uid ? undefined : null, pickup: uid ? undefined : null, unsubscribes: [], failed: new Set() };
     if (uid) {
       watch("normal", paths.normal(uid));
       watch("pickup", paths.pickup(uid));
@@ -108,11 +110,25 @@ export function createNowShowingWatcher({ database, ops, paths, onContent, logge
     emit();
   }
 
+  /**
+   * 読めなかった質問のレコードを読み直します。ディスプレイが承認されたあと（セッションに割り当てが書かれたとき）に呼びます。
+   * 承認される前に送出された質問は読めずに購読が止まるので、読み直さないと、承認されても空白のままになる（B19）。
+   */
+  function retryFailed() {
+    if (!current.uid || !current.failed.size) return;
+    const keys = Array.from(current.failed);
+    current.failed.clear();
+    keys.forEach((key) => {
+      current[key] = undefined;
+      watch(key, key === "normal" ? paths.normal(current.uid) : paths.pickup(current.uid));
+    });
+  }
+
   /** 購読をすべてやめます（チャンネルが変わったときなど）。 */
   function dispose() {
     stopWatchingQuestion();
-    current = { uid: "", data: null, normal: null, pickup: null, unsubscribes: [] };
+    current = { uid: "", data: null, normal: null, pickup: null, unsubscribes: [], failed: new Set() };
   }
 
-  return { setNowShowing, dispose };
+  return { setNowShowing, retryFailed, dispose };
 }

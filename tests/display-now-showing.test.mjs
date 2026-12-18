@@ -110,3 +110,32 @@ test("createNowShowingWatcher: 同じ質問のまま nowShowing が更新され�
   watcher.dispose();
   assert.equal(fake.listeners.size, 0);
 });
+
+test("createNowShowingWatcher: 承認前に読めなかった質問は、retryFailed で読み直して出す（B19）", () => {
+  const listeners = new Map();
+  const errors = new Map();
+  const ops = {
+    ref: (_db, path) => ({ path }),
+    onValue: ({ path }, callback, onError) => {
+      listeners.set(path, callback);
+      errors.set(path, onError);
+      return () => listeners.delete(path);
+    }
+  };
+  const shown = [];
+  const watcher = createNowShowingWatcher({ database: {}, ops, paths, onContent: (c) => shown.push(c), logger: { warn() {} } });
+  watcher.setNowShowing({ uid: "q1" });
+  // 承認される前：ルールで拒まれる（Firebase は購読を止める）
+  errors.get("questions/normal/q1")(new Error("permission_denied"));
+  errors.get("questions/pickup/q1")(new Error("permission_denied"));
+  assert.equal(shown.at(-1).hasQuestion, false);
+  // 承認されたので読み直す
+  watcher.retryFailed();
+  listeners.get("questions/normal/q1")({ val: () => ({ name: "A", question: "質問A" }) });
+  listeners.get("questions/pickup/q1")({ val: () => null });
+  assert.equal(shown.at(-1).question, "質問A");
+  // 失敗していなければ何もしない
+  const before = shown.length;
+  watcher.retryFailed();
+  assert.equal(shown.length, before);
+});
