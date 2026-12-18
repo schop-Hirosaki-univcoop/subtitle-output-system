@@ -20,11 +20,14 @@ const q = (overrides = {}) => ({
   ...overrides
 });
 
-test("isPickUpQuestion: フラグまたはラジオネームで判定する", () => {
+test("isPickUpQuestion: questions/pickup から読み込んだ印（ピックアップ）だけで判定する", () => {
   assert.equal(isPickUpQuestion({ "ピックアップ": true }), true);
-  assert.equal(isPickUpQuestion({ "ラジオネーム": "  Pick   Up  Question " }), true);
+  assert.equal(isPickUpQuestion({ "ピックアップ": false }), false);
+  // 参加者が「Pick Up Question」というラジオネームで投稿しても、通常の質問として扱う
+  assert.equal(isPickUpQuestion({ "ラジオネーム": "Pick Up Question", "ピックアップ": false }), false);
   assert.equal(isPickUpQuestion({ "ラジオネーム": "たろう" }), false);
   assert.equal(isPickUpQuestion(null), false);
+  assert.equal(isPickUpQuestion("string"), false);
 });
 
 test("isViewingAllGenres: 空と all は「すべて」", () => {

@@ -2,73 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 // operator/questions.js は Firebase 依存があるため、純粋関数のロジックを再現してテスト
-// isPickUpQuestion, normalizeSubTab をテスト
+// normalizeSubTab をテスト（isPickUpQuestion は question-list-model.test.mjs で実物をテストしている）
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
-const PICK_UP_NAME_CANONICAL = "pick up question";
 const DEFAULT_SIDE_TELOP = "まずは自己紹介です…";
 const QUESTIONS_SUBTAB_KEY = "telop-ops-questions-subtab";
-
-// isPickUpQuestion のロジックを再現
-function isPickUpQuestion(record) {
-  if (!record || typeof record !== "object") {
-    return false;
-  }
-  if (record["ピックアップ"] === true) {
-    return true;
-  }
-  const radioName = String(record["ラジオネーム"] ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-  return radioName === PICK_UP_NAME_CANONICAL;
-}
 
 // normalizeSubTab のロジックを再現
 function normalizeSubTab(value) {
   const candidate = String(value || "").trim();
   return SUB_TAB_OPTIONS.has(candidate) ? candidate : "all";
 }
-
-test('isPickUpQuestion returns true when ピックアップ is true', () => {
-  const record = { "ピックアップ": true };
-  assert.equal(isPickUpQuestion(record), true);
-});
-
-test('isPickUpQuestion returns true when ラジオネーム matches PICK_UP_NAME_CANONICAL', () => {
-  const record = { "ラジオネーム": "pick up question" };
-  assert.equal(isPickUpQuestion(record), true);
-});
-
-test('isPickUpQuestion returns true when ラジオネーム matches PICK_UP_NAME_CANONICAL with different case', () => {
-  const record = { "ラジオネーム": "PICK UP QUESTION" };
-  assert.equal(isPickUpQuestion(record), true);
-});
-
-test('isPickUpQuestion returns true when ラジオネーム matches PICK_UP_NAME_CANONICAL with extra spaces', () => {
-  const record = { "ラジオネーム": "  pick   up   question  " };
-  assert.equal(isPickUpQuestion(record), true);
-});
-
-test('isPickUpQuestion returns false for non-pickup records', () => {
-  const record = { "ラジオネーム": "normal question" };
-  assert.equal(isPickUpQuestion(record), false);
-});
-
-test('isPickUpQuestion returns false for null or undefined', () => {
-  assert.equal(isPickUpQuestion(null), false);
-  assert.equal(isPickUpQuestion(undefined), false);
-});
-
-test('isPickUpQuestion returns false for non-object', () => {
-  assert.equal(isPickUpQuestion("string"), false);
-  assert.equal(isPickUpQuestion(123), false);
-});
-
-test('isPickUpQuestion returns false when ラジオネーム is empty', () => {
-  const record = { "ラジオネーム": "" };
-  assert.equal(isPickUpQuestion(record), false);
-});
 
 test('normalizeSubTab returns value when it is in SUB_TAB_OPTIONS', () => {
   assert.equal(normalizeSubTab("all"), "all");
@@ -87,10 +31,6 @@ test('normalizeSubTab trims whitespace', () => {
   assert.equal(normalizeSubTab("  all  "), "all");
   assert.equal(normalizeSubTab("  normal  "), "normal");
   assert.equal(normalizeSubTab("  puq  "), "puq");
-});
-
-test('PICK_UP_NAME_CANONICAL constant is defined', () => {
-  assert.equal(PICK_UP_NAME_CANONICAL, "pick up question");
 });
 
 test('DEFAULT_SIDE_TELOP constant is defined', () => {

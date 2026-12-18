@@ -3,25 +3,16 @@
 import { GENRE_ALL_VALUE } from "./constants.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
 
-const PICK_UP_NAME_CANONICAL = "pick up question";
-
 /**
  * Pick Up Question（運営が用意した質問）かどうかを判定します。
+ * Pick Up Question は questions/pickup に置かれ、読み込み時に「ピックアップ」が true になります。
+ * 質問の状態の置き場所もこの値で決まるため、ラジオネームなどの見た目では判定しません
+ * （参加者が「Pick Up Question」というラジオネームで投稿しても、通常の質問として扱う）。
  * @param {Record<string, unknown>} record
  * @returns {boolean}
  */
 export function isPickUpQuestion(record) {
-  if (!record || typeof record !== "object") {
-    return false;
-  }
-  if (record["ピックアップ"] === true) {
-    return true;
-  }
-  const radioName = String(record["ラジオネーム"] ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-  return radioName === PICK_UP_NAME_CANONICAL;
+  return Boolean(record && typeof record === "object" && record["ピックアップ"] === true);
 }
 
 /**
