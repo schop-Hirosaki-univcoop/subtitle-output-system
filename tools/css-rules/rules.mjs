@@ -50,8 +50,8 @@ function checkLengths(prop, value) {
   const problems = [];
   const text = stripStrings(value);
   const isLayout = LAYOUT_PROPS.has(prop) || prop.startsWith("--");
-  // 字の大きさは checkFontSize で確かめる（ルートの 100% など）
-  if (prop === "font-size") return problems.concat(
+  // 字の大きさ（と、その基準の変数 --font-size-*）は checkFontSize で確かめる（ルートの 100% など）
+  if (prop === "font-size" || prop.startsWith("--font-size")) return problems.concat(
     Array.from(text.matchAll(NUMBER_WITH_UNIT))
       .filter((match) => ABSOLUTE_UNITS.includes(match[2].toLowerCase()))
       .map((match) => `絶対単位 ${match[0]}`)
@@ -102,12 +102,17 @@ function parseRem(token) {
   return match ? Number(match[1]) : null;
 }
 
-function checkPadding(decl) {
+/** var(--x) を、デザインの基準（tokens）の値に置き換えます。決まっていない変数はそのまま */
+function resolveTokens(value, tokens) {
+  return value.replace(/var\((--[\w-]+)\)/g, (whole, name) => (tokens.has(name) ? tokens.get(name) : whole));
+}
+
+function checkPadding(decl, tokens) {
   const prop = decl.prop.toLowerCase();
   if (prop !== "padding") {
     return [`padding は1つの書き方（padding: V H）だけにする（${prop} は使わない）`];
   }
-  const parts = splitTopLevel(decl.value);
+  const parts = splitTopLevel(resolveTokens(decl.value, tokens));
   if (parts.length === 1 && parts[0] === "0") return [];
   if (parts.length !== 2) return [`padding は「上下 左右」の2つの値で書く（${decl.value}）`];
   const [vertical, horizontal] = parts.map(parseRem);
@@ -116,8 +121,8 @@ function checkPadding(decl) {
   return [];
 }
 
-function checkFontSize(decl) {
-  const value = decl.value.trim().toLowerCase();
+function checkFontSize(decl, tokens) {
+  const value = resolveTokens(decl.value.trim(), tokens).toLowerCase();
   if (["inherit", "initial", "unset", "revert"].includes(value)) return [];
   const selector = decl.parent?.selector || "";
   if (value === "100%" && /(^|,)\s*(html|:root)\s*($|,)/.test(selector)) return [];
@@ -131,9 +136,14 @@ function checkFontSize(decl) {
  * @param {string} css
  * @returns {Array<{ line: number, prop: string, value: string, problem: string }>}
  */
-export function checkCss(css) {
+export function checkCss(css, { tokens: extraTokens } = {}) {
   const violations = [];
   const root = postcss.parse(css);
+  // デザインの基準（:root で決めた変数）。ほかのファイルで決めたものは extraTokens で渡す
+  const tokens = new Map(extraTokens || []);
+  root.walkDecls(/^--/, (decl) => {
+    if (/^(:root|html)$/.test((decl.parent?.selector || "").trim())) tokens.set(decl.prop, decl.value.trim());
+  });
   const report = (node, prop, value, problem) =>
     violations.push({ line: node.source?.start?.line ?? 0, prop, value, problem });
 
@@ -150,10 +160,10 @@ export function checkCss(css) {
     const prop = decl.prop.toLowerCase();
     for (const problem of checkLengths(prop, decl.value)) report(decl, prop, decl.value, problem);
     if (prop.startsWith("padding")) {
-      for (const problem of checkPadding(decl)) report(decl, prop, decl.value, problem);
+      for (const problem of checkPadding(decl, tokens)) report(decl, prop, decl.value, problem);
     }
-    if (prop === "font-size") {
-      for (const problem of checkFontSize(decl)) report(decl, prop, decl.value, problem);
+    if (prop === "font-size" || prop.startsWith("--font-size")) {
+      for (const problem of checkFontSize(decl, tokens)) report(decl, prop, decl.value, problem);
     }
   });
   return violations;
@@ -162,4 +172,13 @@ export function checkCss(css) {
 /** HTML の <style> の中身を取り出します */
 export function extractStyleBlocks(html) {
   return Array.from(html.matchAll(/<style>([\s\S]*?)<\/style>/g), (match) => match[1]).join("\n");
+}
+
+/** CSS の :root で決めた変数（デザインの基準）を取り出します */
+export function collectTokens(css) {
+  const tokens = new Map();
+  postcss.parse(css).walkDecls(/^--/, (decl) => {
+    if (/^(:root|html)$/.test((decl.parent?.selector || "").trim())) tokens.set(decl.prop, decl.value.trim());
+  });
+  return tokens;
 }

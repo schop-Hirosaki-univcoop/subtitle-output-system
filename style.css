@@ -18,18 +18,65 @@
   font-weight: 500; font-style: normal; font-display: swap;
 }
 
-/* ===== Theme Tokens (Broadcast UI) ===== */
+/* ===== デザインの基準（docs/standards/design-tokens.md） =====
+   部品は、大きさや色を直接書かずに、ここで決めた役割の名前（変数）で使う。 */
 :root{
-  --ui-bg: #0d1117;
-  --panel: #111722cc;
+  /* 字（12・14・16・18・20・24px 相当） */
+  --font-size-caption: 0.75rem;     /* 補足・注記・バッジ・キーボード表示・時刻・件数 */
+  --font-size-body: 0.875rem;       /* 管理画面の本文・ボタン・ラベル・一覧の行 */
+  --font-size-input: 1rem;          /* 入力欄・参加者向けフォームの本文 */
+  --font-size-heading-sm: 1.125rem; /* パネル・カード・ダイアログの見出し */
+  --font-size-heading-lg: 1.25rem;  /* 画面の見出し */
+  --font-size-display: 1.5rem;      /* 参加者向けフォームの題名・目立たせる数字 */
+
+  /* 間（gap・margin） */
+  --space-inner: 0.25rem;   /* 部品の中（アイコンと文字の間など） */
+  --space-related: 0.5rem;  /* 関係する部品の間（ラベルと入力欄、ボタン同士） */
+  --space-item: 1rem;       /* 項目・カードの間 */
+  --space-section: 2rem;    /* パネル・セクションの間 */
+
+  /* padding（左右は上下の2倍） */
+  --padding-tag: 0.125rem 0.25rem;  /* バッジ・タグ・キー表示 */
+  --padding-chip: 0.25rem 0.5rem;   /* 小さいボタン・絞り込みのチップ */
+  --padding-control: 0.5rem 1rem;   /* ボタン・入力欄 */
+  --padding-surface: 1rem 2rem;     /* カード・パネル・ダイアログ・ページ */
+
+  /* 線・角丸・影 */
+  --border-width: 0.0625rem;        /* ふつうの線 */
+  --border-width-strong: 0.125rem;  /* 選択中・フォーカス */
+  --radius-control: 0.5rem;         /* 入力欄・ボタン・チップ */
+  --radius-surface: 1rem;           /* カード・パネル・ダイアログ */
+  --radius-pill: 64rem;             /* 丸い形（バッジ・タグ） */
+  --shadow-float: 0 0.5rem 1rem rgba(0,0,0,.3);   /* 浮いた部品（メニューなど） */
+  --shadow-dialog: 0 1rem 2rem rgba(0,0,0,.4);    /* ダイアログ */
+
+  /* 色（役割） */
+  --color-bg: #0d1117;
+  --color-surface: rgba(17,23,34,.8);
+  --color-surface-raised: #121a2a;
+  --color-text: #e6eef7;
+  --color-text-muted: #9fb0c2;
+  --color-border: rgba(70,94,128,.6);
+  --color-primary: #2e8dff;         /* 主な操作（追加・保存・決定） */
+  --color-accent: #1ec8ff;          /* リンク・フォーカス */
+  --color-standby: #2e8dff;         /* STANDBY（選択中・次に出すもの）：青 */
+  --color-onair: #e53935;           /* ON AIR（送出中・表示中）：赤の塗り */
+  --color-success: #18d18f;
+  --color-warn: #ffc247;
+  --color-danger: #ff6b6b;          /* 削除・エラー：赤の文字と枠だけ（塗らない） */
+  --color-pickup: #f5b14c;          /* Pick Up Question の印 */
+
+  /* 以前からの名前（役割の名前に寄せる。新しく書く所では役割の名前を使う） */
+  --ui-bg: var(--color-bg);
+  --panel: var(--color-surface);
   --stroke: #2b3a4a;
-  --txt: #e6eef7;
-  --muted: #9fb0c2;
-  --accent: #1ec8ff;
+  --txt: var(--color-text);
+  --muted: var(--color-text-muted);
+  --accent: var(--color-accent);
   --accent-2: #ff4fd8;
-  --success: #18d18f;
-  --warn: #ffc247;
-  --danger: #ff6b6b;
+  --success: var(--color-success);
+  --warn: var(--color-warn);
+  --danger: var(--color-danger);
   --footer-clearance: clamp(2rem, 6vh,8rem);
   --footer-gap: clamp(1rem, 2vh,2rem);
   --flow-stage-panel-width: min(128rem, 94vw);
@@ -56,6 +103,7 @@
 
 body{
   margin:0;
+  font-size:var(--font-size-body);
   font-family:"源暎ゴシックP", "Noto Sans JP", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 400;
   line-height:1.6;
@@ -468,9 +516,9 @@ body.logs-open #logs-panel{ display:flex; }
 .module{
   display:flex;
   flex-direction:column;
-  gap:0.5rem;
-  padding:1rem 2rem;
-  border-radius:1rem;
+  gap:var(--space-related);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
   border:0.0625rem solid rgba(46,64,92,.6);
   background:linear-gradient(180deg, rgba(18,24,38,.92), rgba(10,14,24,.92));
   box-shadow:0 1rem 2rem rgba(0,0,0,.35), inset 0 0.0625rem 0 rgba(255,255,255,.04);
@@ -496,14 +544,14 @@ body.logs-open #logs-panel{ display:flex; }
 .module-header h1,
 .module-header h2{ margin:0; }
 .module-header h1{
-  font-size:1.125rem;
+  font-size:var(--font-size-heading-lg);
 }
 .module-header h2{
-  font-size:1rem;
+  font-size:var(--font-size-heading-sm);
 }
 .module-description{
   margin:0;
-  font-size:0.75rem;
+  font-size:var(--font-size-caption);
   color:var(--muted);
   line-height:1.4;
 }
@@ -858,13 +906,16 @@ body.logs-open #logs-panel{ display:flex; }
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:0.5rem;
-  padding:0.5rem 1rem;
-  border-radius:1rem;
-  border:0.0625rem solid rgba(60,82,110,.7);
+  gap:var(--space-related);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:var(--border-width) solid rgba(60,82,110,.7);
   background:linear-gradient(180deg, rgba(28,38,62,.85), rgba(18,26,44,.9));
   color:var(--text);
-  font:600 1rem/1 "Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+  font-family:"Noto Sans JP", "Segoe UI", system-ui, sans-serif;
+  font-weight:600;
+  font-size:var(--font-size-body);
+  line-height:1;
   letter-spacing:0.015625em;
   cursor:pointer;
   transition:transform .12s ease, filter .18s ease, box-shadow .18s ease;
@@ -877,34 +928,37 @@ body.logs-open #logs-panel{ display:flex; }
   cursor:not-allowed;
   box-shadow:none;
 }
-.btn-primary{
-  background:linear-gradient(180deg, #2563eb, #1b46c1);
-  border-color:#1f3b94;
-  box-shadow:0 1rem 2rem rgba(37,99,235,.35);
-}
-.btn-danger{
-  background:linear-gradient(180deg, #ef4444, #b91c1c);
-  border-color:#7f1d1d;
-}
+/* 主な操作（追加・保存・決定）。追加のボタンはどの画面もこれにそろえる */
+.btn-primary,
 .btn-secondary{
-  background:linear-gradient(180deg, #34d399, #059669);
-  border-color:#047857;
-  box-shadow:0 1rem 2rem rgba(52, 211, 153, .28);
+  background:var(--color-primary);
+  border-color:var(--color-primary);
+  box-shadow:var(--shadow-float);
+}
+/* 削除：赤の文字と枠だけ（塗りの赤は ON AIR だけに使う）。確認のダイアログの中の削除のボタンだけ塗る */
+.btn-danger{
+  background:transparent;
+  border-color:var(--color-danger);
+  color:var(--color-danger);
+}
+.modal .btn-danger{
+  background:var(--color-danger);
+  color:#1a0505;
 }
 .btn-ghost{
-  font-size:0.875rem;
+  font-size:var(--font-size-body);
   background:rgba(20,28,46,.4);
   border-color:rgba(80,104,142,.6);
 }
 
 .input{
   width:100%;
-  padding:0.5rem 1rem;
-  border-radius:1rem;
-  border:0.0625rem solid rgba(70,94,128,.6);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:var(--border-width) solid var(--color-border);
   background:rgba(12,18,32,.85);
   color:var(--text);
-  font-size:1rem;
+  font-size:var(--font-size-input);
   transition:border-color .18s ease, box-shadow .18s ease;
 }
 
@@ -1216,19 +1270,24 @@ input[type="checkbox"]{
   width:100%;
 }
 .q-card:hover{ border-color:var(--card-hover-border); box-shadow:var(--card-shadow-hover); }
-.q-card.is-selected{ box-shadow:0 0 0 0.125rem rgba(41,182,246,.8), 0 1rem 2rem rgba(0,0,0,.5); border-color:rgba(41,182,246,.75); }
+/* STANDBY（選択中・次に出すもの）：青の太い枠と「STANDBY」の札 */
+.q-card.is-selected{
+  border-color:var(--color-standby);
+  box-shadow:0 0 0 var(--border-width-strong) var(--color-standby), var(--shadow-float);
+}
 .q-card.locked{ opacity:.55; }
 .q-card:focus-visible{
   outline:0.125rem solid rgba(41,182,246,.85);
   outline-offset:0.25rem;
 }
 
+/* ON AIR（送出中）：赤の塗りと「ON AIR」の札（削除・エラーの赤は塗らないので、塗りの赤はこれだけ） */
 .q-card.is-live{
-  --card-bg:linear-gradient(180deg, rgba(86,16,24,.92), rgba(45,10,14,.96));
-  --card-border:rgba(239,68,68,.55);
-  --card-hover-border:rgba(248,113,113,.85);
-  --card-shadow:0 1rem 2rem rgba(127,0,0,.4), inset 0 0.0625rem 0 rgba(255,255,255,.05);
-  --card-shadow-hover:0 1rem 2rem rgba(127,0,0,.5);
+  --card-bg:linear-gradient(180deg, color-mix(in srgb, var(--color-onair) 55%, #000), color-mix(in srgb, var(--color-onair) 35%, #000));
+  --card-border:var(--color-onair);
+  --card-hover-border:var(--color-onair);
+  --card-shadow:var(--shadow-float);
+  --card-shadow-hover:var(--shadow-dialog);
   --card-check-bg:rgba(127,29,29,.42);
   --card-check-hover-bg:rgba(248,113,113,.24);
   --card-check-focus-border:rgba(248,113,113,.6);
@@ -1253,6 +1312,22 @@ input[type="checkbox"]{
   background:linear-gradient(180deg, rgba(226,232,240,.22), rgba(148,163,184,.14));
   border-color:rgba(226,232,240,.5);
   color:#0f172a;
+}
+
+.q-card.is-selected .q-title::before,
+.q-card.is-live .q-title::before{
+  content:"STANDBY";
+  padding:var(--padding-tag);
+  border-radius:var(--radius-pill);
+  background:var(--color-standby);
+  color:#fff;
+  font-size:var(--font-size-caption);
+  font-weight:700;
+  letter-spacing:0.0625em;
+}
+.q-card.is-live .q-title::before{
+  content:"ON AIR";
+  background:var(--color-onair);
 }
 
 .q-card.is-live .q-name{
@@ -2133,7 +2208,7 @@ table{ width:100%; border-collapse:separate; border-spacing:0; margin-top:1rem; 
 .log-line{ white-space:pre-wrap; line-height:1.5; padding:0.25rem 0.5rem; border-bottom:0.0625rem solid rgba(255,255,255,.06); }
 .log-line:last-child{ border-bottom:none; }
 .log-line .ts{ color:#9fb3c8; margin-right:0.5rem; }
-.badge{ display:inline-block; padding:0.125rem 0.25rem; border-radius:64rem; font-size:0.75rem; margin-right:0.25rem; background:#334155; color:#cde; }
+.badge{ display:inline-block; padding:var(--padding-tag); border-radius:var(--radius-pill); font-size:var(--font-size-caption); margin-right:var(--space-inner); background:#334155; color:#cde; }
 .badge.user{ background:#243a5a; }
 .badge.action{ background:#3b4252; }
 .badge.action.display{ background:#2563eb; }
@@ -2177,10 +2252,10 @@ table{ width:100%; border-collapse:separate; border-spacing:0; margin-top:1rem; 
   box-shadow:0 1rem 2rem rgba(30,200,255,.25);
 }
 .btn-sm{
-  padding:0.5rem 1rem;
-  font-size:0.75rem;
-  border-radius:0.5rem;
-  gap:0.5rem;
+  padding:var(--padding-chip);
+  font-size:var(--font-size-caption);
+  border-radius:var(--radius-control);
+  gap:var(--space-inner);
 }
 
 /* キーボードショートカット表示のスタイル */
@@ -2320,11 +2395,11 @@ label kbd{
   z-index:1;
   width:min(32rem, 92vw);
   max-height:88vh;
-  padding:1rem 2rem;
-  border-radius:1rem;
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
   background:linear-gradient(180deg, rgba(18,26,42,.96), rgba(10,16,28,.94));
   border:0.0625rem solid rgba(58,86,126,.6);
-  box-shadow:0 2rem 4rem rgba(0,0,0,.4);
+  box-shadow:var(--shadow-dialog);
   display:flex;
   flex-direction:column;
   gap:1rem;
@@ -6341,18 +6416,20 @@ body.sidebar-overlay-open{
   cursor: pointer;
 }
 
+/* STANDBY（選んでいる文言）：青の枠 */
 .side-telop-item:focus-within,
 .side-telop-item.is-selected {
-  border-color: rgba(62, 177, 255, 0.8);
+  border-color: var(--color-standby);
   box-shadow: 0 1rem 2rem rgba(0, 0, 0, 0.28), inset 0 0 0 0.0625rem rgba(62, 177, 255, 0.28);
   background: radial-gradient(circle at 12% 20%, rgba(62, 177, 255, 0.08), transparent 55%),
     linear-gradient(135deg, rgba(62, 177, 255, 0.08), rgba(255, 255, 255, 0.02));
 }
 
+/* ON AIR（表示中の文言）：赤の塗り。ボタンの「表示中」が札の代わり */
 .side-telop-item.is-active {
-  border-color: rgba(239, 68, 68, 0.6);
-  box-shadow: 0 1rem 2rem rgba(127, 0, 0, 0.4), inset 0 0.0625rem 0 rgba(255, 255, 255, 0.05);
-  background: linear-gradient(180deg, rgba(86, 16, 24, 0.92), rgba(45, 10, 14, 0.96));
+  border-color: var(--color-onair);
+  box-shadow: var(--shadow-float);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-onair) 55%, #000), color-mix(in srgb, var(--color-onair) 35%, #000));
   color: #ffe4e6;
 }
 
