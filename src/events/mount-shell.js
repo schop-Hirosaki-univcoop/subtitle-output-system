@@ -3,6 +3,7 @@ import { createApp } from "vue";
 import FlowStepper from "../components/events/FlowStepper.vue";
 import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
+import HeaderActions from "../components/events/HeaderActions.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 
 /**
@@ -15,12 +16,18 @@ export function mountEventsShell(app, doc = document) {
     copyDisplayUrl: () => {
       app.handleDisplayUrlCopy().catch(() => app.announceDisplayUrlCopy(false));
     },
-    gotoTelopSchedule: () => app.navigateToTelopSchedule()
+    gotoTelopSchedule: () => app.navigateToTelopSchedule(),
+    backup: () => void app.handleBackupClick(),
+    restore: () => void app.handleRestoreClick(),
+    toggleFullscreen: () => {
+      app.toggleFullscreen().catch(() => app.updateFullscreenButton());
+    }
   };
   const mounts = [
     ["events-stepper-root", FlowStepper],
     ["events-sidebar-selection-root", SidebarSelection],
-    ["events-sidebar-tools-root", SidebarTools]
+    ["events-sidebar-tools-root", SidebarTools],
+    ["events-header-actions-root", HeaderActions]
   ];
   return mounts
     .map(([id, component]) => {

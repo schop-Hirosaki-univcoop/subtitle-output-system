@@ -278,6 +278,8 @@ export async function runAuthPreflight({
     credential: normalizeCredentialPayload(credential),
     admin: {
       ensuredAt: now,
+      // 「復元」（DB 全体の上書き）を出してよいか（GAS の SUPER_ADMIN_EMAILS に載っているか）
+      isSuperAdmin: ensureAdminResponse?.isSuperAdmin === true,
       sheetHash:
         typeof ensureAdminResponse?.sheetHash === "string"
           ? ensureAdminResponse.sheetHash

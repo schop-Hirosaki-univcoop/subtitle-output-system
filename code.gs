@@ -568,7 +568,8 @@ function ensureAdmin_(principal) {
     },
     token
   );
-  return { status: 200 };
+  // 画面が「復元」を権限のある人だけに出せるように、SUPER_ADMIN_EMAILS に載っているかも返す
+  return { status: 200, isSuperAdmin: isSuperAdmin_(principal) };
 }
 
 // usersシートに載っているメールアドレス（小文字）の集合を返す。
@@ -1248,7 +1249,7 @@ function normalizeKey_(value) {
 // === データベース全体に関わる操作の権限確認 ==================
 // スクリプトプロパティ SUPER_ADMIN_EMAILS（カンマ区切りのメールアドレス）に
 // 載っている人だけを許可する。未設定なら誰も許可しない。
-function assertSuperAdmin_(principal) {
+function isSuperAdmin_(principal) {
   const raw =
     PropertiesService.getScriptProperties().getProperty("SUPER_ADMIN_EMAILS") ||
     "";
@@ -1257,7 +1258,11 @@ function assertSuperAdmin_(principal) {
     .map((value) => normalizeEmail_(value))
     .filter(Boolean);
   const email = normalizeEmail_(principal && principal.email);
-  if (!email || allowed.indexOf(email) === -1) {
+  return Boolean(email) && allowed.indexOf(email) !== -1;
+}
+
+function assertSuperAdmin_(principal) {
+  if (!isSuperAdmin_(principal)) {
     throw new Error(
       "この操作は許可された管理者だけが実行できます（SUPER_ADMIN_EMAILS）。"
     );

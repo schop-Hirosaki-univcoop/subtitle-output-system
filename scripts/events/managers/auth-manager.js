@@ -252,6 +252,7 @@ export class EventAuthManager {
     // 済んでから購読する（startChatForUser）。先に購読すると、初めてログインした人は権限エラーのまま読めない（B17）
     if (!user) {
       this.chatStartedForUser = null;
+      this.app.setSuperAdmin(false);
       this.app.chat.handleAuthChange(null);
       this.app.startChatReadListener(null);
     }
@@ -354,10 +355,12 @@ export class EventAuthManager {
       return;
     }
     if (this.preflightContext?.admin?.ensuredAt) {
+      this.app.setSuperAdmin(this.preflightContext.admin.isSuperAdmin === true);
       return;
     }
     try {
-      await this.api.apiPost({ action: "ensureAdmin" });
+      const response = await this.api.apiPost({ action: "ensureAdmin" });
+      this.app.setSuperAdmin(response?.isSuperAdmin === true);
     } catch (error) {
       const rawMessage = error instanceof Error ? error.message : String(error || "");
       let message = "権限の確認に失敗しました。時間をおいて再度お試しください。";
