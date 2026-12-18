@@ -7,12 +7,12 @@ import {
   set,
   update,
   remove,
-  onValue,
   serverTimestamp,
   onDisconnect,
   getOperatorPresenceEventRef,
   getOperatorPresenceEntryRef,
-  auth
+  auth,
+  operatorPresenceStore
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
@@ -584,23 +584,19 @@ export class EventFirebaseManager {
       this.app.updateScheduleConflictState();
       return;
     }
-    try {
-      const ref = getOperatorPresenceEventRef(eventId);
-      this.operatorPresenceUnsubscribe = onValue(
-        ref,
-        (snapshot) => {
-          const raw = snapshot.exists() ? snapshot.val() : {};
-          this.operatorPresenceEntries = this.normalizeOperatorPresenceEntries(raw, eventId);
-          this.app.updateScheduleConflictState();
-        },
-        (error) => {
-          console.error("Failed to monitor operator presence:", error);
-        }
-      );
-    } catch (error) {
-      console.error("Failed to subscribe operator presence:", error);
-      this.operatorPresenceUnsubscribe = null;
-    }
+    // テロップ操作画面と同じ購読を使う（operator-presence-store.js）
+    this.operatorPresenceUnsubscribe = operatorPresenceStore.watch(
+      eventId,
+      (raw) => {
+        this.operatorPresenceEntries = this.normalizeOperatorPresenceEntries(raw, eventId);
+        this.app.updateScheduleConflictState();
+      },
+      (error) => {
+        console.error("Failed to monitor operator presence:", error);
+      }
+    );
+    // 購読しているイベントを覚える（以前は覚えておらず、呼ばれるたびに購読をやめて張り直していた）
+    this.operatorPresenceEventId = eventId;
     this.app.updateScheduleConflictState();
   }
 
@@ -813,9 +809,8 @@ export class EventFirebaseManager {
       return;
     }
 
-    const presenceEntries = Array.isArray(this.app.operatorPresenceEntries)
-      ? this.app.operatorPresenceEntries
-      : [];
+    // 購読で届いている在席を使う（以前は app の古い写しを見ていて、いつも空のため毎回 DB から読み直していた）
+    const presenceEntries = Array.isArray(this.operatorPresenceEntries) ? this.operatorPresenceEntries : [];
     let hostEntries = this.collectLocalHostPresenceEntries(presenceEntries, uid);
     if (hostEntries.length === 0) {
       const fetchedEntries = await this.fetchHostPresenceEntries(eventId, uid);

@@ -32,6 +32,7 @@ import {
   getIdToken
 } from "../shared/firebase/sdk-auth.js";
 
+import { createOperatorPresenceStore } from "./operator-presence-store.js";
 import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../shared/channel-paths.js";
 import {
   DISPLAY_PRESENCE_PATH,
@@ -184,6 +185,15 @@ export function getGlApplicationsRef(eventId) {
 export function getGlAssignmentsRef(eventId) {
   return ref(database, glAssignmentsPath(eventId));
 }
+
+/**
+ * オペレーターの在席（operatorPresence/{eventId}）の購読を、イベント管理画面とテロップ操作画面で共有する。
+ * 使い方は operator-presence-store.js。
+ */
+export const operatorPresenceStore = createOperatorPresenceStore({
+  subscribe: (eventId, next, fail) =>
+    onValue(getOperatorPresenceEventRef(eventId), (snapshot) => next(snapshot.val() || {}), fail)
+});
 
 /**
  * 質問フォームのリンク（token）から投稿された質問だけを読みます（questions/normal を token で絞る。全件は読まない）。
