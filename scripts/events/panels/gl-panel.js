@@ -65,9 +65,9 @@ export class GlToolManager {
     this.internalEditingShifts = {};
     this.internalAcademicState = { currentCustomLabel: "", unitSelections: [] };
     this.internalUnitLevelMap = new WeakMap();
-    this.sharedCatalogUnsubscribe = onValue(glIntakeFacultyCatalogRef, (snapshot) => {
-      this.applySharedCatalog(snapshot.val() || {});
-    });
+    // GL リストのパネルを開いているときだけ、読み込んで描く（setPanelActive）
+    this.panelActive = false;
+    this.sharedCatalogUnsubscribe = null;
     this.activeTab = "config";
     this.selectionUnsubscribe = this.app.addSelectionListener((detail) => this.handleSelection(detail));
     this.eventsUnsubscribe = this.app.addEventListener((events) => this.handleEvents(events));
@@ -713,6 +713,9 @@ export class GlToolManager {
     if (active) {
       this.currentEventName = ensureString(active.name) || this.currentEventId;
     }
+    if (!this.panelActive) {
+      return;
+    }
     this.refreshSchedules();
     this.renderApplications();
     this.updateSlugPreview();
@@ -725,6 +728,14 @@ export class GlToolManager {
     const changed = eventId !== this.currentEventId;
     this.currentEventId = eventId;
     this.currentEventName = eventName || this.currentEventName || eventId;
+    if (!this.panelActive) {
+      // パネルを閉じている間は読み込まない。イベントが変わったら、前のイベントの購読だけやめる
+      if (changed) {
+        this.resetApplicationFilters();
+        this.detachListeners();
+      }
+      return;
+    }
     this.refreshSchedules();
     this.updateConfigVisibility();
     this.updateSlugPreview();
@@ -735,6 +746,45 @@ export class GlToolManager {
       this.setActiveTab("config");
       this.attachListeners();
     }
+  }
+
+  /**
+   * GL リストのパネルを開いた・閉じたときに呼びます（navigation-manager.js）。
+   * 開いている間だけ、選択中のイベントの設定・応募・割り当てと学部の一覧を購読して描く。
+   */
+  setPanelActive(active) {
+    const next = Boolean(active);
+    if (next === this.panelActive) {
+      return;
+    }
+    this.panelActive = next;
+    if (!next) {
+      this.detachListeners();
+      this.stopSharedCatalog();
+      this.config = null;
+      this.applications = [];
+      this.assignments = new Map();
+      return;
+    }
+    this.startSharedCatalog();
+    this.refreshSchedules();
+    this.updateConfigVisibility();
+    this.updateSlugPreview();
+    this.attachListeners();
+  }
+
+  startSharedCatalog() {
+    if (this.sharedCatalogUnsubscribe) return;
+    this.sharedCatalogUnsubscribe = onValue(glIntakeFacultyCatalogRef, (snapshot) => {
+      this.applySharedCatalog(snapshot.val() || {});
+    });
+  }
+
+  stopSharedCatalog() {
+    if (typeof this.sharedCatalogUnsubscribe === "function") {
+      this.sharedCatalogUnsubscribe();
+    }
+    this.sharedCatalogUnsubscribe = null;
   }
 
   detachListeners() {
@@ -1227,7 +1277,7 @@ export class GlToolManager {
    * 同じ処理の中で何度呼ばれても、作り直すのは最後に1回だけにする。
    */
   renderApplications() {
-    if (this.applicationsRenderQueued) return;
+    if (!this.panelActive || this.applicationsRenderQueued) return;
     this.applicationsRenderQueued = true;
     queueMicrotask(() => {
       this.applicationsRenderQueued = false;

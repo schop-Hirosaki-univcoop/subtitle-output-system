@@ -188,6 +188,8 @@ export class EventNavigationManager {
     Object.entries(modules).forEach(([name, element]) => {
       this.setModuleVisibility(element, name === activePanel);
     });
+    // GL リストは、パネルを開いているときだけ読み込んで描く
+    this.app.tools?.gl?.setPanelActive?.(activePanel === "gl");
   }
 
   /**
