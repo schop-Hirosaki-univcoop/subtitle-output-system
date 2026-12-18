@@ -147,37 +147,15 @@ export class ContextManager {
    * @param {Record<string, any>} context
    */
   setExternalContext(context = {}) {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[setExternalContext] Called", {
-        eventId: context.eventId || "(empty)",
-        scheduleId: context.scheduleId || "(empty)",
-        selectionConfirmed: context.selectionConfirmed,
-        committedScheduleId: context.committedScheduleId || "(empty)",
-        stack: new Error().stack
-      });
-    }
     const ensureString = (value) => String(value ?? "").trim();
     const ownerUid = ensureString(context.ownerUid || context.operatorUid || context.uid);
     if (ownerUid) {
       const currentUid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");
       if (!currentUid) {
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[setExternalContext] Early return: no currentUid, storing as pending", {
-            ownerUid,
-            hasOperatorIdentity: !!this.app.operatorIdentity,
-            hasAuthCurrentUser: !!auth.currentUser
-          });
-        }
         this.app.pendingExternalContext = { ...context };
         return;
       }
       if (ownerUid !== currentUid) {
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[setExternalContext] Early return: ownerUid mismatch", {
-            ownerUid,
-            currentUid
-          });
-        }
         return;
       }
     }
@@ -210,14 +188,6 @@ export class ContextManager {
     this.app.clearOperatorPresenceIntent();
 
     const selectionConfirmed = context.selectionConfirmed === true;
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[setExternalContext] Selection state", {
-        selectionConfirmed,
-        eventId: eventId || "(empty)",
-        scheduleId: scheduleId || "(empty)",
-        committedScheduleId: committedScheduleId || "(empty)"
-      });
-    }
     const effectiveEventId = selectionConfirmed ? eventId : "";
     const baseContext = { ...(this.app.pageContext || {}) };
     if (!selectionConfirmed) {

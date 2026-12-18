@@ -78,12 +78,6 @@ const displaySession = createDisplaySessionController({
   logger: { info: logDisplayLinkInfo, warn: logDisplayLinkWarn, error: logDisplayLinkError }
 });
 
-logDisplayLinkInfo('Display initialized', {
-  eventId: channelEventId || null,
-  scheduleId: channelScheduleId || null,
-  queryEventPinned,
-  querySchedulePinned
-});
 
 refreshSideTelopFallbackFromMeta(channelEventId, channelScheduleId).catch(() => {});
 
@@ -95,10 +89,6 @@ function setChannel(eventId, scheduleId) {
   }
   channelEventId = normalizedEvent;
   channelScheduleId = normalizedSchedule;
-  logDisplayLinkInfo('Display channel updated', {
-    eventId: channelEventId || null,
-    scheduleId: channelScheduleId || null
-  });
   // eventIdとscheduleIdが必須のため、どちらかが空の場合はエラーを投げる
   if (!channelEventId) {
     logDisplayLinkError('Display channel update failed: eventId is required');
@@ -127,15 +117,6 @@ function applyChannelFromSession(session) {
     schedulePinned: querySchedulePinned,
     eventId: channelEventId,
     scheduleId: channelScheduleId
-  });
-  logDisplayLinkInfo('Evaluating display assignment', {
-    sessionEvent: session?.eventId || null,
-    sessionSchedule: session?.scheduleId || null,
-    assignmentEvent: session?.assignment?.eventId || null,
-    assignmentSchedule: session?.assignment?.scheduleId || null,
-    queryEventPinned,
-    querySchedulePinned,
-    nextChannel: next
   });
   if (next) {
     setChannel(next.eventId, next.scheduleId);
@@ -238,7 +219,6 @@ async function refreshSideTelopFallbackFromMeta(eventId, scheduleId) {
     const nextLeft = eventName && scheduleText ? `${eventName}\n${scheduleText}` : '';
     updateSideTelopFallback({ left: urlSideLeft || nextLeft });
   } catch (err) {
-    logDisplayLinkWarn('Failed to fetch event metadata for side telops', err);
   }
 }
 
@@ -267,11 +247,6 @@ function subscribeNowShowing() {
     return;
   }
   const path = getNowShowingPath(channelEventId, channelScheduleId);
-  logDisplayLinkInfo('Subscribing nowShowing stream', {
-    path,
-    eventId: channelEventId || null,
-    scheduleId: channelScheduleId || null
-  });
   nowShowingUnsubscribe = onValue(nowShowingRef, (snapshot) => {
     nowShowingWatcher.setNowShowing(snapshot.val());
   });
@@ -285,13 +260,7 @@ function subscribeSideTelops() {
     return;
   }
   const path = getSideTelopPath(channelEventId, channelScheduleId);
-  logDisplayLinkInfo('Subscribing sideTelop stream', {
-    path,
-    eventId: channelEventId || null,
-    scheduleId: channelScheduleId || null
-  });
   sideTelopUnsubscribe = onValue(sideTelopRef, handleSideTelopPresetSnapshot, (error) => {
-    logDisplayLinkWarn('Failed to subscribe sideTelop stream', error);
   });
 }
 
@@ -307,30 +276,23 @@ function subscribeScheduleMetadata() {
   }
   const scheduleRef = ref(database, questionIntakeSchedulePath(normalizedEvent, normalizedSchedule));
   const eventRef = ref(database, questionIntakeEventPath(normalizedEvent));
-  logDisplayLinkInfo('Subscribing schedule metadata stream', {
-    eventId: normalizedEvent,
-    scheduleId: normalizedSchedule
-  });
 
   let eventUnsubscribe = null;
   let scheduleUnsubscribe = null;
 
   const updateFromMetadata = () => {
     refreshSideTelopFallbackFromMeta(normalizedEvent, normalizedSchedule).catch((err) => {
-      logDisplayLinkWarn('Failed to refresh side telop from metadata', err);
     });
   };
 
   eventUnsubscribe = onValue(eventRef, () => {
     updateFromMetadata();
   }, (error) => {
-    logDisplayLinkWarn('Failed to subscribe event metadata stream', error);
   });
 
   scheduleUnsubscribe = onValue(scheduleRef, () => {
     updateFromMetadata();
   }, (error) => {
-    logDisplayLinkWarn('Failed to subscribe schedule metadata stream', error);
   });
 
   scheduleMetadataUnsubscribe = () => {
@@ -355,7 +317,6 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   if (!user.isAnonymous) {
-    logDisplayLinkWarn('Non-anonymous user detected on display; re-authenticating anonymously.');
     displaySession.reset();
     try {
       await signOut(auth);

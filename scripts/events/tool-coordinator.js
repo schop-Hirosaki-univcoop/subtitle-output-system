@@ -17,12 +17,7 @@ export class ToolCoordinator {
     this.lastOperatorContextSignature = null;
   }
 
-  logFlow(message, detail = null) {
-    this.app?.logFlowEvent?.(message, detail);
-  }
-
   resetFlowState() {
-    this.logFlow("埋め込みツールの状態を初期化します");
     resetEmbeddedFrames();
     this.pendingSync = false;
     this.operator.resetFlowState();
@@ -33,7 +28,6 @@ export class ToolCoordinator {
   }
 
   resetContext(options) {
-    this.logFlow("埋め込みツールの共有コンテキストをリセットします", options);
     this.pendingSync = false;
     this.gl.resetContext(options);
     this.glFaculties.resetContext(options);
@@ -65,10 +59,6 @@ export class ToolCoordinator {
     const previous = this.pendingSync;
     this.pendingSync = Boolean(flag);
     if (previous !== this.pendingSync) {
-      this.logFlow("埋め込みツールの同期待機状態を更新しました", {
-        previous,
-        next: this.pendingSync
-      });
     }
   }
 
@@ -83,12 +73,6 @@ export class ToolCoordinator {
     const activeConfig = PANEL_CONFIG[this.app.activePanel] || PANEL_CONFIG.events;
     const shouldSyncImmediately = hasSelection && activeConfig.stage === "tabs" && Boolean(activeConfig.requireSchedule);
     this.pendingSync = hasSelection && !shouldSyncImmediately;
-    this.logFlow("埋め込みツールへのコンテキスト準備を行いました", {
-      selection,
-      shouldSyncImmediately,
-      pendingSync: this.pendingSync,
-      activePanel: this.app.activePanel
-    });
     this.syncOperatorContext({ reason: "prepare-selection" }).catch((error) =>
       logError("Failed to sync operator context", error)
     );
@@ -104,10 +88,6 @@ export class ToolCoordinator {
     this.prepareFrames();
     this.pendingSync = false;
     await this.syncOperatorContext({ reason: "embedded-sync" });
-    this.logFlow("埋め込みツールの同期を完了しました", {
-      reason,
-      selection: this.app.getCurrentSelectionContext()
-    });
   }
 
   preloadOperatorGlobals() {
@@ -138,20 +118,6 @@ export class ToolCoordinator {
 
   async syncOperatorContext({ context: overrideContext = null, force = false, reason = "unspecified" } = {}) {
     const selectionContext = this.app?.getCurrentSelectionContext?.() || {};
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[syncOperatorContext] getCurrentSelectionContext returned", {
-        reason,
-        eventId: selectionContext.eventId || "(empty)",
-        scheduleId: selectionContext.scheduleId || "(empty)",
-        committedScheduleId: selectionContext.committedScheduleId || "(empty)",
-        committedScheduleLabel: selectionContext.committedScheduleLabel || "(empty)",
-        scheduleSelectionCommitted: this.app?.scheduleSelectionCommitted,
-        selectedEventId: this.app?.selectedEventId || "(empty)",
-        selectedScheduleId: this.app?.selectedScheduleId || "(empty)",
-        hostCommittedScheduleId: this.app?.hostCommittedScheduleId || "(empty)",
-        fullSelectionContext: selectionContext
-      });
-    }
     const baseContext = overrideContext && typeof overrideContext === "object"
       ? { ...overrideContext }
       : { ...selectionContext };
@@ -263,51 +229,16 @@ export class ToolCoordinator {
     const hasCommittedSchedule = Boolean(finalCommittedScheduleId);
     const hasEventAndSchedule = Boolean(ensure(baseContext.eventId) && ensure(baseContext.scheduleId));
     baseContext.selectionConfirmed = hasCommittedSchedule || (hasEventAndSchedule && this.app?.scheduleSelectionCommitted === true);
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[syncOperatorContext] Setting selectionConfirmed", {
-        selectionConfirmed: baseContext.selectionConfirmed,
-        hasCommittedSchedule,
-        hasEventAndSchedule,
-        scheduleSelectionCommitted: this.app?.scheduleSelectionCommitted,
-        eventId: baseContext.eventId || "(empty)",
-        scheduleId: baseContext.scheduleId || "(empty)",
-        committedScheduleId: finalCommittedScheduleId || "(empty)"
-      });
-    }
     const signature = this.buildOperatorContextSignature(baseContext);
     const alreadyApplied = signature === this.lastOperatorContextSignature;
-    this.logFlow("テロップ操作パネルへのコンテキスト同期を要求しました", {
-      reason,
-      force,
-      signature,
-      alreadyApplied
-    });
     if (!force && alreadyApplied) {
       return;
     }
     this.lastOperatorContextSignature = signature;
     try {
-      this.logFlow("テロップ操作パネルへコンテキストを適用します", {
-        reason,
-        signature,
-        context: {
-          eventId: baseContext.eventId || "",
-          scheduleId: baseContext.scheduleId || "",
-          scheduleLabel: baseContext.scheduleLabel || ""
-        }
-      });
       await this.operator.applyContext(baseContext);
-      this.logFlow("テロップ操作パネルへのコンテキスト適用が完了しました", {
-        reason,
-        signature
-      });
     } catch (error) {
       this.lastOperatorContextSignature = null;
-      this.logFlow("テロップ操作パネルへのコンテキスト適用に失敗しました", {
-        reason,
-        signature,
-        error: error instanceof Error ? error.message : String(error ?? "")
-      });
       logError("Failed to sync operator context", error);
     }
   }

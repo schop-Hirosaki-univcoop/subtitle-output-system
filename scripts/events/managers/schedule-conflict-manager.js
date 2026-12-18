@@ -157,11 +157,6 @@ export class EventScheduleConflictManager {
       this.promptedKey = promptKey;
       // 遷移とは無関係に開くので、古い保留中の遷移は捨てる
       this.pendingNavigation = null;
-      this.app.logFlowState("ディスプレイの日程と自分の日程が異なります", {
-        assignmentKey: result.assignment?.scheduleKey || "",
-        selfKey: result.selfKey,
-        lockedBy: result.assignment?.lockedByName || ""
-      });
       this.openDialog({ reason: "assignment-changed" });
     }
     return result;
@@ -200,28 +195,13 @@ export class EventScheduleConflictManager {
         if (parsed.assignment) {
           this.assignment = parsed.assignment;
         }
-        this.app.logFlowState("ディスプレイの日程を設定しました", {
-          eventId,
-          scheduleId: normalizedScheduleId,
-          expectedScheduleKey
-        });
         return "ok";
       }
       // 他の人が先に変更していた。最新の割り当てで判断し直してもらう
       this.assignment = parsed.assignment;
-      this.app.logFlowState("ディスプレイの日程が先に変更されていました", {
-        eventId,
-        requestedScheduleId: normalizedScheduleId,
-        expectedScheduleKey,
-        currentScheduleKey: parsed.assignment?.scheduleKey || ""
-      });
       return "conflict";
     } catch (error) {
       if (isDisplayUnavailableError(error)) {
-        this.app.logFlowState("ディスプレイが接続されていないため日程を設定しません", {
-          eventId,
-          scheduleId: normalizedScheduleId
-        });
         return "no-display";
       }
       if (isLegacyLockedByOtherError(error)) {
@@ -358,7 +338,6 @@ export class EventScheduleConflictManager {
     this.setError("");
     if (!this.isDialogOpen()) {
       this.app.openDialog(dialog);
-      this.app.logFlowState("日程の競合ダイアログを表示します", { reason });
     }
   }
 

@@ -37,7 +37,7 @@ import {
   PICKUP_QUESTIONS_PATH
 } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
-import { info as logDisplayLinkInfo, error as logDisplayLinkError } from "../shared/display-link-logger.js";
+import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-session-signature.js";
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
@@ -662,158 +662,6 @@ export class OperatorApp {
   }
 
 
-  createScheduleDebugSnapshot() {
-    const ensureString = (value) => {
-      if (typeof value === "string") {
-        return value;
-      }
-      if (typeof value === "number" && Number.isFinite(value)) {
-        return String(value);
-      }
-      if (value === null || value === undefined) {
-        return "";
-      }
-      return String(value);
-    };
-    const transformForLog = (value) => {
-      if (value instanceof Map) {
-        return Array.from(value.entries()).map(([key, entry]) => ({
-          key,
-          value: transformForLog(entry)
-        }));
-      }
-      if (Array.isArray(value)) {
-        return value.map((item) => transformForLog(item));
-      }
-      if (value && typeof value === "object") {
-        const result = {};
-        Object.entries(value).forEach(([entryKey, entryValue]) => {
-          if (typeof entryValue === "function") {
-            return;
-          }
-          result[entryKey] = transformForLog(entryValue);
-        });
-        return result;
-      }
-      return value;
-    };
-
-    const state = this.state || {};
-    const activeChannel =
-      typeof this.getActiveChannel === "function" ? this.getActiveChannel() : { eventId: "", scheduleId: "" };
-    const currentScheduleKey =
-      typeof this.getCurrentScheduleKey === "function" ? String(this.getCurrentScheduleKey() || "") : "";
-    // activeEventIdが空の場合は、getDisplayAssignment()を呼ばずにnullにする
-    // これにより、イベントを選んでいない状態で古いassignmentが評価されることを防ぐ
-    const activeEventId = String(state.activeEventId || "").trim();
-    const channelAssignment = activeEventId
-      ? (state.channelAssignment || this.getDisplayAssignment())
-      : null;
-    const displaySession = state.displaySession || null;
-    const sessionAssignment =
-      displaySession && typeof displaySession.assignment === "object" ? displaySession.assignment : null;
-    const presenceSelf = state.operatorPresenceSelf || null;
-
-    const scheduleState = {};
-    Object.entries(state).forEach(([key, value]) => {
-      if (/(event|schedule)/i.test(key) || key === "channelAssignment" || key === "operatorPresenceSelf") {
-        scheduleState[key] = transformForLog(value);
-      }
-    });
-
-    const operatorPresenceEventId = String(state.operatorPresenceEventId || "").trim();
-    const presenceSessionId = String(this.operatorPresenceSessionId || "").trim();
-    const presenceEntryKey = String(this.operatorPresenceEntryKey || "").trim();
-    let derivedPresenceKey = "";
-    if (presenceSelf && typeof this.derivePresenceScheduleKey === "function") {
-      const presenceEventId = String(
-        presenceSelf.eventId || operatorPresenceEventId || activeChannel.eventId || ""
-      ).trim();
-      const presenceSession = String(presenceSelf.sessionId || presenceSessionId || "").trim();
-      derivedPresenceKey = this.derivePresenceScheduleKey(presenceEventId, presenceSelf, presenceSession);
-    }
-
-    return {
-      activeChannel,
-      currentScheduleKey,
-      pageContext: this.pageContext
-        ? {
-            eventId: ensureString(this.pageContext.eventId),
-            scheduleId: ensureString(this.pageContext.scheduleId),
-            scheduleKey: ensureString(this.pageContext.scheduleKey),
-            scheduleLabel: ensureString(this.pageContext.scheduleLabel),
-            selectionConfirmed: this.pageContext.selectionConfirmed === true
-          }
-        : null,
-      scheduleState,
-      channelAssignment: channelAssignment
-        ? {
-            eventId: ensureString(channelAssignment.eventId),
-            scheduleId: ensureString(channelAssignment.scheduleId),
-            scheduleLabel: ensureString(channelAssignment.scheduleLabel),
-            scheduleKey: ensureString(channelAssignment.scheduleKey),
-            canonicalScheduleId: ensureString(channelAssignment.canonicalScheduleId),
-            canonicalScheduleKey: ensureString(channelAssignment.canonicalScheduleKey),
-            lockedByUid: ensureString(channelAssignment.lockedByUid),
-            lockedByName: ensureString(channelAssignment.lockedByName),
-            lockedAt: channelAssignment.lockedAt ?? null,
-            updatedAt: channelAssignment.updatedAt ?? null
-          }
-        : null,
-      displaySession: displaySession
-        ? {
-            eventId: ensureString(displaySession.eventId),
-            scheduleId: ensureString(displaySession.scheduleId),
-            scheduleLabel: ensureString(displaySession.scheduleLabel),
-            scheduleKey: ensureString(displaySession.scheduleKey),
-            canonicalScheduleId: ensureString(displaySession.canonicalScheduleId),
-            canonicalScheduleKey: ensureString(displaySession.canonicalScheduleKey),
-            startAt: ensureString(displaySession.startAt),
-            endAt: ensureString(displaySession.endAt),
-            updatedAt: displaySession.updatedAt ?? null,
-            nowShowing: transformForLog(displaySession.nowShowing),
-            assignment: sessionAssignment
-              ? {
-                  eventId: ensureString(sessionAssignment.eventId),
-                  scheduleId: ensureString(sessionAssignment.scheduleId),
-                  scheduleLabel: ensureString(sessionAssignment.scheduleLabel),
-                  scheduleKey: ensureString(sessionAssignment.scheduleKey),
-                  canonicalScheduleId: ensureString(sessionAssignment.canonicalScheduleId),
-                  canonicalScheduleKey: ensureString(sessionAssignment.canonicalScheduleKey),
-                  lockedByUid: ensureString(sessionAssignment.lockedByUid),
-                  lockedByName: ensureString(sessionAssignment.lockedByName),
-                  lockedAt: sessionAssignment.lockedAt ?? null,
-                  updatedAt: sessionAssignment.updatedAt ?? null
-                }
-              : null
-          }
-        : null,
-      operatorPresence: {
-        eventId: operatorPresenceEventId,
-        sessionId: presenceSessionId,
-        entryKey: presenceEntryKey,
-        derivedKey: derivedPresenceKey,
-        self: transformForLog(presenceSelf)
-      }
-    };
-  }
-
-  logScheduleDebug(context, details = {}) {
-    if (typeof console === "undefined" || typeof console.log !== "function") {
-      return;
-    }
-    const snapshot = this.createScheduleDebugSnapshot();
-    const payload = {
-      timestamp: new Date().toISOString(),
-      context,
-      schedule: snapshot
-    };
-    if (details && typeof details === "object" && Object.keys(details).length > 0) {
-      payload.details = details;
-    }
-//    console.log("[Operator] schedule-debug", payload);
-  }
-
   /**
    * 表示端末がロックしているチャンネルとオペレーターの選択が矛盾しているか判定します。
    * @returns {boolean}
@@ -900,54 +748,6 @@ export class OperatorApp {
    */
   markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel = "") {
     return this.presenceManager.markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel);
-  }
-
-  /**
-   * 現在のチャンネル割当状況をヘッダーバナーに描画します。
-   * 表示端末との整合性やconflictの有無によって表示を切り替えます。
-   */
-  /**
-   * 日程情報をYYYY.MM/DD形式の文字列にフォーマットします
-   * @param {object} assignment - 割り当て情報
-   * @param {string} scheduleKey - スケジュールキー
-   * @returns {string} フォーマットされた日付文字列
-   */
-  formatScheduleDateForLog(assignment, scheduleKey) {
-    if (!assignment) {
-      return "(未設定)";
-    }
-    const metadataMap = this.state?.scheduleMetadata instanceof Map ? this.state.scheduleMetadata : null;
-    let startAt = "";
-    if (metadataMap && scheduleKey && metadataMap.has(scheduleKey)) {
-      const meta = metadataMap.get(scheduleKey);
-      startAt = String(meta?.startAt || "").trim();
-    }
-    if (!startAt && assignment.startAt) {
-      startAt = String(assignment.startAt).trim();
-    }
-    if (startAt) {
-      try {
-        const date = new Date(startAt);
-        if (!isNaN(date.getTime())) {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, "0");
-          const day = String(date.getDate()).padStart(2, "0");
-          return `${year}.${month}/${day}`;
-        }
-      } catch (e) {
-        // 日付パースに失敗した場合はscheduleLabelを使用
-      }
-    }
-    // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、assignmentから直接取得をフォールバックとして使用）
-      const fallbackScheduleLabel = String(assignment.scheduleLabel || "").trim();
-      const scheduleId = String(assignment.scheduleId || "").trim();
-      const eventId = String(assignment.eventId || "").trim();
-      const derivedScheduleKey = scheduleKey || assignment.scheduleKey || (eventId && scheduleId ? buildScheduleKey(eventId, scheduleId) : "");
-      const normalizedScheduleKey = String(derivedScheduleKey || "").trim();
-      const scheduleLabel = normalizedScheduleKey && typeof this.resolveScheduleLabel === "function"
-        ? this.resolveScheduleLabel(normalizedScheduleKey, fallbackScheduleLabel, scheduleId) || fallbackScheduleLabel || scheduleId || "(未設定)"
-        : fallbackScheduleLabel || scheduleId || "(未設定)";
-    return scheduleLabel;
   }
 
   renderChannelBanner() {
@@ -1534,7 +1334,6 @@ export class OperatorApp {
     this.questionStatusUnsubscribe = null;
     const eventId = String(this.state?.activeEventId || "").trim();
     if (!eventId) {
-      console.debug("startQuestionStatusStream: activeEventId is empty; skipping subscription.");
       this.setQuestionStatusEvent(null);
       return;
     }
@@ -1845,20 +1644,6 @@ export class OperatorApp {
         this.evaluateDisplaySessionActivity("session-snapshot");
         
         // デバッグログ: セッション情報を確認
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[Operator] Display session monitor snapshot", {
-            activeEventId,
-            hasActiveSession,
-            activeSessionsCount: activeSessions.length,
-            hasRepresentativeSession: !!representativeSession,
-            hasRepresentativeAssignment: !!representativeAssignment,
-            representativeSessionEventId: representativeSession ? String(representativeSession.eventId || "").trim() : null,
-            representativeSessionScheduleId: representativeSession ? String(representativeSession.scheduleId || "").trim() : null,
-            representativeAssignmentEventId: representativeAssignment ? String(representativeAssignment.eventId || "").trim() : null,
-            representativeAssignmentScheduleId: representativeAssignment ? String(representativeAssignment.scheduleId || "").trim() : null,
-            representativeAssignmentScheduleLabel: representativeAssignment ? String(representativeAssignment.scheduleLabel || "").trim() : null
-          });
-        }
         
         // 現在選択中のイベントと一致する場合のみchannelAssignmentを設定
         // イベントが選択されていない場合、または別のイベントの場合はnullに設定
@@ -1871,18 +1656,6 @@ export class OperatorApp {
             this.state.channelAssignment = assignmentEventId === activeEventId ? representativeAssignment : null;
             
             // デバッグログ: channelAssignment設定
-            if (typeof console !== "undefined" && typeof console.log === "function") {
-              console.log("[Operator] Setting channelAssignment from representativeAssignment", {
-                assignmentEventId,
-                activeEventId,
-                matches: assignmentEventId === activeEventId,
-                channelAssignment: this.state.channelAssignment ? {
-                  eventId: this.state.channelAssignment.eventId,
-                  scheduleId: this.state.channelAssignment.scheduleId,
-                  scheduleLabel: this.state.channelAssignment.scheduleLabel
-                } : null
-              });
-            }
           } else {
             const rawAssignment = this.getDisplayAssignment();
             if (rawAssignment && activeEventId) {
@@ -1890,33 +1663,10 @@ export class OperatorApp {
               this.state.channelAssignment = assignmentEventId === activeEventId ? rawAssignment : null;
               
               // デバッグログ: channelAssignment設定（フォールバック）
-              if (typeof console !== "undefined" && typeof console.log === "function") {
-                console.log("[Operator] Setting channelAssignment from getDisplayAssignment (fallback)", {
-                  assignmentEventId,
-                  activeEventId,
-                  matches: assignmentEventId === activeEventId,
-                  channelAssignment: this.state.channelAssignment ? {
-                    eventId: this.state.channelAssignment.eventId,
-                    scheduleId: this.state.channelAssignment.scheduleId,
-                    scheduleLabel: this.state.channelAssignment.scheduleLabel
-                  } : null
-                });
-              }
             } else {
               this.state.channelAssignment = null;
               
               // デバッグログ: channelAssignmentがnullに設定された
-              if (typeof console !== "undefined" && typeof console.log === "function") {
-                console.log("[Operator] channelAssignment set to null", {
-                  hasRawAssignment: !!rawAssignment,
-                  activeEventId,
-                  representativeSession: representativeSession ? {
-                    eventId: representativeSession.eventId,
-                    scheduleId: representativeSession.scheduleId,
-                    hasAssignment: !!representativeSession.assignment
-                  } : null
-                });
-              }
             }
           }
         }

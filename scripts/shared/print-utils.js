@@ -61,10 +61,6 @@ function logPrintError(message, details) {
 //  logPrint("error", message, details);
 }
 
-function logPrintDebug(message, details) {
-//  logPrint("debug", message, details);
-}
-
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -158,7 +154,6 @@ function normalizePageDimension(value, fallback = DEFAULT_CUSTOM_PAGE_SIZE.width
 }
 
 function normalizePrintSettings(settings = {}, fallbackSettings = DEFAULT_PRINT_SETTINGS) {
-  logPrintDebug("normalizePrintSettings start", { settings, fallbackSettings });
   const base = { ...DEFAULT_PRINT_SETTINGS, ...(fallbackSettings || {}) };
   const fallbackWidth = base.customWidth || DEFAULT_CUSTOM_PAGE_SIZE.width;
   const fallbackHeight = base.customHeight || DEFAULT_CUSTOM_PAGE_SIZE.height;
@@ -186,7 +181,6 @@ function normalizePrintSettings(settings = {}, fallbackSettings = DEFAULT_PRINT_
     normalized.customHeight = fallbackHeight;
   }
 
-  logPrintDebug("normalizePrintSettings result", normalized);
   return normalized;
 }
 
@@ -198,7 +192,6 @@ function resolvePrintPageSize(printSettings = DEFAULT_PRINT_SETTINGS, fallbackSe
   const resolved = normalized.orientation === "landscape"
     ? { width: height, height: width }
     : { width, height };
-  logPrintDebug("resolvePrintPageSize", { printSettings, fallbackSettings, resolved });
   return resolved;
 }
 
@@ -1017,6 +1010,5 @@ export {
   buildGlShiftTablePrintHtml,
   logPrintInfo,
   logPrintWarn,
-  logPrintError,
-  logPrintDebug
+  logPrintError
 };

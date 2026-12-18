@@ -241,7 +241,6 @@ export async function handleEditSubmit(app) {
     const questionPath =
       app.pendingEditType === "pickup" ? pickupQuestionPath(app.pendingEditUid) : normalQuestionPath(app.pendingEditUid);
     const editPayload = { question: newText, updatedAt: Date.now() };
-    console.log("[原稿修正] 更新用JSON:", JSON.stringify({ [questionPath]: editPayload }, null, 2));
     await update(ref(database, questionPath), editPayload);
     // 以前は GAS の editQuestion も呼んでいたが、同じ内容を書き直すだけで、Pick Up Question では必ず失敗していたため呼ばない
     app.api.logAction("EDIT", `UID: ${app.pendingEditUid}`);
