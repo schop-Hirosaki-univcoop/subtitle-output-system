@@ -1,7 +1,7 @@
 <template>
   <IntakeFormLayout
     title="質問受付フォーム"
-    description="お送りした専用URLからアクセスし、ラジオネームと質問内容を入力してください。"
+    description="ラジオネームと質問内容を入力してください。"
     title-id="form-title"
   >
     <!-- コンテキストバナー: 招待リンク由来の挨拶や日程情報を表示 -->
@@ -307,7 +307,7 @@ const lockFormWithMessage = (message) => {
 const prepareContext = async () => {
   const extractedToken = extractToken();
   if (!extractedToken) {
-    lockFormWithMessage("このフォームには、運営から配布された専用リンクからアクセスしてください。");
+    lockFormWithMessage("このフォームには、運営から案内されたリンクからアクセスしてください。");
     return;
   }
 

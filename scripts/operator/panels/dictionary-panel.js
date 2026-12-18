@@ -779,12 +779,6 @@ function renderDictionaryCards(app, entries) {
     ruby.className = "dictionary-card__ruby";
     ruby.textContent = item.ruby;
 
-    const footer = document.createElement("div");
-    footer.className = "dictionary-card__footer";
-    const uidLabel = document.createElement("span");
-    uidLabel.textContent = `UID: ${item.uid}`;
-    footer.append(uidLabel);
-
     const checkLabel = document.createElement("label");
     checkLabel.className = "dictionary-card__check";
     const checkbox = document.createElement("input");
@@ -810,7 +804,7 @@ function renderDictionaryCards(app, entries) {
       event.stopPropagation();
     });
 
-    card.append(checkLabel, header, ruby, footer);
+    card.append(checkLabel, header, ruby);
     card.addEventListener("click", (event) => {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest(".dictionary-card__check")) {
