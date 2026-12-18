@@ -10,7 +10,10 @@ const EXCLUDED = new Set(["display.html"]);
 const root = new URL("../", import.meta.url);
 const cssFiles = readdirSync(root).filter((name) => name.endsWith(".css"));
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html") && !EXCLUDED.has(name));
-const vueFiles = readdirSync(new URL("src/components/", root)).map((name) => `src/components/${name}`);
+// src/components の下の .vue（フォルダの中も）
+const vueFiles = readdirSync(new URL("src/components/", root), { recursive: true })
+  .filter((name) => String(name).endsWith(".vue"))
+  .map((name) => `src/components/${name}`);
 
 // デザインの基準は style.css の :root にある（ほかのファイルでも使う）
 const tokens = collectTokens(readFileSync(new URL("style.css", root), "utf8"));

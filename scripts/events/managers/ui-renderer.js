@@ -1,8 +1,6 @@
 // ui-renderer.js: イベント管理画面のUI描画を担当します。
 // サマリー表示、アクションパネル状態、選択ノート、チャットインジケーターなどのUI更新を管理します。
 
-import { ensureString } from "../helpers.js";
-import { formatScheduleRange } from "../../operator/utils.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
@@ -34,74 +32,19 @@ export class EventUIRenderer {
   }
 
   /**
-   * イベントサマリーを更新します。
+   * イベントサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
    */
   updateEventSummary() {
-    const event = this.app.getSelectedEvent();
-    if (this.app.dom.eventSummaryName) {
-      this.app.dom.eventSummaryName.textContent = event ? event.name || event.id : "—";
-    }
-    if (this.app.dom.eventSummarySchedules) {
-      if (event) {
-        const count = typeof event.scheduleCount === "number" ? event.scheduleCount : (event.schedules?.length || 0);
-        this.app.dom.eventSummarySchedules.textContent = `${count}件`;
-      } else {
-        this.app.dom.eventSummarySchedules.textContent = "—";
-      }
-    }
     this.app.updateStageHeader();
-    this.syncOperatorModeUi();
+    this.app.syncShellView();
   }
 
   /**
-   * スケジュールサマリーを更新します。
+   * スケジュールサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
    */
   updateScheduleSummary() {
-    if (!this.app.dom.scheduleSummary) return;
-
-    const event = this.app.getSelectedEvent();
-    const schedule = this.app.getSelectedSchedule();
-    const hasSchedule = Boolean(event && schedule);
-    const hasSelection = Boolean(this.app.selectedScheduleId);
-    this.app.dom.scheduleSummary.hidden = !hasSchedule;
-    if (this.app.dom.scheduleSummaryEmpty) {
-      const shouldHidePlaceholder = hasSchedule || hasSelection;
-      this.app.dom.scheduleSummaryEmpty.hidden = shouldHidePlaceholder;
-      this.app.dom.scheduleSummaryEmpty.classList.toggle("is-hidden", shouldHidePlaceholder);
-      if (!shouldHidePlaceholder) {
-        this.app.dom.scheduleSummaryEmpty.textContent = event
-          ? "日程を選択してください。"
-          : "イベントを選択してください。";
-      }
-    }
     this.app.updateStageHeader();
-    if (!hasSchedule) {
-      return;
-    }
-    if (this.app.dom.scheduleSummaryLabel) {
-      this.app.dom.scheduleSummaryLabel.textContent = schedule.label || schedule.id;
-    }
-    const rangeText = formatScheduleRange(schedule.startAt, schedule.endAt);
-    if (this.app.dom.scheduleSummaryRangeRow && this.app.dom.scheduleSummaryRange) {
-      if (rangeText) {
-        this.app.dom.scheduleSummaryRangeRow.hidden = false;
-        this.app.dom.scheduleSummaryRange.textContent = rangeText;
-      } else {
-        this.app.dom.scheduleSummaryRangeRow.hidden = true;
-        this.app.dom.scheduleSummaryRange.textContent = "";
-      }
-    }
-    const locationText = ensureString(schedule.location).trim();
-    if (this.app.dom.scheduleSummaryLocationRow && this.app.dom.scheduleSummaryLocation) {
-      if (locationText) {
-        this.app.dom.scheduleSummaryLocationRow.hidden = false;
-        this.app.dom.scheduleSummaryLocation.textContent = locationText;
-      } else {
-        this.app.dom.scheduleSummaryLocationRow.hidden = true;
-        this.app.dom.scheduleSummaryLocation.textContent = "";
-      }
-    }
-    this.syncOperatorModeUi();
+    this.app.syncShellView();
   }
 
   /**
@@ -188,34 +131,10 @@ export class EventUIRenderer {
   }
 
   /**
-   * オペレーターモードUIを同期します。
+   * オペレーターモードUIを同期します（サイドバーの操作のボタンは Vue が shellState から描く）。
    */
   syncOperatorModeUi() {
-    const hasEvent = Boolean(this.app.selectedEventId);
-    if (this.app.dom.eventSummaryActions) {
-      this.app.dom.eventSummaryActions.hidden = !hasEvent;
-    }
-    const copyButton = this.app.dom.eventSummaryCopyButton;
-    if (copyButton) {
-      const hasEventSelection = Boolean(this.app.selectedEventId);
-      copyButton.disabled = !hasEventSelection;
-      if (!hasEventSelection) {
-        copyButton.classList.remove("is-success", "is-error");
-        const defaultLabel = copyButton.dataset.defaultLabel || "表示URLをコピー";
-        copyButton.textContent = defaultLabel;
-        if (this.app.displayUrlCopyTimer) {
-          clearTimeout(this.app.displayUrlCopyTimer);
-          this.app.displayUrlCopyTimer = 0;
-        }
-        if (this.app.dom.eventSummaryCopyStatus) {
-          this.app.dom.eventSummaryCopyStatus.textContent = "";
-        }
-      }
-    }
-    const gotoScheduleButton = this.app.dom.eventSummaryGotoScheduleButton;
-    if (gotoScheduleButton) {
-      gotoScheduleButton.disabled = !this.app.selectedEventId;
-    }
+    this.app.syncShellView();
   }
 
   /**

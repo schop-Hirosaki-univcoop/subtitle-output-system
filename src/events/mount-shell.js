@@ -1,0 +1,38 @@
+// mount-shell.js: events 画面の外枠（ステップ表示・サイドバー）の Vue の部品を、EventAdminApp に結び付けてマウントします。
+import { createApp } from "vue";
+import FlowStepper from "../components/events/FlowStepper.vue";
+import SidebarSelection from "../components/events/SidebarSelection.vue";
+import SidebarTools from "../components/events/SidebarTools.vue";
+import { EVENTS_SHELL_KEY } from "./shell-actions.js";
+
+/**
+ * @param {import('../../scripts/events/app.js').EventAdminApp} app
+ * @param {Document} doc
+ */
+export function mountEventsShell(app, doc = document) {
+  const actions = {
+    showPanel: (panelId) => app.showPanel(panelId),
+    copyDisplayUrl: () => {
+      app.handleDisplayUrlCopy().catch(() => app.announceDisplayUrlCopy(false));
+    },
+    gotoTelopSchedule: () => app.navigateToTelopSchedule()
+  };
+  const mounts = [
+    ["events-stepper-root", FlowStepper],
+    ["events-sidebar-selection-root", SidebarSelection],
+    ["events-sidebar-tools-root", SidebarTools]
+  ];
+  return mounts
+    .map(([id, component]) => {
+      const container = doc.getElementById(id);
+      if (!container) {
+        console.warn(`[Vue] events の外枠のマウント先（#${id}）が見つかりません`);
+        return null;
+      }
+      const vueApp = createApp(component);
+      vueApp.provide(EVENTS_SHELL_KEY, actions);
+      vueApp.mount(container);
+      return vueApp;
+    })
+    .filter(Boolean);
+}
