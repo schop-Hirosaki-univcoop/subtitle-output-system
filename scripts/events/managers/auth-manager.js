@@ -46,6 +46,8 @@ export class EventAuthManager {
     this.authUnsubscribe = null;
     this.currentUser = null;
     this.preflightContext = null;
+    // チャットの購読を始めた利用者（startChatForUser）
+    this.chatStartedForUser = null;
     this.hasSeenAuthenticatedUser = Boolean(auth?.currentUser);
     this.authResumeFallbackTimer = 0;
     this.authResumeGracePeriodMs = AUTH_RESUME_FALLBACK_DELAY_MS;
@@ -246,8 +248,13 @@ export class EventAuthManager {
     this.currentUser = user;
     
     // アプリケーションの状態を更新
-    this.app.chat.handleAuthChange(user);
-    this.app.startChatReadListener(user);
+    // チャットはオペレーター（admins）だけが読めるため、ログインしたときは管理者の登録（ensureAdmin）が
+    // 済んでから購読する（startChatForUser）。先に購読すると、初めてログインした人は権限エラーのまま読めない（B17）
+    if (!user) {
+      this.chatStartedForUser = null;
+      this.app.chat.handleAuthChange(null);
+      this.app.startChatReadListener(null);
+    }
     this.app.updateUserLabel();
     
     this.preflightContext = this.loadPreflightContextForUser(user);
@@ -293,6 +300,7 @@ export class EventAuthManager {
     try {
       this.app.beginEventsLoading("権限を確認しています…");
       await this.ensureAdminAccess();
+      this.startChatForUser(user);
       this.app.updateEventsLoadingMessage("イベント情報を読み込んでいます…");
       await this.app.loadEvents();
       this.app.updateEventSummary();
@@ -313,6 +321,8 @@ export class EventAuthManager {
       const fallback = "イベント情報の読み込みに失敗しました。時間をおいて再度お試しください。";
       const message = error instanceof Error && error.message ? error.message : fallback;
       this.app.showAlert(message || fallback);
+      // 権限の確認が一時的に失敗しただけなら、以前のログインで管理者になっていれば読める
+      this.startChatForUser(user);
     } finally {
       this.app.endEventsLoading();
       this.app.clearLoadingIndicators();
@@ -320,6 +330,20 @@ export class EventAuthManager {
         this.app.syncHostPresence("auth-refresh");
       }
     }
+  }
+
+  /**
+   * ログインしている利用者のチャットとその既読の購読を始めます（管理者の登録のあとに呼ぶ）。
+   * 同じ利用者で2回呼んでも、購読は1つだけです。途中で別の利用者に変わっていたら何もしません。
+   * @param {import("firebase/auth").User} user
+   */
+  startChatForUser(user) {
+    if (!user || this.currentUser !== user || this.chatStartedForUser === user) {
+      return;
+    }
+    this.chatStartedForUser = user;
+    this.app.chat.handleAuthChange(user);
+    this.app.startChatReadListener(user);
   }
 
   /**
