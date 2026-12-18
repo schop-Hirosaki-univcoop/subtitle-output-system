@@ -562,10 +562,8 @@
         "$eventId": {
           ".read": "auth != null && root.child('admins').child(auth.uid).val() == true",
           "$scheduleId": {
-            ".read": true,
             ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
             "$participantId": {
-              ".read": true,
               ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
               ".validate": "!newData.exists() || (newData.hasChildren(['participantId','name','groupNumber','token']) && newData.child('participantId').isString() && newData.child('name').isString() && newData.child('groupNumber').isString() && newData.child('token').isString())",
               "participantId": {
