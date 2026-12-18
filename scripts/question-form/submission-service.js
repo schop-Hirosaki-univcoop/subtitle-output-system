@@ -103,7 +103,9 @@ export function buildSubmissionPayload({
 
 /**
  * Firebase Realtime Database へ質問レコードを保存します。
- * トランザクション失敗時には適切に巻き戻し、ユーザー向けエラーへ変換します。
+ * 受付記録と質問を1回の multi-path update で書き込むため、途中まで書き込まれることはありません。
+ * 失敗した場合はユーザー向けエラーへ変換します。
+ * 質問の状態（questionStatus）は書き込みません。状態が無い質問は、オペレーター画面で未回答として扱われます。
  * @param {{
  *   database: import("firebase/database").Database,
  *   controller: AbortController,
@@ -117,10 +119,10 @@ export function buildSubmissionPayload({
  * @returns {Promise<{ queueProcessed: boolean, questionUid: string }>}
  */
 function resolveDatabaseOps(ops) {
-  if (ops && typeof ops.ref === "function" && typeof ops.set === "function" && typeof ops.remove === "function") {
+  if (ops && typeof ops.ref === "function" && typeof ops.update === "function") {
     return ops;
   }
-  throw new Error("Database operations are not available. Provide ref/set/remove functions.");
+  throw new Error("Database operations are not available. Provide ref/update functions.");
 }
 
 export async function submitQuestionRecord({
@@ -136,7 +138,7 @@ export async function submitQuestionRecord({
 }) {
   ensureActive(controller);
 
-  const { ref, set, remove } = resolveDatabaseOps(databaseOps);
+  const { ref, update } = resolveDatabaseOps(databaseOps);
 
   const questionUid = uidGenerator();
   submission.uid = questionUid;
@@ -150,40 +152,18 @@ export async function submitQuestionRecord({
     context,
     timestamp
   });
-  const statusRecord = { answered: false, selecting: false, updatedAt: timestamp };
 
   ensureActive(controller);
 
-  const intakeRef = ref(database, `questionIntake/submissions/${token}/${questionUid}`);
   const intakePayload = { ...submission, uid: questionUid, submittedAt: timestamp };
-  let intakeCreated = false;
-  let questionCreated = false;
-
-  // イベントごとのquestionStatusパスを使用
-  // eventIdはcontextから取得（tokenから取得可能な情報のためsubmissionには含めない）
-  const eventId = context?.eventId ? String(context.eventId).trim() : "";
-  if (!eventId) {
-    throw new Error("eventId is required for questionStatus path");
-  }
-  const questionStatusPath = `questionStatus/${eventId}/${questionUid}`;
+  const updates = {
+    [`questionIntake/submissions/${token}/${questionUid}`]: intakePayload,
+    [`questions/normal/${questionUid}`]: questionRecord
+  };
 
   try {
-    await set(intakeRef, intakePayload);
-    intakeCreated = true;
-    await set(ref(database, `questions/normal/${questionUid}`), questionRecord);
-    questionCreated = true;
-    await set(ref(database, questionStatusPath), statusRecord);
+    await update(ref(database), updates);
   } catch (error) {
-    try {
-      if (questionCreated) {
-        await remove(ref(database, `questions/normal/${questionUid}`));
-      }
-      if (intakeCreated) {
-        await remove(intakeRef);
-      }
-    } catch (cleanupError) {
-      console.warn("Failed to roll back question record after status write error", cleanupError);
-    }
     const isPermissionError = error?.code === "PERMISSION_DENIED";
     const message = isPermissionError
       ? "フォームを送信できませんでした。リンクの有効期限が切れていないかご確認ください。"
