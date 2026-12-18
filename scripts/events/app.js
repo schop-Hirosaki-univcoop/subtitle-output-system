@@ -3131,6 +3131,60 @@ export class EventAdminApp {
     }
   }
 
+  commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
+    const scheduleId = ensureString(this.selectedScheduleId);
+    if (typeof console !== "undefined" && typeof console.log === "function") {
+      console.log("[commitSelectedScheduleForTelop] Called", {
+        reason,
+        scheduleId: scheduleId || "(empty)",
+        selectedEventId: ensureString(this.selectedEventId) || "(empty)",
+        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
+        scheduleSelectionCommitted: this.scheduleSelectionCommitted
+      });
+    }
+    this.lastScheduleCommitChanged = false;
+    if (!scheduleId) {
+      this.logFlowState("日程未選択のためテロップ操作の日程を確定できません", { reason });
+      return false;
+    }
+    const schedule = this.getSelectedSchedule();
+    const changed = this.setHostCommittedSchedule(scheduleId, {
+      schedule,
+      reason,
+      sync: true,
+      updateContext: false,
+      force: true
+    });
+    this.lastScheduleCommitChanged = changed;
+    this.scheduleSelectionCommitted = true;
+    this.logFlowState("テロップ操作の日程の確定リクエストを処理しました", {
+      scheduleId,
+      scheduleLabel: schedule?.label || scheduleId,
+      reason,
+      changed
+    });
+    if (typeof console !== "undefined" && typeof console.log === "function") {
+      console.log("[commitSelectedScheduleForTelop] About to sync operator context", {
+        scheduleId,
+        eventId: ensureString(this.selectedEventId) || "(empty)",
+        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
+        scheduleSelectionCommitted: this.scheduleSelectionCommitted,
+        hasTools: Boolean(this.tools),
+        hasSyncOperatorContext: Boolean(this.tools?.syncOperatorContext)
+      });
+    }
+    if (this.tools?.syncOperatorContext) {
+      this.tools
+        .syncOperatorContext({ force: true, reason: "schedule-commit" })
+        .catch((error) => logError("Failed to sync operator context after schedule commit", error));
+    }
+    return true;
+  }
+
+  setScheduleConflictSubmitting(isSubmitting) {
+    this.scheduleConflictManager.setSubmitting(isSubmitting);
+  }
+
   cleanup() {
     // 内部スタッフ登録モーダル用のカタログ購読をクリーンアップ
     if (this.internalStaffRegistrationCatalogUnsubscribe) {
@@ -3246,260 +3300,6 @@ export class EventAdminApp {
     }
     if (layout) {
       layout.style.removeProperty("--events-main-panel-height");
-    }
-  }
-
-  handleWindowResize() {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (this.chatLayoutRaf) {
-      return;
-    }
-    this.chatLayoutRaf = window.requestAnimationFrame(() => {
-      this.chatLayoutRaf = 0;
-      this.updateChatLayoutMetrics();
-      if (!this.isMobileLayout() && this.activeMobilePanel) {
-        this.closeMobilePanel({ restoreFocus: false });
-      }
-      this.syncMobilePanelAccessibility();
-      this.refreshChatIndicators();
-    });
-  }
-
-  isMobileLayout() {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return false;
-    }
-    return window.matchMedia("(max-width: 960px)").matches;
-  }
-
-  getMobilePanel(target) {
-    if (!target) {
-      return null;
-    }
-    if (target === "sidebar") {
-      return this.dom.sidebarContainer || (typeof document !== "undefined" ? document.getElementById("events-sidebar") : null);
-    }
-    if (target === "chat") {
-      return this.dom.chatContainer || (typeof document !== "undefined" ? document.getElementById("events-chat") : null);
-    }
-    return null;
-  }
-
-  syncMobilePanelAccessibility() {
-    const isMobile = this.isMobileLayout();
-    ["sidebar", "chat"].forEach((target) => {
-      const panel = this.getMobilePanel(target);
-      if (!(panel instanceof HTMLElement)) {
-        return;
-      }
-      if (isMobile) {
-        const isOpen = panel.classList.contains("is-mobile-open");
-        panel.setAttribute("aria-hidden", isOpen ? "false" : "true");
-      } else {
-        panel.removeAttribute("aria-hidden");
-      }
-    });
-  }
-
-  handleChatMessagesChange({ messages, latestMessage, latestMessageId } = {}) {
-    this.chatMessages = Array.isArray(messages) ? messages : [];
-    const resolvedLatest = latestMessage && typeof latestMessage === "object"
-      ? latestMessage
-      : this.chatMessages.length > 0
-        ? this.chatMessages[this.chatMessages.length - 1]
-        : null;
-    const resolvedId = typeof latestMessageId === "string" && latestMessageId
-      ? latestMessageId
-      : resolvedLatest && typeof resolvedLatest.id === "string"
-        ? resolvedLatest.id
-        : "";
-    this.chatLatestMessageId = resolvedId;
-    this.chatLatestMessageTimestamp = resolvedLatest && Number.isFinite(resolvedLatest.timestamp)
-      ? resolvedLatest.timestamp
-      : 0;
-    this.syncChatUnreadCount();
-  }
-
-  handleChatUnreadCountChange(count) {
-    const numeric = Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0;
-    this.chatScrollUnreadCount = numeric;
-    this.refreshChatIndicators();
-  }
-
-  handleChatActivity(activity = {}) {
-    if (!activity || typeof activity !== "object") {
-      return;
-    }
-    const external = Number.isFinite(activity.externalCount)
-      ? Math.max(0, Math.trunc(activity.externalCount))
-      : 0;
-    if (external > 0) {
-      this.chatAcknowledged = false;
-    }
-  }
-
-  commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
-    const scheduleId = ensureString(this.selectedScheduleId);
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[commitSelectedScheduleForTelop] Called (second definition)", {
-        reason,
-        scheduleId: scheduleId || "(empty)",
-        selectedEventId: ensureString(this.selectedEventId) || "(empty)",
-        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
-        scheduleSelectionCommitted: this.scheduleSelectionCommitted
-      });
-    }
-    this.lastScheduleCommitChanged = false;
-    if (!scheduleId) {
-      this.logFlowState("日程未選択のためテロップ操作の日程を確定できません", { reason });
-      return false;
-    }
-    const schedule = this.getSelectedSchedule();
-    const changed = this.setHostCommittedSchedule(scheduleId, {
-      schedule,
-      reason,
-      sync: true,
-      updateContext: false,
-      force: true
-    });
-    this.lastScheduleCommitChanged = changed;
-    this.scheduleSelectionCommitted = true;
-    this.logFlowState("テロップ操作の日程の確定リクエストを処理しました", {
-      scheduleId,
-      scheduleLabel: schedule?.label || scheduleId,
-      reason,
-      changed
-    });
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[commitSelectedScheduleForTelop] About to sync operator context (second definition)", {
-        scheduleId,
-        eventId: ensureString(this.selectedEventId) || "(empty)",
-        hostCommittedScheduleId: ensureString(this.hostCommittedScheduleId) || "(empty)",
-        scheduleSelectionCommitted: this.scheduleSelectionCommitted,
-        hasTools: Boolean(this.tools),
-        hasSyncOperatorContext: Boolean(this.tools?.syncOperatorContext)
-      });
-    }
-    if (this.tools?.syncOperatorContext) {
-      this.tools
-        .syncOperatorContext({ force: true, reason: "schedule-commit" })
-        .catch((error) => logError("Failed to sync operator context after schedule commit", error));
-    }
-    return true;
-  }
-
-  setScheduleConflictSubmitting(isSubmitting) {
-    this.scheduleConflictManager.setSubmitting(isSubmitting);
-  }
-
-  cleanup() {
-    // EventAuthManager のクリーンアップ
-    if (this.authManager) {
-      this.authManager.cleanup();
-    }
-    this.cancelAuthResumeFallback("cleanup");
-    this.clearOperatorPresenceState();
-    if (typeof document !== "undefined") {
-      document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
-      document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange);
-      document.removeEventListener("fullscreenerror", this.handleFullscreenError);
-      document.removeEventListener("webkitfullscreenerror", this.handleFullscreenError);
-      document.removeEventListener("keydown", this.handleGlobalKeydown, true);
-    }
-    if (typeof window !== "undefined") {
-      window.removeEventListener("beforeunload", this.cleanup);
-    }
-    if (this.dom.chatContainer) {
-      this.dom.chatContainer.removeEventListener("pointerdown", this.handleChatInteraction);
-      this.dom.chatContainer.removeEventListener("focusin", this.handleChatInteraction);
-    }
-    if (this.dom.eventList) {
-      this.dom.eventList.removeEventListener("keydown", this.handleEventListKeydown);
-      this.dom.eventList.removeEventListener("focusin", this.handleEventListFocus);
-    }
-    this.closeMobilePanel({ restoreFocus: false });
-    // EventStateManager のクリーンアップ
-    if (this.stateManager) {
-      this.stateManager.cleanup();
-    }
-    // 日程の競合処理（割り当ての購読）のクリーンアップ
-    if (this.scheduleConflictManager) {
-      this.scheduleConflictManager.cleanup();
-    }
-    this.teardownChatLayoutObservers();
-    this.stopChatReadListener();
-    this.chat.dispose();
-  }
-
-  setupChatLayoutObservers() {
-    if (typeof window === "undefined" || typeof document === "undefined") {
-      return;
-    }
-    this.updateChatLayoutMetrics();
-    if (typeof ResizeObserver === "function") {
-      if (this.chatLayoutResizeObserver) {
-        this.chatLayoutResizeObserver.disconnect();
-      }
-      const observer = new ResizeObserver(() => this.updateChatLayoutMetrics());
-      const header = document.querySelector(".op-header");
-      const layout = this.dom.chatContainer?.closest(".events-layout");
-      const telopPanel = typeof document !== "undefined" ? document.getElementById("side-telop-panel") : null;
-      const targets = [
-        document.body,
-        header,
-        this.dom.main,
-        this.dom.flowStage,
-        layout,
-        this.dom.chatContainer,
-        this.dom.chatPanel,
-        telopPanel
-      ];
-      const uniqueTargets = Array.from(new Set(targets.filter(Boolean)));
-      uniqueTargets.forEach((target) => observer.observe(target));
-      this.chatLayoutResizeObserver = observer;
-    }
-    window.removeEventListener("resize", this.handleWindowResize);
-    window.removeEventListener("orientationchange", this.handleWindowResize);
-    window.addEventListener("resize", this.handleWindowResize, { passive: true });
-    window.addEventListener("orientationchange", this.handleWindowResize);
-    if (window.visualViewport) {
-      if (this.visualViewportResize) {
-        window.visualViewport.removeEventListener("resize", this.visualViewportResize);
-        window.visualViewport.removeEventListener("scroll", this.visualViewportResize);
-      }
-      this.visualViewportResize = () => this.updateChatLayoutMetrics();
-      window.visualViewport.addEventListener("resize", this.visualViewportResize);
-      window.visualViewport.addEventListener("scroll", this.visualViewportResize);
-    }
-  }
-
-  teardownChatLayoutObservers() {
-    if (this.chatLayoutResizeObserver) {
-      this.chatLayoutResizeObserver.disconnect();
-      this.chatLayoutResizeObserver = null;
-    }
-    if (typeof window !== "undefined") {
-      window.removeEventListener("resize", this.handleWindowResize);
-      window.removeEventListener("orientationchange", this.handleWindowResize);
-      if (this.chatLayoutRaf) {
-        window.cancelAnimationFrame(this.chatLayoutRaf);
-        this.chatLayoutRaf = 0;
-      }
-      if (this.chatLayoutScrollRaf) {
-        window.cancelAnimationFrame(this.chatLayoutScrollRaf);
-        this.chatLayoutScrollRaf = 0;
-      }
-      if (window.visualViewport && this.visualViewportResize) {
-        window.visualViewport.removeEventListener("resize", this.visualViewportResize);
-        window.visualViewport.removeEventListener("scroll", this.visualViewportResize);
-        this.visualViewportResize = null;
-      }
-    }
-    if (this.dom.chatContainer) {
-      this.dom.chatContainer.style.removeProperty("--events-chat-top");
-      this.dom.chatContainer.style.removeProperty("--events-chat-height");
     }
   }
 
