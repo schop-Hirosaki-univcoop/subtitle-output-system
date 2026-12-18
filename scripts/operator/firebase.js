@@ -105,7 +105,7 @@ export function getSideTelopsRef(eventId = "", scheduleId = "") {
 
 /**
  * 質問ステータスの参照を返します。
- * 通常質問: questionStatus/${eventId}
+ * 通常質問: questionStatus/${eventId}/${scheduleId}
  * Pick Up Question: questionStatus/${eventId}/${scheduleId}
  * @param {string} eventId イベントID
  * @param {boolean} isPickup Pick Up Questionかどうか
