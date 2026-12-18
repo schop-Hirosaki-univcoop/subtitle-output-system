@@ -23,6 +23,7 @@ import { shellState, syncShellState } from "../../src/events/shell-state.js";
 import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
 import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
+import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -1142,13 +1143,13 @@ export class EventAdminApp {
     const next = computeEventsPanel({
       events: this.events,
       selectedEventId: this.selectedEventId,
-      checkedIds: this.eventBatchSet,
+      batchIds: this.eventBatchSet,
       signedIn: Boolean(this.currentUser)
     });
     eventsPanelState.items = next.items;
     eventsPanelState.selectedId = next.selectedId;
     eventsPanelState.selectedLabel = next.selectedLabel;
-    eventsPanelState.checkedIds = next.checkedIds;
+    eventsPanelState.selectedIds = next.selectedIds;
     eventsPanelState.canAdd = next.canAdd;
     eventsPanelState.canPrint = next.canPrint;
     eventsPanelState.canRefresh = next.canRefresh;
@@ -1170,22 +1171,36 @@ export class EventAdminApp {
     }
   }
 
-  /** 一覧で Enter を押したとき：そのイベントを選んで確定し、日程へ進む */
-  confirmEventFromList(eventId) {
+  /** 一覧で行を押したとき・↑↓ で動かしたとき：そのイベントだけを選ぶ */
+  selectOnlyEvent(eventId) {
+    this.eventBatchSet.clear();
     this.selectEvent(eventId);
+    this.updateEventActionPanelState();
+  }
+
+  /** チェック・Ctrl/⌘+クリック・Space：選択に足す／外す（list-selection.js） */
+  toggleEventSelected(eventId, selected) {
+    const next = toggleSelection({
+      selectedId: this.selectedEventId,
+      batch: this.eventBatchSet,
+      id: eventId,
+      checked: selected
+    });
+    this.eventBatchSet = new Set(next.batch);
+    if (next.selectedId !== this.selectedEventId) {
+      this.selectEvent(next.selectedId);
+    }
+    this.updateEventActionPanelState();
+    this.navigationManager.updateFlowButtons();
+  }
+
+  /** 一覧で Enter を押したとき：そのイベントだけを選んで確定し、日程へ進む */
+  confirmEventFromList(eventId) {
+    this.selectOnlyEvent(eventId);
     const committed = this.confirmEventSelection({ reason: "event-confirm:keyboard" });
     if (committed) {
       void this.handleFlowNavigation("schedules");
     }
-  }
-
-  setEventChecked(eventId, checked) {
-    if (checked) {
-      this.eventBatchSet.add(eventId);
-    } else {
-      this.eventBatchSet.delete(eventId);
-    }
-    this.updateEventActionPanelState();
   }
 
   editSelectedEvent() {
@@ -1214,7 +1229,7 @@ export class EventAdminApp {
     const index = ids.indexOf(this.selectedEventId);
     const nextIndex = index < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, index + delta));
     const nextId = ids[nextIndex];
-    this.selectEvent(nextId);
+    this.selectOnlyEvent(nextId);
     requestAnimationFrame(() => document.getElementById(`flow-event-option-${nextId}`)?.focus());
     return true;
   }
@@ -1648,7 +1663,7 @@ export class EventAdminApp {
     const next = computeSchedulesPanel({
       schedules: this.schedules,
       selectedScheduleId: this.selectedScheduleId,
-      checkedIds: this.scheduleBatchSet,
+      batchIds: this.scheduleBatchSet,
       signedIn: Boolean(this.currentUser),
       hasEvent: Boolean(this.selectedEventId),
       committedId: ensureString(this.hostCommittedScheduleId),
@@ -1657,7 +1672,7 @@ export class EventAdminApp {
     schedulesPanelState.items = next.items;
     schedulesPanelState.selectedId = next.selectedId;
     schedulesPanelState.selectedLabel = next.selectedLabel;
-    schedulesPanelState.checkedIds = next.checkedIds;
+    schedulesPanelState.selectedIds = next.selectedIds;
     schedulesPanelState.canAdd = next.canAdd;
     schedulesPanelState.canRefresh = next.canRefresh;
     schedulesPanelState.committedLabel = next.committedLabel;
@@ -1679,20 +1694,34 @@ export class EventAdminApp {
     }
   }
 
-  /** 一覧で Enter を押したとき：その日程を選んで、確定ボタンと同じように進む */
-  confirmScheduleFromList(scheduleId) {
+  /** 一覧で行を押したとき・↑↓ で動かしたとき：その日程だけを選ぶ */
+  selectOnlySchedule(scheduleId) {
+    this.scheduleBatchSet.clear();
     this.selectSchedule(scheduleId);
-    if (!this.selectedScheduleId) return;
-    void this.handleFlowNavigation("operator", { sourceButton: null, originPanel: "schedules" });
+    this.updateScheduleActionPanelState();
   }
 
-  setScheduleChecked(scheduleId, checked) {
-    if (checked) {
-      this.scheduleBatchSet.add(scheduleId);
-    } else {
-      this.scheduleBatchSet.delete(scheduleId);
+  /** チェック・Ctrl/⌘+クリック・Space：選択に足す／外す（list-selection.js） */
+  toggleScheduleSelected(scheduleId, selected) {
+    const next = toggleSelection({
+      selectedId: this.selectedScheduleId,
+      batch: this.scheduleBatchSet,
+      id: scheduleId,
+      checked: selected
+    });
+    this.scheduleBatchSet = new Set(next.batch);
+    if (next.selectedId !== this.selectedScheduleId) {
+      this.selectSchedule(next.selectedId);
     }
     this.updateScheduleActionPanelState();
+    this.navigationManager.updateFlowButtons();
+  }
+
+  /** 一覧で Enter を押したとき：その日程だけを選んで、確定ボタンと同じように進む */
+  confirmScheduleFromList(scheduleId) {
+    this.selectOnlySchedule(scheduleId);
+    if (!this.selectedScheduleId) return;
+    void this.handleFlowNavigation("operator", { sourceButton: null, originPanel: "schedules" });
   }
 
   editSelectedSchedule() {
@@ -1721,7 +1750,7 @@ export class EventAdminApp {
     const index = ids.indexOf(this.selectedScheduleId);
     const nextIndex = index < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, index + delta));
     const nextId = ids[nextIndex];
-    this.selectSchedule(nextId);
+    this.selectOnlySchedule(nextId);
     requestAnimationFrame(() => document.getElementById(`flow-schedule-option-${nextId}`)?.focus());
     return true;
   }
@@ -1737,8 +1766,9 @@ export class EventAdminApp {
   }
 
   async handleEventBatchDelete() {
-    const batchIds = Array.from(this.eventBatchSet);
-    if (!batchIds.length) {
+    // 選ばれているものすべて（選択中も含む）
+    const batchIds = selectionIds(this.selectedEventId, this.eventBatchSet);
+    if (batchIds.length < 2) {
       return;
     }
     const events = batchIds.map((id) => this.events.find((e) => e.id === id)).filter(Boolean);
@@ -1785,8 +1815,9 @@ export class EventAdminApp {
   }
 
   async handleScheduleBatchDelete() {
-    const batchIds = Array.from(this.scheduleBatchSet);
-    if (!batchIds.length) {
+    // 選ばれているものすべて（選択中も含む）
+    const batchIds = selectionIds(this.selectedScheduleId, this.scheduleBatchSet);
+    if (batchIds.length < 2) {
       return;
     }
     const schedules = batchIds.map((id) => this.schedules.find((s) => s.id === id)).filter(Boolean);
@@ -4324,6 +4355,8 @@ export class EventAdminApp {
           const selected = this.getSelectedSchedule();
           if (!selected) return;
           if (!this.selectedScheduleId) return;
+          // 2件以上を選んでいるときは、どれで進むのか分からないので進まない
+          if (this.scheduleBatchSet.size > 0) return;
           event.preventDefault();
           // 確定ボタンと同じ挙動にするため、originPanelを明示的に設定
           void this.handleFlowNavigation("operator", {
