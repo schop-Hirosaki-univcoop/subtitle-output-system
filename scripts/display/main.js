@@ -1,5 +1,8 @@
-// main.js: ディスプレイ（display.html）の処理の入口です。
-// 以前は display.html の中に直接書いていたものを、そのまま移しました（分割の途中。docs/local-emulator.md の確認環境で確かめる）。
+// main.js: ディスプレイ（display.html）の処理の入口です。チャンネル（表示するイベントと日程）を決め、各部品をつなぎます。
+// - セッション・在席・表示状態の報告: display-session.js
+// - 質問のテロップ: 何を出すか now-showing.js、どう出すか telop-view.js
+// - 左右のテロップの文字: side-telop.js、ルビ: ../shared/ruby-dictionary.js
+// 画面での確認は、ローカルの確認環境（npm run dev:local。docs/local-emulator.md）で行えます。
 import { ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "../shared/firebase/sdk-database.js";
 import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "../shared/firebase/sdk-auth.js";
 import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "../shared/firebase/app.js";
@@ -13,6 +16,8 @@ import {
   updateSideTelopFallback as computeSideTelopFallback
 } from "./side-telop.js";
 import { createDisplaySessionController, resolveChannelFromSession } from "./display-session.js";
+import { createNowShowingWatcher } from "./now-showing.js";
+import { createTelopView } from "./telop-view.js";
 import {
   DICTIONARY_PATH,
   isUsableKey,
@@ -131,57 +136,11 @@ function applyChannelFromSession(session) {
   }
 }
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) {
-    displaySession.reset();
-    signInAnonymously(auth).catch(err => {
-      logDisplayLinkError('Anonymous sign-in failed', err);
-    });
-    return;
-  }
-
-  if (!user.isAnonymous) {
-    logDisplayLinkWarn('Non-anonymous user detected on display; re-authenticating anonymously.');
-    displaySession.reset();
-    try {
-      await signOut(auth);
-    } catch (err) {
-      logDisplayLinkError('Failed to sign out non-anonymous user', err);
-    }
-    return;
-  }
-
-  displaySession.begin().catch(err => {
-    logDisplayLinkError('Failed to establish display session', err);
-  });
-});
-
-// ページを閉じるときは在席を消す（セッションは期限切れで無効になる）
-window.addEventListener('pagehide', () => {
-  displaySession.stopHeartbeat();
-  displaySession.releasePresence();
-});
-
-window.addEventListener('beforeunload', () => {
-  displaySession.stopHeartbeat();
-  displaySession.releasePresence();
-});
-
-subscribeNowShowing();
-subscribeSideTelops();
-subscribeScheduleMetadata();
-// セッションの購読は、セッションを作ったあと（uid が決まってから）に始まる
 
 // ★ 状態レポート（display → Firebase）
 function reportRender(phase, info = {}) {
   return displaySession.report(phase, info);
 }
-
-const radioNameEl = document.getElementById('radio-name');
-const questionEl = document.getElementById('question');
-const genrePanelEl = document.getElementById('genre-panel');
-const genreValueEl = document.getElementById('genre-label');
-const telopCanvas = document.getElementById('telop-canvas');
 
 const sideTelopLeftEl = document.getElementById('side-telop-left');
 const sideTelopRightEl = document.getElementById('side-telop-right');
@@ -213,235 +172,6 @@ let sideTelopMetaToken = 0;
 function ensureString(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
-
-const telopWrap = document.querySelector('#telop-canvas .telop-wrap');
-const telopBox  = document.querySelector('#telop-canvas .telop-box');
-const nameTagEl = document.getElementById('name-tag');
-
-// 初期状態は非表示に（データ到着まで）
-telopCanvas.classList.add('hidden');
-
-// 表示/非表示の制御ヘルパ
-// ★ レース対策トークン
-let __updateToken = 0;
-let __currentToken = 0;
-
-function buildNowShowingPayload(source = {}) {
-  // 完全正規化: uidのみ保存（name, question, genre, participantId, pickup, sideTelopLeft, sideTelopRightは削除）
-  // sideTelopLeft/Rightはrender/events/{eventId}/{scheduleId}/sideTelopsから取得可能
-  const payload = {};
-  if (source?.uid) {
-    payload.uid = String(source.uid).trim();
-  }
-  // 既存データとの互換性のため、uidがない場合は空文字を設定
-  if (!payload.uid) {
-    payload.uid = '';
-  }
-  return payload;
-}
-
-async function showTelop(next){
-  const token = (++__updateToken || 1);
-  __currentToken = token;
-  const showingPayload = buildNowShowingPayload(next);
-  reportRender('showing', { nowShowing: showingPayload });
-  try{
-    if (__currentToken !== token) return;
-    await flipResize(next);
-    if (__currentToken !== token) return;
-    const visiblePayload = buildNowShowingPayload(next);
-    await reportRender('visible', { nowShowing: visiblePayload });
-  } catch(e){
-    logDisplayLinkError('Failed to show telop', e);
-    await reportRender('error', { error: String(e && e.message || e) });
-    // ★ 自動復帰：5秒後に hidden へ
-    setTimeout(async () => {
-      if (__currentToken === token) {
-        try { await reportRender('hidden'); } catch(_) {}
-      }
-    }, 5000);
-    return;
-  }
-  // 念のため：テキストは必ず可視状態に戻し、高さロックも解除してから入場
-  ensureTextVisible();
-  telopWrap.style.transform = '';
-  telopWrap.style.transition = '';
-  telopCanvas.classList.remove('hidden','hide');
-  void telopCanvas.offsetWidth;            // アニメ再起動
-  telopCanvas.classList.add('show');
-}
-async function hideTelop(){
-  const token = (++__updateToken || 1);
-  __currentToken = token;
-  reportRender('hiding');
-  try{
-    if (__currentToken !== token) return;
-    await buildOut();
-    if (__currentToken !== token) return;
-    // ビルドアウト完了時：中身もクリアしたいので nowShowing を null に
-    await reportRender('hidden', { nowShowing: null });
-  } catch(e){
-    logDisplayLinkError('Failed to hide telop', e);
-    await reportRender('error', { error: String(e && e.message || e) });
-    setTimeout(async () => {
-      if (__currentToken === token) {
-        try { await reportRender('hidden'); } catch(_) {}
-      }
-    }, 5000);
-  }
-}
-// 入退場アニメ終了時の後始末
-let pendingClear = false;
-telopWrap?.addEventListener('animationend', (e)=>{
-  if (e.animationName === 'telopIn'){
-    // 入場アニメの transform をクリア（以降の FLIP と競合させない）
-    telopCanvas.classList.remove('show');
-  }
-  if (e.animationName === 'telopOut'){
-    telopCanvas.classList.add('hidden');
-    telopCanvas.classList.remove('hide');
-    if (pendingClear){
-      radioNameEl.textContent = '';
-      genreValueEl.textContent = '';
-      genrePanelEl.classList.add('is-empty');
-      questionEl.innerHTML = '';
-      radioNameEl.classList.remove('no-label');
-      prevName = ''; prevQuestion = ''; prevGenre = '';
-      pendingClear = false;
-    }
-  }
-});
-
-// アニメの取りこぼし防止（animationend が飛ばなくても確実に進む）
-function fadeOut(el){
-  el.classList.remove('text-swap-in','text-swap-out');
-  void el.offsetWidth; el.classList.add('text-swap-out');
-  return new Promise((resolve)=>{
-    const done = ()=> resolve();
-    el.addEventListener('animationend', done, { once:true });
-    setTimeout(done, 280); // フォールバック
-  });
-}
-function fadeIn(el){
-  el.classList.remove('text-swap-out');
-  void el.offsetWidth; el.classList.add('text-swap-in');
-  const cleanup = ()=> el.classList.remove('text-swap-in');
-  el.addEventListener('animationend', cleanup, { once:true });
-  setTimeout(cleanup, 320); // フォールバック
-}
-
-// 念のため：強制的に可視へ戻すユーティリティ
-function ensureTextVisible(){
-  [radioNameEl, genrePanelEl, questionEl].forEach(el=>{
-    el.classList.remove('text-swap-out','text-swap-in');
-    el.style.opacity = ''; // カスタムで触っていればリセット
-  });
-}
-
-// ★ 退場アニメ（.hide を付けて telopOut の終了を待つ）
-function buildOut(){
-  return new Promise((resolve)=>{
-    // すでに hidden なら何もしない
-    if (telopCanvas.classList.contains('hidden')) { resolve(); return; }
-    // 入場状態を外し、退場を開始
-    telopCanvas.classList.remove('show');
-    void telopCanvas.offsetWidth; // reflow でアニメ再始動を安定化
-    telopCanvas.classList.add('hide');
-
-    let settled = false;
-    const onEnd = (e)=>{
-      if (e.animationName !== 'telopOut') return;
-      telopWrap.removeEventListener('animationend', onEnd);
-      settled = true;
-      resolve();
-    };
-    telopWrap.addEventListener('animationend', onEnd);
-    // フォールバック（アニメイベント取りこぼし対策）
-    setTimeout(()=>{
-      if (!settled){
-        telopWrap.removeEventListener('animationend', onEnd);
-        resolve();
-      }
-    }, 450);
-  });
-}
-
-/* ===== FLIP（scaleY）で“現在→目標”にだけ補間：超なめらか ===== */
-function applyTexts(next){
-  // ラベル制御 → テキストの順で（疑似要素の有無が高さに効くため）
-  radioNameEl.classList.toggle('no-label', next.noLabel);
-  radioNameEl.textContent = next.name || '';
-  const genreText = (next.genre || '').trim();
-  genreValueEl.textContent = genreText;
-  genrePanelEl.classList.toggle('is-empty', !genreText);
-  questionEl.innerHTML    = applyRuby(next.question || '');
-}
-async function fontsReady(){
-  if (!document.fonts) return;
-  if (document.fonts.status === 'loaded') return;
-  await Promise.race([
-    document.fonts.ready.catch(()=>{}),
-    new Promise(res=>setTimeout(res,1500))
-  ]);
-}
-// FLIP：ラッパ（タブ＋本文）を scaleY、タブを scaleX で滑らかに補間
-function flipResize(next){
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const firstH = telopWrap.offsetHeight | 0;   // いまの見た目高さ（タブ含む）
-  const firstW = nameTagEl.offsetWidth | 0;    // いまのタブ幅
-  applyTexts(next);                             // ← 先に最終内容へ（レイアウト確定）
-  void telopWrap.offsetHeight;                 // reflow
-  const lastH  = telopWrap.offsetHeight | 0;   // 最終高さ
-  const lastW  = nameTagEl.offsetWidth | 0;    // 最終タブ幅
-
-  const doH = (!!firstH && !!lastH && Math.abs(lastH - firstH) >= 2);
-  const doW = (!!firstW && !!lastW && Math.abs(lastW - firstW) >= 2);
-  if (reduce || (!doH && !doW)) return Promise.resolve();
-
-  if (doH){
-    telopWrap.style.transition = 'none';
-    telopWrap.style.transform  = `scaleY(${firstH / lastH})`;
-  }
-  if (doW){
-    nameTagEl.style.transition = 'none';
-    nameTagEl.style.transform  = `scaleX(${firstW / lastW})`;
-  }
-  // transform を同フレーム適用（チラつき防止）
-  void getComputedStyle(telopWrap).transform;
-  void getComputedStyle(nameTagEl).transform;
-
-  return new Promise(resolve=>{
-    requestAnimationFrame(()=>{
-      requestAnimationFrame(()=>{
-        const tr = `transform var(--dur-flip) var(--ease-flip)`;
-        let pending = 0;
-        const cleanup = ()=>{
-          if (doH){ telopWrap.style.transition=''; telopWrap.style.transform=''; }
-          if (doW){ nameTagEl.style.transition=''; nameTagEl.style.transform=''; }
-          resolve();
-        };
-        const done = ()=>{ if(--pending<=0) cleanup(); };
-        if (doH){
-          pending++;
-          telopWrap.style.transition = tr;
-          telopWrap.style.transform  = 'scaleY(1)';
-          telopWrap.addEventListener('transitionend', done, {once:true});
-        }
-        if (doW){
-          pending++;
-          nameTagEl.style.transition = tr;
-          nameTagEl.style.transform  = 'scaleX(1)';
-          nameTagEl.addEventListener('transitionend', done, {once:true});
-        }
-        setTimeout(cleanup, 450); // フォールバック
-      });
-    });
-  });
-}
-
-let prevName = '', prevQuestion = '', prevGenre = '';
-// 連続更新の競合防止用トークン
-let updateToken = 0;
 
 // ルビの付け方はオペレーター画面のプレビューと同じ（scripts/shared/ruby-dictionary.js）
 let dictionary = [];
@@ -508,161 +238,20 @@ async function refreshSideTelopFallbackFromMeta(eventId, scheduleId) {
 
 applySideTelops();
 
-async function handleNowShowingSnapshot(snapshot) {
-  const telopData  = snapshot.val() || null;
-  // 完全正規化: uidから情報を取得（既存データとの互換性のため、telopDataから直接取得をフォールバックとして使用）
-  let name = telopData?.name ?? '';
-  let question = telopData?.question ?? '';
-  let genre = telopData?.genre != null ? String(telopData.genre) : '';
-  const uid = telopData?.uid ? String(telopData.uid).trim() : '';
-  let participantId = telopData?.participantId ? String(telopData.participantId) : '';
-  let pickup = telopData?.pickup === true;
-
-  // uidがある場合は参照先から取得
-  if (uid) {
-    try {
-      // questions/normal/{uid}から取得
-      const questionRef = ref(database, normalQuestionPath(uid));
-      const questionSnap = await get(questionRef);
-      if (questionSnap?.exists()) {
-        const questionData = questionSnap.val() || {};
-        if (!name && questionData.name) {
-          name = String(questionData.name || '').trim();
-        }
-        if (!question && questionData.question) {
-          question = String(questionData.question || '').trim();
-        }
-        if (!genre && questionData.genre) {
-          genre = String(questionData.genre || '').trim();
-        }
-        // pickupはquestions/normalには存在しないため、questions/pickupの存在確認が必要
-        // ただし、通常はquestions/normalに存在しない場合はpickupと判断
-        if (questionData.type === 'pickup') {
-          pickup = true;
-        }
-        // participantIdはtokenから取得する必要があるが、display.htmlでは不要な可能性が高い
-        // 既存データとの互換性のため、telopDataから取得した値を保持
-      } else {
-        // questions/pickup/{uid}を確認
-        const pickupRef = ref(database, pickupQuestionPath(uid));
-        const pickupSnap = await get(pickupRef);
-        if (pickupSnap?.exists()) {
-          const pickupData = pickupSnap.val() || {};
-          if (!name && pickupData.name) {
-            name = String(pickupData.name || '').trim();
-          }
-          if (!question && pickupData.question) {
-            question = String(pickupData.question || '').trim();
-          }
-          if (!genre && pickupData.genre) {
-            genre = String(pickupData.genre || '').trim();
-          }
-          pickup = true;
-        }
-      }
-    } catch (error) {
-      logDisplayLinkWarn('Failed to fetch question data from uid', { uid, error });
-      // エラー時は既存データをフォールバックとして使用
-    }
-  }
-
-  const hasQuestion = !!(question && question.trim().length);
-
-  // 完全正規化: sideTelopRightはnowShowingから削除（sideTelops/rightから取得可能）
-  // applySideTelopsは既にsideTelops/rightを監視しているため、nowShowingから取得する必要はない
-
-  if (!hasQuestion){
-    logDisplayLinkInfo('Received nowShowing clear request', {
-      eventId: channelEventId || null,
-      scheduleId: channelScheduleId || null,
-      previousName: prevName || null
-    });
-  } else {
-    logDisplayLinkInfo('Received nowShowing payload', {
-      eventId: channelEventId || null,
-      scheduleId: channelScheduleId || null,
-      uid: uid || null,
-      participantId: participantId || null,
-      pickup,
-      name,
-      hasGenre: !!genre
-    });
-  }
-
-  if (!hasQuestion){
-    // 非表示へ（座布団ごと退場）…中身は退場完了後に消す
-    pendingClear = true;
-    hideTelop();
-    return;
-  }
-
-  // ラベル制御（Pick Up Question はラベル非表示）※ ここでは切り替え“しない”
-  const isPickup = (n, flag) => flag === true || String(n).trim().toLowerCase().replace(/\s+/g,'') === 'pickupquestion';
-  const willNoLabel = isPickup(name, pickup);
-  // ★ nowShowing 更新時に前回値との差分を把握して、必要なDOMだけを入れ替える
-  const nameChanged  = name.trim() !== prevName.trim();
-  const qChanged     = question.trim() !== prevQuestion.trim();
-  const prevGenreTrim = prevGenre.trim();
-  const genreTrim   = genre.trim();
-  const genreChanged = genreTrim !== prevGenreTrim;
-  const labelChanged = (radioNameEl.classList.contains('no-label') !== willNoLabel);
-  const nameOrLabelChanged = nameChanged || labelChanged;
-  const hadGenre = prevGenreTrim.length > 0;
-  const hasGenre = genreTrim.length > 0;
-  const myToken     = ++updateToken;  // 後着優先
-
-  // 座布団自体は出す（入場アニメは showTelop が担当）
-  if (telopCanvas.classList.contains('hidden')) {
-    // 初回は next を渡して入場（座布団サイズは telopIn アニメで表示）
-    const next = { name, question, genre, noLabel: willNoLabel, uid, participantId, pickup };
-    // 初回でも本文は先に適用してOK（入場はクラスで実施）
-    radioNameEl.textContent = name;
-    const genreText = genre.trim();
-    genreValueEl.textContent = genreText;
-    genrePanelEl.classList.toggle('is-empty', !genreText);
-    questionEl.innerHTML    = applyRuby(question);
-    radioNameEl.classList.toggle('no-label', willNoLabel);
-    showTelop(next);
-  } else {
-    // 表示中：変化した要素を同時にフェードアウト
-    const outs = [];
-    if (nameOrLabelChanged) outs.push(fadeOut(radioNameEl));
-    if (genreChanged && hadGenre) outs.push(fadeOut(genrePanelEl));
-    if (qChanged)           outs.push(fadeOut(questionEl));
-    if (outs.length){
-      Promise.all(outs).then(async ()=>{
-        if (myToken !== updateToken) return; // レース対策
-        const next = { name, question, genre, noLabel: willNoLabel, uid, participantId, pickup };
-
-        // ★ 変更開始＝showing（phase と updatedAt を更新）
-        // 完全正規化: uidのみ保存
-        const showingPayload = buildNowShowingPayload({ uid });
-        reportRender('showing', { nowShowing: showingPayload });
-
-        await fontsReady();
-        await flipResize(next);              // サイズ補間（座布団も滑らか）
-        if (myToken !== updateToken) return; // レース対策
-
-        // テキストはクロスフェードで復帰
-        if (nameOrLabelChanged) fadeIn(radioNameEl);
-        if (genreChanged && hasGenre) fadeIn(genrePanelEl);
-        if (qChanged)           fadeIn(questionEl);
-        ensureTextVisible();
-
-        // ★ 反映完了＝visible（nowShowing と updatedAt を確定）
-        // 完全正規化: uidのみ保存
-        const visiblePayload = buildNowShowingPayload({ uid });
-        reportRender('visible', { nowShowing: visiblePayload });
-      });
-    } else {
-      // 変更なしでも不可視が残っていたら強制復帰
-      ensureTextVisible();
-      // // 同一内容の再通知でも更新時刻を刻みたいなら↓を有効化
-      // reportRender('visible', { nowShowing: { name, question } });
-    }
-  }
-  prevName = name; prevQuestion = question; prevGenre = genre;
-}
+// 質問のテロップ：何を出すか（now-showing.js）と、どう出すか（telop-view.js）
+const telopView = createTelopView({
+  document,
+  applyRuby,
+  reportRender,
+  logger: { info: logDisplayLinkInfo, error: logDisplayLinkError }
+});
+const nowShowingWatcher = createNowShowingWatcher({
+  database,
+  ops: { ref, onValue },
+  paths: { normal: normalQuestionPath, pickup: pickupQuestionPath },
+  onContent: (content) => telopView.render(content),
+  logger: { warn: logDisplayLinkWarn }
+});
 
 function subscribeNowShowing() {
   if (typeof nowShowingUnsubscribe === 'function') {
@@ -678,9 +267,7 @@ function subscribeNowShowing() {
     scheduleId: channelScheduleId || null
   });
   nowShowingUnsubscribe = onValue(nowShowingRef, (snapshot) => {
-    handleNowShowingSnapshot(snapshot).catch((error) => {
-      logDisplayLinkError('Failed to handle nowShowing snapshot', error);
-    });
+    nowShowingWatcher.setNowShowing(snapshot.val());
   });
 }
 
@@ -749,3 +336,46 @@ function subscribeScheduleMetadata() {
     }
   };
 }
+
+// --- 起動（ここまでで、すべての処理と状態の準備が済んでいる） ---
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    displaySession.reset();
+    signInAnonymously(auth).catch(err => {
+      logDisplayLinkError('Anonymous sign-in failed', err);
+    });
+    return;
+  }
+
+  if (!user.isAnonymous) {
+    logDisplayLinkWarn('Non-anonymous user detected on display; re-authenticating anonymously.');
+    displaySession.reset();
+    try {
+      await signOut(auth);
+    } catch (err) {
+      logDisplayLinkError('Failed to sign out non-anonymous user', err);
+    }
+    return;
+  }
+
+  displaySession.begin().catch(err => {
+    logDisplayLinkError('Failed to establish display session', err);
+  });
+});
+
+// ページを閉じるときは在席を消す（セッションは期限切れで無効になる）
+window.addEventListener('pagehide', () => {
+  displaySession.stopHeartbeat();
+  displaySession.releasePresence();
+});
+
+window.addEventListener('beforeunload', () => {
+  displaySession.stopHeartbeat();
+  displaySession.releasePresence();
+});
+
+subscribeNowShowing();
+subscribeSideTelops();
+subscribeScheduleMetadata();
+// セッションの購読は、セッションを作ったあと（uid が決まってから）に始まる
