@@ -590,8 +590,6 @@ const handleSubmit = async (event) => {
       formData,
       snapshot,
     });
-    console.log("[DEBUG] submission payload", JSON.stringify(submission, null, 2));
-    console.log("[DEBUG] token", submissionToken);
     const result = await submitQuestionRecord({
       database,
       controller,

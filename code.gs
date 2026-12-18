@@ -755,10 +755,13 @@ function doPost(e) {
         assertOperator_(principal);
         return ok(backupRealtimeDatabase_());
       case "restoreRealtimeDatabase":
+        // データベース全体を上書きするため、SUPER_ADMIN_EMAILS に載っている人だけ
         assertOperator_(principal);
+        assertSuperAdmin_(principal);
         return ok(restoreRealtimeDatabase_());
       case "migrateLegacyPaths":
         assertOperator_(principal);
+        assertSuperAdmin_(principal);
         return ok(migrateLegacyPaths_(req.dryRun !== false));
       case "whoami":
         // デバッグ用途: 現在のprincipal情報（認証されたユーザー）を返す。
@@ -1191,10 +1194,11 @@ function normalizeNameForLookup_(value) {
 // principal(認証済みユーザー情報)を元に、
 // 1. usersシートにメールアドレスが載っているか確認し、
 //    「この人は管理者候補かどうか」を判定する。
-// 2. 問題なければ Firebase RTDB の admins/{uid} に
-//    email や grantedAt(付与時刻)を書き込み、
-//    以後「管理画面にアクセスしてよいユーザー」として扱えるようにする。
-// usersシートの内容を元に管理者権限を配るための仕組み。
+// 2. 載っていれば admins/{uid}=true と adminDirectory/{uid}（メールアドレス・付与時刻）を書く。
+//    載っていなければ、以前付与した admins/{uid} を削除してからエラーにする
+//    （usersシートから外した人の権限が残り続けないようにする）。
+// adminDirectory は pruneAdmins_（定期実行）が「誰の権限か」を知るために使う。
+// admins / adminDirectory はルールで画面側からの書き込みを禁止しており、GAS だけが書く。
 function ensureAdmin_(principal) {
   const uid = principal && principal.uid;
   const email = String((principal && principal.email) || "")
@@ -1202,24 +1206,82 @@ function ensureAdmin_(principal) {
     .toLowerCase();
   if (!uid || !email) throw new Error("No uid/email");
 
+  const allowedEmails = getAdminEmailSet_();
+  const token = getFirebaseAccessToken_();
+  if (!allowedEmails.has(email)) {
+    try {
+      patchRtdb_(
+        { [`admins/${uid}`]: null, [`adminDirectory/${uid}`]: null },
+        token
+      );
+    } catch (error) {
+      console.error("[ensureAdmin_] Failed to revoke admin", error);
+    }
+    throw new Error("Not in users sheet");
+  }
+
+  patchRtdb_(
+    {
+      [`admins/${uid}`]: true,
+      [`adminDirectory/${uid}`]: { email, grantedAt: Date.now() },
+    },
+    token
+  );
+  return { status: 200 };
+}
+
+// usersシートに載っているメールアドレス（小文字）の集合を返す。
+function getAdminEmailSet_() {
   const users = getSheetData_("users");
-  const ok = users.some((row) => {
+  const set = new Set();
+  users.forEach((row) => {
     const m = String(row["メールアドレス"] || row["email"] || "")
       .trim()
       .toLowerCase();
-    return m && m === email;
+    if (m) set.add(m);
   });
-  if (!ok) throw new Error("Not in users sheet");
+  return set;
+}
 
+// === usersシートから外れた人の管理者権限を削除する（定期実行用） ====
+// Apps Script の「トリガー」で、時間主導型（1日1回など）に設定して使う。
+// （docs/manual-deploy-checklist.md の C-4 を参照）
+// - adminDirectory にメールアドレスがあり、それが users シートに無い → 削除
+// - admins にあるが adminDirectory に記録が無い（この仕組みより前に付与された）→ 削除
+//   次にログインしたとき ensureAdmin_ が付け直すので、シートに載っている人は困らない。
+function pruneAdmins_() {
+  const allowedEmails = getAdminEmailSet_();
   const token = getFirebaseAccessToken_();
-  const res = UrlFetchApp.fetch(rtdbUrl_("admins/" + uid), {
-    method: "put",
-    contentType: "application/json",
-    payload: "true",
-    headers: { Authorization: "Bearer " + token },
-    muteHttpExceptions: true,
+  const admins = fetchRtdb_("admins", token) || {};
+  const directory = fetchRtdb_("adminDirectory", token) || {};
+  const updates = {};
+  const removed = [];
+  Object.keys(admins).forEach((uid) => {
+    const record = directory[uid];
+    const email = String((record && record.email) || "")
+      .trim()
+      .toLowerCase();
+    if (!email || !allowedEmails.has(email)) {
+      updates[`admins/${uid}`] = null;
+      updates[`adminDirectory/${uid}`] = null;
+      removed.push({ uid, email: email || "(記録なし)" });
+    }
   });
-  return { status: res.getResponseCode() };
+  Object.keys(directory).forEach((uid) => {
+    if (!Object.prototype.hasOwnProperty.call(admins, uid)) {
+      updates[`adminDirectory/${uid}`] = null;
+    }
+  });
+  if (Object.keys(updates).length) {
+    patchRtdb_(updates, token);
+  }
+  console.log("[pruneAdmins_] removed admins", JSON.stringify(removed));
+  return { removed: removed.length };
+}
+
+// トリガーの一覧に表示される名前（アンダースコアで終わる関数はトリガーに選べないため）
+function pruneAdmins() {
+  return pruneAdmins_();
 }
 
 // === Firebase Realtime Database 用のフルURLを作る ========
@@ -3247,12 +3309,12 @@ function renderParticipantMailPage_(e) {
     if (!participant || typeof participant !== "object") {
       return renderParticipantMailErrorPage_();
     }
+    // トークンは必須。参加者にトークンが無い場合も表示しない
+    // （ID だけで個人情報を含むメール本文を開けないようにする）
     const storedToken = String(participant.token || "").trim();
-    if (storedToken) {
-      const normalizedParam = String(tokenParam || "").trim();
-      if (!normalizedParam || normalizedParam !== storedToken) {
-        return renderParticipantMailErrorPage_();
-      }
+    const normalizedParam = String(tokenParam || "").trim();
+    if (!storedToken || !normalizedParam || normalizedParam !== storedToken) {
+      return renderParticipantMailErrorPage_();
     }
     const eventRecord =
       fetchRtdb_(`questionIntake/events/${eventId}`, accessToken) || {};
@@ -3584,6 +3646,25 @@ function normalizeKey_(value) {
   return String(value || "").trim();
 }
 
+// === データベース全体に関わる操作の権限確認 ==================
+// スクリプトプロパティ SUPER_ADMIN_EMAILS（カンマ区切りのメールアドレス）に
+// 載っている人だけを許可する。未設定なら誰も許可しない。
+function assertSuperAdmin_(principal) {
+  const raw =
+    PropertiesService.getScriptProperties().getProperty("SUPER_ADMIN_EMAILS") ||
+    "";
+  const allowed = raw
+    .split(",")
+    .map((value) => normalizeEmail_(value))
+    .filter(Boolean);
+  const email = normalizeEmail_(principal && principal.email);
+  if (!email || allowed.indexOf(email) === -1) {
+    throw new Error(
+      "この操作は許可された管理者だけが実行できます（SUPER_ADMIN_EMAILS）。"
+    );
+  }
+}
+
 function normalizeEmail_(value) {
   return String(value || "")
     .trim()
@@ -3872,7 +3953,8 @@ function ensureDisplayPrincipal_(principal, message) {
 // display.html 側が立ち上がったときに最初に呼ばれるエンドポイント。
 // 1. principal(uid)とeventIdを元にセッションIDを決める
 // 2. render/events/{eventId}/sessions/{uid} にセッション情報(status, startedAt など)を書き込む
-// 3. screens/approved/{uid} が存在している場合のみ「承認済みスクリーン」として扱う
+// 3. 承認（screens/approved/{uid}）は付けない（消しもしない）。
+//    承認はオペレーターがディスプレイの日程を設定したとき（lockDisplaySchedule_）だけ付く。
 // 4. render/displayPresence/{uid} にプレゼンス情報をセットし、
 //    管理画面側から「どのスクリーンがオンラインか」を把握できるようにする。
 // 5. 複数イベントの同時操作に対応するため、render/events/{eventId}/sessions/{uid} にセッションを保存する
@@ -3943,7 +4025,11 @@ function beginDisplaySession_(principal, rawEventId) {
     // scheduleLabelは削除（scheduleIdから取得可能）
   }
 
-  updates[`screens/approved/${principalUid}`] = true;
+  // 承認（screens/approved）はここでは付けない。匿名サインインだけで承認済みにならないようにする。
+  // 既に付いている承認も消さない。ディスプレイは書き込みを拒否されるとセッションを開始し直すため、
+  // ここで消すと「承認 → 開始し直しで消える → 拒否 → 開始し直し」を繰り返してしまう。
+  // 承認はオペレーターが日程を設定したとき（lockDisplaySchedule_）に付き、
+  // セッションの終了（endDisplaySession_）と期限切れ（heartbeat）で消える。
   // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
   // イベントごとのセッションに保存（複数display.htmlの同時表示に対応、uidごとに分ける）
   updates[eventSessionPath] = session;
@@ -4030,7 +4116,7 @@ function heartbeatDisplaySession_(principal, rawSessionId, rawEventId) {
     uid: principalUid,
   });
   const updates = {};
-  updates[`screens/approved/${principalUid}`] = true;
+  // 承認はここでは付けない（lockDisplaySchedule_ だけが付ける）
   // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
   // イベントごとのセッションに保存（複数display.htmlの同時表示に対応、uidごとに分ける）
   updates[eventSessionPath] = session;
@@ -4195,6 +4281,29 @@ function lockDisplayScheduleLocked_(
     ? buildScheduleKey_(existingAssignment.eventId, existingAssignment.scheduleId)
     : "";
   if (existingAssignment && currentKey === scheduleKey) {
+    // 同じ日程が設定済みでも、あとから接続したディスプレイ（未承認）を承認し、
+    // 再接続で消えた activeSchedule を書き直す
+    const approvals = {};
+    activeSessions.forEach(({ uid, session }) => {
+      approvals[`screens/approved/${uid}`] = true;
+      if (!session.assignment) {
+        approvals[getEventSessionPath_(eventId, uid)] = Object.assign({}, session, {
+          eventId,
+          scheduleId: normalizedScheduleId,
+          assignment: existingAssignment,
+        });
+      }
+    });
+    const activePathForExisting = getEventActiveSchedulePath_(eventId);
+    const activeRecordForExisting = buildActiveScheduleRecord_(
+      existingAssignment,
+      firstSession,
+      normalizeKey_(existingAssignment.lockedByUid) || operatorUid
+    );
+    if (activePathForExisting && activeRecordForExisting) {
+      approvals[activePathForExisting] = activeRecordForExisting;
+    }
+    patchRtdb_(approvals, token);
     return {
       assignment: Object.assign({}, existingAssignment, {
         scheduleKey: currentKey,
