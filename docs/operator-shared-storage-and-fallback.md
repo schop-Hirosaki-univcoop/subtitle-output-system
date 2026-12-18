@@ -74,13 +74,8 @@
 
 ### データ移行
 
-既存のレガシーパスのデータを新規パスに移行するには、`code.gs` の `migrateLegacyPaths_` 関数を使用してください。
-
-**移行スクリプトの使用方法**:
-
-- API エンドポイント: `action: "migrateLegacyPaths"`
-- パラメータ: `{ dryRun: true }`（ドライラン）または `{ dryRun: false }`（実実行）
-- 戻り値: 移行結果のサマリー（移行件数、スキップ件数、エラー一覧）
+レガシーパスから新規パスへの移行スクリプト（`migrateLegacyPaths_`）は、移行が済んで不要になったため削除しました（2026-12）。
+質問の状態は、その後さらに `questionStatus/<event>/<schedule>/<uid>` に置くよう変わっています（古い `questionStatus/<event>/<uid>` の削除は、`docs/manual-deploy-checklist.md` の C-6 節）。
 
 ## 関連ドキュメント
 
