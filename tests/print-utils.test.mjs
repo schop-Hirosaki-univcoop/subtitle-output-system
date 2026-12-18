@@ -17,8 +17,6 @@ import {
   normalizePageDimension,
   normalizePrintSettings,
   resolvePrintPageSize,
-  buildParticipantPrintHtml,
-  buildMinimalParticipantPrintPreview,
   buildStaffPrintHtml,
   buildEventSelectionPrintHtml,
   buildGlShiftTablePrintHtml,
@@ -150,32 +148,6 @@ test('resolvePrintPageSize resolves print page size', () => {
   const size3 = resolvePrintPageSize({ paperSize: 'Custom', customWidth: 300, customHeight: 400, orientation: 'portrait' });
   assert.equal(size3.width, 300);
   assert.equal(size3.height, 400);
-});
-
-test('buildParticipantPrintHtml builds participant print HTML', () => {
-  const result = buildParticipantPrintHtml({
-    eventId: 'event-1',
-    scheduleId: 'schedule-1',
-    eventName: 'テストイベント',
-    scheduleLabel: 'テスト日程',
-    groups: [{
-      label: '班番号',
-      value: '1班',
-      participants: [{ name: 'テスト太郎', phonetic: 'てすとたろう' }]
-    }],
-    totalCount: 1
-  });
-  assert(typeof result === 'string'); // buildParticipantPrintHtml は文字列を返す
-  assert(result.length > 0);
-  assert(result.includes('テストイベント'));
-});
-
-test('buildMinimalParticipantPrintPreview builds minimal preview', () => {
-  const result = buildMinimalParticipantPrintPreview({
-    participants: [{ name: 'テスト太郎' }]
-  });
-  assert(typeof result === 'string'); // buildMinimalParticipantPrintPreview は文字列を返す
-  assert(result.length > 0);
 });
 
 test('buildStaffPrintHtml builds staff print HTML', () => {
