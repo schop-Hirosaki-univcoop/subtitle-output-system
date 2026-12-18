@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildEventCleanupUpdates } from "../scripts/events/panels/event-cleanup.js";
+import { buildEventCleanupUpdates, buildScheduleCleanupUpdates } from "../scripts/events/panels/event-cleanup.js";
 
 test("buildEventCleanupUpdates: 紐づくデータを子の場所ごとに削除する", () => {
   const updates = buildEventCleanupUpdates({
@@ -62,4 +62,37 @@ test("buildEventCleanupUpdates: イベントのリンクから投稿された質
 
 test("buildEventCleanupUpdates: イベントIDが空ならエラー", () => {
   assert.throws(() => buildEventCleanupUpdates({ eventId: " " }), /イベントID/);
+});
+
+test("buildScheduleCleanupUpdates: 日程に紐づくデータを削除し、表示中なら activeSchedule も消す", () => {
+  const updates = buildScheduleCleanupUpdates({
+    eventId: "ev",
+    scheduleId: " s1 ",
+    activeSchedule: { scheduleId: "s1", eventId: "ev" },
+    glAssignments: { g1: {}, g2: {} },
+    questionTokens: ["t1"],
+    normalQuestions: { q1: { token: "t1" }, q2: { token: "t2" } }
+  });
+  assert.deepEqual(Object.keys(updates).sort(), [
+    "glAssignments/ev/s1/g1",
+    "glAssignments/ev/s1/g2",
+    "glIntake/events/ev/scheduleTeams/s1",
+    "glIntake/events/ev/schedules/s1",
+    "questionIntake/submissions/t1",
+    "questionStatus/ev/s1",
+    "questions/normal/q1",
+    "render/events/ev/activeSchedule",
+    "render/events/ev/s1"
+  ]);
+  assert.ok(Object.values(updates).every((value) => value === null));
+});
+
+test("buildScheduleCleanupUpdates: ほかの日程を表示中なら activeSchedule は消さない", () => {
+  const updates = buildScheduleCleanupUpdates({
+    eventId: "ev",
+    scheduleId: "s1",
+    activeSchedule: { scheduleId: "s2" }
+  });
+  assert.equal("render/events/ev/activeSchedule" in updates, false);
+  assert.throws(() => buildScheduleCleanupUpdates({ eventId: "ev", scheduleId: "" }), /日程ID/);
 });

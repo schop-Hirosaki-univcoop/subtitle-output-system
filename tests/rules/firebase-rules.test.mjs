@@ -11,6 +11,7 @@ import {
 import { ref, get, set, update } from "firebase/database";
 
 import { buildSubmissionPayload, submitQuestionRecord } from "../../scripts/question-form/submission-service.js";
+import { buildEventCleanupUpdates, buildScheduleCleanupUpdates } from "../../scripts/events/panels/event-cleanup.js";
 
 const NOW = Date.now();
 const HOUR = 60 * 60 * 1000;
@@ -213,4 +214,54 @@ test("GL 募集設定: 受付期間は数値で保存する（文字列は拒否
   await assertSucceeds(set(ref(asAdmin(), "glIntake/events/ev-open"), { ...base, startAt: NOW, endAt: NOW + HOUR }));
   await assertFails(set(ref(asAdmin(), "glIntake/events/ev-open"), { ...base, startAt: "2026-12-18T10:00" }));
   await assertFails(set(ref(asGoogleUser(), "glIntake/events/ev-open"), { ...base, startAt: NOW }));
+});
+
+// ---------------------------------------------------------------------------
+// イベント・日程の削除（オペレーター）。後片付けの削除パスが、ルールで拒否されないこと
+// ---------------------------------------------------------------------------
+
+async function seedEventData() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.database();
+    await update(ref(db), {
+      "render/events/ev/s1/nowShowing": { uid: "q0" },
+      "render/events/ev/activeSchedule": { eventId: "ev", scheduleId: "s1", scheduleKey: "ev::s1", mode: "locked" },
+      "render/events/ev/sessions/display1": { uid: "display1", sessionId: "x", status: "active", startedAt: NOW, lastSeenAt: NOW, expiresAt: NOW + HOUR },
+      "questionStatus/ev/s1/q0": { answered: false, selecting: true, updatedAt: NOW },
+      "glAssignments/ev/s1/g1": { status: "assigned", teamId: "1", updatedAt: NOW },
+      "glIntake/events/ev": { eventId: "ev", slug: "ev", schedules: { s1: { id: "s1", label: "1日目", date: "" } } },
+      "glIntake/slugIndex/ev": "ev",
+      "glIntake/applications/ev/a1": glApplication("ev"),
+      "questionIntake/submissions/tok-valid/q0": { radioName: "既存", question: "既存の質問", questionLength: 5, genre: "その他", formVersion: "1", submittedAt: NOW }
+    });
+  });
+}
+
+test("日程の削除: オペレーターは、日程に紐づくデータをまとめて削除できる", async () => {
+  await seedEventData();
+  const updates = buildScheduleCleanupUpdates({
+    eventId: "ev",
+    scheduleId: "s1",
+    activeSchedule: { scheduleId: "s1" },
+    glAssignments: { g1: {} },
+    questionTokens: ["tok-valid"],
+    normalQuestions: SEED.questions.normal
+  });
+  await assertSucceeds(update(ref(asAdmin()), updates));
+  await assertFails(update(ref(asGoogleUser()), updates));
+});
+
+test("イベントの削除: オペレーターは、イベントに紐づくデータをまとめて削除できる", async () => {
+  await seedEventData();
+  const updates = buildEventCleanupUpdates({
+    eventId: "ev",
+    glConfig: { slug: "ev" },
+    glApplications: { a1: {} },
+    glAssignments: { s1: { g1: {} } },
+    renderBranch: { s1: {}, activeSchedule: {}, sessions: { display1: {} } },
+    questionTokens: ["tok-valid"],
+    normalQuestions: SEED.questions.normal
+  });
+  await assertSucceeds(update(ref(asAdmin()), updates));
+  await assertFails(update(ref(asGoogleUser()), updates));
 });
