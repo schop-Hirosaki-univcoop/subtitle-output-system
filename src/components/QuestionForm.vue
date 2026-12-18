@@ -345,7 +345,7 @@ const updateQuestionCounter = () => {
 const prepareContext = async () => {
   const extractedToken = extractToken();
   if (!extractedToken) {
-    lockFormWithMessageWrapper("このフォームには、運営から配布された専用リンクからアクセスしてください。");
+    lockFormWithMessage("このフォームには、運営から配布された専用リンクからアクセスしてください。");
     return;
   }
 
@@ -356,7 +356,7 @@ const prepareContext = async () => {
     applyContext(rawContext);
   } catch (error) {
     console.error(error);
-    lockFormWithMessageWrapper(error.message || "アクセスに必要な情報が不足しています。");
+    lockFormWithMessage(error.message || "アクセスに必要な情報が不足しています。");
     clearFeedback();
   }
 };
