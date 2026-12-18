@@ -1,15 +1,10 @@
 import {
-  database,
-  ref,
   onValue,
   update,
-  set,
   push,
-  serverTimestamp,
-  get,
   glIntakeFacultyCatalogRef
 } from "../../operator/firebase.js";
-import { ensureString, formatDateTimeLocal, logError } from "../helpers.js";
+import { ensureString, logError } from "../helpers.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import { collectAcademicState, parseAcademicLevelChange } from "../tools/gl-academic-utils.js";
 import {
@@ -28,51 +23,21 @@ import { GlRenderer } from "./gl-renderer.js";
 import { GlApplicationManager } from "./gl-application-manager.js";
 import { GlAssignmentManager } from "./gl-assignment-manager.js";
 import { GlConfigManager } from "./gl-config-manager.js";
+import { glApplicationsState, computeGlApplications } from "../../../src/events/gl-applications-state.js";
 import {
-  ASSIGNMENT_VALUE_ABSENT,
-  ASSIGNMENT_VALUE_STAFF,
-  ASSIGNMENT_VALUE_UNAVAILABLE,
   MAX_TEAM_COUNT,
-  ASSIGNMENT_BUCKET_UNASSIGNED,
-  ASSIGNMENT_BUCKET_ABSENT,
-  ASSIGNMENT_BUCKET_STAFF,
-  ASSIGNMENT_BUCKET_UNAVAILABLE,
-  INTERNAL_ROLE_OPTIONS,
-  INTERNAL_GRADE_OPTIONS,
   INTERNAL_CUSTOM_OPTION_VALUE,
   toDateTimeLocalString,
   toTimestamp,
   parseTeamCount,
   buildSequentialTeams,
   deriveTeamCountFromConfig,
-  sanitizeTeamList,
   normalizeScheduleTeamConfig,
-  getScheduleTeams,
-  buildScheduleBuckets,
-  determineGradeBadgeVariant,
-  applyGradeBadge,
   getGradeSortWeight,
   formatAssignmentLabelForPrint,
   resolveScheduleResponseValue,
-  formatScheduleResponseText,
-  determineScheduleResponseVariant,
   buildRenderableSchedules,
-  isApplicantAvailableForSchedule,
-  normalizeScheduleConfig,
-  sanitizeScheduleEntries,
-  buildScheduleConfigMap,
-  scheduleSummaryMapsEqual,
-  createSignature,
-  normalizeAssignmentEntry,
-  normalizeApplications,
-  formatTeamOptionLabel,
-  buildAssignmentOptions,
-  buildInternalAssignmentOptions,
-  buildAssignmentOptionsForApplication,
-  resolveAssignmentValue,
   resolveEffectiveAssignmentValue,
-  formatAssignmentTimestamp,
-  formatAssignmentUpdatedLabel,
   buildAcademicPathText
 } from "./gl-utils.js";
 
@@ -88,10 +53,6 @@ export class GlToolManager {
     this.config = null;
     this.applications = [];
     this.assignments = new Map();
-    this.filter = "all";
-    this.applicantSourceFilter = "all";
-    this.applicantRoleFilter = "all";
-    this.applicationView = "schedule";
     this.loading = false;
     this.scheduleSyncPending = false;
     // configUnsubscribeはGlConfigManagerに移行（フェーズ2 段階5）
@@ -121,17 +82,10 @@ export class GlToolManager {
         config: this.config,
         applications: this.applications,
         assignments: this.assignments,
-        filter: this.filter,
-        applicantSourceFilter: this.applicantSourceFilter,
-        applicantRoleFilter: this.applicantRoleFilter,
-        applicationView: this.applicationView,
         loading: this.loading
       }),
       onInternalAcademicLevelChange: (select) => this.handleInternalAcademicLevelChange(select),
       getInternalFaculties: () => this.getInternalFaculties(),
-      getAssignmentForSchedule: (glId, scheduleId) => this.getAssignmentForSchedule(glId, scheduleId),
-      resolveAssignmentBucket: (value, available) => this.resolveAssignmentBucket(value, available),
-      createBucketMatcher: () => this.createBucketMatcher(),
       updateScheduleTeamNote: (element, scheduleId) => this.updateScheduleTeamNote(element, scheduleId)
     });
     
@@ -421,81 +375,6 @@ export class GlToolManager {
       });
     });
     this.setActiveTab(this.activeTab);
-    if (this.dom.glApplicantSourceFilter) {
-      this.dom.glApplicantSourceFilter.addEventListener("change", (event) => {
-        const value = event.target instanceof HTMLSelectElement ? event.target.value : "all";
-        this.applicantSourceFilter = value || "all";
-        this.renderApplications();
-      });
-    }
-    if (this.dom.glApplicantRoleFilter) {
-      this.dom.glApplicantRoleFilter.addEventListener("change", (event) => {
-        const value = event.target instanceof HTMLSelectElement ? event.target.value : "all";
-        this.applicantRoleFilter = value || "all";
-        this.renderApplications();
-      });
-    }
-    if (this.dom.glFilterSelect) {
-      this.dom.glFilterSelect.addEventListener("change", (event) => {
-        const value = event.target instanceof HTMLSelectElement ? event.target.value : "all";
-        this.filter = value || "all";
-        this.renderApplications();
-      });
-    }
-    const viewOrder = ["schedule", "applicant", "internal"];
-    const getViewButton = (key) => {
-      if (key === "applicant") return this.dom.glApplicationViewApplicantButton;
-      if (key === "internal") return this.dom.glApplicationViewInternalButton;
-      return this.dom.glApplicationViewScheduleButton;
-    };
-    viewOrder.forEach((key) => {
-      const button = getViewButton(key);
-      if (!button) {
-        return;
-      }
-      button.addEventListener("click", () => {
-        this.setActiveApplicationView(key);
-        button.focus();
-      });
-      button.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-          return;
-        }
-        event.preventDefault();
-        const direction = event.key === "ArrowRight" ? 1 : -1;
-        let index = viewOrder.indexOf(key);
-        for (let step = 0; step < viewOrder.length; step += 1) {
-          index = (index + direction + viewOrder.length) % viewOrder.length;
-          const targetKey = viewOrder[index];
-          const targetButton = getViewButton(targetKey);
-          if (targetButton && !targetButton.disabled) {
-            targetButton.focus();
-            this.setActiveApplicationView(targetKey);
-            break;
-          }
-        }
-      });
-    });
-    this.setActiveApplicationView(this.applicationView);
-    if (this.dom.glApplicationViews) {
-      this.dom.glApplicationViews.addEventListener("change", (event) => {
-        const target = event.target;
-        if (!(target instanceof HTMLSelectElement) || !target.matches("[data-gl-assignment]")) {
-          return;
-        }
-        const item = target.closest("[data-gl-id][data-schedule-id]");
-        const glId = ensureString(item?.dataset.glId);
-        const scheduleId = ensureString(item?.dataset.scheduleId || target.dataset.scheduleId);
-        if (!glId || !scheduleId) {
-          return;
-        }
-        const value = target.value;
-        this.applyAssignment(glId, scheduleId, value).catch((error) => {
-          logError("Failed to update GL assignment", error);
-          this.setStatus("班割当の更新に失敗しました。", "error");
-        });
-      });
-    }
     if (this.dom.glInternalForm) {
       this.dom.glInternalForm.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -574,39 +453,25 @@ export class GlToolManager {
     });
   }
 
+  /** 応募一覧の見え方（日程別・応募者別・内部スタッフ）を切り替えます（GlApplications.vue から呼ぶ）。 */
   setActiveApplicationView(view) {
-    const normalized = view === "applicant" ? "applicant" : view === "internal" ? "internal" : "schedule";
-    this.applicationView = normalized;
-    const entries = [
-      {
-        key: "schedule",
-        button: this.dom.glApplicationViewScheduleButton,
-        panel: this.dom.glApplicationViewSchedulePanel
-      },
-      {
-        key: "applicant",
-        button: this.dom.glApplicationViewApplicantButton,
-        panel: this.dom.glApplicationViewApplicantPanel
-      },
-      {
-        key: "internal",
-        button: this.dom.glApplicationViewInternalButton,
-        panel: this.dom.glApplicationViewInternalPanel
-      }
-    ];
-    entries.forEach(({ key, button, panel }) => {
-      const isActive = key === normalized;
-      if (button) {
-        button.classList.toggle("is-active", isActive);
-        button.setAttribute("aria-selected", isActive ? "true" : "false");
-        button.setAttribute("tabindex", isActive ? "0" : "-1");
-      }
-      if (panel) {
-        panel.hidden = !isActive;
-        panel.setAttribute("aria-hidden", isActive ? "false" : "true");
-      }
-    });
+    glApplicationsState.view = view === "applicant" ? "applicant" : view === "internal" ? "internal" : "schedule";
     this.renderApplications();
+  }
+
+  /** 応募一覧の絞り込みを変えます（key は sourceFilter・roleFilter・bucketFilter）。 */
+  setApplicationFilter(key, value) {
+    if (!["sourceFilter", "roleFilter", "bucketFilter"].includes(key)) return;
+    glApplicationsState[key] = ensureString(value) || "all";
+    this.renderApplications();
+  }
+
+  /** まだ Vue に移していない内部スタッフの登録・編集を、応募一覧の「内部スタッフ」の表示の中へ移します。 */
+  mountInternalCard(container) {
+    const card = document.getElementById("gl-internal-card");
+    if (container && card && card.parentElement !== container) {
+      container.append(card);
+    }
   }
 
   getDefaultTeamCountPreview() {
@@ -817,7 +682,7 @@ export class GlToolManager {
     this.config = null;
     this.applications = [];
     this.assignments = new Map();
-    this.filter = "all";
+    this.resetApplicationFilters();
     this.loading = false;
     this.updateConfigVisibility();
     this.setActiveTab("config");
@@ -865,18 +730,7 @@ export class GlToolManager {
     this.updateSlugPreview();
     this.setStatus("", "info");
     if (changed) {
-      this.filter = "all";
-      if (this.dom.glFilterSelect) {
-        this.dom.glFilterSelect.value = "all";
-      }
-      this.applicantSourceFilter = "all";
-      this.applicantRoleFilter = "all";
-      if (this.dom.glApplicantSourceFilter) {
-        this.dom.glApplicantSourceFilter.value = "all";
-      }
-      if (this.dom.glApplicantRoleFilter) {
-        this.dom.glApplicantRoleFilter.value = "all";
-      }
+      this.resetApplicationFilters();
       this.resetInternalForm();
       this.setActiveTab("config");
       this.attachListeners();
@@ -979,24 +833,6 @@ export class GlToolManager {
     }
     if (this.dom.glConfigSaveButton) {
       this.dom.glConfigSaveButton.disabled = !hasEvent;
-    }
-    if (this.dom.glApplicantSourceFilter) {
-      this.dom.glApplicantSourceFilter.disabled = !hasEvent;
-    }
-    if (this.dom.glApplicantRoleFilter) {
-      this.dom.glApplicantRoleFilter.disabled = !hasEvent;
-    }
-    if (this.dom.glFilterSelect) {
-      this.dom.glFilterSelect.disabled = !hasEvent;
-    }
-    if (this.dom.glApplicationViewScheduleButton) {
-      this.dom.glApplicationViewScheduleButton.disabled = !hasEvent;
-    }
-    if (this.dom.glApplicationViewApplicantButton) {
-      this.dom.glApplicationViewApplicantButton.disabled = !hasEvent;
-    }
-    if (this.dom.glApplicationViewInternalButton) {
-      this.dom.glApplicationViewInternalButton.disabled = !hasEvent;
     }
     const internalControls = [
       this.dom.glInternalNameInput,
@@ -1380,43 +1216,34 @@ export class GlToolManager {
     this.renderer.renderInternalList(this.applications, this.currentEventId);
   }
 
+  resetApplicationFilters() {
+    glApplicationsState.sourceFilter = "all";
+    glApplicationsState.roleFilter = "all";
+    glApplicationsState.bucketFilter = "all";
+  }
+
+  /**
+   * 応募一覧（GlApplications.vue）の中身を作り直します。設定・応募・割り当ての読み込みが続けて届くので、
+   * 同じ処理の中で何度呼ばれても、作り直すのは最後に1回だけにする。
+   */
   renderApplications() {
-    const board = this.dom.glApplicationBoard;
-    const list = this.dom.glApplicationList;
-    const viewsContainer = this.dom.glApplicationViews;
-    if (board) {
-      board.innerHTML = "";
-    }
-    if (list) {
-      list.innerHTML = "";
-    }
+    if (this.applicationsRenderQueued) return;
+    this.applicationsRenderQueued = true;
+    queueMicrotask(() => {
+      this.applicationsRenderQueued = false;
+      this.flushApplications();
+    });
+  }
+
+  /** 表示している見え方の分だけ、応募一覧の中身を作ります。 */
+  flushApplications() {
     this.renderInternalList();
     const hasEvent = Boolean(this.currentEventId);
-    if (this.dom.glApplicationEventNote) {
-      this.dom.glApplicationEventNote.hidden = hasEvent;
-    }
-    if (!hasEvent) {
-      if (this.dom.glApplicationEmpty) {
-        this.dom.glApplicationEmpty.hidden = true;
-      }
-      if (this.dom.glApplicationLoading) {
-        this.dom.glApplicationLoading.hidden = true;
-      }
-      if (viewsContainer) {
-        viewsContainer.hidden = true;
-      }
-      return;
-    }
-    if (this.dom.glApplicationLoading) {
-      this.dom.glApplicationLoading.hidden = !this.loading;
-    }
-    if (viewsContainer) {
-      viewsContainer.hidden = this.loading;
-    }
-    if (this.loading) {
-      if (this.dom.glApplicationEmpty) {
-        this.dom.glApplicationEmpty.hidden = true;
-      }
+    glApplicationsState.hasEvent = hasEvent;
+    glApplicationsState.loading = hasEvent && this.loading;
+    if (!hasEvent || this.loading) {
+      glApplicationsState.board = { sections: [], visibleCount: 0 };
+      glApplicationsState.matrix = { schedules: [], rows: [] };
       return;
     }
     const schedules = buildRenderableSchedules(
@@ -1424,82 +1251,18 @@ export class GlToolManager {
       this.config?.schedules || [],
       this.applications
     );
-    const matchesFilter = this.createBucketMatcher();
-    const sourceFilter = ensureString(this.applicantSourceFilter) || "all";
-    const roleFilter = ensureString(this.applicantRoleFilter) || "all";
-    const filteredApplications = this.applications.filter((application) => {
-      if (!application) {
-        return false;
-      }
-      const sourceType = application.sourceType === "internal" ? "internal" : "external";
-      if (sourceFilter === "internal" && sourceType !== "internal") {
-        return false;
-      }
-      if (sourceFilter === "external" && sourceType !== "external") {
-        return false;
-      }
-      const role = ensureString(application.role);
-      if (roleFilter !== "all" && role !== roleFilter) {
-        return false;
-      }
-      return schedules.some((schedule) => {
-        const available = isApplicantAvailableForSchedule(application, schedule.id);
-        const assignment = this.getAssignmentForSchedule(application.id, schedule.id);
-        const value = resolveEffectiveAssignmentValue(application, assignment);
-        const bucketKey = this.resolveAssignmentBucket(value, available);
-        return matchesFilter(bucketKey);
-      });
+    const { board, matrix } = computeGlApplications({
+      schedules,
+      applications: this.applications,
+      getAssignment: (glId, scheduleId) => this.getAssignmentForSchedule(glId, scheduleId),
+      config: this.config,
+      view: glApplicationsState.view,
+      sourceFilter: glApplicationsState.sourceFilter,
+      roleFilter: glApplicationsState.roleFilter,
+      bucketFilter: glApplicationsState.bucketFilter
     });
-    const scheduleResult = this.renderer.renderScheduleBoard(schedules, filteredApplications, matchesFilter);
-    const applicantResult = this.renderer.renderApplicantList(schedules, filteredApplications, matchesFilter);
-    if (viewsContainer) {
-      viewsContainer.hidden = false;
-    }
-    if (this.dom.glApplicationEmpty) {
-      const activeView = this.applicationView;
-      const shouldShowEmpty = activeView === "applicant"
-        ? applicantResult.visibleCount === 0
-        : activeView === "internal"
-          ? false
-          : scheduleResult.visibleCount === 0;
-      this.dom.glApplicationEmpty.hidden = !shouldShowEmpty;
-    }
-  }
-
-  renderScheduleBoard(schedules, applications, matchesFilter) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.renderScheduleBoard(schedules, applications, matchesFilter);
-  }
-
-  renderApplicantList(schedules, applications, matchesFilter) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.renderApplicantList(schedules, applications, matchesFilter);
-  }
-
-  createApplicantMatrixRow({ application, schedules, matchesFilter }) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.createApplicantMatrixRow({ application, schedules, matchesFilter });
-    }
-
-  createApplicantMatrixCell({
-        application,
-        schedule,
-        assignment,
-        assignmentValue,
-        available,
-        teams,
-        matchesFilter
-  }) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.createApplicantMatrixCell({
-    application,
-    schedule,
-    assignment,
-    assignmentValue,
-    available,
-    teams,
-    matchesFilter
-    });
+    glApplicationsState.board = board;
+    glApplicationsState.matrix = matrix;
   }
 
   buildShiftTablePrintPreview({ printSettings } = {}) {
@@ -1639,25 +1402,18 @@ export class GlToolManager {
     }
   }
 
-  createBucketMatcher() {
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    const filter = this.filter || "all";
-    return this.assignmentManager.createBucketMatcher(filter);
-  }
-
   getAssignmentForSchedule(glId, scheduleId) {
     // GlAssignmentManagerに委譲（フェーズ2 段階4）
     return this.assignmentManager.getAssignmentForSchedule(this.assignments, glId, scheduleId);
   }
 
-  resolveAssignmentBucket(value, available) {
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    return this.assignmentManager.resolveAssignmentBucket(value, available);
-  }
-
-  buildScheduleSection(schedule, applications, matchesFilter) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.buildScheduleSection(schedule, applications, matchesFilter);
+  /** 班割当の選択を変えたとき（GlApplications.vue から呼ぶ）。 */
+  handleAssignmentChange(glId, scheduleId, value) {
+    if (!ensureString(glId) || !ensureString(scheduleId)) return;
+    this.applyAssignment(glId, scheduleId, value).catch((error) => {
+      logError("Failed to update GL assignment", error);
+      this.setStatus("班割当の更新に失敗しました。", "error");
+    });
   }
 
   async applyAssignment(glId, scheduleId, value) {

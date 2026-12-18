@@ -692,17 +692,7 @@ export class EventAdminApp {
   bindEvents() {
     // イベントの管理パネルのボタンと一覧は Vue（EventsPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
 
-    if (this.dom.glPrintButton) {
-      this.dom.glPrintButton.addEventListener("click", () => {
-        this.handleGlPrint();
-      });
-    }
-
-    if (this.dom.glStaffPrintButton) {
-      this.dom.glStaffPrintButton.addEventListener("click", () => {
-        this.handleGlStaffPrint();
-      });
-    }
+    // GL リストの印刷のボタンは Vue（GlApplications.vue）。押したときの処理は mount-shell.js から呼ぶ
 
     // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
     this.updateFullscreenButton();
