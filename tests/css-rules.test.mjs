@@ -33,10 +33,7 @@ for (const file of [...cssFiles, ...htmlFiles, ...vueFiles]) {
 // ⑦ 余白（padding・margin・gap）は役割の変数で書く。今は直している途中なので、ファイルごとの残りの数を記録し、
 // 増えたら失敗にする（直したら、この数を減らす。0 になったファイルは消す。最後は全部 0 にする）
 const SPACING_REMAINING = {
-  "question-form.css": 62,
-  "style.css": 510,
-  "404.html": 7,
-  "index.html": 4
+  "style.css": 506
 };
 
 test("CSS のルール ⑦: 余白を役割の変数で書く（残りの数が増えていない）", () => {
@@ -93,6 +90,8 @@ test("checkCss: ルールに合わないものを見つける", () => {
   assert.deepEqual(problems("a{padding:0; border-radius:0}"), []);
   assert.match(problems("a{padding:0; border-radius:0.5rem}")[0], /角丸/);
   assert.deepEqual(problems("a{border-radius:1rem}"), []);
+  // @media の中で padding と角丸を両方変えたときは、その中の padding と比べる
+  assert.deepEqual(problems("a{padding:2rem 4rem; border-radius:1rem} @media (max-width: 32em){ a{padding:1rem 2rem; border-radius:0.5rem} }"), []);
   assert.deepEqual(problems("a{padding:0.5rem 1rem; border-radius:0.25rem 0.25rem 0.25rem 0.0625rem}"), []);
   assert.deepEqual(
     problems(":root{--padding-chip:0.25rem 0.5rem; --radius-chip:0.125rem} a{padding:var(--padding-chip); border-radius:var(--radius-chip)}"),

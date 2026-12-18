@@ -35,7 +35,7 @@
       --page-gap: clamp(1rem, 3vw,4rem);
       color: var(--text);
       min-height: 100dvh;
-      padding: 2rem 4rem;
+      padding: var(--padding-page);
       position: relative;
       overflow-x: hidden;
       background-color: transparent;
@@ -59,18 +59,18 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      padding: 8rem 16rem;
+      padding: var(--padding-page);
     }
 
     .not-found-card {
       max-width: min(32rem, 100%);
       width: min(90vw, 32rem);
       display: grid;
-      gap: 2rem;
+      gap: var(--space-section);
       text-align: center;
       position: relative;
-      padding: 2rem 4rem;
-      border-radius: 1rem;
+      padding: var(--padding-page);
+      border-radius: var(--radius-page);
       background: var(--panel);
       border: 0.0625rem solid rgba(56, 80, 114, 0.45);
       box-shadow: 0 2rem 4rem rgba(0, 0, 0, 0.35), var(--glow);
@@ -99,7 +99,6 @@
       mask-composite: exclude;
       -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
       -webkit-mask-composite: xor;
-      padding: 0.0625rem 0.125rem;
       background: linear-gradient(120deg, rgba(30, 200, 255, 0.6), rgba(255, 79, 216, 0.55));
       opacity: 0.75;
       z-index: -1;
@@ -107,7 +106,7 @@
 
     .card-header {
       display: grid;
-      gap: 1rem;
+      gap: var(--space-related);
     }
 
     .error-code {
@@ -184,8 +183,10 @@
     }
 
     @media (max-width: 32em) {
+      /* 狭い画面では、カードの内側を小さくする */
       .not-found-card {
-        padding: 2rem 4rem;
+        padding: var(--padding-surface);
+        border-radius: var(--radius-surface);
       }
     }
   </style>
