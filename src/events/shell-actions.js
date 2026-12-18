@@ -4,7 +4,14 @@ import { inject } from "vue";
 export const EVENTS_SHELL_KEY = Symbol("eventsShell");
 
 /**
- * @returns {{ showPanel: (panelId: string) => void, copyDisplayUrl: () => void, gotoTelopSchedule: () => void }}
+ * @returns {{
+ *   showPanel: (panelId: string) => void,
+ *   copyDisplayUrl: () => void,
+ *   gotoTelopSchedule: () => void,
+ *   backup: () => void,
+ *   restore: () => void,
+ *   toggleFullscreen: () => void
+ * }}
  */
 export function useShellActions() {
   const actions = inject(EVENTS_SHELL_KEY, null);

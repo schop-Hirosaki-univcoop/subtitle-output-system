@@ -739,27 +739,8 @@ export class EventAdminApp {
       });
     }
 
-    if (this.dom.backupButton) {
-      this.dom.backupButton.addEventListener("click", () => {
-        void this.handleBackupClick();
-      });
-    }
-
-    if (this.dom.restoreButton) {
-      this.dom.restoreButton.addEventListener("click", () => {
-        void this.handleRestoreClick();
-      });
-    }
-
-    if (this.dom.fullscreenButton) {
-      this.dom.fullscreenButton.addEventListener("click", () => {
-        this.toggleFullscreen().catch((error) => {
-          logError("Failed to toggle fullscreen", error);
-          this.updateFullscreenButton();
-        });
-      });
-      this.updateFullscreenButton();
-    }
+    // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
+    this.updateFullscreenButton();
 
     if (this.dom.fullscreenPromptEnterButton) {
       this.dom.fullscreenPromptEnterButton.addEventListener("click", () => {
@@ -1036,25 +1017,16 @@ export class EventAdminApp {
   }
 
   applyBackupRestoreState() {
-    const anyBusy = this.backupInFlight || this.restoreInFlight;
-    const backupButton = this.dom.backupButton;
-    if (backupButton) {
-      backupButton.disabled = anyBusy;
-      if (this.backupInFlight) {
-        backupButton.setAttribute("aria-busy", "true");
-      } else {
-        backupButton.removeAttribute("aria-busy");
-      }
-    }
-    const restoreButton = this.dom.restoreButton;
-    if (restoreButton) {
-      restoreButton.disabled = anyBusy;
-      if (this.restoreInFlight) {
-        restoreButton.setAttribute("aria-busy", "true");
-      } else {
-        restoreButton.removeAttribute("aria-busy");
-      }
-    }
+    shellState.header.backupBusy = Boolean(this.backupInFlight);
+    shellState.header.restoreBusy = Boolean(this.restoreInFlight);
+  }
+
+  /**
+   * 「復元」（DB 全体の上書き）を出すかを決めます。GAS の ensureAdmin が SUPER_ADMIN_EMAILS に載っているかを返す。
+   * @param {boolean} value
+   */
+  setSuperAdmin(value) {
+    shellState.header.canRestore = value === true;
   }
 
   formatBackupTimestamp(value) {
@@ -2013,28 +1985,11 @@ export class EventAdminApp {
     );
   }
 
+  /** フルスクリーンのボタン（Vue）の状態を合わせます */
   updateFullscreenButton() {
-    const button = this.dom.fullscreenButton;
-    if (!button) {
-      return;
-    }
     const supported = this.isFullscreenSupported();
-    const isActive = supported && this.isFullscreenActive();
-    button.disabled = !supported;
-    button.setAttribute("aria-pressed", isActive ? "true" : "false");
-    if (supported) {
-      if (isActive) {
-        button.innerHTML = "フルスクリーン解除 <kbd>F</kbd> <kbd>Esc</kbd>";
-      } else {
-        button.innerHTML = "フルスクリーン <kbd>F</kbd>";
-      }
-      button.dataset.state = isActive ? "active" : "inactive";
-      button.title = isActive ? "フルスクリーンを終了します" : "画面をフルスクリーン表示します";
-    } else {
-      button.innerHTML = "フルスクリーン <kbd>F</kbd>";
-      button.dataset.state = "unsupported";
-      button.title = "このブラウザではフルスクリーン表示に対応していません";
-    }
+    shellState.header.fullscreenSupported = supported;
+    shellState.header.fullscreenActive = supported && this.isFullscreenActive();
   }
 
   promptFullscreenChoice() {
@@ -4223,7 +4178,7 @@ export class EventAdminApp {
     // フルスクリーン切り替えのキーボードショートカット「f」
     if (!isFormField && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       if (event.key === "f" || event.key === "F") {
-        if (this.dom.fullscreenButton && !this.dom.fullscreenButton.disabled && !this.dom.fullscreenButton.hidden) {
+        if (shellState.header.fullscreenSupported) {
           event.preventDefault();
           this.toggleFullscreen().catch((error) => {
             logError("Failed to toggle fullscreen", error);
