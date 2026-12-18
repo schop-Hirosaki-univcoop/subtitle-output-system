@@ -2,7 +2,7 @@
 import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp, getQuestionStatusRef } from "./firebase.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
-import { normalizeScheduleId, getQuestionStatusPath } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getQuestionStatusPath, getNowShowingPath } from "../shared/channel-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
 import { isPickUpQuestion } from "./question-list-model.js";
 
@@ -745,24 +745,33 @@ export async function handleDisplay(app) {
       normalUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/updatedAt`] = serverTimestamp();
     }
     
-    // 通常質問とpickupquestionをそれぞれ適切なstatusRefに更新
-    for (const [pathKey, { ref: statusRef, updates }] of normalUpdatesByPath) {
-      if (Object.keys(updates).length > 0) {
-        console.log("[送出] 通常質問のquestionStatus更新用JSON:", JSON.stringify({ [pathKey]: updates }, null, 2));
-        await update(statusRef, updates);
-      }
+    // 同じイベント内のほかの質問の selecting を外す（token がない場合のみ。ある場合は GAS の updateSelectingStatus が行う）
+    const currentQuestionRecord = app.state.questionsByUid instanceof Map
+      ? app.state.questionsByUid.get(app.state.selectedRowData.uid)
+      : null;
+    const hasToken = currentQuestionRecord && typeof currentQuestionRecord.token === "string" && currentQuestionRecord.token.trim();
+    const clearingUpdatesByPath = new Map();
+    if (!hasToken) {
+      // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
+      const sameEventQuestions = app.state.allQuestions.filter((q) => {
+        const qEventId = String(q["イベントID"] ?? "").trim();
+        return qEventId === eventId && String(q.UID) !== app.state.selectedRowData.uid;
+      });
+      sameEventQuestions.forEach((q) => {
+        const qUid = String(q.UID);
+        const qIsPickup = q.ピックアップ === true;
+        const questionEventId = qIsPickup ? eventId : String(q["イベントID"] ?? "").trim() || eventId;
+        const questionScheduleId = qIsPickup ? scheduleId : String(q["日程ID"] ?? "").trim() || scheduleId;
+        const pathKey = getQuestionStatusPath(questionEventId, qIsPickup, questionScheduleId);
+        if (!clearingUpdatesByPath.has(pathKey)) {
+          clearingUpdatesByPath.set(pathKey, { updates: {} });
+        }
+        clearingUpdatesByPath.get(pathKey).updates[`${qUid}/selecting`] = false;
+        clearingUpdatesByPath.get(pathKey).updates[`${qUid}/updatedAt`] = serverTimestamp();
+      });
     }
-    for (const [pathKey, { ref: statusRef, updates }] of pickupUpdatesByPath) {
-      if (Object.keys(updates).length > 0) {
-        console.log("[送出] Pick Up QuestionのquestionStatus更新用JSON:", JSON.stringify({ [pathKey]: updates }, null, 2));
-        await update(statusRef, updates);
-      }
-    }
-    if (Object.keys(pickupUpdates).length > 0) {
-      console.log("[送出] Pick Up QuestionのquestionStatus更新用JSON:", JSON.stringify(pickupUpdates, null, 2));
-      await update(currentStatusRef, pickupUpdates);
-    }
-    // 更新前に再度チャンネルを確認
+
+    // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
     const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
       ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
@@ -771,83 +780,42 @@ export async function handleDisplay(app) {
       app.toast("チャンネルが変更されたため送出を中断しました。", "warning");
       return;
     }
-    // 完全正規化: name, question, participantId, genre, pickup, sideTelopRightは削除（uidから取得可能）
-    // sideTelopRightはrender/events/{eventId}/{scheduleId}/sideTelops/rightから取得
+
+    // 質問の状態と nowShowing を、1回の multi-path update でまとめて書き込む
+    // （途中で失敗・中断しても、状態だけが変わったまま残らないようにする）
+    // 完全正規化: nowShowing は uid だけを書く（name, question などは uid から取得できる）
+    const rootUpdates = {};
+    // selecting を外す更新を先に入れ、送出する質問・前の質問の更新で上書きする
+    for (const group of [clearingUpdatesByPath, normalUpdatesByPath, pickupUpdatesByPath]) {
+      for (const [pathKey, { updates }] of group) {
+        Object.entries(updates).forEach(([key, value]) => {
+          rootUpdates[`${pathKey}/${key}`] = value;
+        });
+      }
+    }
+    const currentStatusPath = getQuestionStatusPath(eventId, isPickup, scheduleId);
+    Object.entries(pickupUpdates).forEach(([key, value]) => {
+      rootUpdates[`${currentStatusPath}/${key}`] = value;
+    });
+    rootUpdates[`${getNowShowingPath(eventId, scheduleId)}/uid`] = app.state.selectedRowData.uid;
     logDisplayLinkInfo("Sending nowShowing payload", {
       eventId,
       scheduleId,
       uid: app.state.selectedRowData.uid
     });
-    const nowShowingPayload = {
-      uid: app.state.selectedRowData.uid
-    };
-    console.log("[送出] nowShowing更新用JSON:", JSON.stringify(nowShowingPayload, null, 2));
-    await update(nowShowingRef, nowShowingPayload);
+    console.log("[送出] 更新用JSON:", JSON.stringify(rootUpdates, null, 2));
+    await update(ref(database), rootUpdates);
     logDisplayLinkInfo("Display nowShowing updated", {
       eventId,
       scheduleId,
       uid: app.state.selectedRowData.uid
     });
-    // updateSelectingStatusはtokenが必要なため、tokenがある場合のみ呼び出す
-    const currentQuestionRecord = app.state.questionsByUid instanceof Map
-      ? app.state.questionsByUid.get(app.state.selectedRowData.uid)
-      : null;
-    const hasToken = currentQuestionRecord && typeof currentQuestionRecord.token === "string" && currentQuestionRecord.token.trim();
     if (hasToken) {
       app.api.fireAndForgetApi({ 
         action: "updateSelectingStatus", 
         uid: app.state.selectedRowData.uid,
         scheduleId: isPickup ? scheduleId : undefined
       });
-    } else {
-      // tokenがない場合でも、同じイベント内の他の質問のselecting状態をクリアする
-      // updateSelectingStatusの代替処理として、同じイベント内の他の質問をselecting: falseにする
-      const sameEventQuestions = app.state.allQuestions.filter((q) => {
-        const qEventId = String(q["イベントID"] ?? "").trim();
-        return qEventId === eventId && String(q.UID) !== app.state.selectedRowData.uid;
-      });
-      if (sameEventQuestions.length > 0) {
-        // 通常質問とpickupquestionを分けて処理
-        // 通常質問は1つの日程にのみ表示されるが、同じイベント内の通常質問は異なるスケジュールに属する可能性がある
-        // そのため、通常質問はスケジュールごとにグループ化する必要がある
-        // PUQは全日程で表示されるため、現在のチャンネルのスケジュールIDを使用
-        const normalClearingUpdatesByPath = new Map();
-        const pickupClearingUpdates = {};
-        
-        sameEventQuestions.forEach((q) => {
-          const qUid = String(q.UID);
-          const qIsPickup = q.ピックアップ === true;
-          if (qIsPickup) {
-            pickupClearingUpdates[`${qUid}/selecting`] = false;
-            pickupClearingUpdates[`${qUid}/updatedAt`] = serverTimestamp();
-          } else {
-            // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-            // 通常質問は1つの日程にのみ表示されるが、同じイベント内の通常質問は異なるスケジュールに属する可能性がある
-            const questionEventId = String(q["イベントID"] ?? "").trim() || eventId;
-            const questionScheduleId = String(q["日程ID"] ?? "").trim() || scheduleId;
-            const pathKey = getQuestionStatusPath(questionEventId, false, questionScheduleId);
-            if (!normalClearingUpdatesByPath.has(pathKey)) {
-              normalClearingUpdatesByPath.set(pathKey, { 
-                ref: getQuestionStatusRef(questionEventId, false, questionScheduleId), 
-                updates: {} 
-              });
-            }
-            normalClearingUpdatesByPath.get(pathKey).updates[`${qUid}/selecting`] = false;
-            normalClearingUpdatesByPath.get(pathKey).updates[`${qUid}/updatedAt`] = serverTimestamp();
-          }
-        });
-        
-        // 通常質問をスケジュールごとに更新
-        for (const [pathKey, { ref: statusRef, updates }] of normalClearingUpdatesByPath) {
-          if (Object.keys(updates).length > 0) {
-            await update(statusRef, updates);
-        }
-        }
-        // PUQを更新
-        if (Object.keys(pickupClearingUpdates).length > 0) {
-          await update(currentStatusRef, pickupClearingUpdates);
-        }
-      }
     }
     // previousUidまたはprevのupdateStatus API呼び出し
     if (previousUid && previousUidItem) {
