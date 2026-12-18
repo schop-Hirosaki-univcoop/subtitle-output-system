@@ -20,6 +20,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 | `feat/remove-participants-mail` | Firebase ルール・code.gs・データ移行 | メール送信と参加者リストを廃止し、質問フォームを日程ごとの共通リンクにする | ① code.gs を反映 → ② PR をマージ → ③ ルールを反映 → ④ C-5 の移行を実行。①〜④の間は、日程の管理画面の「質問フォームのURLをコピー」がルール反映前のため失敗することがある | |
 | `fix/security-hardening` | Firebase ルール・code.gs・設定 | 権限と入力の検証を強化する（詳細は手元の TODO.md の S2〜S9） | ① code.gs を反映 → ② C-4 のスクリプトプロパティとトリガーを設定 → ③ PR をマージ → ④ ルールを反映。反映後、オペレーター画面で日程を設定したとき、ディスプレイに質問が表示されることを確認する | |
 | `refactor/schedule-conflict` | code.gs | `lockDisplaySchedule_` に排他制御（`LockService`）と、比較して一致したときだけ書き換える仕組み（`expectedScheduleKey`）を追加する。旧画面とも互換性あり | **先に** GAS を反映してから PR をマージする（逆の順でも壊れないが、GAS の反映までは「他人の割り当てに切り替える」が失敗する） | |
+| `chore/gas-cleanup-flat-status` | code.gs・データの削除 | 日程を挟まない古い質問の状態（`questionStatus/{eventId}/{uid}`）を削除する関数を追加する | code.gs を反映したあとで、C-6 の手順を1回だけ実行する（C-5 の移行より後） | |
 | `chore/gas-remove-display-session` | code.gs | 使われていないディスプレイのセッション処理（`beginDisplaySession`・`heartbeatDisplaySession`・`endDisplaySession`）を削除する。匿名アカウントで呼べる GAS のアクションが無くなる（`display.html` は GAS を呼ばず、Firebase に直接書き込んでいる） | GAS を反映すれば効く。順番の制約は無い | |
 | `fix/gas-question-status` | code.gs | 質問の状態を更新する GAS の処理（`updateStatus`・`batchUpdateStatus`・質問文の編集）が、通常質問について日程を挟まない場所（`questionStatus/{eventId}/{uid}`）を見ていたのを、オペレーター画面と同じ `questionStatus/{eventId}/{scheduleId}/{uid}` に直す。`batchUpdateStatus` の引数のずれも直す | GAS を反映すれば効く。画面の変更は無いので順番の制約は無い | |
 | `fix/multi-display-assignment` | code.gs | ディスプレイが2台以上あるとき、日程の設定で「現在の割り当て」を `activeSchedule` から読むようにする（再接続したディスプレイのセッションが先に並ぶと、誤って競合になり、承認し直しもできなかった）。ローテーションの保存・解除も日程の設定と同じ排他制御の中で行う | GAS を反映すれば効く。画面の変更は無いので順番の制約は無い。反映後、ディスプレイを2台つないで1台を再読み込みし、オペレーター画面のバナーの「固定」で承認し直せることを確認する | |
@@ -125,6 +126,21 @@ B-1 の手順3で保存したルールを、同じ手順で貼り付けて公開
   3. 問題なければ `migrateToScheduleQuestionLinks` を選んで **実行** します。
   4. もう一度 `migrateToScheduleQuestionLinksDryRun` を実行し、すべての件数が 0 になっていれば完了です。
 - 不要になったもの: スプレッドシートの「メール送信ログ」のシートは、もう使われません。不要なら手作業で削除してください。
+
+
+### C-6. 古い質問の状態の削除（1回だけ）
+
+`chore/gas-cleanup-flat-status` を反映したあとで、1回だけ実行します（C-5 の移行より後に実行してください）。
+
+- 何をするか:
+  - 質問の状態は `questionStatus/{イベントID}/{日程ID}/{質問のUID}` に置きます（オペレーター画面が読むのはここだけです）。
+  - 以前は、日程を挟まない `questionStatus/{イベントID}/{質問のUID}` にも書いていたため、どこからも読まれないデータが残っています。これを削除します。
+  - 日程ごとの状態（オペレーター画面が使うもの）は消しません。
+- 手順:
+  1. Apps Script エディタ上部の関数の選択欄で `cleanupFlatQuestionStatusDryRun` を選び、**実行** します。何も書き換えずに、件数を「実行ログ」に表示します。
+  2. 実行ログの `summary` を確認します（`deletedFlatRecords`: 削除する古い状態の数、`deletedStrayFields`: 日程のノードに混ざった余分な値の数、`keptScheduleNodes`: 残す日程のノードの数）。
+  3. 問題なければ `cleanupFlatQuestionStatus` を選んで **実行** します。
+  4. もう一度 `cleanupFlatQuestionStatusDryRun` を実行し、`deletedFlatRecords` と `deletedStrayFields` が 0 になっていれば完了です。
 
 ---
 

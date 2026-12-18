@@ -732,6 +732,71 @@ function migrateToScheduleQuestionLinks() {
   return migrateToScheduleQuestionLinks_({ dryRun: false });
 }
 
+// === 日程を挟まない古い質問の状態を削除する（1回だけ） ===========
+// 質問の状態は questionStatus/{eventId}/{scheduleId}/{uid} に置く（オペレーター画面が読むのはここだけ）。
+// 以前は質問フォームと GAS の一部が questionStatus/{eventId}/{uid} にも書いていたため、
+// どこからも読まれないデータが残っている。これを削除する。
+// - 子が状態のレコード（answered などの値を直接持ち、オブジェクトの子を持たない）なら、その子ごと削除する
+// - 日程のノードに状態の値（answered など）が混ざっていれば、その値だけを削除する
+// Apps Script エディタから cleanupFlatQuestionStatusDryRun → cleanupFlatQuestionStatus の順に実行する。
+function cleanupFlatQuestionStatusDryRun() {
+  return cleanupFlatQuestionStatus_({ dryRun: true });
+}
+
+function cleanupFlatQuestionStatus() {
+  return cleanupFlatQuestionStatus_({ dryRun: false });
+}
+
+function cleanupFlatQuestionStatus_(options) {
+  const dryRun = !options || options.dryRun !== false;
+  const token = getFirebaseAccessToken_();
+  const statusRoot = fetchRtdb_("questionStatus", token) || {};
+  const STATUS_FIELDS = ["answered", "selecting", "pickup", "updatedAt"];
+  const updates = {};
+  const summary = {
+    dryRun,
+    events: 0,
+    deletedFlatRecords: 0,
+    deletedStrayFields: 0,
+    keptScheduleNodes: 0,
+  };
+
+  Object.entries(statusRoot).forEach(([eventId, eventBranch]) => {
+    if (!eventBranch || typeof eventBranch !== "object") return;
+    summary.events += 1;
+    Object.entries(eventBranch).forEach(([key, child]) => {
+      const basePath = `questionStatus/${eventId}/${key}`;
+      if (!child || typeof child !== "object") {
+        // questionStatus/{eventId}/{値} のように、ノードでない値が直接置かれている
+        updates[basePath] = null;
+        summary.deletedStrayFields += 1;
+        return;
+      }
+      const values = Object.values(child);
+      const hasObjectChildren = values.some((value) => value && typeof value === "object");
+      if (!hasObjectChildren) {
+        // 日程を挟まない状態のレコード（questionStatus/{eventId}/{uid}）
+        updates[basePath] = null;
+        summary.deletedFlatRecords += 1;
+        return;
+      }
+      summary.keptScheduleNodes += 1;
+      STATUS_FIELDS.forEach((field) => {
+        if (Object.prototype.hasOwnProperty.call(child, field) && (child[field] === null || typeof child[field] !== "object")) {
+          updates[`${basePath}/${field}`] = null;
+          summary.deletedStrayFields += 1;
+        }
+      });
+    });
+  });
+
+  if (!dryRun && Object.keys(updates).length) {
+    patchRtdb_(updates, token);
+  }
+  console.log(JSON.stringify({ summary }, null, 2));
+  return summary;
+}
+
 function generateQuestionToken_() {
   // 32文字の [0-9a-f]（GAS の token 形式 /^[A-Za-z0-9_-]{12,128}$/ を満たす）
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").slice(0, 32);
