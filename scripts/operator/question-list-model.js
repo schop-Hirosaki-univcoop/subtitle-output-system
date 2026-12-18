@@ -1,7 +1,7 @@
 // question-list-model.js: 質問一覧（Vue の QuestionList）の表示に使う純粋関数をまとめます。
 // Firebase や DOM に依存しないため、Node のテストから直接読み込めます。
 import { GENRE_ALL_VALUE } from "./constants.js";
-import { normalizeScheduleId, getQuestionStatusPath } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getQuestionStatusPath, buildScheduleKey } from "../shared/channel-paths.js";
 
 /**
  * Pick Up Question（運営が用意した質問）かどうかを判定します。
@@ -52,7 +52,7 @@ export function resolveDisplayScheduleKey(displaySession) {
   const assignment = session.assignment && typeof session.assignment === "object" ? session.assignment : null;
   const eventId = String(session.eventId || assignment?.eventId || "").trim();
   const scheduleId = normalizeScheduleId(session.scheduleId || assignment?.scheduleId || "");
-  const derivedKey = eventId && scheduleId ? `${eventId}::${scheduleId}` : "";
+  const derivedKey = eventId && scheduleId ? buildScheduleKey(eventId, scheduleId) : "";
   return String(assignment?.scheduleKey || derivedKey || "").trim();
 }
 

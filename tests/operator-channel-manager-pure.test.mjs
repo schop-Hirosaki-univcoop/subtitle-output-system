@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { extractScheduleKeyParts } from '../scripts/shared/channel-paths.js';
 
 // operator/channel-manager.js は Firebase 依存があるため、純粋関数のロジックを再現してテスト
-// sanitizePresenceLabel, extractScheduleKeyParts をテスト
+// sanitizePresenceLabel をテスト（extractScheduleKeyParts は shared/channel-paths.js の実物をテストする）
 
 // sanitizePresenceLabel のロジックを再現
 function sanitizePresenceLabel(value) {
@@ -13,30 +14,6 @@ function sanitizePresenceLabel(value) {
   return raw.replace(/\s+/g, " ").replace(/::/g, "／");
 }
 
-// extractScheduleKeyParts のロジックを再現
-function extractScheduleKeyParts(value) {
-  const raw = String(value ?? "").trim();
-  if (!raw) {
-    return { eventId: "", scheduleId: "", label: "" };
-  }
-  const segments = raw.split("::");
-  if (segments.length <= 1) {
-    return { eventId: "", scheduleId: raw, label: "" };
-  }
-  const [first = "", second = "", ...rest] = segments;
-  const eventId = String(first || "").trim();
-  const marker = String(second || "").trim();
-  if (!marker) {
-    return { eventId, scheduleId: "", label: "" };
-  }
-  if (marker === "label") {
-    return { eventId, scheduleId: "", label: rest.join("::").trim() };
-  }
-  if (marker === "session") {
-    return { eventId, scheduleId: "", label: "" };
-  }
-  return { eventId, scheduleId: marker, label: "" };
-}
 
 test('sanitizePresenceLabel trims and normalizes strings', () => {
   assert.equal(sanitizePresenceLabel('  hello  '), 'hello');

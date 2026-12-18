@@ -1,5 +1,5 @@
 // channel-manager.js: チャンネルとスケジュール管理を担当します。
-import { normalizeScheduleId, getRenderStatePath } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getRenderStatePath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
 import { auth, onValue, getRenderRef } from "./firebase.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
@@ -20,34 +20,6 @@ export function sanitizePresenceLabel(value) {
   return raw.replace(/\s+/g, " ").replace(/::/g, "／");
 }
 
-/**
- * スケジュールキーをパースしてeventId、scheduleId、labelを抽出します。
- * @param {any} value
- * @returns {{ eventId: string, scheduleId: string, label: string }}
- */
-export function extractScheduleKeyParts(value) {
-  const raw = String(value ?? "").trim();
-  if (!raw) {
-    return { eventId: "", scheduleId: "", label: "" };
-  }
-  const segments = raw.split("::");
-  if (segments.length <= 1) {
-    return { eventId: "", scheduleId: raw, label: "" };
-  }
-  const [first = "", second = "", ...rest] = segments;
-  const eventId = String(first || "").trim();
-  const marker = String(second || "").trim();
-  if (!marker) {
-    return { eventId, scheduleId: "", label: "" };
-  }
-  if (marker === "label") {
-    return { eventId, scheduleId: "", label: rest.join("::").trim() };
-  }
-  if (marker === "session") {
-    return { eventId, scheduleId: "", label: "" };
-  }
-  return { eventId, scheduleId: marker, label: "" };
-}
 
 /**
  * チャンネル管理クラス
@@ -218,7 +190,7 @@ export class ChannelManager {
     const normalizedScheduleId = scheduleId ? normalizeScheduleId(scheduleId) : "";
     // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、candidate/sessionから直接取得をフォールバックとして使用）
     const fallbackScheduleLabel = String((candidate && candidate.scheduleLabel) || (session && session.scheduleLabel) || "").trim();
-    const scheduleKeyForLabel = eventId && normalizedScheduleId ? `${eventId}::${normalizedScheduleId}` : "";
+    const scheduleKeyForLabel = eventId && normalizedScheduleId ? buildScheduleKey(eventId, normalizedScheduleId) : "";
     const scheduleLabel = scheduleKeyForLabel
       ? this.resolveScheduleLabel(scheduleKeyForLabel, fallbackScheduleLabel, normalizedScheduleId) || fallbackScheduleLabel || normalizedScheduleId
       : fallbackScheduleLabel || normalizedScheduleId;
@@ -231,7 +203,7 @@ export class ChannelManager {
     const canonicalScheduleKey = String(
       (candidate && candidate.canonicalScheduleKey) ||
         (session && session.canonicalScheduleKey) ||
-        (eventId && normalizedScheduleId ? `${eventId}::${normalizedScheduleId}` : "") ||
+        (eventId && normalizedScheduleId ? buildScheduleKey(eventId, normalizedScheduleId) : "") ||
         ""
     ).trim();
     const scheduleKey = rawScheduleKey || canonicalScheduleKey || (normalizedScheduleId || "");
@@ -302,7 +274,7 @@ export class ChannelManager {
     const eventId = assignmentEventId;
     const scheduleId = String(assignment.scheduleId || "").trim();
     const canonicalScheduleKey = String(assignment.canonicalScheduleKey || "").trim();
-    const scheduleKey = canonicalScheduleKey || `${eventId}::${normalizeScheduleId(scheduleId)}`;
+    const scheduleKey = canonicalScheduleKey || buildScheduleKey(eventId, scheduleId);
     const metadataMap = this.app.state?.scheduleMetadata instanceof Map ? this.app.state.scheduleMetadata : null;
     const eventsMap = this.app.state?.eventsById instanceof Map ? this.app.state.eventsById : null;
     let eventName = "";
@@ -368,7 +340,7 @@ export class ChannelManager {
     const assignedEvent = String(assignment.eventId || parsedKey.eventId || "").trim();
     const normalizedAssignedSchedule = assignmentScheduleId ? normalizeScheduleId(assignmentScheduleId) : "";
     const normalizedCanonicalKey =
-      assignedEvent && normalizedAssignedSchedule ? `${assignedEvent}::${normalizedAssignedSchedule}` : "";
+      assignedEvent && normalizedAssignedSchedule ? buildScheduleKey(assignedEvent, normalizedAssignedSchedule) : "";
 
     const candidateKeys = new Set();
     if (rawScheduleKey) {
@@ -434,7 +406,7 @@ export class ChannelManager {
               if (labelValue) {
                 // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、assignmentから直接取得をフォールバックとして使用）
                 const assignmentScheduleId = String(assignment.scheduleId || "").trim();
-                const assignmentScheduleKey = String(assignment.scheduleKey || (assignedEvent && assignmentScheduleId ? `${assignedEvent}::${assignmentScheduleId}` : "") || "").trim();
+                const assignmentScheduleKey = String(assignment.scheduleKey || (assignedEvent && assignmentScheduleId ? buildScheduleKey(assignedEvent, assignmentScheduleId) : "") || "").trim();
                 const fallbackAssignmentLabel = String(assignment.scheduleLabel || "").trim();
                 const resolvedAssignmentLabel = assignmentScheduleKey
                   ? this.resolveScheduleLabel(assignmentScheduleKey, fallbackAssignmentLabel, assignmentScheduleId) || fallbackAssignmentLabel || assignmentScheduleId
@@ -487,7 +459,7 @@ export class ChannelManager {
     if (mismatch) {
       const normalizedEvent = String(activeChannel?.eventId || "").trim();
       const currentSchedule = normalizeScheduleId(activeChannel?.scheduleId);
-      const activeKey = normalizedEvent ? `${normalizedEvent}::${currentSchedule}` : "";
+      const activeKey = normalizedEvent ? buildScheduleKey(normalizedEvent, currentSchedule) : "";
       details.activeKey = activeKey;
       if (!normalizedEvent) {
         reason = "missing-active-event";
@@ -542,7 +514,7 @@ export class ChannelManager {
       return;
     }
     const normalizedScheduleId = scheduleId ? normalizeScheduleId(scheduleId) : "";
-    const canonicalScheduleKey = eventId && normalizedScheduleId ? `${eventId}::${normalizedScheduleId}` : "";
+    const canonicalScheduleKey = eventId && normalizedScheduleId ? buildScheduleKey(eventId, normalizedScheduleId) : "";
     const resolvedScheduleKey = rawScheduleKey || canonicalScheduleKey || (normalizedScheduleId || "");
     // 完全正規化: scheduleLabelは参照先から取得
     const resolvedScheduleLabel = resolvedScheduleKey
@@ -666,7 +638,7 @@ export class ChannelManager {
         (normalizedScheduleId === "__default_schedule__"
           ? "未選択"
           : normalizedSchedule || normalizedScheduleId || normalizedEvent);
-      const canonicalScheduleKey = `${normalizedEvent}::${normalizedScheduleId}`;
+      const canonicalScheduleKey = buildScheduleKey(normalizedEvent, normalizedScheduleId);
       const fallbackAssignment = {
         eventId: normalizedEvent,
         scheduleId: normalizedScheduleId,
@@ -687,7 +659,7 @@ export class ChannelManager {
       const committedScheduleId = normalizeScheduleId(appliedAssignment?.scheduleId || normalizedScheduleId);
       const committedLabel =
         String(appliedAssignment?.scheduleLabel || "").trim() || fallbackLabel || committedScheduleId;
-      const committedKey = committedEventId && committedScheduleId ? `${committedEventId}::${committedScheduleId}` : "";
+      const committedKey = committedEventId && committedScheduleId ? buildScheduleKey(committedEventId, committedScheduleId) : "";
       if (this.app.state) {
         this.app.state.committedScheduleId = committedScheduleId;
         this.app.state.committedScheduleLabel = committedLabel;
@@ -711,7 +683,7 @@ export class ChannelManager {
       const summary = this.describeChannelAssignment();
       
       // ログ出力: ディスプレイの日程情報
-      const scheduleKey = committedKey || `${committedEventId}::${normalizeScheduleId(committedScheduleId)}`;
+      const scheduleKey = committedKey || buildScheduleKey(committedEventId, committedScheduleId);
       const formattedDate = this.app.formatScheduleDateForLog(appliedAssignment, scheduleKey);
       if (typeof console !== "undefined" && typeof console.log === "function") {
         console.log(`[Operator] ディスプレイの日程は${formattedDate}です (lockDisplayToSchedule完了)`, {

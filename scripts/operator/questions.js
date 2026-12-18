@@ -2,7 +2,7 @@
 import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp } from "./firebase.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
-import { normalizeScheduleId, getNowShowingPath } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
 import {
   isPickUpQuestion,
@@ -86,7 +86,7 @@ async function ensureChannelAligned(app) {
   let scheduleKey;
   if (sessionEvent && sessionSchedule && sessionEvent === normalizedEvent && sessionSchedule === normalizedSchedule) {
     // 完全正規化: scheduleLabelは参照先から取得
-    scheduleKey = `${sessionEvent}::${sessionSchedule}`;
+    scheduleKey = buildScheduleKey(sessionEvent, sessionSchedule);
     const scheduleLabel = typeof app.resolveScheduleLabel === "function"
       ? app.resolveScheduleLabel(scheduleKey, session?.scheduleLabel, sessionSchedule) || sessionSchedule
       : String(session?.scheduleLabel || sessionSchedule || "").trim();
@@ -107,7 +107,7 @@ async function ensureChannelAligned(app) {
     return true;
   }
 
-  scheduleKey = `${normalizedEvent}::${normalizedSchedule}`;
+  scheduleKey = buildScheduleKey(normalizedEvent, normalizedSchedule);
   let scheduleLabel = normalizedSchedule;
   if (typeof app.resolveScheduleLabel === "function") {
     scheduleLabel =
@@ -250,7 +250,7 @@ export function updateScheduleContext(app, options = {}) {
   let assignmentDerivedSelection = false;
 
   if (!scheduleKey && eventId && scheduleId) {
-    scheduleKey = `${eventId}::${normalizeScheduleId(scheduleId)}`;
+    scheduleKey = buildScheduleKey(eventId, scheduleId);
   }
 
   if (!eventId || !scheduleId || !scheduleKey) {
@@ -269,7 +269,7 @@ export function updateScheduleContext(app, options = {}) {
       scheduleId = assignmentSchedule;
     }
     if (!scheduleKey && assignmentEvent && assignmentSchedule) {
-      scheduleKey = `${assignmentEvent}::${normalizeScheduleId(assignmentSchedule)}`;
+      scheduleKey = buildScheduleKey(assignmentEvent, assignmentSchedule);
     }
     // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、assignmentから直接取得をフォールバックとして使用）
     const fallbackAssignmentLabel = ensureString(assignment?.scheduleLabel);
@@ -289,7 +289,7 @@ export function updateScheduleContext(app, options = {}) {
     meta = metadataMap.get(scheduleKey) || null;
   }
   if (!meta && metadataMap && eventId && scheduleId) {
-    meta = metadataMap.get(`${eventId}::${scheduleId}`) || null;
+    meta = metadataMap.get(buildScheduleKey(eventId, scheduleId)) || null;
   }
 
   if (meta) {
@@ -624,12 +624,12 @@ export async function handleDisplay(app) {
     app.toast("イベントまたは日程が割り当てられていないため送出できません。", "error");
     return;
   }
-  const channelKey = `${eventId}::${scheduleId}`;
+  const channelKey = buildScheduleKey(eventId, scheduleId);
   const snapshot = await get(nowShowingRef);
   // 非同期処理の後にチャンネルが変更されていないか確認
   const currentChannel = resolveNowShowingReference(app);
   const currentChannelKey = currentChannel.eventId && currentChannel.scheduleId
-    ? `${currentChannel.eventId}::${currentChannel.scheduleId}`
+    ? buildScheduleKey(currentChannel.eventId, currentChannel.scheduleId)
     : "";
   if (currentChannelKey !== channelKey) {
     app.toast("チャンネルが変更されたため送出を中断しました。", "warning");
@@ -660,7 +660,7 @@ export async function handleDisplay(app) {
     // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
     const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
-      ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
+      ? buildScheduleKey(finalChannel.eventId, finalChannel.scheduleId)
       : "";
     if (finalChannelKey !== channelKey) {
       app.toast("チャンネルが変更されたため送出を中断しました。", "warning");
@@ -876,12 +876,12 @@ export async function clearNowShowing(app) {
     app.toast("イベントまたは日程が割り当てられていないため送出をクリアできません。", "error");
     return;
   }
-  const channelKey = `${eventId}::${scheduleId}`;
+  const channelKey = buildScheduleKey(eventId, scheduleId);
   const snapshot = await get(nowShowingRef);
   // 非同期処理の後にチャンネルが変更されていないか確認
   const currentChannel = resolveNowShowingReference(app);
   const currentChannelKey = currentChannel.eventId && currentChannel.scheduleId
-    ? `${currentChannel.eventId}::${currentChannel.scheduleId}`
+    ? buildScheduleKey(currentChannel.eventId, currentChannel.scheduleId)
     : "";
   if (currentChannelKey !== channelKey) {
     app.toast("チャンネルが変更されたため送出クリアを中断しました。", "warning");
@@ -906,7 +906,7 @@ export async function clearNowShowing(app) {
     // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
     const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
-      ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
+      ? buildScheduleKey(finalChannel.eventId, finalChannel.scheduleId)
       : "";
     if (finalChannelKey !== channelKey) {
       app.toast("チャンネルが変更されたため送出クリアを中断しました。", "warning");

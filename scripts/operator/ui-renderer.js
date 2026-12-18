@@ -1,5 +1,5 @@
 // ui-renderer.js: UI描画を担当します。
-import { normalizeScheduleId } from "../shared/channel-paths.js";
+import { normalizeScheduleId, buildScheduleKey } from "../shared/channel-paths.js";
 import { auth } from "./firebase.js";
 
 /**
@@ -106,7 +106,7 @@ export class UIRenderer {
     
     // ログ出力: ディスプレイの日程情報
     if (assignment && assignment.eventId) {
-      const scheduleKey = assignment.canonicalScheduleKey || `${assignment.eventId}::${normalizeScheduleId(assignment.scheduleId || "")}`;
+      const scheduleKey = assignment.canonicalScheduleKey || buildScheduleKey(assignment.eventId, assignment.scheduleId || "");
       const formattedDate = this.app.formatScheduleDateForLog(assignment, scheduleKey);
       if (typeof console !== "undefined" && typeof console.log === "function") {
         console.log(`[Operator] ディスプレイの日程は${formattedDate}です`, {
