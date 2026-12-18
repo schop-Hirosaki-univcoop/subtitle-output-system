@@ -72,13 +72,13 @@ export class UIRenderer {
     let statusText = "";
     let statusClass = "channel-banner__status";
     if (assetChecked && !assetAvailable) {
-      statusText = "表示端末ページ（display.html）が見つかりません。";
+      statusText = "ディスプレイのページ（display.html）が見つかりません。";
       statusClass += " is-alert";
     } else if (!renderOnline) {
-      statusText = "送出端末の表示画面が切断されています。";
+      statusText = "ディスプレイの画面との接続が切れています。";
       statusClass += " is-alert";
     } else if (!displaySessionActive) {
-      statusText = "送出端末が接続されていません。";
+      statusText = "ディスプレイが接続されていません。";
       statusClass += " is-alert";
     } else if (!assignment || !assignment.eventId) {
       statusText = "ディスプレイの日程が未確定です。";

@@ -47,7 +47,7 @@ export function resolveNowShowingReference(app) {
 
 async function ensureChannelAligned(app) {
   if (app.state.isDisplayAssetChecked && app.state.displayAssetAvailable === false) {
-    app.toast("表示端末ページ（display.html）が見つからないため送出できません。", "error");
+    app.toast("ディスプレイのページ（display.html）が見つからないため送出できません。", "error");
     return false;
   }
   const hasMismatch = typeof app.hasChannelMismatch === "function" ? app.hasChannelMismatch() : false;
@@ -606,11 +606,11 @@ export async function handleDisplay(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
   const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
   if (!renderOnline) {
-    app.toast("送出端末の表示画面が切断されています。", "error");
+    app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
   }
   if (!displayOnline) {
-    app.toast("送出端末が接続されていません。", "error");
+    app.toast("ディスプレイが接続されていません。", "error");
     return;
   }
   if (!(await ensureChannelAligned(app))) {
@@ -699,11 +699,11 @@ export async function handleUnanswer(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
   const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
   if (!renderOnline) {
-    app.toast("送出端末の表示画面が切断されています。", "error");
+    app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
   }
   if (!displayOnline) {
-    app.toast("送出端末が接続されていません。", "error");
+    app.toast("ディスプレイが接続されていません。", "error");
     return;
   }
   if (!(await ensureChannelAligned(app))) {
@@ -753,11 +753,11 @@ export async function handleBatchUnanswer(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
   const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
   if (!renderOnline) {
-    app.toast("送出端末の表示画面が切断されています。", "error");
+    app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
   }
   if (!displayOnline) {
-    app.toast("送出端末が接続されていません。", "error");
+    app.toast("ディスプレイが接続されていません。", "error");
     return;
   }
   if (!(await ensureChannelAligned(app))) {
@@ -862,11 +862,11 @@ export async function clearNowShowing(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
   const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
   if (!renderOnline) {
-    app.toast("送出端末の表示画面が切断されています。", "error");
+    app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
   }
   if (!displayOnline) {
-    app.toast("送出端末が接続されていません。", "error");
+    app.toast("ディスプレイが接続されていません。", "error");
     return;
   }
   if (!(await ensureChannelAligned(app))) {
@@ -1132,19 +1132,19 @@ export function updateActionAvailability(app) {
     return;
   }
   if (assetChecked && !assetAvailable) {
-    app.dom.selectedInfo.textContent = "表示端末ページ（display.html）が見つかりません";
+    app.dom.selectedInfo.textContent = "ディスプレイのページ（display.html）が見つかりません";
     updateBatchButtonVisibility(app, 0);
     logAvailability("asset-unavailable", { effectiveCheckedCount: 0 });
     return;
   }
   if (!renderOnline) {
-    app.dom.selectedInfo.textContent = "送出端末の表示画面が切断されています";
+    app.dom.selectedInfo.textContent = "ディスプレイの画面との接続が切れています";
     updateBatchButtonVisibility(app, 0);
     logAvailability("render-offline", { effectiveCheckedCount: 0 });
     return;
   }
   if (!sessionActive) {
-    app.dom.selectedInfo.textContent = "送出端末が接続されていません";
+    app.dom.selectedInfo.textContent = "ディスプレイが接続されていません";
     updateBatchButtonVisibility(app, checkedCount);
     logAvailability("display-session-inactive");
     return;

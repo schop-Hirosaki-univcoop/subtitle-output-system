@@ -129,6 +129,7 @@ const DOM_EVENT_BINDINGS = [
   { element: "clearButton", type: "click", handler: "clearNowShowing" },
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "addTermForm", type: "submit", handler: "addTerm" },
+  { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
   { element: "dictionarySelectAllCheckbox", type: "change", handler: "handleDictionarySelectAll" },
   { element: "dictionaryEnableButton", type: "click", handler: "handleDictionaryEnable" },
   { element: "dictionaryDisableButton", type: "click", handler: "handleDictionaryDisable" },
@@ -201,6 +202,8 @@ const MODULE_METHOD_GROUPS = [
       "applyInitialDictionaryState",
       "toggleDictionaryDrawer",
       "addTerm",
+      "openDictionaryAddDialog",
+      "closeDictionaryAddDialog",
       "handleDictionarySelectAll",
       "handleDictionaryEnable",
       "handleDictionaryDisable",
@@ -2074,7 +2077,7 @@ export class OperatorApp {
 
     if (this.state.displaySessionLastActive !== null && this.state.displaySessionLastActive !== nextActive) {
       this.toast(
-        nextActive ? "送出端末とのセッションが確立されました。" : "送出端末の接続が確認できません。",
+        nextActive ? "ディスプレイと接続しました。" : "ディスプレイとの接続を確認できません。",
         nextActive ? "success" : "error"
       );
     }

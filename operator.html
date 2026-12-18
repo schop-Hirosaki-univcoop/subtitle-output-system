@@ -497,7 +497,7 @@
                     <p id="gl-faculty-admin-updated" class="gl-config-meta"></p>
                     <div id="gl-faculty-builder" class="gl-faculty-builder">
                       <div class="gl-faculty-builder-header">
-                        <button id="gl-faculty-add" class="btn btn-secondary btn-sm" type="button">学部を追加</button>
+                        <button id="gl-faculty-add" class="btn btn-primary btn-sm" type="button">学部を追加</button>
                         <p class="gl-faculty-builder-note">弘前大学の「学部 → 学科 / 課程 → 専攻 → コース」のような階層をカード形式で設定できます。</p>
                       </div>
                       <p id="gl-faculty-empty" class="gl-faculty-empty">学部カードを追加して所属の階層構造を設定してください。</p>
@@ -556,7 +556,7 @@
                       </header>
                       <div class="gl-faculty-options" data-options></div>
                       <div class="gl-faculty-level-footer">
-                        <button type="button" class="btn btn-secondary btn-sm" data-add-option>選択肢を追加</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-add-option>選択肢を追加</button>
                       </div>
                     </section>
                   </template>
@@ -689,14 +689,14 @@
                               表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
                             </p>
                           </div>
+                          <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">文言を追加 <kbd>A</kbd></button>
                         </div>
                         <div class="side-telop-panel__body">
-                          <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。追加ボタンから追加してください。</p>
+                          <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。「文言を追加」から追加してください。</p>
                           <ol id="side-telop-list" class="side-telop-list"></ol>
                         </div>
                         <div class="side-telop-panel__actions">
                           <div class="side-telop-panel__toolbar">
-                            <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">追加 <kbd>A</kbd></button>
                             <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
                             <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
                           </div>
@@ -769,7 +769,8 @@
                   <p class="module-description">登録語句の追加や更新が即座にディスプレイへ反映されます。</p>
                 </div>
                 <div class="module-actions">
-                  <button id="op-fetch-dictionary-button" class="btn btn-ghost" type="button">辞書を更新</button>
+                  <button id="op-dictionary-open-add-button" class="btn btn-primary btn-sm" type="button">語句を追加</button>
+                  <button id="op-fetch-dictionary-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
                 </div>
               </div>
               <div class="module-body dictionary-body">
@@ -782,11 +783,6 @@
                     <ol id="op-dictionary-loader-steps" class="loader-steps" aria-label="辞書の初期化ステップ"></ol>
                   </div>
                 </div>
-                <form id="op-add-term-form" class="dictionary-form">
-                  <input type="text" id="op-new-term" class="input" placeholder="単語" required>
-                  <input type="text" id="op-new-ruby" class="input" placeholder="ルビ" required>
-                  <button type="submit" class="btn btn-primary">追加</button>
-                </form>
                 <div class="dictionary-toolbar">
                   <label class="chk">
                     <input type="checkbox" id="op-dictionary-select-all" disabled>
@@ -810,6 +806,30 @@
                       <button type="button" class="btn btn-ghost" id="op-dictionary-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
                       <button type="button" class="btn btn-danger" id="op-dictionary-confirm-accept-button">削除する</button>
                     </div>
+                  </div>
+                </div>
+                <div id="op-dictionary-add-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-add-dialog-title" hidden>
+                  <div class="modal-backdrop" data-dialog-dismiss="true"></div>
+                  <div class="modal-panel">
+                    <div class="modal-header">
+                      <h2 id="op-dictionary-add-dialog-title">語句を追加</h2>
+                    </div>
+                    <form id="op-add-term-form" class="modal-form">
+                      <div class="modal-body">
+                        <div class="modal-field">
+                          <label for="op-new-term">単語</label>
+                          <input id="op-new-term" class="input" type="text" required data-autofocus>
+                        </div>
+                        <div class="modal-field">
+                          <label for="op-new-ruby">ルビ</label>
+                          <input id="op-new-ruby" class="input" type="text" required>
+                        </div>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-ghost" id="op-dictionary-add-cancel-button" data-dialog-dismiss="true">キャンセル</button>
+                        <button type="submit" class="btn btn-primary">追加</button>
+                      </div>
+                    </form>
                   </div>
                 </div>
                 <div id="op-dictionary-edit-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-edit-dialog-title" hidden>
@@ -858,8 +878,8 @@
               <p class="module-description">Pick Up Question の候補を追加・編集し、ジャンルを整理できます。</p>
             </div>
             <div class="module-actions">
-              <button id="op-pickup-open-add-button" class="btn btn-primary" type="button">質問を追加</button>
-              <button id="op-pickup-refresh-button" class="btn btn-ghost" type="button">再読み込み</button>
+              <button id="op-pickup-open-add-button" class="btn btn-primary btn-sm" type="button">質問を追加</button>
+              <button id="op-pickup-refresh-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
             </div>
           </div>
           <div class="module-body pickup-body">
@@ -947,7 +967,7 @@
                   <p class="module-description">直近の操作履歴を確認し、異常を素早く検知できます。</p>
                 </div>
                 <div class="module-actions">
-                  <button id="op-logs-refresh-button" class="btn btn-ghost" type="button">ログを更新</button>
+                  <button id="op-logs-refresh-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
                 </div>
               </div>
               <div class="module-body logs-body">
