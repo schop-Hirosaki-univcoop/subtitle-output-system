@@ -19,12 +19,34 @@ import { buildEventCleanupUpdates } from "./event-cleanup.js";
  * EventAdminApp からイベント管理機能を分離したモジュール
  */
 export class EventPanelManager {
+  // 選択状態の正本は EventStateManager（app.stateManager）。ここでは同じ値を読み書きするだけ。
+  get events() {
+    return this.app.stateManager.events;
+  }
+
+  set events(value) {
+    this.app.stateManager.events = value;
+  }
+
+  get selectedEventId() {
+    return this.app.stateManager.selectedEventId;
+  }
+
+  set selectedEventId(value) {
+    this.app.stateManager.selectedEventId = value;
+  }
+
+  get eventBatchSet() {
+    return this.app.stateManager.eventBatchSet;
+  }
+
+  set eventBatchSet(value) {
+    this.app.stateManager.eventBatchSet = value;
+  }
+
   constructor(app) {
     this.app = app;
     this.dom = app.dom;
-    this.events = [];
-    this.selectedEventId = "";
-    this.eventBatchSet = new Set();
     this.bindDom();
   }
 
@@ -181,8 +203,6 @@ export class EventPanelManager {
 
     list.appendChild(fragment);
     this.app.updateEventListKeyboardMetadata();
-    // app.js の eventBatchSet を同期してから updateEventActionPanelState を呼び出す
-    this.app.eventBatchSet = this.eventBatchSet;
     this.app.updateEventActionPanelState();
   }
 
@@ -384,8 +404,6 @@ export class EventPanelManager {
    * app.js に委譲（段階的移行のため）
    */
   updateEventActionPanelState() {
-    // app.js の eventBatchSet を同期
-    this.app.eventBatchSet = this.eventBatchSet;
     this.app.updateEventActionPanelState();
   }
 

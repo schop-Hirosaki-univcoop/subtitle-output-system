@@ -36,12 +36,34 @@ function extractTimePart(value) {
  * EventAdminApp から日程管理機能を分離したモジュール
  */
 export class SchedulePanelManager {
+  // 選択状態の正本は EventStateManager（app.stateManager）。ここでは同じ値を読み書きするだけ。
+  get schedules() {
+    return this.app.stateManager.schedules;
+  }
+
+  set schedules(value) {
+    this.app.stateManager.schedules = value;
+  }
+
+  get selectedScheduleId() {
+    return this.app.stateManager.selectedScheduleId;
+  }
+
+  set selectedScheduleId(value) {
+    this.app.stateManager.selectedScheduleId = value;
+  }
+
+  get scheduleBatchSet() {
+    return this.app.stateManager.scheduleBatchSet;
+  }
+
+  set scheduleBatchSet(value) {
+    this.app.stateManager.scheduleBatchSet = value;
+  }
+
   constructor(app) {
     this.app = app;
     this.dom = app.dom;
-    this.schedules = [];
-    this.selectedScheduleId = "";
-    this.scheduleBatchSet = new Set();
     this.bindDom();
   }
 
@@ -152,8 +174,6 @@ export class SchedulePanelManager {
         } else {
           this.scheduleBatchSet.delete(schedule.id);
         }
-        // app.js の scheduleBatchSet を同期してから updateScheduleActionPanelState を呼び出す
-        this.app.scheduleBatchSet = this.scheduleBatchSet;
         this.app.updateScheduleActionPanelState();
       });
 
@@ -173,8 +193,6 @@ export class SchedulePanelManager {
     });
 
     list.appendChild(fragment);
-    // app.js の scheduleBatchSet を同期してから updateScheduleActionPanelState を呼び出す
-    this.app.scheduleBatchSet = this.scheduleBatchSet;
     this.app.updateScheduleActionPanelState();
   }
 
@@ -393,8 +411,6 @@ export class SchedulePanelManager {
    * app.js に委譲（段階的移行のため）
    */
   updateScheduleActionPanelState() {
-    // app.js の scheduleBatchSet を同期
-    this.app.scheduleBatchSet = this.scheduleBatchSet;
     this.app.updateScheduleActionPanelState();
   }
 
