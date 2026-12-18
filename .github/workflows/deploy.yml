@@ -36,6 +36,9 @@ jobs:
 
       - name: Test
         run: npm test
+        env:
+          # 日時の表示は利用者の端末の時刻（日本時間）で行うため、テストも日本時間で実行する
+          TZ: Asia/Tokyo
 
       - name: Build
         run: npm run build
