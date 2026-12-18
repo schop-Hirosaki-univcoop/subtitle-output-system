@@ -122,6 +122,23 @@ function extractTimePart(value) {
  * Firebaseの認証・Realtime Database・埋め込みツールを連携し
  * 画面遷移、選択状態の同期、各種トースト/ダイアログ制御を提供します。
  */
+/**
+ * 要素の style に変数を書きます。今と同じ値なら書かない（書くと、その下の要素のスタイルを計算し直すため）。
+ * @param {HTMLElement} element
+ * @param {string} name
+ * @param {string} value 空なら消す
+ */
+function setInlineVar(element, name, value) {
+  if (element.style.getPropertyValue(name) === value) {
+    return;
+  }
+  if (value) {
+    element.style.setProperty(name, value);
+  } else {
+    element.style.removeProperty(name);
+  }
+}
+
 export class EventAdminApp {
   // 画面遷移（stage・パネル）の正本は EventNavigationManager、ログイン状態の正本は EventAuthManager に置く。
   // app は getter / setter で同じ値を読み書きする（書き写しはしない）。
@@ -2616,12 +2633,12 @@ export class EventAdminApp {
       if (this.chatLayoutResizeObserver) {
         this.chatLayoutResizeObserver.disconnect();
       }
-      const observer = new ResizeObserver(() => this.updateChatLayoutMetrics());
+      // 見張るのは、チャットの高さの計算に使う枠だけ。body は一覧などの中身が変わるたびに大きさが変わるので見張らない
+      const observer = new ResizeObserver(() => this.scheduleChatLayoutMetrics());
       const header = document.querySelector(".op-header");
       const layout = this.dom.chatContainer?.closest(".events-layout");
       const telopPanel = typeof document !== "undefined" ? document.getElementById("side-telop-panel") : null;
       const targets = [
-        document.body,
         header,
         this.dom.main,
         this.dom.flowStage,
@@ -2643,7 +2660,7 @@ export class EventAdminApp {
         window.visualViewport.removeEventListener("resize", this.visualViewportResize);
         window.visualViewport.removeEventListener("scroll", this.visualViewportResize);
       }
-      this.visualViewportResize = () => this.updateChatLayoutMetrics();
+      this.visualViewportResize = () => this.scheduleChatLayoutMetrics();
       window.visualViewport.addEventListener("resize", this.visualViewportResize);
       window.visualViewport.addEventListener("scroll", this.visualViewportResize);
     }
@@ -2664,6 +2681,10 @@ export class EventAdminApp {
       if (this.chatLayoutScrollRaf) {
         window.cancelAnimationFrame(this.chatLayoutScrollRaf);
         this.chatLayoutScrollRaf = 0;
+      }
+      if (this.chatLayoutMetricsRaf) {
+        window.cancelAnimationFrame(this.chatLayoutMetricsRaf);
+        this.chatLayoutMetricsRaf = 0;
       }
       if (window.visualViewport && this.visualViewportResize) {
         window.visualViewport.removeEventListener("resize", this.visualViewportResize);
@@ -3067,6 +3088,20 @@ export class EventAdminApp {
     });
   }
 
+  /**
+   * チャットの高さの計算を、次の描画の前に1回だけ行います（大きさの変化が続けて届いても1回にまとめる）。
+   * 計算は大きさを読む（レイアウトを確定させる）ので、変化のたびにその場で行わない。
+   */
+  scheduleChatLayoutMetrics() {
+    if (typeof window === "undefined" || this.chatLayoutMetricsRaf) {
+      return;
+    }
+    this.chatLayoutMetricsRaf = window.requestAnimationFrame(() => {
+      this.chatLayoutMetricsRaf = 0;
+      this.updateChatLayoutMetrics();
+    });
+  }
+
   updateChatLayoutMetrics() {
     if (typeof window === "undefined" || typeof document === "undefined") {
       return;
@@ -3078,8 +3113,8 @@ export class EventAdminApp {
     }
     let nextHeight = 0;
     if (window.matchMedia && window.matchMedia("(max-width: 960px)").matches) {
-      chatContainer.style.removeProperty("--events-chat-top");
-      chatContainer.style.removeProperty("--events-chat-height");
+      setInlineVar(chatContainer, "--events-chat-top", "");
+      setInlineVar(chatContainer, "--events-chat-height", "");
     } else {
       const docEl = document.documentElement;
       const header = document.querySelector(".op-header");
@@ -3107,11 +3142,7 @@ export class EventAdminApp {
       const mainPanelHeight = mainPanel ? mainPanel.getBoundingClientRect().height : 0;
 
       if (layout) {
-        if (mainPanelHeight > 0) {
-          layout.style.setProperty("--events-main-panel-height", `${mainPanelHeight}px`);
-        } else {
-          layout.style.removeProperty("--events-main-panel-height");
-        }
+        setInlineVar(layout, "--events-main-panel-height", mainPanelHeight > 0 ? `${mainPanelHeight}px` : "");
       }
 
       const chatStyles = window.getComputedStyle(chatContainer);
@@ -3124,11 +3155,7 @@ export class EventAdminApp {
 
       const heightValue = Math.max(0, Math.round(availableHeight));
       nextHeight = heightValue;
-      if (heightValue > 0) {
-        chatContainer.style.setProperty("--events-chat-height", `${heightValue}px`);
-      } else {
-        chatContainer.style.removeProperty("--events-chat-height");
-      }
+      setInlineVar(chatContainer, "--events-chat-height", heightValue > 0 ? `${heightValue}px` : "");
     }
 
     const heightChanged = this.chatLayoutHeight !== nextHeight;
