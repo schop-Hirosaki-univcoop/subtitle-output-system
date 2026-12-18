@@ -472,7 +472,6 @@ operatorChat/
 - `fetchSheet`: スプレッドシートデータの取得
 - `lockDisplaySchedule`: ディスプレイの日程ロック
 - `saveScheduleRotation`, `clearScheduleRotation`: スケジュールローテーション管理
-- `clearSelectingStatus`: 選択中ステータスの一括クリア
 - `logAction`: 操作ログの記録
 - `backupRealtimeDatabase`, `restoreRealtimeDatabase`: データバックアップ・復元
 - `migrateLegacyPaths`: レガシーパスの移行
