@@ -17,7 +17,7 @@
 │  ┌──────────────────────────────────────────┐  │
 │  │  questions/normal, questions/pickup      │  │
 │  │  questionIntake/events, schedules        │  │
-│  │  questionIntake/participants, tokens     │  │
+│  │  questionIntake/scheduleTokens, tokens   │  │
 │  │  render/events/{eventId}/{scheduleId}    │  │
 │  │  glIntake/events, applications           │  │
 │  └──────────────────────────────────────────┘  │
@@ -45,7 +45,7 @@
 
 - **データベース**: Firebase Realtime Database
 - **認証**: Firebase Authentication (OAuth, Anonymous)
-- **メール送信**: Google Apps Script (GAS)
+- **補助処理**: Google Apps Script (GAS)（権限の確認、ディスプレイの日程の設定など）
 
 #### ホスティング
 
@@ -62,7 +62,6 @@
 ├── question-form.html      # 質問投稿フォーム
 ├── display.html            # テロップ表示画面
 ├── gl-form.html            # GL応募フォーム
-├── participant-mail-view.html # メール閲覧ページ
 ├── scripts/                # JavaScriptモジュール
 │   ├── shared/            # 共通モジュール
 │   │   ├── firebase-config.js
@@ -80,7 +79,7 @@
 │   ├── fonts/            # フォントファイル
 │   └── favicon.svg
 ├── firebase.rules.json    # Firebase Security Rules
-└── code.gs                # Google Apps Script（メール送信など）
+└── code.gs                # Google Apps Script
 ```
 
 ## 2. データベース設計
@@ -134,18 +133,9 @@ questionIntake/
 │           ├── participantCount: number
 │           ├── createdAt: number
 │           └── updatedAt: number
-├── participants/
+├── scheduleTokens/
 │   └── {eventId}/
-│       └── {scheduleId}/
-│           └── {participantId}/
-│               ├── participantId: string
-│               ├── name: string
-│               ├── email: string
-│               ├── phone: string
-│               ├── groupNumber: string
-│               ├── token: string
-│               ├── guidance: string
-│               └── ...
+│       └── {scheduleId}: string   # 日程ごとの質問フォームのリンクの token
 ├── tokens/
 │   └── {token}/
 │       ├── eventId: string
@@ -318,8 +308,9 @@ operatorChat/
 
 - **質問データ**: `questions/normal/{uid}` と `questions/pickup/{uid}` で分離
 - **表示データ**: `render/events/{eventId}/{scheduleId}/nowShowing` には `uid` のみ保存し、実際の質問内容は `questions` から参照
-- **参加者データ**: `questionIntake/participants/{eventId}/{scheduleId}/{participantId}` で階層管理
-- **トークン**: `questionIntake/tokens/{token}` で一元管理
+- **質問フォームのリンク**: 日程ごとに1つ。`questionIntake/scheduleTokens/{eventId}/{scheduleId}` に token を置き、内容は `questionIntake/tokens/{token}` で一元管理
+- **質問の状態**: `questionStatus/{eventId}/{scheduleId}/{uid}` に置く（状態が無い質問は未回答として扱う）
+- **参加者の個人情報**: 保持しない（参加者リストは廃止）
 
 ## 3. 認証・認可設計
 
@@ -346,8 +337,8 @@ operatorChat/
 
 - **方式**: トークンベース認証
 - **フロー**:
-  1. オペレーターが参加者にトークンを発行
-  2. トークンを含む URL をメール送信
+  1. 日程ごとに質問フォームのリンク（token を含む共通 URL）を用意する
+  2. オペレーターが日程の管理画面で「質問フォームのURLをコピー」し、参加者に配布する
   3. 参加者が URL からアクセス
   4. トークンの有効性をチェックしてフォーム表示
 
@@ -402,7 +393,7 @@ operatorChat/
 
 #### 4.3.2 panels/
 
-- 各パネル（質問管理、参加者管理など）の実装
+- 各パネル（質問管理など）の実装
 
 #### 4.3.3 display.js
 
@@ -420,7 +411,7 @@ operatorChat/
 
 #### 4.4.3 panels/
 
-- 各パネル（イベント、日程、参加者、GL など）の実装
+- 各パネル（イベント、日程、GL など）の実装
 
 ### 4.5 テロップ表示モジュール（display.html 内）
 
@@ -471,17 +462,13 @@ operatorChat/
 - **スプレッドシート連携**: Google スプレッドシートへの読み書き機能
   - `users` シート: 許可ユーザーリストの管理
   - `backups` シート: データバックアップの記録
-  - `mail_logs` シート: メール送信ログの記録
 
 #### 主要アクション
 
 - `submitQuestion`: 質問投稿（非認証）
 - `processQuestionQueue`: 質問キュー処理
 - `processQuestionQueueForToken`: トークン単位のキュー処理（非認証）
-- `sendParticipantMail`: 参加者向けメール送信
-- `beginDisplaySession`, `heartbeatDisplaySession`, `endDisplaySession`: ディスプレイセッション管理（匿名認証可）
 - `ensureAdmin`: 管理者権限の確認
-- `resolveParticipantMail`: 参加者メール閲覧用リンクの解決（非認証）
 - `fetchSheet`: スプレッドシートデータの取得
 - `lockDisplaySchedule`: ディスプレイの日程ロック
 - `saveScheduleRotation`, `clearScheduleRotation`: スケジュールローテーション管理
@@ -547,7 +534,6 @@ operatorChat/
 
 - オペレーター操作の記録（`logs/history`）
 - エラーログの記録
-- メール送信ログ（GAS 側）
 
 ### 10.2 監視
 
@@ -561,7 +547,7 @@ operatorChat/
 
 - **印刷プレビュー**: DOM/CSS ベースの印刷プレビュー表示
 - **印刷設定**: 用紙サイズ、向き、余白の設定
-- **印刷データ生成**: 参加者リスト、スタッフリストの HTML 生成
+- **印刷データ生成**: スタッフリストの HTML 生成（GL リストの画面から印刷する）
 - **印刷実行**: ブラウザの印刷機能を使用
 
 ### 11.2 バックアップ・復元
@@ -576,19 +562,8 @@ operatorChat/
 - **自動ローテーション**: 設定に基づいた自動的な日程切り替え
 - **データ保存**: `render/events/{eventId}/rotation` に保存
 
-### 11.4 メールテンプレート設計
-
-- **テンプレートファイル**: `email-participant-body.html`（本文）、`email-participant-shell.html`（外枠）
-- **テンプレート構文**: Google Apps Script の HTML サービス構文を使用（`<?= variable ?>`、`<? if (condition) { ?> ... <? } ?>`）
-- **モード**: `email`（メール送信用）と `web`（Web 表示プレビュー用）をサポート
-- **キャッシュ**: テンプレートマークアップは Google Apps Script の ScriptCache にキャッシュ
-- **変数展開**: コンテキストオブジェクトから動的に値を展開
-- **プレースホルダー**: `{{key}}` 形式のプレースホルダーを走査して置換
-- **エスケープ**: HTML エスケープを適切に実施
-
-### 11.5 Google スプレッドシート連携
+### 11.4 Google スプレッドシート連携
 
 - **users シート**: 許可ユーザーリスト（管理者権限の確認に使用）
 - **backups シート**: Firebase Realtime Database のバックアップデータの記録
-- **mail_logs シート**: メール送信ログの記録
 - **取得方法**: `fetchSheet` API アクションを通じて取得
