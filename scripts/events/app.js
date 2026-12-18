@@ -24,6 +24,11 @@ import { eventsPanelState, computeEventsPanel } from "../../src/events/events-pa
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
 import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
 import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
+import {
+  decideFullscreenOnLogin,
+  readFullscreenPreference,
+  writeFullscreenPreference
+} from "../../src/events/fullscreen-preference.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -1918,6 +1923,10 @@ export class EventAdminApp {
     shellState.header.fullscreenActive = supported && this.isFullscreenActive();
   }
 
+  /**
+   * ログインしたときのフルスクリーンの確認。前回の選択を覚えておき、聞くのは初めてのときだけにする
+   * （src/events/fullscreen-preference.js）。
+   */
   promptFullscreenChoice() {
     if (this.fullscreenPromptShown) {
       return;
@@ -1927,17 +1936,49 @@ export class EventAdminApp {
     if (!dialog) {
       return;
     }
-    const supported = this.isFullscreenSupported();
-    if (this.dom.fullscreenPromptEnterButton) {
-      this.dom.fullscreenPromptEnterButton.disabled = !supported;
+    const decision = decideFullscreenOnLogin({
+      preference: readFullscreenPreference(this.getPreferenceStorage()),
+      supported: this.isFullscreenSupported()
+    });
+    if (decision === "enter-on-first-input") {
+      this.enterFullscreenOnFirstInput();
+      return;
     }
-    if (this.dom.fullscreenPromptSupportNote) {
-      this.dom.fullscreenPromptSupportNote.hidden = supported;
+    if (decision === "ask") {
+      this.openDialog(dialog);
     }
-    this.openDialog(dialog);
+  }
+
+  getPreferenceStorage() {
+    try {
+      return typeof window !== "undefined" ? window.localStorage : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 前回フルスクリーンを選んでいたとき：利用者が最初に画面を操作したときにフルスクリーンにする
+   * （ブラウザの決まりで、操作なしにはフルスクリーンにできない）。
+   */
+  enterFullscreenOnFirstInput() {
+    if (typeof document === "undefined") return;
+    const handler = (event) => {
+      // F はフルスクリーンの切り替えのキー。二重に切り替えないよう、そちらに任せる
+      if (event.type === "keydown" && (event.key === "f" || event.key === "F")) return;
+      document.removeEventListener("pointerdown", handler, true);
+      document.removeEventListener("keydown", handler, true);
+      if (this.isFullscreenActive()) return;
+      this.enterFullscreen()
+        .catch((error) => logError("Failed to enter fullscreen on first input", error))
+        .finally(() => this.updateFullscreenButton());
+    };
+    document.addEventListener("pointerdown", handler, true);
+    document.addEventListener("keydown", handler, true);
   }
 
   async handleFullscreenPromptEnter() {
+    writeFullscreenPreference(this.getPreferenceStorage(), "fullscreen");
     this.closeDialog(this.dom.fullscreenPromptDialog);
     try {
       await this.enterFullscreen();
@@ -1948,6 +1989,7 @@ export class EventAdminApp {
   }
 
   handleFullscreenPromptDismiss() {
+    writeFullscreenPreference(this.getPreferenceStorage(), "normal");
     this.closeDialog(this.dom.fullscreenPromptDialog);
     this.updateFullscreenButton();
   }
@@ -1958,6 +2000,8 @@ export class EventAdminApp {
       return;
     }
     const isActive = this.isFullscreenActive();
+    // ボタンや F で切り替えたものを、次回ログインしたときの選択として覚える
+    writeFullscreenPreference(this.getPreferenceStorage(), isActive ? "normal" : "fullscreen");
     try {
       if (isActive) {
         await this.exitFullscreen();
