@@ -610,7 +610,10 @@ export async function handleDisplay(app) {
   if (!(await ensureChannelAligned(app))) {
     return;
   }
-  if (!app.state.selectedRowData || app.state.selectedRowData.isAnswered) return;
+  // 送出する質問は、ここで1回だけ読む。以降の await の間にオペレーターが選択を変えたり解除したりしても、
+  // 送出を始めた時点の質問のまま処理する（後から読むと null になり、送出が成功してもエラー表示になっていた）
+  const selected = app.state.selectedRowData;
+  if (!selected || selected.isAnswered) return;
   const { ref: nowShowingRef, eventId, scheduleId } = resolveNowShowingReference(app);
   if (!eventId || !scheduleId) {
     app.toast("イベントまたは日程が割り当てられていないため送出できません。", "error");
@@ -630,7 +633,7 @@ export async function handleDisplay(app) {
   const previousNowShowing = snapshot.val();
   const previousUid =
     previousNowShowing && typeof previousNowShowing.uid !== "undefined" ? String(previousNowShowing.uid || "") : "";
-  const isPickup = app.state.selectedRowData.isPickup === true;
+  const isPickup = selected.isPickup === true;
   try {
     // 選択中の質問のquestionStatus参照を取得
     const currentStatusRef = getQuestionStatusRef(eventId, isPickup, scheduleId);
@@ -728,26 +731,26 @@ export async function handleDisplay(app) {
       if (!pickupUpdatesByPath.has(pathKey)) {
         pickupUpdatesByPath.set(pathKey, { ref: currentStatusRef, updates: {} });
       }
-      pickupUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/selecting`] = true;
-      pickupUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/answered`] = false;
-      pickupUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/updatedAt`] = serverTimestamp();
+      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/selecting`] = true;
+      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/answered`] = false;
+      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/updatedAt`] = serverTimestamp();
     } else {
       // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-      const currentItem = app.state.allQuestions.find((q) => String(q.UID) === app.state.selectedRowData.uid);
+      const currentItem = app.state.allQuestions.find((q) => String(q.UID) === selected.uid);
       const questionEventId = currentItem ? String(currentItem["イベントID"] ?? "").trim() || eventId : eventId;
       const questionScheduleId = currentItem ? String(currentItem["日程ID"] ?? "").trim() || scheduleId : scheduleId;
       const pathKey = getQuestionStatusPath(questionEventId, false, questionScheduleId);
       if (!normalUpdatesByPath.has(pathKey)) {
         normalUpdatesByPath.set(pathKey, { ref: getQuestionStatusRef(questionEventId, false, questionScheduleId), updates: {} });
       }
-      normalUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/selecting`] = true;
-      normalUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/answered`] = false;
-      normalUpdatesByPath.get(pathKey).updates[`${app.state.selectedRowData.uid}/updatedAt`] = serverTimestamp();
+      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/selecting`] = true;
+      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/answered`] = false;
+      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/updatedAt`] = serverTimestamp();
     }
     
     // 同じイベント内のほかの質問の selecting を外す（token がない場合のみ。ある場合は GAS の updateSelectingStatus が行う）
     const currentQuestionRecord = app.state.questionsByUid instanceof Map
-      ? app.state.questionsByUid.get(app.state.selectedRowData.uid)
+      ? app.state.questionsByUid.get(selected.uid)
       : null;
     const hasToken = currentQuestionRecord && typeof currentQuestionRecord.token === "string" && currentQuestionRecord.token.trim();
     const clearingUpdatesByPath = new Map();
@@ -755,7 +758,7 @@ export async function handleDisplay(app) {
       // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
       const sameEventQuestions = app.state.allQuestions.filter((q) => {
         const qEventId = String(q["イベントID"] ?? "").trim();
-        return qEventId === eventId && String(q.UID) !== app.state.selectedRowData.uid;
+        return qEventId === eventId && String(q.UID) !== selected.uid;
       });
       sameEventQuestions.forEach((q) => {
         const qUid = String(q.UID);
@@ -797,23 +800,23 @@ export async function handleDisplay(app) {
     Object.entries(pickupUpdates).forEach(([key, value]) => {
       rootUpdates[`${currentStatusPath}/${key}`] = value;
     });
-    rootUpdates[`${getNowShowingPath(eventId, scheduleId)}/uid`] = app.state.selectedRowData.uid;
+    rootUpdates[`${getNowShowingPath(eventId, scheduleId)}/uid`] = selected.uid;
     logDisplayLinkInfo("Sending nowShowing payload", {
       eventId,
       scheduleId,
-      uid: app.state.selectedRowData.uid
+      uid: selected.uid
     });
     console.log("[送出] 更新用JSON:", JSON.stringify(rootUpdates, null, 2));
     await update(ref(database), rootUpdates);
     logDisplayLinkInfo("Display nowShowing updated", {
       eventId,
       scheduleId,
-      uid: app.state.selectedRowData.uid
+      uid: selected.uid
     });
     if (hasToken) {
       app.api.fireAndForgetApi({ 
         action: "updateSelectingStatus", 
-        uid: app.state.selectedRowData.uid,
+        uid: selected.uid,
         scheduleId: isPickup ? scheduleId : undefined
       });
     }
@@ -857,9 +860,9 @@ export async function handleDisplay(app) {
       });
       }
     }
-    app.state.lastDisplayedUid = app.state.selectedRowData.uid;
-    app.api.logAction("DISPLAY", `RN: ${app.state.selectedRowData.name}`);
-    const displayLabel = formatOperatorName(app.state.selectedRowData.name) || app.state.selectedRowData.name;
+    app.state.lastDisplayedUid = selected.uid;
+    app.api.logAction("DISPLAY", `RN: ${selected.name}`);
+    const displayLabel = formatOperatorName(selected.name) || selected.name;
     app.toast(`「${displayLabel}」の質問を送出しました。`, "success");
   } catch (error) {
     logDisplayLinkError("Failed to send nowShowing payload", error);
