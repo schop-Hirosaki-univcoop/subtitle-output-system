@@ -67,7 +67,6 @@ export function useFormState() {
     isDirty,
     submissionSuccess,
     // エイリアス（互換性のため）
-    formLocked: isLocked, // GlForm用
     // メソッド
     lockForm,
     unlockForm,

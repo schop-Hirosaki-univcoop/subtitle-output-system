@@ -33,26 +33,8 @@ export function useFormReset(options = {}) {
     }
   };
 
-  /**
-   * フォームを送信後にリセット（ラジオネームなど特定フィールドを保持）
-   * @param {Object} additionalFields - 追加でリセットするフィールド
-   */
-  const resetFormAfterSubmission = (additionalFields = {}) => {
-    resetForm(additionalFields);
-  };
-
-  /**
-   * フォームをコンテキスト変更時にリセット
-   * @param {Object} additionalFields - 追加でリセットするフィールド
-   */
-  const resetFormForContext = (additionalFields = {}) => {
-    resetForm(additionalFields);
-  };
-
   return {
     resetForm,
-    resetFormAfterSubmission,
-    resetFormForContext,
   };
 }
 

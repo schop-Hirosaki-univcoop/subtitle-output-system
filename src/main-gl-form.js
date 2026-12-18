@@ -5,11 +5,6 @@ import "../question-form.css";
 import { createApp } from "vue";
 import GlForm from "./components/GlForm.vue";
 
-// Vueアプリが有効な場合は既存のスクリプトをスキップ
-if (typeof window !== "undefined") {
-  window.__vueGlFormEnabled = true;
-}
-
 // Vueアプリをマウントするコンテナを取得
 const container = document.querySelector("main.single-main");
 if (!container) {

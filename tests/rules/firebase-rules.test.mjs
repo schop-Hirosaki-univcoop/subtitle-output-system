@@ -82,7 +82,6 @@ function buildFormSubmission(token, { radioName = "ラジオネーム", question
   return buildSubmissionPayload({
     token,
     formData: { radioName, question, questionLength: question.length, genre: "その他" },
-    snapshot: {},
     metadataCollector: () => ({ timestamp: NOW, language: "ja", userAgent: "test", referrer: "", origin: "https://example.com" })
   });
 }

@@ -219,7 +219,7 @@ test('buildQuestionRecord merges submission data with context defaults', () => {
   assert.equal(record.updatedAt, 1700000000000);
 });
 
-test('buildSubmissionPayload merges snapshot values and trims metadata', () => {
+test('buildSubmissionPayload trims form values and metadata', () => {
   const { submission, token } = buildSubmissionPayload({
     token: ' tok123 ',
     formData: {
@@ -227,20 +227,6 @@ test('buildSubmissionPayload merges snapshot values and trims metadata', () => {
       question: '  How are you?  ',
       questionLength: 6,
       genre: '活動'
-    },
-    snapshot: {
-      groupNumber: ' G1 ',
-      scheduleLabel: ' 午前 ',
-      scheduleDate: '2025-01-01',
-      scheduleLocation: ' メイン会場 ',
-      scheduleStart: '2025-01-01T09:00',
-      scheduleEnd: '2025-01-01T10:00',
-      eventId: ' event-1 ',
-      eventName: ' 朝会 ',
-      scheduleId: ' schedule-1 ',
-      participantId: ' participant-1 ',
-      participantName: ' 参加者 ',
-      guidance: ' ご自由に '
     },
     metadataCollector: () => ({
       language: ' ja-JP ',
@@ -256,7 +242,8 @@ test('buildSubmissionPayload merges snapshot values and trims metadata', () => {
   assert.equal(submission.radioName, 'Listener');
   assert.equal(submission.question, 'How are you?');
   assert.equal(submission.genre, '活動');
-  // tokenから取得できる情報（groupNumber, scheduleLabel, scheduleLocation, eventName等）は重複のため含まれない
+  // tokenから取得できる情報（日程・イベントなど）は重複のため含まれない
+  assert.equal('scheduleLabel' in submission, false);
   assert.equal(submission.formVersion, 'test@1');
   assert.equal(submission.language, 'ja-JP');
   assert.equal(submission.userAgent, 'CustomAgent/1.0');
@@ -272,7 +259,6 @@ test('buildSubmissionPayload throws when token is missing', () => {
       buildSubmissionPayload({
         token: '',
         formData: { radioName: 'A', question: 'B', questionLength: 2, genre: '学び' },
-        snapshot: {},
         metadataCollector: () => ({})
       }),
     /アクセス情報が無効です/

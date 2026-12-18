@@ -45,24 +45,6 @@
       >
         <!-- Hidden fields -->
         <input id="access-token" name="access-token" type="hidden" :value="token" />
-        <input id="event-id" name="event-id" type="hidden" :value="hiddenContext.eventId" />
-        <input id="event-name" name="event-name" type="hidden" :value="hiddenContext.eventName" />
-        <input id="schedule-id" name="schedule-id" type="hidden" :value="hiddenContext.scheduleId" />
-        <input id="schedule" name="schedule" type="hidden" :value="hiddenContext.scheduleLabel" />
-        <input id="schedule-date" name="schedule-date" type="hidden" :value="hiddenContext.scheduleDate" />
-        <input
-          id="schedule-location"
-          name="schedule-location"
-          type="hidden"
-          :value="hiddenContext.scheduleLocation"
-        />
-        <input
-          id="participant-id"
-          name="participant-id"
-          type="hidden"
-          :value="hiddenContext.participantId"
-        />
-        <input id="group-number" name="group-number" type="hidden" :value="hiddenContext.groupNumber" />
 
         <FormField
           label="ラジオネーム"
@@ -110,7 +92,6 @@
             v-model="question"
             :aria-invalid="fieldErrors.question ? 'true' : undefined"
             :aria-describedby="fieldErrors.question ? 'question-text-error' : undefined"
-            @input="handleQuestionInput"
             @blur="handleQuestionBlur"
           ></textarea>
           <div class="field-footer">
@@ -194,7 +175,7 @@ import {
   sanitizeRadioName,
   truncateGraphemes,
 } from "../../scripts/question-form/string-utils.js";
-import { ensureTrimmedString, coalesceTrimmed } from "../../scripts/question-form/value-utils.js";
+import { ensureTrimmedString } from "../../scripts/question-form/value-utils.js";
 import { formatScheduleSummary } from "../../scripts/question-form/schedule-format.js";
 import { buildContextDescription } from "../../scripts/question-form/context-copy.js";
 import {
@@ -254,9 +235,6 @@ function normalizeContextData(rawContext) {
     scheduleLocation: ensureTrimmedString(rawContext.scheduleLocation),
     scheduleStart: ensureTrimmedString(rawContext.scheduleStart),
     scheduleEnd: ensureTrimmedString(rawContext.scheduleEnd),
-    participantId: ensureTrimmedString(rawContext.participantId),
-    participantName: ensureTrimmedString(rawContext.participantName),
-    groupNumber: ensureTrimmedString(rawContext.groupNumber),
     guidance: ensureTrimmedString(rawContext.guidance),
   };
 }
@@ -290,16 +268,6 @@ const { contextGuardMessage, setContextGuard, clearContextGuard, lockFormWithMes
     isBusy.value = false;
   },
   guardElementId: 'context-guard',
-});
-const hiddenContext = ref({
-  eventId: "",
-  eventName: "",
-  scheduleId: "",
-  scheduleLabel: "",
-  scheduleDate: "",
-  scheduleLocation: "",
-  participantId: "",
-  groupNumber: "",
 });
 const guidance = ref("");
 
@@ -337,11 +305,6 @@ const lockFormWithMessage = (message) => {
 
 // 送信処理はuseFormSubmissionで管理
 
-const updateQuestionCounter = () => {
-  // リアクティブなquestionLengthを使用するため、この関数は不要
-  // ただし、互換性のために残す
-};
-
 const prepareContext = async () => {
   const extractedToken = extractToken();
   if (!extractedToken) {
@@ -368,17 +331,6 @@ const applyContext = (rawContext) => {
     lockFormWithMessage("アクセス情報を確認できませんでした。運営までお問い合わせください。");
     return;
   }
-
-  hiddenContext.value = {
-    eventId: normalizedContext.eventId,
-    eventName: normalizedContext.eventName,
-    scheduleId: normalizedContext.scheduleId,
-    scheduleLabel: normalizedContext.scheduleLabel,
-    scheduleDate: normalizedContext.scheduleDate,
-    scheduleLocation: normalizedContext.scheduleLocation,
-    participantId: normalizedContext.participantId,
-    groupNumber: normalizedContext.groupNumber,
-  };
 
   resetFormForContext();
 
@@ -411,7 +363,6 @@ const resetFormForContext = () => {
   // ラジオネームはリセットしない
   question.value = "";
   genre.value = "";
-  updateQuestionCounter();
   setDirty(false);
 };
 
@@ -431,16 +382,10 @@ const handleReset = () => {
   }, 0);
 };
 
-const handleQuestionInput = (event) => {
-  // v-modelで自動的にquestion.valueが更新されるため、カウンターを更新するだけ
-  updateQuestionCounter();
-};
-
 const handleQuestionBlur = () => {
   const normalized = normalizeMultiline(question.value);
   if (normalized !== question.value) {
     question.value = normalized;
-    updateQuestionCounter();
   }
 };
 
@@ -491,7 +436,6 @@ const getSanitizedFormData = () => {
   }
 
   const qLength = countGraphemes(normalizedQuestion);
-  updateQuestionCounter();
 
   if (!qLength) {
     setFieldError('question', '質問内容を入力してください。');
@@ -523,33 +467,6 @@ const getSanitizedFormData = () => {
   }
 
   return { radioName: sanitizedName, question: normalizedQuestion, questionLength: qLength, genre: selectedGenre };
-};
-
-const captureSubmissionSnapshot = () => {
-  const ctx = context.value ?? {};
-  const groupNumber = coalesceTrimmed(hiddenContext.value.groupNumber, ctx.groupNumber);
-  const scheduleLabel = coalesceTrimmed(hiddenContext.value.scheduleLabel, ctx.scheduleLabel);
-  const scheduleDate = coalesceTrimmed(hiddenContext.value.scheduleDate, ctx.scheduleDate);
-  const scheduleLocation = coalesceTrimmed(hiddenContext.value.scheduleLocation, ctx.scheduleLocation);
-  const eventId = coalesceTrimmed(hiddenContext.value.eventId, ctx.eventId);
-  const eventName = coalesceTrimmed(hiddenContext.value.eventName, ctx.eventName);
-  const scheduleId = coalesceTrimmed(hiddenContext.value.scheduleId, ctx.scheduleId);
-  const participantId = coalesceTrimmed(hiddenContext.value.participantId, ctx.participantId);
-
-  return {
-    groupNumber,
-    scheduleLabel,
-    scheduleDate,
-    scheduleLocation,
-    scheduleStart: ctx.scheduleStart,
-    scheduleEnd: ctx.scheduleEnd,
-    eventId,
-    eventName,
-    scheduleId,
-    participantId,
-    participantName: ctx.participantName,
-    guidance: ctx.guidance,
-  };
 };
 
 const handleSubmit = async (event) => {
@@ -584,11 +501,9 @@ const handleSubmit = async (event) => {
   setFeedback("送信中です…", "");
 
   try {
-    const snapshot = captureSubmissionSnapshot();
     const { token: submissionToken, submission } = buildSubmissionPayload({
       token: token.value,
       formData,
-      snapshot,
     });
     const result = await submitQuestionRecord({
       database,
@@ -621,14 +536,13 @@ const handleSubmitSuccess = (result) => {
 };
 
 // フォームリセット（ラジオネームはリセットしない）
-const { resetFormAfterSubmission } = useFormReset({
+const { resetForm: resetFormAfterSubmission } = useFormReset({
   fields: {
     question,
     genre,
   },
   excludeFields: ['radioName'], // ラジオネームはリセットしない
   onReset: () => {
-    updateQuestionCounter();
     setDirty(false);
     // フォーカスを質問入力欄に移動
     setTimeout(() => {
@@ -646,7 +560,6 @@ const handleBeforeUnload = (event) => {
 
 // ライフサイクル
 onMounted(() => {
-  updateQuestionCounter();
   prepareContext().catch((error) => {
     console.error(error);
     lockFormWithMessage("アクセスに失敗しました。時間をおいて再度お試しください。");

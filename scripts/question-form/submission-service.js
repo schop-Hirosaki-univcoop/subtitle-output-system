@@ -59,7 +59,6 @@ export function isSubmissionAbortError(error) {
  * @param {{
  *   token: string|null|undefined,
  *   formData: { radioName: string, question: string, questionLength: number, genre: string },
- *   snapshot: Record<string, string>,
  *   metadataCollector?: typeof collectClientMetadata,
  *   formVersion?: string
  * }} options
@@ -68,7 +67,6 @@ export function isSubmissionAbortError(error) {
 export function buildSubmissionPayload({
   token,
   formData,
-  snapshot,
   metadataCollector = collectClientMetadata,
   formVersion = FORM_VERSION
 }) {
