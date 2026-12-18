@@ -4923,7 +4923,6 @@ export class EventAdminApp {
         department,
         academicPath: Array.isArray(academicPath) && academicPath.length > 0 ? academicPath : [],
         club: ensureString(this.dom.internalStaffRegistrationClubInput?.value).trim(),
-        studentId: ensureString(this.dom.internalStaffRegistrationStudentIdInput?.value).trim(),
         note: ensureString(this.dom.internalStaffRegistrationNoteInput?.value).trim(),
         shifts: { __default__: true },
         sourceType: "internal",
@@ -4938,7 +4937,6 @@ export class EventAdminApp {
       if (!payload.grade) delete payload.grade;
       if (!payload.gender) delete payload.gender;
       if (!payload.club) delete payload.club;
-      if (!payload.studentId) delete payload.studentId;
       if (!payload.note) delete payload.note;
       if (!Array.isArray(payload.academicPath) || !payload.academicPath.length) {
         delete payload.academicPath;

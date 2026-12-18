@@ -296,3 +296,21 @@ test('parseSchedules returns empty array for invalid input', () => {
   assert.deepEqual(parseSchedules(''), []);
   assert.deepEqual(parseSchedules([]), []);
 });
+
+import { resolveLastEventDate, formatJapaneseDate } from "../scripts/gl-form/gl-form-utils.js";
+
+test("resolveLastEventDate: いちばん遅い日程の日付（終わり・始まり・日付の順に見る）", () => {
+  const schedules = [
+    { id: "s1", date: "2026-12-18", startAt: 0, endAt: 0 },
+    { id: "s2", date: "", startAt: new Date(2026, 11, 19, 10).getTime(), endAt: new Date(2026, 11, 19, 12).getTime() },
+    { id: "s3", date: "2026-12-05" }
+  ];
+  assert.deepEqual(resolveLastEventDate(schedules), { year: 2026, month: 12, day: 19 });
+  assert.equal(formatJapaneseDate(resolveLastEventDate(schedules)), "2026年12月19日");
+});
+
+test("resolveLastEventDate: 日程が無ければ null（学年の見出しに日付を付けない）", () => {
+  assert.equal(resolveLastEventDate([]), null);
+  assert.equal(resolveLastEventDate([{ id: "x", date: "未定" }]), null);
+  assert.equal(formatJapaneseDate(null), "");
+});

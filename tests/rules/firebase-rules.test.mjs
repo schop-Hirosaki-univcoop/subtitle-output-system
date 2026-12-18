@@ -350,13 +350,14 @@ test("GL 応募: フォームの項目（同意を含む）は書けて、知ら
     grade: "学部1年",
     gender: "回答しない",
     club: "",
-    studentId: "12345",
     note: "よろしくお願いします",
     academicPath: [{ label: "学部", value: "人文社会科学部" }],
     privacyConsent: true
   });
   await assertSucceeds(set(ref(asGuest(), `${path}/a1`), full));
   await assertFails(set(ref(asGuest(), `${path}/a2`), { ...full, unknownField: "x" }));
+  // 学籍番号は集めない（2026-12-18 に項目から外した）
+  await assertFails(set(ref(asGuest(), `${path}/a4`), { ...full, studentId: "12345" }));
   await assertFails(set(ref(asGuest(), `${path}/a3`), { ...full, sourceType: "internal" }));
 });
 

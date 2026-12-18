@@ -19,6 +19,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 
 | PR / ブランチ | 対象 | 内容 | 反映の前提 | 反映済み |
 | --- | --- | --- | --- | --- |
+| `feat/gl-privacy-notice` | Firebase ルール | GL 応募の学籍番号（`studentId`）を集めないことにしたので、ルールでも書けないようにする | **先に** このブランチを `main` にマージし、GitHub Pages のデプロイ完了を確認すること（古いフォームが学籍番号を送ると、応募が失敗する）。反映後、Firebase コンソールで `glIntake/applications` に学籍番号の入った応募が残っていれば、その項目を削除する | |
 | `feat/remove-participants-mail` | Firebase ルール・code.gs・データ移行 | メール送信と参加者リストを廃止し、質問フォームを日程ごとの共通リンクにする | ① code.gs を反映 → ② PR をマージ → ③ ルールを反映 → ④ C-5 の移行を実行。①〜④の間は、日程の管理画面の「質問フォームのURLをコピー」がルール反映前のため失敗することがある | |
 | `fix/security-hardening` | Firebase ルール・code.gs・設定 | 権限と入力の検証を強化する（詳細は手元の TODO.md の S2〜S9） | ① code.gs を反映 → ② C-4 のスクリプトプロパティとトリガーを設定 → ③ PR をマージ → ④ ルールを反映。反映後、オペレーター画面で日程を設定したとき、ディスプレイに質問が表示されることを確認する | |
 | `refactor/schedule-conflict` | code.gs | `lockDisplaySchedule_` に排他制御（`LockService`）と、比較して一致したときだけ書き換える仕組み（`expectedScheduleKey`）を追加する。旧画面とも互換性あり | **先に** GAS を反映してから PR をマージする（逆の順でも壊れないが、GAS の反映までは「他人の割り当てに切り替える」が失敗する） | |
