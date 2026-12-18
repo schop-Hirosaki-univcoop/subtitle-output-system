@@ -66,6 +66,7 @@ import {
   formatOperatorName,
   resolveGenreLabel,
 } from "../../scripts/operator/utils.js";
+import { isPickUpQuestion } from "../../scripts/operator/question-list-model.js";
 import { useOperatorApp } from "../composables/useOperatorApp.js";
 
 const props = defineProps({
@@ -137,14 +138,7 @@ const groupLabel = computed(() => {
   return String(props.question["班番号"] ?? "").trim();
 });
 
-const isPickup = computed(() => {
-  if (props.question["ピックアップ"] === true) return true;
-  const radioName = String(props.question["ラジオネーム"] ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-  return radioName === "pick up question";
-});
+const isPickup = computed(() => isPickUpQuestion(props.question));
 
 const handleClick = (event) => {
   const target = event.target;

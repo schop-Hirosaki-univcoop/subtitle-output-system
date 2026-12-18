@@ -3,10 +3,10 @@ import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp, getQuestionStatusRef } from "./firebase.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getQuestionStatusPath } from "../shared/channel-paths.js";
-import { escapeHtml, formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
+import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
+import { isPickUpQuestion } from "./question-list-model.js";
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
-const PICK_UP_NAME_CANONICAL = "pick up question";
 const DEFAULT_SIDE_TELOP = "まずは自己紹介です…";
 
 // ローディング中のUIDを追跡するSet
@@ -16,20 +16,6 @@ const loadingUidStates = new Map();
 
 // Vueコンポーネントからアクセスできるようにエクスポート
 export { loadingUids, loadingUidStates };
-
-function isPickUpQuestion(record) {
-  if (!record || typeof record !== "object") {
-    return false;
-  }
-  if (record["ピックアップ"] === true) {
-    return true;
-  }
-  const radioName = String(record["ラジオネーム"] ?? "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-  return radioName === PICK_UP_NAME_CANONICAL;
-}
 
 function getActiveSideTelopRight(app) {
   const entries = Array.isArray(app?.state?.sideTelopEntries) ? app.state.sideTelopEntries : [];
@@ -189,248 +175,16 @@ export function resolveNormalScheduleKey(app) {
   return selectedSchedule;
 }
 
+/**
+ * 質問一覧の再描画を依頼します。
+ * 描画は Vue の QuestionList（src/components/QuestionList.vue）が担当し、
+ * マウント時に app.questionListRefresh を登録します。
+ * @param {import("./app.js").OperatorApp} app
+ */
 export function renderQuestions(app) {
-  if (!app.dom.cardsContainer) return;
-  // Vueコンポーネントが有効な場合は、DOM要素を追加しない（Vueがレンダリングを担当するため）
-  if (window.__vueExperimentEnabled) {
-    return;
+  if (typeof app?.questionListRefresh === "function") {
+    app.questionListRefresh();
   }
-  const currentTab = app.state.currentSubTab;
-  const viewingPuqTab = currentTab === "puq";
-  const viewingNormalTab = currentTab === "normal";
-  const selectedGenre = typeof app.state.currentGenre === "string" ? app.state.currentGenre.trim() : "";
-  const viewingAllGenres = !selectedGenre || selectedGenre.toLowerCase() === GENRE_ALL_VALUE;
-  let selectedSchedule = resolveNormalScheduleKey(app);
-  
-  // テロップ操作パネルの日程情報を取得（通常タブと「すべて」タブの両方で使用）
-  const displaySession = app?.state?.displaySession || {};
-  const assignment = displaySession && typeof displaySession === "object" ? displaySession.assignment : null;
-  const displayEventId = String(displaySession?.eventId || assignment?.eventId || "").trim();
-  const displayScheduleId = normalizeScheduleId(displaySession?.scheduleId || assignment?.scheduleId || "");
-  const derivedDisplayKey = displayEventId && displayScheduleId ? `${displayEventId}::${displayScheduleId}` : "";
-  const displayScheduleKey = String(assignment?.scheduleKey || derivedDisplayKey || "").trim();
-  // テロップ操作パネルの日程情報を優先的に使用
-  if (displayScheduleKey) {
-    selectedSchedule = displayScheduleKey;
-  }
-  
-  if (viewingNormalTab) {
-    /* console.info("[schedule-debug] logging enabled for normal tab", {
-      currentTab,
-      selectedSchedule,
-      hasCardsContainer: Boolean(app?.dom?.cardsContainer)
-    }); */
-    // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、assignment/sessionから直接取得をフォールバックとして使用）
-    const fallbackScheduleLabel = String(
-      assignment?.scheduleLabel || displaySession?.scheduleLabel || displaySession?.schedule || ""
-    ).trim();
-    const displayScheduleLabel = displayScheduleKey && typeof app.resolveScheduleLabel === "function"
-      ? app.resolveScheduleLabel(displayScheduleKey, fallbackScheduleLabel, displayScheduleId) || fallbackScheduleLabel || displayScheduleId
-      : fallbackScheduleLabel || displayScheduleId;
-
-    const normalQuestions = app.state.allQuestions.filter((item) => !isPickUpQuestion(item));
-    /* console.info("[schedule-debug] display schedule", {
-      eventId: displayEventId,
-      scheduleId: displayScheduleId,
-      scheduleKey: displayScheduleKey,
-      scheduleLabel: displayScheduleLabel
-    }); */
-    normalQuestions.forEach((item) => {
-      const questionScheduleKey = String(item.__scheduleKey ?? item["日程"] ?? "").trim();
-      const questionEventId = String(item["イベントID"] ?? "").trim();
-      const questionScheduleId = String(item["日程ID"] ?? "").trim();
-      const questionLabel = String(item.__scheduleLabel ?? item["日程示"] ?? "").trim();
-      /* console.info("[schedule-debug] normal question", {
-        uid: item.UID,
-        eventId: questionEventId,
-        scheduleId: questionScheduleId,
-        scheduleKey: questionScheduleKey,
-        scheduleLabel: questionLabel
-      }); */
-    });
-  } else {
-    /* console.info("[schedule-debug] logging skipped (not on normal tab)", {
-      currentTab,
-      hasCardsContainer: Boolean(app?.dom?.cardsContainer)
-    }); */
-  }
-  // Pick Upタブではピックアップ質問のみを表示し、normalタブでは通常質問のみを表示する。
-  // 「すべて」タブは両方を並べるが、normal質問には選択中の日程フィルターが適用される。
-  let list = app.state.allQuestions.filter((item) => {
-    const isPuq = isPickUpQuestion(item);
-    if (viewingPuqTab && !isPuq) {
-      return false;
-    }
-    if (viewingNormalTab && isPuq) {
-      return false;
-    }
-    const itemGenre = String(item["ジャンル"] ?? "").trim() || "その他";
-    if (!viewingAllGenres && itemGenre !== selectedGenre) return false;
-    const itemSchedule = String(item.__scheduleKey ?? item["日程"] ?? "").trim();
-    if (!isPuq && selectedSchedule && itemSchedule !== selectedSchedule) return false;
-    return true;
-  });
-  const currentTabCompareKey = viewingPuqTab ? "__ts" : "__ts";
-  list = [...list].sort((a, b) => {
-    const aTs = Number(a[currentTabCompareKey] || 0);
-    const bTs = Number(b[currentTabCompareKey] || 0);
-    return bTs - aTs;
-  });
-
-  const live = app.state.renderState?.nowShowing || app.state.displaySession?.nowShowing || null;
-  const liveUid = live && typeof live.uid !== "undefined" ? String(live.uid || "") : "";
-  const liveParticipantId = String(live?.participantId || "").trim();
-  const liveQuestion = live?.question ?? "";
-  const liveName = live?.name ?? "";
-  const selectedUid = app.state.selectedRowData ? String(app.state.selectedRowData.uid || "") : "";
-  let nextSelection = null;
-
-  // ローディング中のUIDについて、更新が反映されたか確認
-  // （Firebaseリスナーが新しいデータを拾った時にローディング状態を解除）
-  loadingUids.forEach((uid) => {
-    const question = list.find((q) => String(q.UID) === uid);
-    const loadingState = loadingUidStates.get(uid);
-    if (question && loadingState) {
-      // 更新が反映されたか確認
-      // 未回答に戻す場合は、previousAnsweredがtrueで、現在answeredがfalseになっていることを確認
-      if (loadingState.expectedAnswered === false && 
-          loadingState.previousAnswered === true && 
-          !question["回答済"]) {
-        // 更新が反映された
-        loadingUids.delete(uid);
-        loadingUidStates.delete(uid);
-      }
-    }
-  });
-
-  // Vueコンポーネントが有効な場合は、innerHTMLをクリアしない（Vueの仮想DOMと不整合になるため）
-  if (!window.__vueExperimentEnabled) {
-  app.dom.cardsContainer.innerHTML = "";
-  }
-  list.forEach((item) => {
-    const card = document.createElement("article");
-    card.className = "q-card";
-    const isAnswered = !!item["回答済"];
-    const isSelecting = !!item["選択中"];
-    const statusText = isSelecting ? "送出準備中" : isAnswered ? "送出済" : "未送出";
-    if (isAnswered) card.classList.add("is-answered");
-    if (isSelecting) card.classList.add("is-selecting");
-    const isPuq = isPickUpQuestion(item);
-    if (isPuq) {
-      card.classList.add("is-puq");
-    }
-    const uid = String(item.UID);
-    card.dataset.uid = uid;
-    // ローディング状態を適用
-    if (loadingUids.has(uid)) {
-      const loadingState = loadingUidStates.get(uid);
-      // ローディング開始時の状態を確認
-      // 未回答に戻す場合は、answeredがtrueからfalseに変わることを期待
-      // 古いデータ（answeredがまだtrue）が来た場合は、ローディング状態を維持
-      if (loadingState && loadingState.expectedAnswered === false) {
-        // 更新が反映されたか確認（answeredがfalseになった）
-        if (!item["回答済"]) {
-          // 更新が反映されたので、次回のrenderQuestionsでローディング状態を解除
-          // ここではまだ解除せず、ローディング状態を維持
-        } else {
-          // まだ古いデータなので、ローディング状態を維持
-        }
-      }
-      card.classList.add("is-loading");
-      const existingSpinner = card.querySelector(".q-loading-spinner");
-      if (!existingSpinner) {
-        const spinner = document.createElement("div");
-        spinner.className = "q-loading-spinner";
-        spinner.setAttribute("aria-label", "更新中");
-        card.appendChild(spinner);
-      }
-    }
-    const participantId = String(item["参加者ID"] ?? "").trim();
-    const rawGenre = String(item["ジャンル"] ?? "").trim();
-    const normalizedGenre = rawGenre || "その他";
-    const resolvedGenre = resolveGenreLabel(normalizedGenre);
-    const genreBadge = viewingAllGenres
-      ? `<span class="q-genre" aria-label="ジャンル ${escapeHtml(resolvedGenre)}">${escapeHtml(resolvedGenre)}</span>`
-      : "";
-    const isLiveMatch = liveUid
-      ? liveUid === uid
-      : (liveParticipantId && participantId && liveParticipantId === participantId && liveQuestion === item["質問・お悩み"]) ||
-        (liveName === item["ラジオネーム"] && liveQuestion === item["質問・お悩み"]);
-    if (isLiveMatch) {
-      card.classList.add("is-live", "now-displaying");
-      if (app.state.lastDisplayedUid === item.UID) {
-        card.classList.add("flash");
-        card.addEventListener(
-          "animationend",
-          () => card.classList.remove("flash"),
-          { once: true }
-        );
-        app.state.lastDisplayedUid = null;
-      }
-    }
-    if (uid === selectedUid) {
-      card.classList.add("is-selected");
-      nextSelection = {
-        uid,
-        name: item["ラジオネーム"],
-        question: item["質問・お悩み"],
-        isAnswered,
-        participantId,
-        genre: normalizedGenre,
-        isPickup: isPuq
-      };
-    }
-    const rawName = item["ラジオネーム"];
-    const displayName = formatOperatorName(rawName) || "—";
-    const groupLabel = String(item["班番号"] ?? "").trim();
-    const groupBadge = groupLabel
-      ? `<span class="q-group" role="text" aria-label="班番号 ${escapeHtml(groupLabel)}">${escapeHtml(groupLabel)}</span>`
-      : "";
-    card.innerHTML = `
-      <span class="status-text visually-hidden">${statusText}</span>
-      <div class="q-corner">
-        ${groupBadge}
-        <label class="q-check" aria-label="${statusText}の質問をバッチ選択">
-          <input type="checkbox" class="row-checkbox" data-uid="${escapeHtml(uid)}">
-          <span class="visually-hidden">選択</span>
-        </label>
-      </div>
-      <header class="q-head">
-        <div class="q-title">
-          <span class="q-name">${escapeHtml(displayName)}</span>
-          ${genreBadge}
-        </div>
-      </header>
-      <div class="q-text">${escapeHtml(item["質問・お悩み"])}</div>
-    `;
-    card.addEventListener("click", (event) => {
-      const target = event.target;
-      if (target instanceof Element && target.closest(".q-check")) return;
-      app.dom.cardsContainer?.querySelectorAll(".q-card").forEach((el) => el.classList.remove("is-selected"));
-      card.classList.add("is-selected");
-      app.state.selectedRowData = {
-        uid,
-        name: item["ラジオネーム"],
-        question: item["質問・お悩み"],
-        isAnswered,
-        participantId,
-        genre: normalizedGenre,
-        isPickup: isPuq
-      };
-      updateActionAvailability(app);
-    });
-    app.dom.cardsContainer.appendChild(card);
-  });
-
-  if (selectedUid && nextSelection) {
-    app.state.selectedRowData = nextSelection;
-    updateActionAvailability(app);
-  } else if (!list.some((item) => String(item.UID) === selectedUid)) {
-    app.state.selectedRowData = null;
-    updateActionAvailability(app);
-  }
-  syncSelectAllState(app);
-  updateBatchButtonVisibility(app);
 }
 
 export function updateScheduleContext(app, options = {}) {
@@ -1202,17 +956,6 @@ export async function handleUnanswer(app) {
     previousAnswered: currentAnswered // 更新前の状態
   });
   
-  const card = app.dom.cardsContainer?.querySelector(`.q-card[data-uid="${uid}"]`);
-  if (card) {
-    card.classList.add("is-loading");
-    const existingSpinner = card.querySelector(".q-loading-spinner");
-    if (!existingSpinner) {
-      const spinner = document.createElement("div");
-      spinner.className = "q-loading-spinner";
-      spinner.setAttribute("aria-label", "更新中");
-      card.appendChild(spinner);
-    }
-  }
   
   // 即座に再描画してローディング状態を表示
   renderQuestions(app);
@@ -1366,17 +1109,6 @@ export async function handleBatchUnanswer(app) {
       expectedAnswered: false, // 未回答に戻すので、最終的にfalseになることを期待
       previousAnswered: currentAnswered // 更新前の状態
     });
-    const card = app.dom.cardsContainer?.querySelector(`.q-card[data-uid="${uid}"]`);
-    if (card) {
-      card.classList.add("is-loading");
-      const existingSpinner = card.querySelector(".q-loading-spinner");
-      if (!existingSpinner) {
-        const spinner = document.createElement("div");
-        spinner.className = "q-loading-spinner";
-        spinner.setAttribute("aria-label", "更新中");
-        card.appendChild(spinner);
-      }
-    }
   });
   
   // 即座に再描画してローディング状態を表示
