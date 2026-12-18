@@ -39,6 +39,27 @@ test("buildEventCleanupUpdates: データが無くても GL 設定と質問の�
   });
 });
 
+test("buildEventCleanupUpdates: イベントのリンクから投稿された質問と受付記録を削除する", () => {
+  const updates = buildEventCleanupUpdates({
+    eventId: "ev",
+    questionTokens: ["t1", " t2 ", ""],
+    normalQuestions: {
+      q1: { token: "t1" },
+      q2: { token: "t2" },
+      q3: { token: "other" },
+      q4: {}
+    }
+  });
+  assert.deepEqual(Object.keys(updates).sort(), [
+    "glIntake/events/ev",
+    "questionIntake/submissions/t1",
+    "questionIntake/submissions/t2",
+    "questionStatus/ev",
+    "questions/normal/q1",
+    "questions/normal/q2"
+  ]);
+});
+
 test("buildEventCleanupUpdates: イベントIDが空ならエラー", () => {
   assert.throws(() => buildEventCleanupUpdates({ eventId: " " }), /イベントID/);
 });
