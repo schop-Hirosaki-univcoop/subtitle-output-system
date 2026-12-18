@@ -2,6 +2,7 @@
 // EventAdminApp が syncSchedulesPanel で合わせ、Vue が描きます。読み込み中は app が直接書きます。
 import { reactive, inject } from "vue";
 import { formatScheduleRange } from "../../scripts/operator/utils.js";
+import { selectionIds } from "./list-selection.js";
 
 export const SCHEDULES_PANEL_KEY = Symbol("schedules-panel-actions");
 
@@ -9,8 +10,10 @@ export const schedulesPanelState = reactive({
   /** 一覧を一度描いたか（読み込む前に「まだ登録されていません」を出さないため） */
   ready: false,
   items: [],
+  /** 選択中（サイドバーや次のステップが使う） */
   selectedId: "",
-  checkedIds: [],
+  /** 選ばれているものすべて（選択中を先頭に。list-selection.js） */
+  selectedIds: [],
   selectedLabel: "",
   canAdd: false,
   canRefresh: false,
@@ -33,14 +36,14 @@ const toTime = (schedule) => {
  * 日程の一覧と、ボタンの押せる・押せないを決めます（Vue も DOM も使わない）。
  * @param {{
  *   schedules: Array<{ id: string, label?: string, startAt?: string, endAt?: string, date?: string, location?: string }>,
- *   selectedScheduleId: string, checkedIds: Iterable<string>, signedIn: boolean, hasEvent: boolean,
+ *   selectedScheduleId: string, batchIds: Iterable<string>, signedIn: boolean, hasEvent: boolean,
  *   committedId?: string, committedLabel?: string
  * }} input
  */
 export function computeSchedulesPanel({
   schedules,
   selectedScheduleId,
-  checkedIds,
+  batchIds,
   signedIn,
   hasEvent,
   committedId = "",
@@ -66,7 +69,7 @@ export function computeSchedulesPanel({
     }),
     selectedId: selected ? selected.id : "",
     selectedLabel: selected ? selected.label || selected.id : "",
-    checkedIds: Array.from(checkedIds || []).filter((id) => list.some((schedule) => schedule.id === id)),
+    selectedIds: selectionIds(selected ? selected.id : "", batchIds).filter((id) => list.some((schedule) => schedule.id === id)),
     canAdd: Boolean(signedIn) && Boolean(hasEvent),
     canRefresh: Boolean(signedIn) && Boolean(hasEvent),
     committedLabel: committedId ? committedLabel || committed?.label || committedId : "",
@@ -78,8 +81,8 @@ export function computeSchedulesPanel({
  * @returns {{
  *   addSchedule: () => void, refreshSchedules: () => void,
  *   selectSchedule: (id: string) => void, confirmSchedule: (id: string) => void,
- *   setChecked: (id: string, checked: boolean) => void,
- *   editSelected: () => void, deleteSelected: () => void, deleteChecked: () => void,
+ *   toggleSelected: (id: string, selected: boolean) => void,
+ *   editSelected: () => void, deleteSelected: () => void, deleteSelection: () => void,
  *   copyQuestionLink: () => void
  * }}
  */

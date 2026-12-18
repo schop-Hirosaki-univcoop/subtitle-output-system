@@ -4,7 +4,7 @@
     <div class="module-heading">
       <h2 id="schedule-admin-title">日程の管理</h2>
       <p class="module-description">
-        選択したイベントに紐づく日程を整理できます。日程を選択し、次のツールに引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> で日程を選択, <kbd>A</kbd> で追加, <kbd>R</kbd> で再読み込み, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除
+        選択したイベントに紐づく日程を整理できます。日程を選択し、次のツールに引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> で日程を選択, <kbd>Space</kbd> か <kbd>Ctrl</kbd><span class="kbd-separator">/</span><kbd>⌘</kbd>+クリックで選択に追加, <kbd>A</kbd> で追加, <kbd>R</kbd> で再読み込み, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除
       </p>
     </div>
     <div class="module-actions">
@@ -34,7 +34,7 @@
       <EntityList
         :items="state.items"
         :selected-id="state.selectedId"
-        :checked-ids="state.checkedIds"
+        :selected-ids="state.selectedIds"
         :ready="state.ready"
         label="日程一覧"
         list-id="flow-schedule-list"
@@ -42,18 +42,18 @@
         empty-text="このイベントにはまだ日程が登録されていません。まずは日程を追加してください。"
         @select="actions.selectSchedule"
         @confirm="actions.confirmSchedule"
-        @set-checked="actions.setChecked"
+        @toggle="actions.toggleSelected"
       />
     </div>
   </div>
   <EntityActionBar
     id="flow-schedule-action-panel"
     :selected-label="state.selectedLabel"
-    :checked-count="state.checkedIds.length"
+    :selected-count="state.selectedIds.length"
     placeholder="日程を選択してください"
     @edit="actions.editSelected()"
     @delete="actions.deleteSelected()"
-    @delete-checked="actions.deleteChecked()"
+    @delete-selection="actions.deleteSelection()"
   >
     <template #toolbar="{ canActOnSelected }">
       <button

@@ -244,11 +244,19 @@ export class EventNavigationManager {
    */
   updateNavigationButtons() {
     const buttons = this.app.dom.navigationButtons || [];
+    // 一覧で2件以上を選んでいるときは、どれで進むのか分からないので「確定」（次へ）を押せない
+    const hasMultipleSelection = {
+      events: this.app.eventBatchSet.size > 0,
+      schedules: this.app.scheduleBatchSet.size > 0
+    };
     buttons.forEach((button) => {
       if (!button) return;
       const target = button.dataset.flowNavTarget || "";
       const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const disabled = !target || target === this.activePanel || !this.canActivatePanel(target, config);
+      const panel = button.closest("[data-panel]")?.dataset.panel || "";
+      const blockedByMultiple = button.dataset.flowNavDirection === "next" && hasMultipleSelection[panel] === true;
+      const disabled =
+        !target || target === this.activePanel || !this.canActivatePanel(target, config) || blockedByMultiple;
       button.disabled = disabled;
     });
   }

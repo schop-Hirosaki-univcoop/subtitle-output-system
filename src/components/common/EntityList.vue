@@ -1,4 +1,7 @@
-<!-- EntityList.vue: 選んで次へ進む一覧（イベント・日程）。↑↓・Home・End で選び、Enter で確定する -->
+<!-- EntityList.vue: 選んで次へ進む一覧（イベント・日程）
+  選択は1つの集合だけ（src/events/list-selection.js）。
+  - 行を押す・↑↓・Home・End：その1件だけを選ぶ。Enter：その行で確定
+  - チェック・Ctrl/⌘+クリック・Space：選択に足す／外す -->
 <template>
   <ul
     v-if="items.length"
@@ -8,6 +11,7 @@
     role="listbox"
     :aria-label="label"
     aria-orientation="vertical"
+    aria-multiselectable="true"
     :aria-activedescendant="activeOptionId"
     tabindex="0"
     @keydown="onKeydown"
@@ -18,15 +22,14 @@
       :id="optionId(item.id)"
       :key="item.id"
       class="entity-item"
-      :class="{ 'is-selected': item.id === selectedId }"
+      :class="{ 'is-selected': selectedSet.has(item.id) }"
       role="option"
-      :aria-selected="item.id === selectedId ? 'true' : 'false'"
+      :aria-selected="selectedSet.has(item.id) ? 'true' : 'false'"
       tabindex="0"
       :data-id="item.id"
-      @click="emit('select', item.id)"
+      @click="onRowClick($event, item.id)"
       @focus="focusedId = item.id"
     >
-      <span class="entity-indicator" aria-hidden="true"><span class="entity-indicator__dot"></span></span>
       <div class="entity-label">
         <span class="entity-name">
           {{ item.name }}<span v-if="item.badge" class="entity-badge entity-badge--active">{{ item.badge }}</span>
@@ -36,9 +39,10 @@
       <input
         type="checkbox"
         class="entity-checkbox"
-        :aria-label="`${item.name} を選択`"
-        :checked="checkedSet.has(item.id)"
-        @change="emit('set-checked', item.id, $event.target.checked)"
+        :aria-label="`${item.name} を選択に含める`"
+        :checked="selectedSet.has(item.id)"
+        @click.stop
+        @change="emit('toggle', item.id, $event.target.checked)"
       >
     </li>
   </ul>
@@ -50,8 +54,10 @@ import { computed, nextTick, ref } from 'vue';
 
 const props = defineProps({
   items: { type: Array, required: true },
+  /** 選択中（キー操作の起点） */
   selectedId: { type: String, default: '' },
-  checkedIds: { type: Array, default: () => [] },
+  /** 選ばれているものすべて */
+  selectedIds: { type: Array, default: () => [] },
   /** 一覧の名前（読み上げ用） */
   label: { type: String, required: true },
   listId: { type: String, required: true },
@@ -60,11 +66,11 @@ const props = defineProps({
   emptyText: { type: String, required: true },
   ready: { type: Boolean, default: true }
 });
-const emit = defineEmits(['select', 'confirm', 'set-checked']);
+const emit = defineEmits(['select', 'confirm', 'toggle']);
 
 const listEl = ref(null);
 const focusedId = ref('');
-const checkedSet = computed(() => new Set(props.checkedIds));
+const selectedSet = computed(() => new Set(props.selectedIds));
 const optionId = (id) => `${props.optionIdPrefix}${id}`;
 const activeId = computed(() => {
   const ids = props.items.map((item) => item.id);
@@ -82,6 +88,14 @@ function focusItem(id) {
       element?.focus();
     });
   });
+}
+
+function onRowClick(event, id) {
+  if (event.ctrlKey || event.metaKey) {
+    emit('toggle', id, !selectedSet.value.has(id));
+    return;
+  }
+  emit('select', id);
 }
 
 function onListFocus(event) {
@@ -118,7 +132,7 @@ function onKeydown(event) {
     case ' ':
       if (!currentId) return;
       event.preventDefault();
-      emit('select', currentId);
+      emit('toggle', currentId, !selectedSet.value.has(currentId));
       return;
     case 'Enter':
       if (!currentId) return;
