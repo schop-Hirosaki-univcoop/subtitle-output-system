@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feature/vite-setup  # 開発用: UIでブランチを設定する場合は有効化
   pull_request:
     branches:
       - main
@@ -34,6 +33,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Test
+        run: npm test
+        env:
+          # 日時の表示は利用者の端末の時刻（日本時間）で行うため、テストも日本時間で実行する
+          TZ: Asia/Tokyo
 
       - name: Build
         run: npm run build
