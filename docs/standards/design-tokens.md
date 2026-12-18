@@ -24,7 +24,7 @@
 | `--space-section` | 2rem | パネル・セクションの間 |
 | `--padding-tag` | 0.125rem 0.25rem | バッジ・タグ・キー表示 |
 | `--padding-chip` | 0.25rem 0.5rem | 小さいボタン・絞り込みのチップ |
-| `--padding-control` | 0.5rem 1rem | ボタン・入力欄 |
+| `--padding-control` | 0.5rem 1rem | ボタン・入力欄、カードの中の小さな行（キーと値の行など） |
 | `--padding-surface` | 1rem 2rem | カード・パネル・ダイアログ |
 | `--padding-page` | 2rem 4rem | 画面全体の外枠（ログインのカード・全体を覆う読み込み中など） |
 
