@@ -244,7 +244,6 @@ export class EventAuthManager {
       uid: user?.uid || null
     });
     this.currentUser = user;
-    this.app.currentUser = user;
     
     // アプリケーションの状態を更新
     this.app.chat.handleAuthChange(user);
@@ -252,7 +251,6 @@ export class EventAuthManager {
     this.app.updateUserLabel();
     
     this.preflightContext = this.loadPreflightContextForUser(user);
-    this.app.preflightContext = this.preflightContext;
     
     if (!user) {
       this.app.fullscreenPromptShown = false;

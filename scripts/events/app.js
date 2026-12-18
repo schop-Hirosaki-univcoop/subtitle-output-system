@@ -117,6 +117,120 @@ function extractTimePart(value) {
  * 画面遷移、選択状態の同期、各種トースト/ダイアログ制御を提供します。
  */
 export class EventAdminApp {
+  // 画面遷移（stage・パネル）の正本は EventNavigationManager、ログイン状態の正本は EventAuthManager に置く。
+  // app は getter / setter で同じ値を読み書きする（書き写しはしない）。
+  get stage() {
+    return this.navigationManager.stage;
+  }
+
+  set stage(value) {
+    this.navigationManager.stage = value;
+  }
+
+  get stageHistory() {
+    return this.navigationManager.stageHistory;
+  }
+
+  set stageHistory(value) {
+    this.navigationManager.stageHistory = value;
+  }
+
+  get activePanel() {
+    return this.navigationManager.activePanel;
+  }
+
+  set activePanel(value) {
+    this.navigationManager.activePanel = value;
+  }
+
+  get pendingNavigationTarget() {
+    return this.navigationManager.pendingNavigationTarget;
+  }
+
+  set pendingNavigationTarget(value) {
+    this.navigationManager.pendingNavigationTarget = value;
+  }
+
+  get pendingNavigationMeta() {
+    return this.navigationManager.pendingNavigationMeta;
+  }
+
+  set pendingNavigationMeta(value) {
+    this.navigationManager.pendingNavigationMeta = value;
+  }
+
+  get pendingNavigationClearTimer() {
+    return this.navigationManager.pendingNavigationClearTimer;
+  }
+
+  set pendingNavigationClearTimer(value) {
+    this.navigationManager.pendingNavigationClearTimer = value;
+  }
+
+  get authUnsubscribe() {
+    return this.authManager.authUnsubscribe;
+  }
+
+  set authUnsubscribe(value) {
+    this.authManager.authUnsubscribe = value;
+  }
+
+  get currentUser() {
+    return this.authManager.currentUser;
+  }
+
+  set currentUser(value) {
+    this.authManager.currentUser = value;
+  }
+
+  get preflightContext() {
+    return this.authManager.preflightContext;
+  }
+
+  set preflightContext(value) {
+    this.authManager.preflightContext = value;
+  }
+
+  get hasSeenAuthenticatedUser() {
+    return this.authManager.hasSeenAuthenticatedUser;
+  }
+
+  set hasSeenAuthenticatedUser(value) {
+    this.authManager.hasSeenAuthenticatedUser = value;
+  }
+
+  get authResumeFallbackTimer() {
+    return this.authManager.authResumeFallbackTimer;
+  }
+
+  set authResumeFallbackTimer(value) {
+    this.authManager.authResumeFallbackTimer = value;
+  }
+
+  get authResumeGracePeriodMs() {
+    return this.authManager.authResumeGracePeriodMs;
+  }
+
+  set authResumeGracePeriodMs(value) {
+    this.authManager.authResumeGracePeriodMs = value;
+  }
+
+  get authResumeTimerHost() {
+    return this.authManager.authResumeTimerHost;
+  }
+
+  set authResumeTimerHost(value) {
+    this.authManager.authResumeTimerHost = value;
+  }
+
+  get authTransferAttempted() {
+    return this.authManager.authTransferAttempted;
+  }
+
+  set authTransferAttempted(value) {
+    this.authManager.authTransferAttempted = value;
+  }
+
   // 選択状態とリスナーの正本は EventStateManager に1つだけ置く。
   // app・eventPanel・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
   get events() {
@@ -220,25 +334,15 @@ export class EventAdminApp {
     this.scheduleCalendar = createScheduleDialogCalendarController(this.dom);
     this.api = createApiClient(auth, onAuthStateChanged);
     this.auth = auth; // Firebase auth サービスをインスタンスにアタッチ（後方互換性のため保持）
-    this.authUnsubscribe = null; // EventAuthManager に移行（後方互換性のため保持）
-    this.currentUser = null; // EventAuthManager に移行（後方互換性のため保持）
     this.scheduleLocationHistory = new Set();
     this.lastScheduleLocation = "";
     this.lastScheduleStartTime = "";
     this.lastScheduleEndTime = "";
-    this.stage = "events"; // EventNavigationManager に移行（後方互換性のため保持）
-    this.preflightContext = null; // EventAuthManager に移行（後方互換性のため保持）
-    this.stageHistory = new Set(["events"]); // EventNavigationManager に移行（後方互換性のため保持）
-    this.activePanel = "events"; // EventNavigationManager に移行（後方互換性のため保持）
     this.activeDialog = null;
     this.lastFocused = null;
     this.confirmResolver = null;
     this.redirectingToIndex = false;
     this.fullscreenPromptShown = false;
-    this.hasSeenAuthenticatedUser = Boolean(auth?.currentUser); // EventAuthManager に移行（後方互換性のため保持）
-    this.authResumeFallbackTimer = 0; // EventAuthManager に移行（後方互換性のため保持）
-    this.authResumeGracePeriodMs = AUTH_RESUME_FALLBACK_DELAY_MS; // EventAuthManager に移行（後方互換性のため保持）
-    this.authResumeTimerHost = getTimerHost(); // EventAuthManager に移行（後方互換性のため保持）
     this.eventsLoadingTracker = new LoadingTracker({
       onChange: (state) => this.applyEventsLoadingState(state)
     });
@@ -297,9 +401,6 @@ export class EventAdminApp {
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
     this.lastScheduleCommitChanged = false;
-    this.pendingNavigationTarget = ""; // EventNavigationManager に移行（後方互換性のため保持）
-    this.pendingNavigationMeta = null; // EventNavigationManager に移行（後方互換性のため保持）
-    this.pendingNavigationClearTimer = 0; // EventNavigationManager に移行（後方互換性のため保持）
     this.scheduleConflictRadioName = generateShortId("flow-conflict-radio-");
     this.operatorModeRadioName = generateShortId("flow-operator-mode-radio-");
     this.flowDebugEnabled = false;
@@ -328,7 +429,6 @@ export class EventAdminApp {
     this.activeMobilePanel = "";
     this.chatUnreadCount = 0;
     this.chatScrollUnreadCount = 0;
-    this.authTransferAttempted = false; // EventAuthManager に移行（後方互換性のため保持）
     this.chatAcknowledged = true;
     this.chatMessages = [];
     this.chatLatestMessageId = "";
@@ -344,23 +444,6 @@ export class EventAdminApp {
     this.handleScheduleConflictSubmit = this.handleScheduleConflictSubmit.bind(this);
     this.handleOperatorModeSubmit = this.handleOperatorModeSubmit.bind(this);
     this.resolveOperatorModeChoice = this.resolveOperatorModeChoice.bind(this);
-    // EventAuthManager のプロパティを app に同期
-    this.currentUser = this.authManager.currentUser;
-    this.preflightContext = this.authManager.preflightContext;
-    this.hasSeenAuthenticatedUser = this.authManager.hasSeenAuthenticatedUser;
-    this.authResumeFallbackTimer = this.authManager.authResumeFallbackTimer;
-    this.authResumeGracePeriodMs = this.authManager.authResumeGracePeriodMs;
-    this.authResumeTimerHost = this.authManager.authResumeTimerHost;
-    this.authTransferAttempted = this.authManager.authTransferAttempted;
-    
-    
-    // EventNavigationManager のプロパティを app に同期
-    this.stage = this.navigationManager.stage;
-    this.stageHistory = this.navigationManager.stageHistory;
-    this.activePanel = this.navigationManager.activePanel;
-    this.pendingNavigationTarget = this.navigationManager.pendingNavigationTarget;
-    this.pendingNavigationMeta = this.navigationManager.pendingNavigationMeta;
-    this.pendingNavigationClearTimer = this.navigationManager.pendingNavigationClearTimer;
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -534,7 +617,6 @@ export class EventAdminApp {
     });
     if (auth && auth.currentUser) {
       this.currentUser = auth.currentUser;
-      this.authManager.currentUser = this.currentUser;
       this.updateUserLabel();
     }
     this.bindEvents();
@@ -582,12 +664,6 @@ export class EventAdminApp {
     // EventNavigationManager の状態をリセット
     this.navigationManager.resetState();
     // app の状態を EventNavigationManager と同期
-    this.stage = this.navigationManager.stage;
-    this.stageHistory = this.navigationManager.stageHistory;
-    this.activePanel = this.navigationManager.activePanel;
-    this.pendingNavigationTarget = this.navigationManager.pendingNavigationTarget;
-    this.pendingNavigationMeta = this.navigationManager.pendingNavigationMeta;
-    this.pendingNavigationClearTimer = this.navigationManager.pendingNavigationClearTimer;
     this.eventsLoadingTracker.reset();
     this.scheduleLoadingTracker.reset();
     this.clearOperatorPresenceState();
@@ -1076,7 +1152,6 @@ export class EventAdminApp {
   observeAuthState() {
     // EventAuthManager に委譲
     this.authManager.observeAuthState();
-    this.authUnsubscribe = this.authManager.authUnsubscribe;
   }
 
   showLoggedOutState() {
@@ -1146,22 +1221,16 @@ export class EventAdminApp {
   scheduleAuthResumeFallback(reason = "unknown") {
     // EventAuthManager に委譲
     this.authManager.scheduleAuthResumeFallback(reason);
-    this.authResumeFallbackTimer = this.authManager.authResumeFallbackTimer;
   }
 
   cancelAuthResumeFallback(reason = "unknown") {
     // EventAuthManager に委譲
     this.authManager.cancelAuthResumeFallback(reason);
-    this.authResumeFallbackTimer = this.authManager.authResumeFallbackTimer;
   }
 
   async handleAuthState(user) {
     // EventAuthManager に委譲
     await this.authManager.handleAuthState(user);
-    // EventAuthManager のプロパティを app に同期
-    this.currentUser = this.authManager.currentUser;
-    this.preflightContext = this.authManager.preflightContext;
-    this.hasSeenAuthenticatedUser = this.authManager.hasSeenAuthenticatedUser;
   }
 
   async loadEvents() {
@@ -1947,8 +2016,6 @@ export class EventAdminApp {
   updateStageUi() {
     // EventNavigationManager に委譲
     this.navigationManager.updateStageUi();
-    // EventNavigationManager のプロパティを app に同期
-    this.stage = this.navigationManager.stage;
   }
 
   updateStageHeader() {
@@ -2440,41 +2507,26 @@ export class EventAdminApp {
   setStage(stage) {
     // EventNavigationManager に委譲
     this.navigationManager.setStage(stage);
-    // EventNavigationManager のプロパティを app に同期
-    this.stage = this.navigationManager.stage;
-    this.stageHistory = this.navigationManager.stageHistory;
   }
 
   showPanel(panel) {
     // EventNavigationManager に委譲
     this.navigationManager.showPanel(panel);
-    // EventNavigationManager のプロパティを app に同期
-    this.activePanel = this.navigationManager.activePanel;
-    this.stage = this.navigationManager.stage;
-    this.stageHistory = this.navigationManager.stageHistory;
   }
 
   updatePanelNavigation() {
     // EventNavigationManager に委譲
     this.navigationManager.updatePanelNavigation();
-    // EventNavigationManager のプロパティを app に同期
-    this.activePanel = this.navigationManager.activePanel;
   }
 
   clearPendingNavigationTimer() {
     // EventNavigationManager に委譲
     this.navigationManager.clearPendingNavigationTimer();
-    // EventNavigationManager のプロパティを app に同期
-    this.pendingNavigationClearTimer = this.navigationManager.pendingNavigationClearTimer;
   }
 
   schedulePendingNavigationClear() {
     // EventNavigationManager に委譲
     this.navigationManager.schedulePendingNavigationClear();
-    // EventNavigationManager のプロパティを app に同期
-    this.pendingNavigationClearTimer = this.navigationManager.pendingNavigationClearTimer;
-    this.pendingNavigationTarget = this.navigationManager.pendingNavigationTarget;
-    this.pendingNavigationMeta = this.navigationManager.pendingNavigationMeta;
   }
 
   async handleFlowNavigation(target, { sourceButton = null, originPanel: providedOriginPanel = null } = {}) {
@@ -2483,9 +2535,7 @@ export class EventAdminApp {
     let config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
     this.clearPendingNavigationTimer();
     this.pendingNavigationTarget = "";
-    this.navigationManager.pendingNavigationTarget = "";
     this.pendingNavigationMeta = null;
-    this.navigationManager.pendingNavigationMeta = null;
     this.logFlowState("フローナビゲーションが要求されました", {
       target: normalized,
       originPanel
@@ -2521,9 +2571,7 @@ export class EventAdminApp {
       }
       if (normalizedModeChoice === OPERATOR_MODE_SUPPORT) {
         this.pendingNavigationTarget = "";
-        this.navigationManager.pendingNavigationTarget = "";
         this.pendingNavigationMeta = null;
-        this.navigationManager.pendingNavigationMeta = null;
         this.setHostCommittedSchedule("", {
           reason: "support-mode",
           sync: true,
@@ -2536,13 +2584,11 @@ export class EventAdminApp {
         return;
       } else {
         this.pendingNavigationTarget = normalized;
-        this.navigationManager.pendingNavigationTarget = normalized;
         this.pendingNavigationMeta = {
           target: normalized,
           originPanel,
           reason: "flow-navigation"
         };
-        this.navigationManager.pendingNavigationMeta = this.pendingNavigationMeta;
         if (typeof console !== "undefined" && typeof console.log === "function") {
           console.log("[handleFlowNavigation] About to call commitSelectedScheduleForTelop", {
             selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)",
@@ -2559,9 +2605,7 @@ export class EventAdminApp {
         }
         if (!committed) {
           this.pendingNavigationTarget = "";
-          this.navigationManager.pendingNavigationTarget = "";
           this.pendingNavigationMeta = null;
-          this.navigationManager.pendingNavigationMeta = null;
           this.lastScheduleCommitChanged = false;
           return;
         }
@@ -2702,9 +2746,7 @@ export class EventAdminApp {
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
     this.pendingNavigationTarget = "";
-    this.navigationManager.pendingNavigationTarget = "";
     this.pendingNavigationMeta = null;
-    this.navigationManager.pendingNavigationMeta = null;
     this.clearPendingNavigationTimer();
     this.scheduleConflictManager.setSubmitting(false);
     this.scheduleConflictManager.setError("");
@@ -3993,9 +4035,7 @@ export class EventAdminApp {
       }
       this.scheduleConflictManager.setError("");
       this.pendingNavigationTarget = "";
-      this.navigationManager.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
-      this.navigationManager.pendingNavigationMeta = null;
     }
     if (element === this.dom.internalStaffRegistrationDialog) {
       if (this.dom.internalStaffRegistrationForm) {
