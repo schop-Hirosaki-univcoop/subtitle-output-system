@@ -33,6 +33,30 @@ import {
 } from "../shared/firebase/sdk-auth.js";
 
 import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../shared/channel-paths.js";
+import {
+  DISPLAY_PRESENCE_PATH,
+  QUESTIONS_PATH,
+  PICKUP_QUESTIONS_PATH,
+  QUESTION_INTAKE_EVENTS_PATH,
+  QUESTION_INTAKE_SCHEDULES_PATH,
+  QUESTION_INTAKE_TOKENS_PATH,
+  LOGS_UPDATE_SIGNAL_PATH,
+  DICTIONARY_PATH,
+  OPERATOR_CHAT_MESSAGES_PATH,
+  OPERATOR_CHAT_READS_PATH,
+  GL_EVENTS_PATH,
+  GL_SLUG_INDEX_PATH,
+  GL_FACULTY_CATALOG_PATH,
+  OPERATOR_PRESENCE_PATH,
+  operatorPresenceEventPath,
+  operatorPresenceEntryPath,
+  displayPresencePath,
+  questionIntakeScheduleTokenPath,
+  activeSchedulePath,
+  glEventConfigPath,
+  glApplicationsPath,
+  glAssignmentsPath
+} from "../shared/rtdb-paths.js";
 
 // 認証の初期化（initializeAuth）は最初の1回だけ行うため、アプリを作る前に既存のアプリがあるかを見ておく
 const apps = getApps();
@@ -48,22 +72,21 @@ export const auth = apps.length
 export const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
-export const displayPresenceRootRef = ref(database, "render/displayPresence");
-export const questionsRef = ref(database, "questions");
-export const pickupQuestionsRef = ref(database, "questions/pickup");
-export const questionIntakeEventsRef = ref(database, "questionIntake/events");
-export const questionIntakeSchedulesRef = ref(database, "questionIntake/schedules");
-export const questionIntakeTokensRef = ref(database, "questionIntake/tokens");
-export const updateTriggerRef = ref(database, "signals/logs");
-export const dictionaryRef = ref(database, "dictionary");
-export const operatorChatMessagesRef = ref(database, "operatorChat/messages");
-export const operatorChatReadsRef = ref(database, "operatorChat/reads");
-export const glIntakeEventsRef = ref(database, "glIntake/events");
-export const glIntakeSlugIndexRef = ref(database, "glIntake/slugIndex");
-const glIntakeApplicationsRootRef = ref(database, "glIntake/applications");
-const glAssignmentsRootRef = ref(database, "glAssignments");
-export const glIntakeFacultyCatalogRef = ref(database, "glIntake/facultyCatalog");
-const operatorPresenceRootRef = ref(database, "operatorPresence");
+export const displayPresenceRootRef = ref(database, DISPLAY_PRESENCE_PATH);
+export const questionsRef = ref(database, QUESTIONS_PATH);
+export const pickupQuestionsRef = ref(database, PICKUP_QUESTIONS_PATH);
+export const questionIntakeEventsRef = ref(database, QUESTION_INTAKE_EVENTS_PATH);
+export const questionIntakeSchedulesRef = ref(database, QUESTION_INTAKE_SCHEDULES_PATH);
+export const questionIntakeTokensRef = ref(database, QUESTION_INTAKE_TOKENS_PATH);
+export const updateTriggerRef = ref(database, LOGS_UPDATE_SIGNAL_PATH);
+export const dictionaryRef = ref(database, DICTIONARY_PATH);
+export const operatorChatMessagesRef = ref(database, OPERATOR_CHAT_MESSAGES_PATH);
+export const operatorChatReadsRef = ref(database, OPERATOR_CHAT_READS_PATH);
+export const glIntakeEventsRef = ref(database, GL_EVENTS_PATH);
+export const glIntakeSlugIndexRef = ref(database, GL_SLUG_INDEX_PATH);
+export const glIntakeFacultyCatalogRef = ref(database, GL_FACULTY_CATALOG_PATH);
+/** すべてのイベントの在席（自分の古い在席をまとめて消すときに読む） */
+export const operatorPresenceRootRef = ref(database, OPERATOR_PRESENCE_PATH);
 
 /**
  * レンダリング状態の参照を返します。
@@ -118,102 +141,47 @@ export function getQuestionStatusRef(eventId = "", isPickup = false, scheduleId 
   return ref(database, path);
 }
 
-export function getOperatorPresenceEventRef(eventId = "") {
-  const key = String(eventId || "").trim();
-  return key ? ref(database, `operatorPresence/${key}`) : operatorPresenceRootRef;
+// 以下の参照は、キーが空のときにエラーを投げます（scripts/shared/rtdb-paths.js を参照）。
+// 以前は親やルートの参照を返していたため、呼ぶ側の確認が漏れると親ごと消す・ルートに書く危険がありました。
+
+export function getOperatorPresenceEventRef(eventId) {
+  return ref(database, operatorPresenceEventPath(eventId));
 }
 
-export function getDisplayPresenceEntryRef(uid = "") {
-  const key = String(uid || "").trim();
-  if (!key) {
-    return displayPresenceRootRef;
-  }
-  return ref(database, `render/displayPresence/${key}`);
+export function getDisplayPresenceEntryRef(uid) {
+  return ref(database, displayPresencePath(uid));
 }
 
-export function getOperatorPresenceEntryRef(eventId = "", operatorId = "") {
-  const eventKey = String(eventId || "").trim();
-  const userKey = String(operatorId || "").trim();
-  if (!eventKey || !userKey) {
-    return operatorPresenceRootRef;
-  }
-  return ref(database, `operatorPresence/${eventKey}/${userKey}`);
+export function getOperatorPresenceEntryRef(eventId, sessionId) {
+  return ref(database, operatorPresenceEntryPath(eventId, sessionId));
 }
 
 /**
  * 日程ごとの質問フォーム共通リンクの token への参照（管理者だけが読み書きできる）。
  * scripts/shared/question-links.js を参照。
- * @param {string} eventId
- * @param {string} scheduleId
  */
-export function getScheduleTokenRef(eventId = "", scheduleId = "") {
-  const eventKey = String(eventId || "").trim();
-  const scheduleKey = String(scheduleId || "").trim();
-  return eventKey && scheduleKey ? ref(database, `questionIntake/scheduleTokens/${eventKey}/${scheduleKey}`) : null;
+export function getScheduleTokenRef(eventId, scheduleId) {
+  return ref(database, questionIntakeScheduleTokenPath(eventId, scheduleId));
 }
 
 /**
  * ディスプレイの割り当て（どの日程を表示するか）への参照。GAS の lockDisplaySchedule_ だけが書く。
  * 日程の競合判定の唯一の正解（scripts/shared/schedule-conflict.js を参照）。
- * @param {string} eventId
- * @returns {import("firebase/database").DatabaseReference | null}
  */
-export function getActiveScheduleRef(eventId = "") {
-  const eventKey = String(eventId || "").trim();
-  return eventKey ? ref(database, `render/events/${eventKey}/activeSchedule`) : null;
+export function getActiveScheduleRef(eventId) {
+  return ref(database, activeSchedulePath(eventId));
 }
 
-export function getGlEventConfigRef(eventId = "") {
-  const key = String(eventId || "").trim();
-  if (!key) {
-    return glIntakeEventsRef;
-  }
-  return ref(database, `glIntake/events/${key}`);
+export function getGlEventConfigRef(eventId) {
+  return ref(database, glEventConfigPath(eventId));
 }
 
-export function getGlApplicationsRef(eventId = "") {
-  const key = String(eventId || "").trim();
-  if (!key) {
-    return glIntakeApplicationsRootRef;
-  }
-  return ref(database, `glIntake/applications/${key}`);
+export function getGlApplicationsRef(eventId) {
+  return ref(database, glApplicationsPath(eventId));
 }
 
-export function getGlApplicationRef(eventId = "", applicationId = "") {
-  const eventKey = String(eventId || "").trim();
-  const appKey = String(applicationId || "").trim();
-  if (!eventKey) {
-    return glIntakeApplicationsRootRef;
-  }
-  if (!appKey) {
-    return ref(database, `glIntake/applications/${eventKey}`);
-  }
-  return ref(database, `glIntake/applications/${eventKey}/${appKey}`);
-}
-
-export function getGlAssignmentsRef(eventId = "") {
-  const key = String(eventId || "").trim();
-  if (!key) {
-    return glAssignmentsRootRef;
-  }
-  return ref(database, `glAssignments/${key}`);
-}
-
-export function getGlAssignmentRef(eventId = "", scheduleId = "", glId = "") {
-  const eventKey = String(eventId || "").trim();
-  const scheduleKey = String(scheduleId || "").trim();
-  const glKey = String(glId || "").trim();
-
-  if (!eventKey) {
-    return glAssignmentsRootRef;
-  }
-  if (!scheduleKey) {
-    return ref(database, `glAssignments/${eventKey}`);
-  }
-  if (!glKey) {
-    return ref(database, `glAssignments/${eventKey}/${scheduleKey}`);
-  }
-  return ref(database, `glAssignments/${eventKey}/${scheduleKey}/${glKey}`);
+export function getGlAssignmentsRef(eventId) {
+  return ref(database, glAssignmentsPath(eventId));
 }
 
 export {

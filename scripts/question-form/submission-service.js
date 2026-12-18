@@ -1,5 +1,6 @@
 // submission-service.js: 質問送信フローの非UIロジックを集約し、アプリ本体から切り離します。
 import { FORM_VERSION } from "./constants.js";
+import { questionIntakeSubmissionPath, normalQuestionPath } from "../shared/rtdb-paths.js";
 import { sanitizeSubmissionPayload, collectClientMetadata, generateQuestionUid, buildQuestionRecord } from "./submission-utils.js";
 
 /**
@@ -155,8 +156,8 @@ export async function submitQuestionRecord({
 
   const intakePayload = { ...submission, uid: questionUid, submittedAt: timestamp };
   const updates = {
-    [`questionIntake/submissions/${token}/${questionUid}`]: intakePayload,
-    [`questions/normal/${questionUid}`]: questionRecord
+    [questionIntakeSubmissionPath(token, questionUid)]: intakePayload,
+    [normalQuestionPath(questionUid)]: questionRecord
   };
 
   try {

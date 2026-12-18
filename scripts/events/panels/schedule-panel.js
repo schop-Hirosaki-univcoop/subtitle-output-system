@@ -5,17 +5,22 @@ import {
   database,
   ref,
   get,
-  set,
-  remove,
-  update,
-  serverTimestamp
+  update
 } from "../../operator/firebase.js";
 import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
 import { normalizeDateInputValue } from "../schedule-calendar.js";
 import { formatScheduleRange } from "../../operator/utils.js";
-import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
 import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
+import {
+  NORMAL_QUESTIONS_PATH,
+  questionIntakeEventPath,
+  questionIntakeSchedulePath,
+  questionIntakeScheduleTokenPath,
+  questionIntakeTokenPath,
+  activeSchedulePath,
+  glScheduleAssignmentsPath
+} from "../../shared/rtdb-paths.js";
 
 /**
  * 日時文字列から時刻部分を抽出します。
@@ -226,19 +231,19 @@ export class SchedulePanelManager {
     const now = Date.now();
     this.app.beginScheduleLoading("日程を保存しています…");
     try {
-      await set(ref(database, `questionIntake/schedules/${eventId}/${scheduleId}`), {
-        label,
-        location,
-        date,
-        startAt: startValue,
-        endAt: endValue,
-        recruitGl,
-        createdAt: now,
-        updatedAt: now
-      });
-
+      // 日程の追加とイベントの更新日時を1回の書き込みにする（片方だけ書かれた状態を残さない）
       await update(ref(database), {
-        [`questionIntake/events/${eventId}/updatedAt`]: now
+        [questionIntakeSchedulePath(eventId, scheduleId)]: {
+          label,
+          location,
+          date,
+          startAt: startValue,
+          endAt: endValue,
+          recruitGl,
+          createdAt: now,
+          updatedAt: now
+        },
+        [`${questionIntakeEventPath(eventId)}/updatedAt`]: now
       });
 
       await this.app.loadEvents();
@@ -267,15 +272,16 @@ export class SchedulePanelManager {
     const now = Date.now();
     this.app.beginScheduleLoading("日程を更新しています…");
     try {
+      const schedulePath = questionIntakeSchedulePath(eventId, scheduleId);
       await update(ref(database), {
-        [`questionIntake/schedules/${eventId}/${scheduleId}/label`]: label,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/location`]: location,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/date`]: date,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/startAt`]: startValue,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/endAt`]: endValue,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/recruitGl`]: recruitGl,
-        [`questionIntake/schedules/${eventId}/${scheduleId}/updatedAt`]: now,
-        [`questionIntake/events/${eventId}/updatedAt`]: now
+        [`${schedulePath}/label`]: label,
+        [`${schedulePath}/location`]: location,
+        [`${schedulePath}/date`]: date,
+        [`${schedulePath}/startAt`]: startValue,
+        [`${schedulePath}/endAt`]: endValue,
+        [`${schedulePath}/recruitGl`]: recruitGl,
+        [`${schedulePath}/updatedAt`]: now,
+        [`${questionIntakeEventPath(eventId)}/updatedAt`]: now
       });
 
       await this.app.loadEvents();
@@ -333,7 +339,7 @@ export class SchedulePanelManager {
       
       // 日程の質問フォーム共通リンクの token も一緒に削除する
       const tokenSnapshot = await get(
-        ref(database, `questionIntake/scheduleTokens/${trimmedEventId}/${trimmedScheduleId}`)
+        ref(database, questionIntakeScheduleTokenPath(trimmedEventId, trimmedScheduleId))
       );
       const tokens = new Set();
       if (tokenSnapshot.exists()) {
@@ -342,16 +348,16 @@ export class SchedulePanelManager {
 
       const now = Date.now();
       const updates = {
-        [`questionIntake/schedules/${trimmedEventId}/${trimmedScheduleId}`]: null,
-        [`questionIntake/scheduleTokens/${trimmedEventId}/${trimmedScheduleId}`]: null,
-        [`questionIntake/events/${trimmedEventId}/updatedAt`]: now
+        [questionIntakeSchedulePath(trimmedEventId, trimmedScheduleId)]: null,
+        [questionIntakeScheduleTokenPath(trimmedEventId, trimmedScheduleId)]: null,
+        [`${questionIntakeEventPath(trimmedEventId)}/updatedAt`]: now
       };
       
       // 空文字列のトークンを除外して、不正なパスが生成されるのを防ぐ
       tokens.forEach((token) => {
         const trimmedToken = String(token || "").trim();
         if (trimmedToken) {
-          updates[`questionIntake/tokens/${trimmedToken}`] = null;
+          updates[questionIntakeTokenPath(trimmedToken)] = null;
         }
       });
 
@@ -385,9 +391,9 @@ export class SchedulePanelManager {
     try {
       const hasTokens = questionTokens.some((token) => String(token || "").trim());
       const [activeScheduleSnapshot, glAssignmentsSnapshot, questionsSnapshot] = await Promise.all([
-        get(ref(database, `render/events/${eventId}/activeSchedule`)),
-        get(ref(database, `glAssignments/${eventId}/${scheduleId}`)),
-        hasTokens ? get(ref(database, "questions/normal")) : Promise.resolve(null)
+        get(ref(database, activeSchedulePath(eventId))),
+        get(ref(database, glScheduleAssignmentsPath(eventId, scheduleId))),
+        hasTokens ? get(ref(database, NORMAL_QUESTIONS_PATH)) : Promise.resolve(null)
       ]);
       const activeSchedule = activeScheduleSnapshot.exists() ? activeScheduleSnapshot.val() : null;
       const updates = buildScheduleCleanupUpdates({

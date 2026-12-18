@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildEventCleanupUpdates, buildScheduleCleanupUpdates } from "../scripts/events/panels/event-cleanup.js";
+import {
+  buildEventCleanupUpdates,
+  buildScheduleCleanupUpdates,
+  buildGlApplicationCleanupUpdates
+} from "../scripts/events/panels/event-cleanup.js";
 
 test("buildEventCleanupUpdates: 紐づくデータを子の場所ごとに削除する", () => {
   const updates = buildEventCleanupUpdates({
@@ -95,4 +99,36 @@ test("buildScheduleCleanupUpdates: ほかの日程を表示中なら activeSched
   });
   assert.equal("render/events/ev/activeSchedule" in updates, false);
   assert.throws(() => buildScheduleCleanupUpdates({ eventId: "ev", scheduleId: "" }), /日程ID/);
+});
+
+test("buildGlApplicationCleanupUpdates: 応募と日程ごとの割り当てを削除する", () => {
+  const updates = buildGlApplicationCleanupUpdates({
+    eventId: " ev ",
+    applicationId: "a1",
+    assignmentEntry: { fallback: null, schedules: new Map([["s1", {}], ["s2", {}]]) }
+  });
+  assert.deepEqual(updates, {
+    "glIntake/applications/ev/a1": null,
+    "glAssignments/ev/s1/a1": null,
+    "glAssignments/ev/s2/a1": null
+  });
+});
+
+test("buildGlApplicationCleanupUpdates: 旧形式の割り当ては、丸ごとではなく項目ごとに削除する", () => {
+  const updates = buildGlApplicationCleanupUpdates({
+    eventId: "ev",
+    applicationId: "a1",
+    assignmentEntry: { fallback: { status: "assigned" }, schedules: new Map([["s1", {}]]) }
+  });
+  assert.equal("glAssignments/ev/a1" in updates, false);
+  assert.equal(updates["glAssignments/ev/a1/status"], null);
+  assert.equal(updates["glAssignments/ev/a1/teamId"], null);
+  assert.equal(updates["glAssignments/ev/a1/schedules"], null);
+  assert.equal(updates["glAssignments/ev/a1/s1"], null);
+  assert.equal(updates["glAssignments/ev/s1/a1"], null);
+});
+
+test("buildGlApplicationCleanupUpdates: イベントIDか応募IDが空ならエラー", () => {
+  assert.throws(() => buildGlApplicationCleanupUpdates({ eventId: "", applicationId: "a1" }));
+  assert.throws(() => buildGlApplicationCleanupUpdates({ eventId: "ev", applicationId: " " }));
 });

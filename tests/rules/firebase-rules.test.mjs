@@ -11,7 +11,12 @@ import {
 import { ref, get, set, update } from "firebase/database";
 
 import { buildSubmissionPayload, submitQuestionRecord } from "../../scripts/question-form/submission-service.js";
-import { buildEventCleanupUpdates, buildScheduleCleanupUpdates } from "../../scripts/events/panels/event-cleanup.js";
+import {
+  buildEventCleanupUpdates,
+  buildScheduleCleanupUpdates,
+  buildGlApplicationCleanupUpdates
+} from "../../scripts/events/panels/event-cleanup.js";
+import { normalizeAssignmentSnapshot } from "../../scripts/events/panels/gl-utils.js";
 
 const NOW = Date.now();
 const HOUR = 60 * 60 * 1000;
@@ -359,4 +364,27 @@ test("GL 応募: オペレーターは内部スタッフを登録できる", asy
   await assertSucceeds(
     set(ref(asAdmin(), "glIntake/applications/ev-after/i1"), glApplication("ev-after", { sourceType: "internal", shifts: { __default__: true } }))
   );
+});
+
+test("内部スタッフの削除: 旧形式の割り当てがあっても、応募と割り当てをまとめて削除できる", async () => {
+  const legacy = { status: "assigned", teamId: "2", updatedAt: NOW, s2: { status: "assigned", teamId: "3", updatedAt: NOW } };
+  // 旧形式は今のルールでは書けないため、ルールを外して置く
+  await env.withSecurityRulesDisabled(async (context) => {
+    await update(ref(context.database()), {
+      "glIntake/applications/ev/i1": glApplication("ev", { sourceType: "internal" }),
+      "glAssignments/ev/s1/i1": { status: "assigned", teamId: "1", updatedAt: NOW },
+      "glAssignments/ev/i1": legacy
+    });
+  });
+  const assignments = normalizeAssignmentSnapshot({ s1: { i1: { status: "assigned", teamId: "1" } }, i1: legacy });
+  const updates = buildGlApplicationCleanupUpdates({ eventId: "ev", applicationId: "i1", assignmentEntry: assignments.get("i1") });
+  // 旧形式を丸ごと消すパスはルールで拒まれる（以前の書き方）
+  await assertFails(update(ref(asAdmin()), { "glAssignments/ev/i1": null }));
+  await assertSucceeds(update(ref(asAdmin()), updates));
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.database();
+    assert.equal((await get(ref(db, "glIntake/applications/ev/i1"))).exists(), false);
+    assert.equal((await get(ref(db, "glAssignments/ev/s1/i1"))).exists(), false);
+    assert.equal((await get(ref(db, "glAssignments/ev/i1"))).exists(), false);
+  });
 });

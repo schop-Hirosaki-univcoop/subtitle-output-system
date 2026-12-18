@@ -37,6 +37,7 @@ import {
   normalizeOperatorMode
 } from "../shared/operator-modes.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
+import { operatorChatReadPath } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
 import {
   PANEL_CONFIG,
@@ -3398,7 +3399,7 @@ export class EventAdminApp {
       return null;
     }
     try {
-      return ref(database, `operatorChat/reads/${uid}`);
+      return ref(database, operatorChatReadPath(uid));
     } catch (error) {
       logError("Failed to build chat read ref", error);
       return null;

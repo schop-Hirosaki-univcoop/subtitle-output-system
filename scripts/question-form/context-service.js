@@ -1,5 +1,6 @@
 // context-service.js: トークンやイベント情報を取得しフォームへ供給するサービス層です。
 import { ref, get } from "../shared/firebase/sdk-database.js";
+import { questionIntakeEventPath, questionIntakeSchedulePath, questionIntakeTokenPath } from "../shared/rtdb-paths.js";
 // URLクエリで許可するトークンキーの一覧を共有定義から利用します。
 import { TOKEN_PARAM_KEYS } from "./constants.js";
 
@@ -32,7 +33,7 @@ export function extractToken(search = window.location.search, tokenKeys = TOKEN_
 async function fetchEventInfo(database, eventId) {
   if (!eventId) return null;
   try {
-    const eventRef = ref(database, `questionIntake/events/${eventId}`);
+    const eventRef = ref(database, questionIntakeEventPath(eventId));
     const snapshot = await get(eventRef);
     if (!snapshot.exists()) return null;
     const data = snapshot.val() || {};
@@ -53,7 +54,7 @@ async function fetchEventInfo(database, eventId) {
 async function fetchScheduleInfo(database, eventId, scheduleId) {
   if (!eventId || !scheduleId) return null;
   try {
-    const scheduleRef = ref(database, `questionIntake/schedules/${eventId}/${scheduleId}`);
+    const scheduleRef = ref(database, questionIntakeSchedulePath(eventId, scheduleId));
     const snapshot = await get(scheduleRef);
     if (!snapshot.exists()) return null;
     const data = snapshot.val() || {};
@@ -78,7 +79,7 @@ async function fetchScheduleInfo(database, eventId, scheduleId) {
  * @returns {Promise<Record<string, string>>}
  */
 export async function fetchContextFromToken(database, token) {
-  const tokenRef = ref(database, `questionIntake/tokens/${token}`);
+  const tokenRef = ref(database, questionIntakeTokenPath(token));
   let snapshot;
   try {
     snapshot = await get(tokenRef);

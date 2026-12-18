@@ -2,6 +2,15 @@
 // 画面（GlForm.vue）は、ここが返す結果を表示するだけにします。
 // データベースの関数（ref・get・push・set）は引数で受け取るため、Firebase なしでテストできます。
 import { ensureString, parseTimestamp, parseFaculties, parseSchedules } from "./gl-form-utils.js";
+import {
+  isUsableKey,
+  GL_FACULTY_CATALOG_PATH,
+  glSlugIndexPath,
+  glEventConfigPath,
+  glApplicationsPath,
+  questionIntakeSchedulesPath,
+  questionIntakeEventPath
+} from "../shared/rtdb-paths.js";
 
 /**
  * @typedef {Object} GlFormContext
@@ -50,16 +59,20 @@ export async function loadGlFormContext({ database, slug, ops, now = Date.now(),
   if (!normalizedSlug) {
     return unavailable("missing-link");
   }
-  const slugSnap = await get(ref(database, `glIntake/slugIndex/${normalizedSlug}`));
+  if (!isUsableKey(normalizedSlug)) {
+    // データベースのキーに使えない文字を含むリンク
+    return unavailable("invalid-link");
+  }
+  const slugSnap = await get(ref(database, glSlugIndexPath(normalizedSlug)));
   if (!slugSnap.exists()) {
     return unavailable("invalid-link");
   }
   const eventId = ensureString(slugSnap.val());
-  if (!eventId) {
+  if (!isUsableKey(eventId)) {
     return unavailable("unknown-event");
   }
 
-  const configSnap = await get(ref(database, `glIntake/events/${eventId}`));
+  const configSnap = await get(ref(database, glEventConfigPath(eventId)));
   const config = configSnap.val() || {};
   const startAt = parseTimestamp(config.startAt);
   const endAt = parseTimestamp(config.endAt);
@@ -72,7 +85,7 @@ export async function loadGlFormContext({ database, slug, ops, now = Date.now(),
 
   let catalogFaculties = [];
   try {
-    const catalogSnap = await get(ref(database, "glIntake/facultyCatalog"));
+    const catalogSnap = await get(ref(database, GL_FACULTY_CATALOG_PATH));
     if (catalogSnap.exists()) {
       catalogFaculties = parseFaculties(catalogSnap.val()?.faculties || []);
     }
@@ -90,7 +103,7 @@ export async function loadGlFormContext({ database, slug, ops, now = Date.now(),
   }
   if (schedules.length > 0) {
     try {
-      const schedulesSnap = await get(ref(database, `questionIntake/schedules/${eventId}`));
+      const schedulesSnap = await get(ref(database, questionIntakeSchedulesPath(eventId)));
       if (schedulesSnap.exists()) {
         const schedulesData = schedulesSnap.val() || {};
         schedules = schedules.map((schedule) => {
@@ -107,7 +120,7 @@ export async function loadGlFormContext({ database, slug, ops, now = Date.now(),
 
   let eventName = eventId;
   try {
-    const eventSnap = await get(ref(database, `questionIntake/events/${eventId}`));
+    const eventSnap = await get(ref(database, questionIntakeEventPath(eventId)));
     if (eventSnap.exists()) {
       eventName = ensureString(eventSnap.val()?.name || eventId);
     }
@@ -129,7 +142,7 @@ export async function submitGlApplication({ database, eventId, payload, ops }) {
   if (!normalizedEventId) {
     throw new Error("イベント情報を特定できませんでした。");
   }
-  const recordRef = push(ref(database, `glIntake/applications/${normalizedEventId}`));
+  const recordRef = push(ref(database, glApplicationsPath(normalizedEventId)));
   await set(recordRef, payload);
   return recordRef.key;
 }

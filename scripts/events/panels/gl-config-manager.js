@@ -11,6 +11,7 @@ import {
   getGlEventConfigRef
 } from "../../operator/firebase.js";
 import { ensureString } from "../helpers.js";
+import { glEventConfigPath, glSlugIndexPath } from "../../shared/rtdb-paths.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import {
   toTimestamp,
@@ -116,7 +117,7 @@ export class GlConfigManager {
     
     // スラッグの重複チェック
     if (slug) {
-      const slugSnapshot = await get(ref(database, `glIntake/slugIndex/${slug}`));
+      const slugSnapshot = await get(ref(database, glSlugIndexPath(slug)));
       const ownerEventId = ensureString(slugSnapshot.val());
       if (ownerEventId && ownerEventId !== eventId) {
         throw new Error("同じイベントIDが別のGLフォームに割り当てられています。イベント設定を確認してください。");
@@ -154,15 +155,15 @@ export class GlConfigManager {
     }
     
     const updates = {};
-    updates[`glIntake/events/${eventId}`] = configPayload;
+    updates[glEventConfigPath(eventId)] = configPayload;
     if (slug) {
-      updates[`glIntake/slugIndex/${slug}`] = eventId;
+      updates[glSlugIndexPath(slug)] = eventId;
     }
     if (previousSlug && previousSlug !== slug) {
       // 空文字列のslugを除外して、不正なパスが生成されるのを防ぐ
       const trimmedPreviousSlug = String(previousSlug || "").trim();
       if (trimmedPreviousSlug) {
-        updates[`glIntake/slugIndex/${trimmedPreviousSlug}`] = null;
+        updates[glSlugIndexPath(trimmedPreviousSlug)] = null;
       }
     }
     

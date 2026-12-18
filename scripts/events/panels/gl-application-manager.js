@@ -12,6 +12,8 @@ import {
   getGlApplicationsRef
 } from "../../operator/firebase.js";
 import { ensureString } from "../helpers.js";
+import { glApplicationsPath, glApplicationPath } from "../../shared/rtdb-paths.js";
+import { buildGlApplicationCleanupUpdates } from "./event-cleanup.js";
 import { normalizeApplications } from "./gl-utils.js";
 
 /**
@@ -74,10 +76,9 @@ export class GlApplicationManager {
     const existing = applications.find((entry) => ensureString(entry.id) === ensureString(editingId));
     const config = this.getConfig();
     const slug = ensureString(config?.slug) || this.getDefaultSlug();
-    const basePath = `glIntake/applications/${eventId}`;
     const targetRef = existing
-      ? ref(database, `${basePath}/${existing.id}`)
-      : push(ref(database, basePath));
+      ? ref(database, glApplicationPath(eventId, existing.id))
+      : push(ref(database, glApplicationsPath(eventId)));
     
     // 完全正規化: eventNameは削除（eventIdから取得可能）
     const payload = {
@@ -136,36 +137,11 @@ export class GlApplicationManager {
    * @returns {Promise<void>}
    */
   async deleteInternalApplication(applicationId, assignments) {
-    const eventId = this.getCurrentEventId();
-    // イベントIDが空文字列でないことを確認（空文字列だとルートパスへの更新となり権限エラーになる）
-    if (!eventId || String(eventId).trim() === "") {
-      throw new Error("イベントIDが無効です。");
-    }
-    // 応募IDが空文字列でないことを確認（空文字列だとルートパスへの更新となり権限エラーになる）
-    if (!applicationId || String(applicationId).trim() === "") {
-      throw new Error("応募IDが無効です。");
-    }
-    const trimmedEventId = String(eventId).trim();
-    const trimmedApplicationId = String(applicationId).trim();
-    const updates = {};
-    updates[`glIntake/applications/${trimmedEventId}/${trimmedApplicationId}`] = null;
-    
-    const assignmentEntry = assignments.get(applicationId);
-    if (assignmentEntry) {
-      if (assignmentEntry.schedules instanceof Map) {
-        assignmentEntry.schedules.forEach((_, scheduleId) => {
-          // 空文字列のスケジュールIDを除外して、不正なパスが生成されるのを防ぐ
-          const trimmedScheduleId = String(scheduleId || "").trim();
-          if (trimmedScheduleId) {
-            updates[`glAssignments/${trimmedEventId}/${trimmedScheduleId}/${trimmedApplicationId}`] = null;
-          }
-        });
-      }
-      if (assignmentEntry.fallback) {
-        updates[`glAssignments/${trimmedEventId}/${trimmedApplicationId}`] = null;
-      }
-    }
-    
+    const updates = buildGlApplicationCleanupUpdates({
+      eventId: this.getCurrentEventId(),
+      applicationId,
+      assignmentEntry: assignments instanceof Map ? assignments.get(applicationId) : null
+    });
     await update(ref(database), updates);
   }
 }

@@ -2,7 +2,7 @@
 import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
 import { pickupQuestionsRef, database, ref, update, onValue, get, getQuestionStatusRef } from "../firebase.js";
 import { escapeHtml, resolveGenreLabel, formatRelative } from "../utils.js";
-import { normalizeEventId, getQuestionStatusPath } from "../../shared/channel-paths.js";
+import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
 
 const ALL_FILTER_VALUE = GENRE_ALL_VALUE;
 
@@ -912,11 +912,10 @@ export async function handlePickupFormSubmit(app, event) {
     // eventIdが空文字列やnull/undefinedの場合はスキップ
     // pickupquestionの場合はscheduleIdが必須だが、eventIdがない場合はquestionStatusへの書き込みをスキップ
     const updates = {
-      [`questions/pickup/${uid}`]: record
+      [pickupQuestionPath(uid)]: record
     };
     if (eventId && eventId.length > 0 && scheduleId && scheduleId.length > 0) {
-      const statusPath = getQuestionStatusPath(eventId, true, scheduleId);
-      updates[`${statusPath}/${uid}`] = { answered: false, selecting: false, pickup: true, updatedAt: now };
+      updates[questionStatusEntryPath(eventId, scheduleId, uid)] = { answered: false, selecting: false, pickup: true, updatedAt: now };
     }
     await update(ref(database), updates);
     app.api?.logAction?.("PICKUP_ADD", buildPickupLogDetails(uid, question, genre));
@@ -1034,20 +1033,20 @@ export async function handlePickupEditSubmit(app, event) {
     const activeChannel = typeof app.getActiveChannel === "function" ? app.getActiveChannel() : null;
     const scheduleId = activeChannel ? String(activeChannel.scheduleId || "").trim() : "";
     const updates = {
-      [`questions/pickup/${state.uid}`]: record
+      [pickupQuestionPath(state.uid)]: record
     };
     // questionStatusへの書き込みはeventIdとscheduleIdが存在する場合のみ
     // eventIdが空文字列やnull/undefinedの場合はスキップ
     // pickupquestionの更新時は現在のscheduleIdに対応するquestionStatusのみを更新
     if (eventId && eventId.length > 0 && scheduleId && scheduleId.length > 0) {
-      const statusPath = getQuestionStatusPath(eventId, true, scheduleId);
+      const statusPath = questionStatusEntryPath(eventId, scheduleId, state.uid);
       const statusMap = app.state?.questionStatusByUid;
       const statusEntry = statusMap instanceof Map ? statusMap.get(state.uid) : null;
       if (statusEntry) {
-        updates[`${statusPath}/${state.uid}/updatedAt`] = now;
-        updates[`${statusPath}/${state.uid}/pickup`] = true;
+        updates[`${statusPath}/updatedAt`] = now;
+        updates[`${statusPath}/pickup`] = true;
       } else {
-        updates[`${statusPath}/${state.uid}`] = {
+        updates[statusPath] = {
           answered: false,
           selecting: false,
           pickup: true,
@@ -1189,14 +1188,13 @@ export async function handlePickupDelete(app) {
       throw new Error("UIDが不明です。");
     }
     const updates = {
-      [`questions/pickup/${trimmedUid}`]: null
+      [pickupQuestionPath(trimmedUid)]: null
     };
     // questionStatusへの削除はeventIdが存在する場合のみ
     // eventIdが空文字列やnull/undefinedの場合はスキップ
     // pickupquestionの削除時は、全日程のquestionStatus/${eventId}/${scheduleId}/${uid}から削除する
     if (eventId && eventId.length > 0) {
-      const eventKey = normalizeEventId(eventId);
-      const eventStatusRef = ref(database, `questionStatus/${eventKey}`);
+      const eventStatusRef = ref(database, questionStatusEventPath(eventId));
       try {
         const eventStatusSnapshot = await get(eventStatusRef);
         const eventStatusData = eventStatusSnapshot.val() || {};
@@ -1211,7 +1209,7 @@ export async function handlePickupDelete(app) {
             Object.keys(value).some(k => value[k] && typeof value[k] === "object" && (value[k].answered !== undefined || value[k].selecting !== undefined));
           if (isScheduleIdNode && value[trimmedUid]) {
             // このscheduleIdノードの配下からuidを削除
-            updates[`questionStatus/${eventKey}/${key}/${trimmedUid}`] = null;
+            updates[questionStatusEntryPath(eventId, key, trimmedUid)] = null;
           }
         });
       } catch (error) {

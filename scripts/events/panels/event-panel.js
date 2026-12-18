@@ -6,13 +6,25 @@ import {
   ref,
   get,
   set,
-  remove,
-  update,
-  serverTimestamp
+  update
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
 import { buildEventCleanupUpdates } from "./event-cleanup.js";
+import {
+  QUESTION_INTAKE_EVENTS_PATH,
+  QUESTION_INTAKE_SCHEDULES_PATH,
+  NORMAL_QUESTIONS_PATH,
+  questionIntakeEventPath,
+  questionIntakeSchedulesPath,
+  questionIntakeSchedulePath,
+  questionIntakeScheduleTokensPath,
+  questionIntakeTokenPath,
+  glEventConfigPath,
+  glApplicationsPath,
+  glAssignmentsPath,
+  renderEventPath
+} from "../../shared/rtdb-paths.js";
 
 /**
  * イベント管理パネルのマネージャークラス
@@ -60,8 +72,8 @@ export class EventPanelManager {
    */
   async loadEvents() {
     const [eventsSnapshot, schedulesSnapshot] = await Promise.all([
-      get(ref(database, "questionIntake/events")),
-      get(ref(database, "questionIntake/schedules"))
+      get(ref(database, QUESTION_INTAKE_EVENTS_PATH)),
+      get(ref(database, QUESTION_INTAKE_SCHEDULES_PATH))
     ]);
 
     const eventsValue = eventsSnapshot.exists() ? eventsSnapshot.val() : {};
@@ -235,7 +247,7 @@ export class EventPanelManager {
     const now = Date.now();
     this.app.beginEventsLoading("イベントを追加しています…");
     try {
-      await set(ref(database, `questionIntake/events/${eventId}`), {
+      await set(ref(database, questionIntakeEventPath(eventId)), {
         name: trimmed,
         createdAt: now,
         updatedAt: now
@@ -266,8 +278,8 @@ export class EventPanelManager {
     this.app.beginEventsLoading("イベントを更新しています…");
     try {
       await update(ref(database), {
-        [`questionIntake/events/${eventId}/name`]: trimmed,
-        [`questionIntake/events/${eventId}/updatedAt`]: now
+        [`${questionIntakeEventPath(eventId)}/name`]: trimmed,
+        [`${questionIntakeEventPath(eventId)}/updatedAt`]: now
       });
       await this.app.loadEvents();
       this.app.selectEvent(eventId);
@@ -312,8 +324,8 @@ export class EventPanelManager {
       
       // 日程と、日程ごとの質問フォーム共通リンクの token を取得
       const [schedulesSnapshot, scheduleTokensSnapshot] = await Promise.all([
-        get(ref(database, `questionIntake/schedules/${trimmedEventId}`)),
-        get(ref(database, `questionIntake/scheduleTokens/${trimmedEventId}`))
+        get(ref(database, questionIntakeSchedulesPath(trimmedEventId))),
+        get(ref(database, questionIntakeScheduleTokensPath(trimmedEventId)))
       ]);
 
       const schedulesBranch = schedulesSnapshot.exists() ? schedulesSnapshot.val() : {};
@@ -322,8 +334,8 @@ export class EventPanelManager {
         scheduleTokensBranch && typeof scheduleTokensBranch === "object" ? Object.values(scheduleTokensBranch) : [];
 
       const updates = {
-        [`questionIntake/events/${trimmedEventId}`]: null,
-        [`questionIntake/scheduleTokens/${trimmedEventId}`]: null
+        [questionIntakeEventPath(trimmedEventId)]: null,
+        [questionIntakeScheduleTokensPath(trimmedEventId)]: null
       };
       
       // 各スケジュールを個別に削除（セキュリティルールに準拠）
@@ -332,7 +344,7 @@ export class EventPanelManager {
         scheduleIds.forEach((scheduleId) => {
           const trimmedScheduleId = String(scheduleId || "").trim();
           if (trimmedScheduleId) {
-            updates[`questionIntake/schedules/${trimmedEventId}/${trimmedScheduleId}`] = null;
+            updates[questionIntakeSchedulePath(trimmedEventId, trimmedScheduleId)] = null;
           }
         });
       }
@@ -341,7 +353,7 @@ export class EventPanelManager {
       tokensToRemove.forEach((token) => {
         const trimmedToken = String(token || "").trim();
         if (trimmedToken) {
-          updates[`questionIntake/tokens/${trimmedToken}`] = null;
+          updates[questionIntakeTokenPath(trimmedToken)] = null;
         }
       });
 
@@ -376,11 +388,11 @@ export class EventPanelManager {
       const hasTokens = questionTokens.some((token) => String(token || "").trim());
       const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot, questionsSnapshot] =
         await Promise.all([
-          get(ref(database, `glIntake/events/${eventId}`)),
-          get(ref(database, `glIntake/applications/${eventId}`)),
-          get(ref(database, `glAssignments/${eventId}`)),
-          get(ref(database, `render/events/${eventId}`)),
-          hasTokens ? get(ref(database, "questions/normal")) : Promise.resolve(null)
+          get(ref(database, glEventConfigPath(eventId))),
+          get(ref(database, glApplicationsPath(eventId))),
+          get(ref(database, glAssignmentsPath(eventId))),
+          get(ref(database, renderEventPath(eventId))),
+          hasTokens ? get(ref(database, NORMAL_QUESTIONS_PATH)) : Promise.resolve(null)
         ]);
       const updates = buildEventCleanupUpdates({
         eventId,

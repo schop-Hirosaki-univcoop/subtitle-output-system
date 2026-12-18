@@ -2,6 +2,7 @@
 import { database, dictionaryRef, onValue, ref, set, update, get } from "../firebase.js";
 import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { escapeHtml } from "../utils.js";
+import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";
 
 const DICTIONARY_LOADER_STEPS = [
   { label: "初期化", message: "辞書パネルを初期化しています…" },
@@ -468,7 +469,7 @@ export async function handleDictionaryEditSubmit(app, event) {
     applyDictionarySnapshot(app, updatedEntries);
     appliedRealtime = true;
     await update(ref(database), {
-      [`dictionary/${targetUid}`]: {
+      [dictionaryEntryPath(targetUid)]: {
         uid: targetUid,
         term,
         ruby,
@@ -702,7 +703,7 @@ async function setDictionaryEntriesEnabled(app, uids, enabled) {
       return entry;
     }
     const next = { ...entry, enabled: !!enabled };
-    updatePaths[`dictionary/${entry.uid}`] = {
+    updatePaths[dictionaryEntryPath(entry.uid)] = {
       uid: entry.uid,
       term: entry.term,
       ruby: entry.ruby,
@@ -758,7 +759,7 @@ async function deleteDictionaryEntries(app, uids) {
   const updates = unique.reduce((acc, uid) => {
     const normalized = uid ? String(uid) : "";
     if (normalized) {
-      acc[`dictionary/${normalized}`] = null;
+      acc[dictionaryEntryPath(normalized)] = null;
     }
     return acc;
   }, {});
@@ -1031,7 +1032,7 @@ export async function addTerm(app, event) {
     applyDictionarySnapshot(app, nextEntries);
     appliedRealtime = true;
     await update(ref(database), {
-      [`dictionary/${uid}`]: { ...nextEntry, updatedAt: now }
+      [dictionaryEntryPath(uid)]: { ...nextEntry, updatedAt: now }
     });
     if (app.dom.newTermInput) app.dom.newTermInput.value = "";
     if (app.dom.newRubyInput) app.dom.newRubyInput.value = "";

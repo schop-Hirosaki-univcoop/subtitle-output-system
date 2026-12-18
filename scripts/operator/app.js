@@ -28,6 +28,12 @@ import {
 } from "./firebase.js";
 import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, getQuestionStatusPath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
+import {
+  questionIntakeSchedulesPath,
+  questionStatusEventPath,
+  displaySessionsPath,
+  displaySessionPath
+} from "../shared/rtdb-paths.js";
 import { OPERATOR_MODE_TELOP, normalizeOperatorMode, isTelopMode } from "../shared/operator-modes.js";
 import { goToLogin } from "../shared/routes.js";
 import { info as logDisplayLinkInfo, error as logDisplayLinkError } from "../shared/display-link-logger.js";
@@ -1537,7 +1543,7 @@ export class OperatorApp {
       }
 
       // 全ての日程を取得
-      const schedulesRef = ref(database, `questionIntake/schedules/${eventId}`);
+      const schedulesRef = ref(database, questionIntakeSchedulesPath(eventId));
       const schedulesSnapshot = await get(schedulesRef);
       const schedules = schedulesSnapshot.val() || {};
       if (Object.keys(schedules).length === 0) {
@@ -1549,7 +1555,7 @@ export class OperatorApp {
       const normalizedEventId = normalizeEventId(eventId);
 
       // 既存のquestionStatusを取得して、存在しないもののみ初期化
-      const eventStatusRef = ref(database, `questionStatus/${normalizedEventId}`);
+      const eventStatusRef = ref(database, questionStatusEventPath(normalizedEventId));
       const eventStatusSnapshot = await get(eventStatusRef);
       const existingStatuses = eventStatusSnapshot.val() || {};
 
@@ -1610,7 +1616,7 @@ export class OperatorApp {
     // Pick Up Question: questionStatus/${eventId}/${scheduleId}
     // 全てのスケジュールのquestionStatusを監視するため、questionStatus/${eventId}を監視し、
     // その配下の各スケジュールノードから通常質問とPUQを抽出する
-    const eventStatusRef = ref(database, `questionStatus/${normalizeEventId(eventId)}`);
+    const eventStatusRef = ref(database, questionStatusEventPath(eventId));
 
     // イベント全体のquestionStatusを監視（全てのスケジュールを含む）
     const eventUnsubscribe = onValue(eventStatusRef, (snapshot) => {
@@ -1935,8 +1941,7 @@ export class OperatorApp {
       this.displaySessionStatusFromSnapshot = false;
       return;
     }
-    const sessionsPath = `render/events/${activeEventId}/sessions`;
-    const sessionsRef = ref(database, sessionsPath);
+    const sessionsRef = ref(database, displaySessionsPath(activeEventId));
     this.displaySessionUnsubscribe = onValue(
       sessionsRef,
       (snapshot) => {
@@ -2304,9 +2309,7 @@ export class OperatorApp {
       console.debug("refreshDisplaySessionTTL: eventId is missing, skipping TTL refresh");
       return;
     }
-    const sessionRef = uid
-      ? ref(database, `render/events/${sessionEventId}/sessions/${uid}`)
-      : ref(database, `render/events/${sessionEventId}/sessions`);
+    const sessionRef = ref(database, displaySessionPath(sessionEventId, uid));
     update(sessionRef, payload).catch((error) => {
       console.debug("Failed to extend display session TTL:", error);
     });
