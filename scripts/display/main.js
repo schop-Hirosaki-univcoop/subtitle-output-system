@@ -12,11 +12,10 @@ import {
   resolveSideTelops,
   updateSideTelopFallback as computeSideTelopFallback
 } from "./side-telop.js";
+import { createDisplaySessionController, resolveChannelFromSession } from "./display-session.js";
 import {
   DICTIONARY_PATH,
   isUsableKey,
-  displaySessionPath,
-  displayPresencePath,
   questionIntakeEventPath,
   questionIntakeSchedulePath,
   normalQuestionPath,
@@ -53,15 +52,20 @@ if (channelEventId) {
     logDisplayLinkError('Failed to initialize render refs', error);
   }
 }
-// イベントごとのセッションを監視（複数display.htmlの同時表示に対応、uidごとに分ける）
-// 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションパスを分ける
-let displaySessionRef = null;
 let nowShowingUnsubscribe = null;
 let sideTelopUnsubscribe = null;
 let scheduleMetadataUnsubscribe = null;
-let displayPresenceRef = null;
-let displayPresenceUid = '';
-let displayPresenceDisconnect = null;
+
+// セッション・在席・表示状態の報告（scripts/display/display-session.js）
+const displaySession = createDisplaySessionController({
+  database,
+  auth,
+  ops: { ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp },
+  getChannel: () => ({ eventId: channelEventId, scheduleId: channelScheduleId }),
+  getRenderRef: () => renderRef,
+  onSession: (session) => applyChannelFromSession(session),
+  logger: { info: logDisplayLinkInfo, warn: logDisplayLinkWarn, error: logDisplayLinkError }
+});
 
 logDisplayLinkInfo('Display initialized', {
   eventId: channelEventId || null,
@@ -71,31 +75,6 @@ logDisplayLinkInfo('Display initialized', {
 });
 
 refreshSideTelopFallbackFromMeta(channelEventId, channelScheduleId).catch(() => {});
-
-function formatScheduleDateForLog(assignment, scheduleId) {
-  if (!assignment) {
-    return "(未設定)";
-  }
-  let startAt = "";
-  if (assignment.startAt) {
-    startAt = String(assignment.startAt).trim();
-  }
-  if (startAt) {
-    try {
-      const date = new Date(startAt);
-      if (!isNaN(date.getTime())) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const day = String(date.getDate()).padStart(2, "0");
-        return `${year}.${month}/${day}`;
-      }
-    } catch (e) {
-      // 日付パースに失敗した場合はscheduleLabelを使用
-    }
-  }
-  const scheduleLabel = String(assignment.scheduleLabel || "").trim();
-  return scheduleLabel || "(未設定)";
-}
 
 function setChannel(eventId, scheduleId) {
   const normalizedEvent = typeof eventId === 'string' ? eventId.trim() : '';
@@ -122,554 +101,39 @@ function setChannel(eventId, scheduleId) {
   renderRef = ref(database, getRenderStatePath(channelEventId, channelScheduleId));
   nowShowingRef = ref(database, getNowShowingPath(channelEventId, channelScheduleId));
   sideTelopRef = ref(database, getSideTelopPath(channelEventId, channelScheduleId));
-  // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションパスを分ける
-  // セッションパスはbeginDisplaySession後に設定されるため、ここでは更新しない
-  if (auth.currentUser && auth.currentUser.uid) {
-    displaySessionRef = ref(database, displaySessionPath(channelEventId, auth.currentUser.uid));
-    subscribeDisplaySession();
-  }
+  // セッションは uid ごと（同じイベントを複数のディスプレイで表示できるように）。チャンネルが変わったら購読し直す
+  displaySession.subscribe();
   subscribeNowShowing();
   subscribeSideTelops();
   subscribeScheduleMetadata();
-  syncDisplayPresence('channel-change').catch(() => {});
+  displaySession.syncPresence('channel-change').catch(() => {});
   refreshSideTelopFallbackFromMeta(channelEventId, channelScheduleId).catch(() => {});
 }
 
 function applyChannelFromSession(session) {
-  if (!session || typeof session !== 'object') {
-    return;
-  }
-  const assignment = session.assignment && typeof session.assignment === 'object' ? session.assignment : null;
-  const assignedEventRaw = typeof session.eventId === 'string' ? session.eventId.trim() : '';
-  const assignedScheduleRaw = typeof session.scheduleId === 'string' ? session.scheduleId.trim() : '';
-  const assignmentEvent = assignment && typeof assignment.eventId === 'string' ? assignment.eventId.trim() : '';
-  const assignmentSchedule = assignment && typeof assignment.scheduleId === 'string'
-    ? assignment.scheduleId.trim()
-    : '';
-  const assignedEvent = assignedEventRaw || assignmentEvent;
-  const assignedSchedule = assignedScheduleRaw || assignmentSchedule;
-
+  const next = resolveChannelFromSession(session, {
+    eventPinned: queryEventPinned,
+    schedulePinned: querySchedulePinned,
+    eventId: channelEventId,
+    scheduleId: channelScheduleId
+  });
   logDisplayLinkInfo('Evaluating display assignment', {
-    sessionEvent: assignedEventRaw || null,
-    sessionSchedule: assignedScheduleRaw || null,
-    assignmentEvent: assignmentEvent || null,
-    assignmentSchedule: assignmentSchedule || null,
+    sessionEvent: session?.eventId || null,
+    sessionSchedule: session?.scheduleId || null,
+    assignmentEvent: session?.assignment?.eventId || null,
+    assignmentSchedule: session?.assignment?.scheduleId || null,
     queryEventPinned,
-    querySchedulePinned
+    querySchedulePinned,
+    nextChannel: next
   });
-
-  // ログ出力: ディスプレイの日程情報
-  if (assignment && assignment.eventId) {
-    const formattedDate = formatScheduleDateForLog(assignment, assignedSchedule);
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log(`[Display] ディスプレイの日程は${formattedDate}です (applyChannelFromSession)`, {
-        eventId: assignment.eventId,
-        scheduleId: assignedSchedule,
-        scheduleLabel: assignment.scheduleLabel,
-        formattedDate
-      });
-    }
-  } else {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[Display] ディスプレイの日程は(未設定)です (applyChannelFromSession)", {
-        hasAssignment: !!assignment,
-        eventId: assignment?.eventId || null
-      });
-    }
+  if (next) {
+    setChannel(next.eventId, next.scheduleId);
   }
-
-  if (!queryEventPinned) {
-    if (assignedEvent) {
-      const nextSchedule = querySchedulePinned ? channelScheduleId : assignedSchedule;
-      setChannel(assignedEvent, nextSchedule);
-    }
-    return;
-  }
-
-  if (!assignedEvent || assignedEvent !== channelEventId) {
-    return;
-  }
-
-  if (!querySchedulePinned) {
-    setChannel(channelEventId, assignedSchedule);
-  }
-}
-
-let displaySessionUnsubscribe = null;
-
-function handleDisplaySessionSnapshot(snapshot) {
-  const sessionValue = snapshot && typeof snapshot.val === 'function' ? snapshot.val() : null;
-  if (!sessionValue || typeof sessionValue !== 'object') {
-    return;
-  }
-  logDisplayLinkInfo('Display session snapshot received', {
-    sessionId: typeof sessionValue.sessionId === 'string' ? sessionValue.sessionId : null,
-    status: typeof sessionValue.status === 'string' ? sessionValue.status : null,
-    expiresAt: typeof sessionValue.expiresAt !== 'undefined' ? sessionValue.expiresAt : null,
-    eventId: typeof sessionValue.eventId === 'string' ? sessionValue.eventId : null,
-    scheduleId: typeof sessionValue.scheduleId === 'string' ? sessionValue.scheduleId : null
-  });
-  const currentUser = auth.currentUser || null;
-  const currentUid = typeof currentUser?.uid === 'string' ? currentUser.uid.trim() : '';
-  const sessionUid = typeof sessionValue.uid === 'string' ? sessionValue.uid.trim() : '';
-  if (currentUid && sessionUid && currentUid !== sessionUid) {
-    return;
-  }
-  const assignment = sessionValue.assignment && typeof sessionValue.assignment === 'object'
-    ? sessionValue.assignment
-    : null;
-  const assignmentEvent = typeof assignment?.eventId === 'string' ? assignment.eventId.trim() : '';
-  const assignmentSchedule = typeof assignment?.scheduleId === 'string' ? assignment.scheduleId.trim() : '';
-  const mergedEvent = typeof sessionValue.eventId === 'string' && sessionValue.eventId.trim()
-    ? sessionValue.eventId.trim()
-    : assignmentEvent;
-  const mergedSchedule = typeof sessionValue.scheduleId === 'string' && sessionValue.scheduleId.trim()
-    ? sessionValue.scheduleId.trim()
-    : assignmentSchedule;
-  sessionInfo = {
-    ...(sessionInfo || {}),
-    ...sessionValue,
-    assignment,
-    eventId: mergedEvent,
-    scheduleId: mergedSchedule
-  };
-
-  // ログ出力: ディスプレイの日程情報
-  if (assignment && assignment.eventId) {
-    const formattedDate = formatScheduleDateForLog(assignment, assignmentSchedule);
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log(`[Display] ディスプレイの日程は${formattedDate}です (session snapshot)`, {
-        eventId: assignment.eventId,
-        scheduleId: assignmentSchedule,
-        scheduleLabel: assignment.scheduleLabel,
-        formattedDate
-      });
-    }
-  } else {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[Display] ディスプレイの日程は(未設定)です (session snapshot)", {
-        hasAssignment: !!assignment,
-        eventId: assignment?.eventId || null
-      });
-    }
-  }
-
-  applyChannelFromSession(sessionInfo);
-  // セッション情報が更新されたら、presenceも更新してoperator側が検知できるようにする
-  // presenceエントリのeventIdは常にchannelEventId（クエリパラメータから）を使用
-  // （display.htmlのeventIdは固定であり、変更されると放送事故の危険があるため）
-  syncDisplayPresence('session-snapshot').catch(() => {});
-}
-
-function subscribeDisplaySession() {
-  if (typeof displaySessionUnsubscribe === 'function') {
-    displaySessionUnsubscribe();
-  }
-  if (!displaySessionRef) {
-    logDisplayLinkWarn('Cannot subscribe display session: displaySessionRef is null');
-    return;
-  }
-  logDisplayLinkInfo('Subscribing display session stream', {
-    path: displaySessionRef.toString?.() || 'unknown'
-  });
-  displaySessionUnsubscribe = onValue(displaySessionRef, handleDisplaySessionSnapshot);
-}
-
-const ID_TOKEN_REFRESH_THRESHOLD_MS = 2 * 60 * 1000;
-
-function getDisplayPresenceEntryRef(uid) {
-  const normalized = typeof uid === 'string' ? uid.trim() : '';
-  if (!normalized) {
-    return null;
-  }
-  if (displayPresenceRef && displayPresenceUid === normalized) {
-    return displayPresenceRef;
-  }
-  displayPresenceUid = normalized;
-  displayPresenceRef = ref(database, displayPresencePath(normalized));
-  return displayPresenceRef;
-}
-
-function releaseDisplayPresence() {
-  const entryRef = displayPresenceRef;
-  const uid = displayPresenceUid;
-  const disconnectHandle = displayPresenceDisconnect;
-  displayPresenceRef = null;
-  displayPresenceUid = '';
-  displayPresenceDisconnect = null;
-  if (!entryRef || !uid) {
-    if (disconnectHandle) {
-      disconnectHandle.cancel().catch(() => {});
-    }
-    return;
-  }
-  const finalize = () => {
-    if (disconnectHandle) {
-      disconnectHandle.cancel().catch(() => {});
-    }
-  };
-  remove(entryRef).then(finalize, finalize);
-}
-
-function registerDisplayPresenceDisconnect(entryRef) {
-  if (!entryRef || displayPresenceDisconnect) {
-    return;
-  }
-  try {
-    const handle = onDisconnect(entryRef);
-    displayPresenceDisconnect = handle;
-    handle.remove().catch(() => {});
-  } catch (err) {
-    logDisplayLinkWarn('Failed to register display presence disconnect', err);
-  }
-}
-
-async function syncDisplayPresence(reason = 'heartbeat') {
-  const user = auth.currentUser;
-  if (!user || !user.uid) {
-    return;
-  }
-  if (!sessionInfo || !sessionInfo.sessionId) {
-    return;
-  }
-  const entryRef = getDisplayPresenceEntryRef(user.uid);
-  if (!entryRef) {
-    return;
-  }
-  try {
-    const tokenManager = user.stsTokenManager || {};
-    const expiresRaw = tokenManager.expirationTime;
-    const expiresAt = typeof expiresRaw === 'number'
-      ? expiresRaw
-      : typeof expiresRaw === 'string'
-        ? Number(expiresRaw)
-        : 0;
-    const now = Date.now();
-    const shouldForceRefresh =
-      !latestIdToken || !expiresAt || expiresAt - now <= ID_TOKEN_REFRESH_THRESHOLD_MS;
-    const idToken = await user.getIdToken(shouldForceRefresh);
-    latestIdToken = idToken;
-  } catch (err) {
-    logDisplayLinkWarn('Failed to refresh idToken for presence sync', err);
-  }
-  const assignment = sessionInfo.assignment && typeof sessionInfo.assignment === 'object' ? sessionInfo.assignment : null;
-  const payload = {
-    uid: user.uid,
-    sessionId: sessionInfo.sessionId,
-    status: sessionActive ? 'active' : 'pending',
-    reason: typeof reason === 'string' ? reason : 'heartbeat',
-    updatedBy: 'display',
-    version: 'v2',
-    clientTimestamp: Date.now(),
-    lastSeenAt: serverTimestamp()
-  };
-
-  const assignString = (value, key) => {
-    if (typeof value !== 'string') {
-      return;
-    }
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return;
-    }
-    payload[key] = trimmed;
-  };
-
-  // operator側が正しくpresenceエントリを検出できるよう、eventIdを設定
-  // display.htmlのeventIdはクエリパラメータで固定されているため、channelEventIdを使用
-  // （複数オペレーターが異なるイベントを同時操作する場合、display.htmlのeventIdが変わると放送事故になる）
-  assignString(channelEventId, 'eventId');
-  assignString(sessionInfo.scheduleId, 'scheduleId');
-  assignString(assignment?.eventId, 'assignmentEventId');
-  assignString(assignment?.scheduleId, 'assignmentScheduleId');
-  assignString(channelEventId, 'channelEventId');
-  assignString(channelScheduleId, 'channelScheduleId');
-  try {
-    await set(entryRef, payload);
-    registerDisplayPresenceDisconnect(entryRef);
-    setSessionActive(true);
-  } catch (err) {
-    logDisplayLinkWarn('Display presence sync failed', err);
-  }
-}
-
-// GAS_API_URLとcallGasは削除（GASを使わずにFirebase直接書き込みを使用）
-
-const HEARTBEAT_INTERVAL_MS = 20000;
-const SESSION_RETRY_DELAY_MS = 8000;
-
-let sessionInfo = null;
-let sessionActive = false;
-let reportSuppressedLogged = false;
-let pendingRenderUpdate = null;
-let pendingFlushTimer = null;
-let sessionRetryTimer = null;
-let heartbeatTimer = null;
-let latestIdToken = null;
-let beginInFlight = null;
-
-function clearPendingFlushTimer() {
-  if (pendingFlushTimer) {
-    clearTimeout(pendingFlushTimer);
-    pendingFlushTimer = null;
-  }
-}
-
-function clearSessionRetryTimer() {
-  if (sessionRetryTimer) {
-    clearTimeout(sessionRetryTimer);
-    sessionRetryTimer = null;
-  }
-}
-
-function stopHeartbeat() {
-  if (heartbeatTimer) {
-    clearInterval(heartbeatTimer);
-    heartbeatTimer = null;
-  }
-}
-
-function startHeartbeat(reason = 'session-start') {
-  stopHeartbeat();
-  heartbeatDisplaySession(reason).catch(err => {
-    logDisplayLinkWarn('Display presence bootstrap failed', err);
-  });
-  heartbeatTimer = setInterval(() => {
-    heartbeatDisplaySession('interval').catch(err => {
-      logDisplayLinkWarn('Display presence heartbeat failed', err);
-    });
-  }, HEARTBEAT_INTERVAL_MS);
-}
-
-function scheduleSessionRetry(delayMs = SESSION_RETRY_DELAY_MS) {
-  if (sessionRetryTimer) return;
-  sessionRetryTimer = setTimeout(() => {
-    sessionRetryTimer = null;
-    if (!auth.currentUser) return;
-    beginDisplaySession().catch(err => {
-      logDisplayLinkError('Display session restart failed', err);
-      scheduleSessionRetry(Math.min(delayMs * 1.5, 30000));
-    });
-  }, delayMs);
-}
-
-// render_state を更新できるよう、セッション待ちの間は一定間隔で再送をリトライ
-function schedulePendingFlush(delayMs = 5000) {
-  if (pendingFlushTimer) return;
-  pendingFlushTimer = setTimeout(() => {
-    pendingFlushTimer = null;
-    if (!pendingRenderUpdate) return;
-    if (!sessionActive) {
-      scheduleSessionRetry();
-      return;
-    }
-    logDisplayLinkInfo('Retrying deferred render_state update after session resume.');
-    flushPendingRender('retry');
-  }, delayMs);
-}
-
-function cloneInfo(info) {
-  if (!info) return {};
-  try {
-    return JSON.parse(JSON.stringify(info));
-  } catch (_) {
-    return { ...info };
-  }
-}
-
-function resetSessionState() {
-  sessionInfo = null;
-  sessionActive = false;
-  reportSuppressedLogged = false;
-  pendingRenderUpdate = null;
-  clearPendingFlushTimer();
-  clearSessionRetryTimer();
-  stopHeartbeat();
-  releaseDisplayPresence();
-  latestIdToken = null;
-  beginInFlight = null;
-}
-
-// callGas関数は削除（GASを使わずにFirebase直接書き込みを使用）
-
-function setSessionActive(active) {
-  sessionActive = active === true;
-  if (sessionActive) {
-    reportSuppressedLogged = false;
-    flushPendingRender('session ready');
-  }
-}
-
-async function beginDisplaySession() {
-  if (beginInFlight) return beginInFlight;
-  const user = auth.currentUser;
-  if (!user) return;
-  // eventIdが必須のため、空の場合はセッションを作成できない
-  if (!channelEventId) {
-    logDisplayLinkError('Display session: eventId is required', {
-      uid: user.uid
-    });
-    // eventIdがない場合はpresenceのみで動作
-    setSessionActive(false);
-    return Promise.resolve(null);
-  }
-  beginInFlight = (async () => {
-    clearSessionRetryTimer();
-    try {
-      // GASを使わずにFirebase直接書き込みでセッションを作成
-      const sessionId = crypto.randomUUID();
-      const now = Date.now();
-      const expiresAt = now + (60 * 1000); // 60秒TTL（DISPLAY_SESSION_TTL_MS相当）
-
-      // 既存のセッションを確認（期限切れの場合はクリーンアップ）
-      displaySessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
-
-      try {
-        const currentSnapshot = await get(displaySessionRef);
-        const current = currentSnapshot.exists() ? currentSnapshot.val() : null;
-        if (current && typeof current === 'object') {
-          const currentExpires = Number(current.expiresAt || 0);
-          if (currentExpires && currentExpires <= now) {
-            // 期限切れセッションをクリーンアップ
-            await remove(displaySessionRef);
-          }
-        }
-      } catch (err) {
-        // 既存セッションの確認に失敗しても続行
-        logDisplayLinkWarn('Failed to check existing session', err);
-      }
-
-      // 新しいセッションを作成
-      const session = {
-        uid: user.uid,
-        sessionId,
-        status: 'active',
-        startedAt: now,
-        lastSeenAt: now,
-        expiresAt,
-        grantedBy: 'client',
-        eventId: channelEventId,
-        scheduleId: channelScheduleId || null
-      };
-
-      // Firebaseに直接書き込み（イベントごとのセッションパスのみ使用）
-      await set(displaySessionRef, session);
-
-      sessionInfo = session;
-
-      // セッション確立後、uidごとのセッションパスを設定して監視を開始
-      subscribeDisplaySession();
-      applyChannelFromSession(sessionInfo);
-      logDisplayLinkInfo('Display session established', {
-        uid: user.uid,
-        sessionId: sessionInfo.sessionId
-      });
-      setSessionActive(true);
-      startHeartbeat();
-      return sessionInfo;
-    } catch (err) {
-      setSessionActive(false);
-      scheduleSessionRetry();
-      throw err;
-    } finally {
-      beginInFlight = null;
-    }
-  })();
-  return beginInFlight;
-}
-
-async function heartbeatDisplaySession(reason = 'heartbeat') {
-  if (!sessionInfo || !sessionInfo.sessionId) {
-    await beginDisplaySession();
-    return;
-  }
-  try {
-    // presenceとセッションのTTLを更新
-    const user = auth.currentUser;
-    if (!user || !user.uid || !channelEventId) {
-      await syncDisplayPresence(reason);
-      return;
-    }
-
-    const now = Date.now();
-    const expiresAt = now + (60 * 1000); // 60秒TTL
-
-    // セッションのTTLを更新
-    const sessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
-
-    const sessionUpdate = {
-      lastSeenAt: now,
-      expiresAt,
-      status: 'active',
-      eventId: channelEventId,
-      scheduleId: channelScheduleId || null
-    };
-
-    await update(sessionRef, sessionUpdate);
-
-    // sessionInfoも更新
-    sessionInfo = { ...sessionInfo, ...sessionUpdate };
-
-    // presenceも更新
-    await syncDisplayPresence(reason);
-  } catch (err) {
-    logDisplayLinkWarn('Display presence heartbeat error', err);
-  }
-}
-
-async function endDisplaySession(reason) {
-  if (!sessionInfo || !sessionInfo.sessionId) return;
-  const user = auth.currentUser;
-  if (!user || !user.uid) {
-    releaseDisplayPresence();
-    return;
-  }
-  // クエリパラメータにeventIdがない場合は、presenceのみをクリア
-  if (!channelEventId) {
-    releaseDisplayPresence();
-    return;
-  }
-  try {
-    // GASを使わずにFirebase直接書き込みでセッションを終了
-    const now = Date.now();
-    const sessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
-
-    // セッションが存在することを確認してから終了処理
-    try {
-      const currentSnapshot = await get(sessionRef);
-      const current = currentSnapshot.exists() ? currentSnapshot.val() : null;
-      if (current && typeof current === 'object' && current.sessionId === sessionInfo.sessionId) {
-        const sessionEnd = {
-          status: 'ended',
-          endedAt: now,
-          expiresAt: now,
-          lastSeenAt: now,
-          endedReason: reason || null
-        };
-
-        // イベントごとのセッションを削除
-        await remove(sessionRef);
-      }
-    } catch (err) {
-      logDisplayLinkWarn('Failed to end display session in Firebase', err);
-    }
-  } catch (err) {
-    logDisplayLinkWarn('Failed to end display session', err);
-  } finally {
-    releaseDisplayPresence();
-  }
-}
-
-function sendSessionEndBeacon(reason) {
-  // GASを使わないため、sendBeaconは不要
-  // セッション終了処理はreleaseDisplayPresence()で行う
-  // この関数は後方互換性のため残すが、何もしない
-  return false;
 }
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    resetSessionState();
+    displaySession.reset();
     signInAnonymously(auth).catch(err => {
       logDisplayLinkError('Anonymous sign-in failed', err);
     });
@@ -678,7 +142,7 @@ onAuthStateChanged(auth, async (user) => {
 
   if (!user.isAnonymous) {
     logDisplayLinkWarn('Non-anonymous user detected on display; re-authenticating anonymously.');
-    resetSessionState();
+    displaySession.reset();
     try {
       await signOut(auth);
     } catch (err) {
@@ -687,91 +151,30 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  beginDisplaySession().catch(err => {
+  displaySession.begin().catch(err => {
     logDisplayLinkError('Failed to establish display session', err);
   });
 });
 
+// ページを閉じるときは在席を消す（セッションは期限切れで無効になる）
 window.addEventListener('pagehide', () => {
-  sendSessionEndBeacon('pagehide');
-  stopHeartbeat();
-  releaseDisplayPresence();
+  displaySession.stopHeartbeat();
+  displaySession.releasePresence();
 });
 
 window.addEventListener('beforeunload', () => {
-  sendSessionEndBeacon('beforeunload');
-  stopHeartbeat();
-  releaseDisplayPresence();
-});
-
-window.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    sendSessionEndBeacon('hidden');
-  }
+  displaySession.stopHeartbeat();
+  displaySession.releasePresence();
 });
 
 subscribeNowShowing();
 subscribeSideTelops();
 subscribeScheduleMetadata();
-// subscribeDisplaySession()はbeginDisplaySession()後に呼ばれる（uidが確定してから）
-
-function flushPendingRender(reason) {
-  if (!pendingRenderUpdate) return;
-  if (!sessionActive) {
-    scheduleSessionRetry();
-    return;
-  }
-  const pending = pendingRenderUpdate;
-  if (reason === 'retry') {
-    logDisplayLinkInfo('Flushing deferred render_state update (scheduled retry).');
-  } else if (reason) {
-    logDisplayLinkInfo(`Flushing deferred render_state update (${reason}).`);
-  } else {
-    logDisplayLinkInfo('Flushing deferred render_state update.');
-  }
-  pendingRenderUpdate = null;
-  writeRenderState(pending.phase, pending.info, { force: true });
-}
-
-function writeRenderState(phase, info = {}, { force = false } = {}) {
-  if (!force && !sessionActive) {
-    pendingRenderUpdate = { phase, info: cloneInfo(info) };
-    if (!reportSuppressedLogged) {
-      logDisplayLinkInfo('render_state update deferred until display session is active.');
-      reportSuppressedLogged = true;
-    }
-    schedulePendingFlush(2000);
-    beginDisplaySession().catch(() => {});
-    return Promise.resolve();
-  }
-
-  const payload = {
-    phase,
-    updatedAt: serverTimestamp(),
-    ...info
-  };
-
-  return update(renderRef, payload).then(() => {
-    pendingRenderUpdate = null;
-    clearPendingFlushTimer();
-    reportSuppressedLogged = false;
-    setSessionActive(true);
-  }).catch(err => {
-    if (err && err.code === 'PERMISSION_DENIED') {
-      pendingRenderUpdate = { phase, info: cloneInfo(info) };
-      setSessionActive(false);
-      logDisplayLinkWarn('render_state update denied; retrying after session renewal.', err);
-      schedulePendingFlush();
-      scheduleSessionRetry();
-      return;
-    }
-    logDisplayLinkError('render_state update failed', err);
-  });
-}
+// セッションの購読は、セッションを作ったあと（uid が決まってから）に始まる
 
 // ★ 状態レポート（display → Firebase）
 function reportRender(phase, info = {}) {
-  return writeRenderState(phase, info);
+  return displaySession.report(phase, info);
 }
 
 const radioNameEl = document.getElementById('radio-name');
