@@ -1818,9 +1818,61 @@ function endDisplaySession_(principal, rawSessionId, reason, rawEventId) {
   return { ended: true };
 }
 
+// === ディスプレイの割り当てを書き換える処理の排他制御 =============
+// 日程の設定（lockDisplaySchedule_）と、ローテーションの保存・解除は、
+// どれも render/events/{eventId}/activeSchedule を書き換える。
+// 同時に動くと後勝ちで上書きされるため、同じ ScriptLock の中で行う。
+// （ディスプレイのセッションの開始・ハートビート・終了は、display.html が Firebase に直接書き込むため、ここでは守れない）
+function withDisplayLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    throw new Error("他の操作が処理中です。数秒後にもう一度お試しください。");
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 現在の割り当て（日程を固定したもの）を activeSchedule から読む。
+// 画面側（scripts/shared/schedule-conflict.js の parseActiveSchedule）と同じく、
+// 日程を持たないもの（ローテーションなど）は割り当て無しとして扱う。
+function readLockedAssignment_(eventId, token) {
+  const activePath = getEventActiveSchedulePath_(eventId);
+  if (!activePath) return null;
+  const record = fetchRtdb_(activePath, token);
+  if (!record || typeof record !== "object") return null;
+  const recordEventId = normalizeEventId_(record.eventId);
+  const rawScheduleId = String(record.scheduleId || "").trim();
+  if (!recordEventId || recordEventId !== normalizeEventId_(eventId) || !rawScheduleId) {
+    return null;
+  }
+  const scheduleId = normalizeScheduleId_(rawScheduleId);
+  return {
+    eventId: recordEventId,
+    scheduleId,
+    scheduleKey: buildScheduleKey_(recordEventId, scheduleId),
+    lockedAt: Number(record.lockedAt || record.updatedAt || 0) || 0,
+    lockedByUid: normalizeKey_(record.lockedByUid),
+    lockedByEmail: String(record.lockedByEmail || "").trim(),
+    lockedByName: String(record.lockedByName || "").trim(),
+  };
+}
+
+function saveScheduleRotation_(principal, rawEventId, rawRotationEntries, rawOptions) {
+  return withDisplayLock_(() =>
+    saveScheduleRotationLocked_(principal, rawEventId, rawRotationEntries, rawOptions)
+  );
+}
+
+function clearScheduleRotation_(principal, rawEventId) {
+  return withDisplayLock_(() => clearScheduleRotationLocked_(principal, rawEventId));
+}
+
 // === ディスプレイの表示日程（assignment）を設定する =================
 // イベントごとの「ディスプレイがどの日程を表示するか」は、この関数が書く
-// render/events/{eventId}/activeSchedule と各セッションの assignment が唯一の正解。
+// render/events/{eventId}/activeSchedule が唯一の正解（各セッションの assignment はその写し）。
 // 画面側の日程の競合判定はすべてこの値を基準にする
 // （docs/schedule-conflict.md を参照）。
 //
@@ -1832,7 +1884,7 @@ function endDisplaySession_(principal, rawSessionId, reason, rawEventId) {
 //     一致する場合は、他のオペレーターが設定した割り当てでも明示的に引き継げる。
 //   - 渡されない場合（旧クライアント）: 従来どおり、他人の割り当ては上書きできない。
 //
-// 読み取りから書き込みまでを ScriptLock で囲み、同時操作で後勝ちにならないようにする。
+// 読み取りから書き込みまでを ScriptLock で囲み（withDisplayLock_）、同時操作で後勝ちにならないようにする。
 function lockDisplaySchedule_(
   principal,
   rawEventId,
@@ -1841,22 +1893,16 @@ function lockDisplaySchedule_(
   rawOperatorName,
   options
 ) {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) {
-    throw new Error("他の操作が処理中です。数秒後にもう一度お試しください。");
-  }
-  try {
-    return lockDisplayScheduleLocked_(
+  return withDisplayLock_(() =>
+    lockDisplayScheduleLocked_(
       principal,
       rawEventId,
       rawScheduleId,
       rawScheduleLabel,
       rawOperatorName,
       options || {}
-    );
-  } finally {
-    lock.releaseLock();
-  }
+    )
+  );
 }
 
 function lockDisplayScheduleLocked_(
@@ -1901,7 +1947,8 @@ function lockDisplayScheduleLocked_(
   if (activeSessions.length === 0) {
     throw new Error("ディスプレイのセッションが有効ではありません。");
   }
-  // 最初の有効なセッションを基準にassignmentを決定（全てのセッションに同じassignmentを設定する）
+  // 割り当ては全ての有効なセッションに同じものを設定する。
+  // activeSchedule に書くセッション情報には、最初の有効なセッションを使う。
   const firstSession = activeSessions[0].session;
   const sessionUid = normalizeKey_(firstSession.uid);
   if (!sessionUid) {
@@ -1909,21 +1956,24 @@ function lockDisplayScheduleLocked_(
   }
   const normalizedScheduleId = normalizeScheduleId_(scheduleId);
   const scheduleKey = buildScheduleKey_(eventId, normalizedScheduleId);
-  // 既存のassignmentを最初のセッションから取得
-  const existingAssignment =
-    firstSession.assignment && typeof firstSession.assignment === "object"
-      ? firstSession.assignment
-      : null;
-  const currentKey = existingAssignment
-    ? buildScheduleKey_(existingAssignment.eventId, existingAssignment.scheduleId)
-    : "";
+  // 現在の割り当ては activeSchedule から読む（画面が競合の判定に使うのと同じ値）。
+  // セッションごとの assignment は、ディスプレイが再接続するとセッションごと書き直されて消えるため使わない。
+  const existingAssignment = readLockedAssignment_(eventId, token);
+  const currentKey = existingAssignment ? existingAssignment.scheduleKey : "";
   if (existingAssignment && currentKey === scheduleKey) {
     // 同じ日程が設定済みでも、あとから接続したディスプレイ（未承認）を承認し、
     // 再接続で消えた activeSchedule を書き直す
     const approvals = {};
     activeSessions.forEach(({ uid, session }) => {
       approvals[`screens/approved/${uid}`] = true;
-      if (!session.assignment) {
+      const sessionAssignment =
+        session.assignment && typeof session.assignment === "object"
+          ? session.assignment
+          : null;
+      const sessionKey = sessionAssignment
+        ? buildScheduleKey_(sessionAssignment.eventId, sessionAssignment.scheduleId)
+        : "";
+      if (sessionKey !== currentKey) {
         approvals[getEventSessionPath_(eventId, uid)] = Object.assign({}, session, {
           eventId,
           scheduleId: normalizedScheduleId,
@@ -1983,15 +2033,6 @@ function lockDisplayScheduleLocked_(
     assignment,
   });
   const updates = {};
-  if (existingAssignment) {
-    const previousActivePath = getEventActiveSchedulePath_(
-      existingAssignment.eventId
-    );
-    const nextActivePath = getEventActiveSchedulePath_(eventId);
-    if (previousActivePath && previousActivePath !== nextActivePath) {
-      updates[previousActivePath] = null;
-    }
-  }
   // 全ての有効なセッションに対してassignmentを設定（複数display.htmlの同時表示に対応）
   // 完全正規化: scheduleLabelは削除（scheduleIdから取得可能）
   activeSessions.forEach(({ uid, session }) => {
@@ -2128,7 +2169,7 @@ function buildRotationActiveScheduleRecord_(
 // screens/rotations/{eventId} に保存し、
 // さらに現在の時刻を元に「今どのスケジュールを表示すべきか」を
 // buildRotationActiveScheduleRecord_ で計算して render/activeSchedules に反映する。
-function saveScheduleRotation_(
+function saveScheduleRotationLocked_(
   principal,
   rawEventId,
   rawRotationEntries,
@@ -2204,7 +2245,7 @@ function saveScheduleRotation_(
 // 指定イベントの screens/rotations/{eventId} を削除し、
 // activeSchedules 側にもローテーション由来のレコードがあればクリアする。
 // 手動操作に戻したいときに使う。
-function clearScheduleRotation_(principal, rawEventId) {
+function clearScheduleRotationLocked_(principal, rawEventId) {
   const eventId = normalizeEventId_(rawEventId);
   if (!eventId) {
     throw new Error("eventId is required.");
