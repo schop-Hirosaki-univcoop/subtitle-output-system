@@ -1,6 +1,8 @@
 /* question-form.css: 質問投稿フォーム固有のレイアウトとコンポーネントスタイルをまとめた定義ファイルです。 */
 body.question-form-page,
 body.question-admin-page{
+  /* 参加者向けのフォームは、本文も入力欄と同じ 16px（スマホで読みやすく） */
+  font-size:var(--font-size-input);
   height:auto;
   min-height:100vh;
   overflow:auto;

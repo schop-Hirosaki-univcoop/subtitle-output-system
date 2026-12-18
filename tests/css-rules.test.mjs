@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 
-import { checkCss, extractStyleBlocks } from "../tools/css-rules/rules.mjs";
+import { checkCss, collectTokens, extractStyleBlocks } from "../tools/css-rules/rules.mjs";
 import { snapPow2, evaluatePx } from "../tools/css-rules/convert.mjs";
 
 // display.html はあとで直す（TODO の CSS の軸）
@@ -12,11 +12,14 @@ const cssFiles = readdirSync(root).filter((name) => name.endsWith(".css"));
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html") && !EXCLUDED.has(name));
 const vueFiles = readdirSync(new URL("src/components/", root)).map((name) => `src/components/${name}`);
 
+// デザインの基準は style.css の :root にある（ほかのファイルでも使う）
+const tokens = collectTokens(readFileSync(new URL("style.css", root), "utf8"));
+
 for (const file of [...cssFiles, ...htmlFiles, ...vueFiles]) {
   test(`CSS のルール: ${file}`, () => {
     const text = readFileSync(new URL(file, root), "utf8");
     const css = file.endsWith(".css") ? text : extractStyleBlocks(text.replace(/<style[^>]*>/g, "<style>"));
-    const violations = checkCss(css);
+    const violations = checkCss(css, { tokens });
     assert.deepEqual(
       violations.map((v) => `${file}:${v.line} ${v.prop}: ${v.value} → ${v.problem}`),
       []
@@ -46,6 +49,10 @@ test("checkCss: ルールに合わないものを見つける", () => {
   assert.deepEqual(problems("html{font-size:100%}"), []);
   assert.match(problems("a{font-size:100%}")[0], /字の大きさ/);
   assert.match(problems("@media (max-width: 720px){a{color:red}}")[0], /絶対単位/);
+  // デザインの基準（変数）を通しても確かめる
+  assert.deepEqual(problems(":root{--pad:0.5rem 1rem; --font-size-body:0.875rem} a{padding:var(--pad); font-size:var(--font-size-body)}"), []);
+  assert.match(problems(":root{--pad:0.5rem 0.5rem} a{padding:var(--pad)}")[0], /2倍/);
+  assert.match(problems(":root{--font-size-x:0.8rem}")[0], /字の大きさ/);
 });
 
 test("convert: 2のべき乗にそろえる・画面の大きさで変わる値を評価する", () => {
