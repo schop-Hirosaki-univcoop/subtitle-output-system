@@ -4676,8 +4676,15 @@ body.sidebar-overlay-open{
 .gl-card-tools{
   display:flex;
   align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
   gap:var(--space-related);
 }
+.gl-card-tools .btn{white-space:nowrap;}
+.gl-card-tools .input{width:auto;}
+
+/* Vue のマウント先（GlApplications.vue）。中のカードを .gl-panel-scroll の子として並べる */
+#gl-applications-root{display:contents;}
 
 .gl-application-views{
   display:flex;
@@ -4954,6 +4961,7 @@ body.sidebar-overlay-open{
 .gl-filter-label{
   font-size:0.75rem;
   color:rgba(200, 225, 255, .7);
+  white-space:nowrap;
 }
 
 .gl-shift-board{
@@ -4964,8 +4972,8 @@ body.sidebar-overlay-open{
 
 .gl-shift-section{
   border:0.0625rem solid rgba(110, 150, 190, .2);
-  border-radius:var(--radius-surface);
-  padding:var(--padding-surface);
+  border-radius:var(--radius-control);
+  padding:var(--padding-control);
   background:rgba(10, 24, 40, .78);
   display:flex;
   flex-direction:column;
@@ -5014,9 +5022,9 @@ body.sidebar-overlay-open{
 
 .gl-shift-column{
   border:0.0625rem solid rgba(110, 150, 190, .24);
-  border-radius:var(--radius-surface);
+  border-radius:var(--radius-control);
   background:rgba(12, 28, 48, .68);
-  padding:var(--padding-surface);
+  padding:var(--padding-control);
   display:flex;
   flex-direction:column;
   gap:var(--space-related);
@@ -5076,8 +5084,8 @@ body.sidebar-overlay-open{
 .gl-shift-column__empty{
   margin:0;
   font-size:0.75rem;
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
   background:rgba(14, 32, 52, .6);
   color:rgba(195, 220, 245, .55);
   text-align:center;
@@ -5175,15 +5183,18 @@ body.sidebar-overlay-open{
 
 .gl-shift-entry__assignment{
   display:flex;
+  flex-wrap:wrap;
+  flex:1 1 auto;
+  min-width:0;
   align-items:center;
   gap:var(--space-related);
   font-size:0.75rem;
   color:rgba(210, 230, 255, .85);
 }
 
-.gl-shift-entry__assignment-text{font-weight:600;}
+.gl-shift-entry__assignment-text{font-weight:600;white-space:nowrap;}
 
-.gl-shift-entry__assignment .input{min-width:8rem;}
+.gl-shift-entry__assignment .input{flex:1 1 auto;min-width:0;}
 
 .gl-shift-entry__updated{
   font-size:0.75rem;

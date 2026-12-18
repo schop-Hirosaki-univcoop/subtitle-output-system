@@ -11,18 +11,7 @@ import {
 } from "../../operator/firebase.js";
 import { ensureString } from "../helpers.js";
 import { glAssignmentPath } from "../../shared/rtdb-paths.js";
-import {
-  normalizeAssignmentSnapshot,
-  resolveAssignmentStatus,
-  resolveEffectiveAssignmentValue,
-  ASSIGNMENT_VALUE_ABSENT,
-  ASSIGNMENT_VALUE_STAFF,
-  ASSIGNMENT_VALUE_UNAVAILABLE,
-  ASSIGNMENT_BUCKET_UNASSIGNED,
-  ASSIGNMENT_BUCKET_ABSENT,
-  ASSIGNMENT_BUCKET_STAFF,
-  ASSIGNMENT_BUCKET_UNAVAILABLE
-} from "./gl-utils.js";
+import { normalizeAssignmentSnapshot, resolveAssignmentStatus } from "./gl-utils.js";
 
 /**
  * GlAssignmentManager: GLツールの割り当て管理を担当するクラス
@@ -85,52 +74,6 @@ export class GlAssignmentManager {
       return entry.schedules.get(scheduleKey) || null;
     }
     return entry.fallback || null;
-  }
-
-  /**
-   * 割り当て値をバケットキーに解決
-   * @param {string} value - 割り当て値
-   * @param {boolean} available - 利用可能かどうか
-   * @returns {string} バケットキー
-   */
-  resolveAssignmentBucket(value, available) {
-    if (value === ASSIGNMENT_VALUE_ABSENT) {
-      return ASSIGNMENT_BUCKET_ABSENT;
-    }
-    if (value === ASSIGNMENT_VALUE_STAFF) {
-      return ASSIGNMENT_BUCKET_STAFF;
-    }
-    if (value === ASSIGNMENT_VALUE_UNAVAILABLE) {
-      return ASSIGNMENT_BUCKET_UNAVAILABLE;
-    }
-    if (value) {
-      return `team:${value}`;
-    }
-    if (!available) {
-      return ASSIGNMENT_BUCKET_UNAVAILABLE;
-    }
-    return ASSIGNMENT_BUCKET_UNASSIGNED;
-  }
-
-  /**
-   * バケットマッチャーを作成
-   * @param {string} filter - フィルタ値
-   * @returns {Function} マッチ関数
-   */
-  createBucketMatcher(filter) {
-    if (filter === "unassigned") {
-      return (bucket) => bucket === ASSIGNMENT_BUCKET_UNASSIGNED;
-    }
-    if (filter === "assigned") {
-      return (bucket) => bucket.startsWith("team:");
-    }
-    if (filter === "absent") {
-      return (bucket) => bucket === ASSIGNMENT_BUCKET_ABSENT;
-    }
-    if (filter === "staff") {
-      return (bucket) => bucket === ASSIGNMENT_BUCKET_STAFF;
-    }
-    return () => true;
   }
 
   /**
