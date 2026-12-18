@@ -320,3 +320,40 @@ export function parseSchedules(raw) {
   return [];
 }
 
+
+/**
+ * イベントの最終日（いちばん遅い日程の日付）を返します。学年をいつの時点で答えてもらうかに使います。
+ * 日程の終わり（endAt）、始まり（startAt）、日付（date の YYYY-MM-DD）の順に見ます。日付はローカル時刻（日本時間）で決めます。
+ * @param {Array<{ date?: string, startAt?: number, endAt?: number }>} schedules parseSchedules の結果
+ * @returns {{ year: number, month: number, day: number } | null}
+ */
+export function resolveLastEventDate(schedules) {
+  let latest = null;
+  for (const schedule of Array.isArray(schedules) ? schedules : []) {
+    let candidate = null;
+    const timestamp = Number(schedule?.endAt) || Number(schedule?.startAt) || 0;
+    if (timestamp > 0) {
+      const date = new Date(timestamp);
+      candidate = { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
+    } else {
+      const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(ensureString(schedule?.date));
+      if (match) {
+        candidate = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+      }
+    }
+    if (!candidate) continue;
+    const key = candidate.year * 10000 + candidate.month * 100 + candidate.day;
+    const latestKey = latest ? latest.year * 10000 + latest.month * 100 + latest.day : -1;
+    if (key > latestKey) latest = candidate;
+  }
+  return latest;
+}
+
+/**
+ * 日付を「2026年12月19日」の形にします。
+ * @param {{ year: number, month: number, day: number } | null} date
+ * @returns {string}
+ */
+export function formatJapaneseDate(date) {
+  return date ? `${date.year}年${date.month}月${date.day}日` : "";
+}

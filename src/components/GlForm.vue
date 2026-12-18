@@ -90,7 +90,8 @@
 
         <!-- 学年 -->
         <FormField
-          label="学年"
+          :label="gradeLabel"
+          :hint="gradeHint"
           field-id="gl-grade"
           :required="true"
           :error="fieldErrors.grade"
@@ -235,29 +236,6 @@
           />
         </FormField>
 
-        <!-- 学籍番号 -->
-        <FormField
-          label="学籍番号"
-          field-id="gl-student-id"
-          :required="true"
-          :error="fieldErrors.studentId"
-          error-id="gl-student-id-error"
-        >
-          <input
-            id="gl-student-id"
-            v-model="studentId"
-            name="student-id"
-            class="input"
-            type="text"
-            autocomplete="off"
-            required
-            :aria-invalid="fieldErrors.studentId ? 'true' : undefined"
-            :aria-describedby="fieldErrors.studentId ? 'gl-student-id-error' : undefined"
-            @blur="validateField('studentId')"
-            @input="clearFieldError('studentId')"
-          />
-        </FormField>
-
         <!-- 所属している部活・サークル -->
         <FormField label="所属している部活・サークル" field-id="gl-club">
           <input id="gl-club" v-model="club" name="club" class="input" type="text" autocomplete="off" />
@@ -289,7 +267,8 @@
           <textarea id="gl-note" v-model="note" name="note" class="input input--textarea" rows="4" placeholder="連絡事項があればご記入ください"></textarea>
         </FormField>
 
-        <!-- 個人情報の取扱いについて同意 -->
+        <!-- 個人情報の取扱いの説明と同意 -->
+        <PrivacyNotice />
         <FormField
           label="個人情報の取扱い"
           field-id="gl-privacy-consent"
@@ -308,7 +287,7 @@
               :aria-describedby="fieldErrors['privacy-consent'] ? 'gl-privacy-consent-error' : undefined"
               @change="clearFieldError('privacy-consent')"
             />
-            <span>個人情報の取扱いについて同意します</span>
+            <span>上記の「個人情報の取扱いについて」に同意します</span>
           </label>
         </FormField>
 
@@ -341,7 +320,9 @@ import {
   ensureString,
   formatPeriod,
   formatScheduleOption,
+  formatJapaneseDate,
   parseUnitLevel,
+  resolveLastEventDate,
 } from '../../scripts/gl-form/gl-form-utils.js';
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
@@ -350,6 +331,7 @@ import FormActions from './FormActions.vue';
 import FormMeta from './FormMeta.vue';
 import FormField from './FormField.vue';
 import FormFieldError from './FormFieldError.vue';
+import PrivacyNotice from './PrivacyNotice.vue';
 import { useFormFeedback } from '../composables/useFormFeedback.js';
 import { useFormGuard } from '../composables/useFormGuard.js';
 import { useFormState } from '../composables/useFormState.js';
@@ -386,7 +368,6 @@ const email = ref('');
 const grade = ref('');
 const gender = ref('');
 const faculty = ref('');
-const studentId = ref('');
 const club = ref('');
 const note = ref('');
 const privacyConsent = ref(false);
@@ -404,6 +385,12 @@ const academicCustomValue = ref('');
 
 // スケジュールデータ
 const schedules = ref([]);
+// 学年は、イベントの最終日の時点のものを答えてもらう（日程をまたぐイベントで学年が変わる場合があるため）
+const gradeReferenceDate = computed(() => formatJapaneseDate(resolveLastEventDate(schedules.value)));
+const gradeLabel = computed(() => (gradeReferenceDate.value ? `学年（${gradeReferenceDate.value}時点）` : '学年'));
+const gradeHint = computed(() =>
+  gradeReferenceDate.value ? `イベントの最終日（${gradeReferenceDate.value}）の時点の学年を選んでください。` : ''
+);
 
 // 学歴レベルマップ（使用しないが、互換性のために保持）
 // const unitLevelMap = new Map();
@@ -700,15 +687,6 @@ const validateAllFields = () => {
     hasError = true;
   }
 
-  // 7. 学籍番号
-  const studentIdValue = ensureString(studentId.value);
-  if (!studentIdValue) {
-    setFieldError('studentId', '学籍番号を入力してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-student-id');
-    }
-    hasError = true;
-  }
 
   // 8. シフト
   const shifts = collectShifts();
@@ -775,7 +753,6 @@ const handleSubmit = async (event) => {
     academicPath,
     email: emailValue,
     club: ensureString(club.value),
-    studentId: ensureString(studentId.value),
     note: ensureString(note.value),
     shifts,
     eventId: eventId.value,
@@ -804,7 +781,6 @@ const handleSubmit = async (event) => {
     grade.value = '';
     gender.value = '';
     faculty.value = '';
-    studentId.value = '';
     club.value = '';
     note.value = '';
     privacyConsent.value = false;

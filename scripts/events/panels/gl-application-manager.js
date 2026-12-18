@@ -91,7 +91,6 @@ export class GlApplicationManager {
       department: data.department,
       academicPath: Array.isArray(data.academicPath) ? data.academicPath : [],
       club: data.club,
-      studentId: data.studentId,
       note: data.note,
       shifts: data.shifts,
       sourceType: "internal",
@@ -107,9 +106,6 @@ export class GlApplicationManager {
     }
     if (!payload.club) {
       delete payload.club;
-    }
-    if (!payload.studentId) {
-      delete payload.studentId;
     }
     if (!payload.phonetic) {
       delete payload.phonetic;

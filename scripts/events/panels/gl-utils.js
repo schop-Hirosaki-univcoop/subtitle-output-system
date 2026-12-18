@@ -622,7 +622,6 @@ export function normalizeApplications(snapshot = {}) {
         department: ensureString(value.department),
         academicPath: Array.isArray(value.academicPath) ? value.academicPath : [],
         club: ensureString(value.club),
-        studentId: ensureString(value.studentId),
         note: ensureString(value.note),
         shifts,
         role,

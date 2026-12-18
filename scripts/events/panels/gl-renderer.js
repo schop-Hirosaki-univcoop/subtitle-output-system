@@ -826,7 +826,6 @@ export class GlRenderer {
     addMeta("役割", ensureString(application.role));
     addMeta("メール", ensureString(application.email));
     addMeta("サークル", ensureString(application.club));
-    addMeta("学籍番号", ensureString(application.studentId));
 
     if (metaList.children.length) {
       applicantCell.append(metaList);

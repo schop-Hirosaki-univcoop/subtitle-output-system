@@ -1006,7 +1006,6 @@ export class GlToolManager {
       this.dom.glInternalFacultyInput,
       this.dom.glInternalAcademicCustomInput,
       this.dom.glInternalClubInput,
-      this.dom.glInternalStudentIdInput,
       this.dom.glInternalNoteInput,
       this.dom.glInternalSubmitButton,
       this.dom.glInternalResetButton
@@ -1234,7 +1233,6 @@ export class GlToolManager {
       department,
       academicPath,
       club: ensureString(this.dom.glInternalClubInput?.value),
-      studentId: ensureString(this.dom.glInternalStudentIdInput?.value),
       note: ensureString(this.dom.glInternalNoteInput?.value),
       shifts
     };
@@ -1271,9 +1269,6 @@ export class GlToolManager {
     this.applyInternalAcademicPath(application);
     if (this.dom.glInternalClubInput) {
       this.dom.glInternalClubInput.value = ensureString(application.club);
-    }
-    if (this.dom.glInternalStudentIdInput) {
-      this.dom.glInternalStudentIdInput.value = ensureString(application.studentId);
     }
     if (this.dom.glInternalNoteInput) {
       this.dom.glInternalNoteInput.value = ensureString(application.note);
