@@ -1,14 +1,20 @@
 <template>
+  <!-- key は UID だけ（状態が変わってもカードを作り直さず、変わったところだけ描き直す） -->
   <QuestionCard
-    v-for="question in filteredQuestions"
-    :key="`${question.UID}-${question['回答済']}-${question['選択中']}`"
-    :question="question"
-    :is-selected="selectedUid === String(question.UID)"
-    :is-live="isLiveQuestion(question, liveRef)"
-    :is-loading="loadingUids.has(String(question.UID))"
-    :should-flash="lastDisplayedUid === question.UID"
-    :show-genre="viewingAllGenres"
-    :viewing-all-genres="viewingAllGenres"
+    v-for="card in cards"
+    :key="card.uid"
+    :uid="card.uid"
+    :name="card.name"
+    :genre="card.genre"
+    :text="card.text"
+    :group="card.group"
+    :answered="card.answered"
+    :selecting="card.selecting"
+    :pickup="card.pickup"
+    :is-selected="selectedUid === card.uid"
+    :is-live="isLiveQuestion(card.question, liveRef)"
+    :is-loading="loadingUids.has(card.uid)"
+    :should-flash="lastDisplayedUid != null && String(lastDisplayedUid) === card.uid"
     @click="handleCardClick"
   />
 </template>
@@ -18,7 +24,7 @@
 // OperatorApp は Vue の外で state を書き換えるため、次の2つをきっかけに state を読み直します。
 // - app.questionListRefresh（renderQuestions から呼ばれる）
 // - この一覧が読むプロパティへの代入（state-observer.js で検知。ログアウト時の state の作り直しも含む）
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import QuestionCard from "./QuestionCard.vue";
 import { useOperatorApp } from "../composables/useOperatorApp.js";
 import {
@@ -26,10 +32,12 @@ import {
   loadingUids as moduleLoadingUids,
   loadingUidStates as moduleLoadingUidStates,
 } from "../../scripts/operator/questions.js";
+import { formatOperatorName, resolveGenreLabel } from "../../scripts/operator/utils.js";
 import {
   buildSelectedRowData,
   filterQuestionList,
   isLiveQuestion,
+  isPickUpQuestion,
   isViewingAllGenres,
   normalizeLiveReference,
   resolveDisplayScheduleKey,
@@ -58,7 +66,8 @@ const OBSERVED_STATE_KEYS = [
 
 const { app } = useOperatorApp();
 
-const questions = ref([]);
+// 質問は数が多いので、Vue に深く見張らせない（読み直すたびに配列ごと入れ替える）
+const questions = shallowRef([]);
 const selectedUid = ref(null);
 const liveRef = ref(normalizeLiveReference(null));
 const lastDisplayedUid = ref(null);
@@ -81,6 +90,23 @@ const filteredQuestions = computed(() =>
     genre: selectedGenre.value,
     scheduleKey: selectedSchedule.value,
   })
+);
+
+/** カードに渡す値（文字列と真偽だけ。同じ値ならカードは描き直さない） */
+const cards = computed(() =>
+  filteredQuestions.value.map((question) => ({
+    question,
+    uid: String(question.UID),
+    name: formatOperatorName(question["ラジオネーム"]) || "—",
+    genre: viewingAllGenres.value
+      ? resolveGenreLabel(String(question["ジャンル"] ?? "").trim() || "その他")
+      : "",
+    text: String(question["質問・お悩み"] ?? "").trim(),
+    group: String(question["班番号"] ?? "").trim(),
+    answered: Boolean(question["回答済"]),
+    selecting: Boolean(question["選択中"]),
+    pickup: isPickUpQuestion(question),
+  }))
 );
 
 /**
@@ -147,8 +173,8 @@ function updateQuestions() {
   if (!state) return;
 
   const allQuestions = Array.isArray(state.allQuestions) ? state.allQuestions : [];
-  // OperatorApp はレコードを直接書き換えるため、毎回コピーして変更を Vue に伝えます
-  questions.value = allQuestions.map((q) => ({ ...q }));
+  // OperatorApp はレコードを直接書き換えるため、配列を作り直して変更を Vue に伝えます（レコードの中身はカードに渡す値で比べる）
+  questions.value = allQuestions.slice();
 
   selectedUid.value = state.selectedRowData ? String(state.selectedRowData.uid || "") : null;
   liveRef.value = normalizeLiveReference(
@@ -190,9 +216,10 @@ function clearSelection() {
   app.value.refreshActionPanel?.();
 }
 
-function handleCardClick(question) {
+function handleCardClick(uid) {
   if (!app.value) return;
-  const uid = String(question.UID);
+  const question = filteredQuestions.value.find((item) => String(item.UID) === uid);
+  if (!question) return;
   // 選択中のカードをもう一度クリックした場合は選択解除
   if (selectedUid.value === uid) {
     clearSelection();
