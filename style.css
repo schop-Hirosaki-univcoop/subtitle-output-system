@@ -2200,6 +2200,8 @@ label kbd{
   justify-content:flex-end;
   gap:var(--space-related);
 }
+/* 削除など、決定と反対の操作は左に離して置く */
+.modal-footer__start{margin-right:auto;}
 
 .modal-field{
   display:flex;
@@ -4326,14 +4328,12 @@ body.sidebar-overlay-open{
   gap:var(--space-item);
   justify-content:space-between;
 }
-.gl-card-header--sub{align-items:center;gap:var(--space-related);flex-wrap:wrap;}
 
 .gl-card-title{
   margin:0;
   font-size:0.875rem;
   color:#d8eaff;
 }
-.gl-card-subtitle{margin:0;font-size:0.75rem;color:#d8eaff;}
 
 .gl-card-status{
   margin:0;
@@ -4344,12 +4344,6 @@ body.sidebar-overlay-open{
 .gl-card-status[data-variant="success"]{color:#7ae6ff;}
 .gl-card-status[data-variant="error"]{color:#ff9aa8;}
 .gl-card-status[data-variant="warning"]{color:#ffd27a;}
-
-.gl-internal-card{border:0.0625rem solid rgba(120, 160, 200, .22);border-radius:var(--radius-surface);padding:var(--padding-surface);background:rgba(8, 22, 38, .6);}
-.gl-internal-body{display:grid;gap:var(--space-item);grid-template-columns:minmax(0, 1.6fr) minmax(0, 1fr);align-items:start;}
-@media(max-width:64em){.gl-internal-body{grid-template-columns:1fr;}}
-.gl-internal-actions{display:flex;gap:var(--space-related);align-items:center;flex-wrap:wrap;}
-.gl-internal-form{display:flex;flex-direction:column;gap:var(--space-item);}
 .gl-internal-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));gap:var(--space-item);}
 .gl-input{display:flex;flex-direction:column;gap:var(--space-related);}
 .gl-input__label{font-size:0.75rem;font-weight:600;color:rgba(210, 232, 255, .85);}
@@ -4362,16 +4356,11 @@ body.sidebar-overlay-open{
 .gl-internal-shifts__label{font-size:0.75rem;color:rgba(220, 234, 255, .9);}
 .gl-internal-shifts__meta{font-size:0.75rem;color:rgba(200, 220, 245, .7);}
 .gl-internal-shifts__empty{margin:0;color:rgba(200, 220, 245, .8);}
-.gl-internal-list__container{border:0.0625rem solid rgba(120, 160, 200, .24);border-radius:var(--radius-control);background:rgba(8, 22, 38, .55);padding:var(--padding-control);display:flex;flex-direction:column;gap:var(--space-related);}
-.gl-internal-list__header{display:flex;align-items:baseline;gap:var(--space-related);justify-content:space-between;flex-wrap:wrap;}
-.gl-internal-list__title{margin:0;font-size:0.75rem;color:#dbe8ff;}
-.gl-internal-list__hint{margin:0;font-size:0.75rem;color:rgba(195, 220, 245, .75);}
-.gl-internal-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-related);}
-.gl-internal-list__item{margin:0;}
-.gl-internal-list__button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:var(--space-related);align-items:center;padding:var(--padding-control);border:0.0625rem solid rgba(120, 160, 200, .25);border-radius:var(--radius-control);background:rgba(12, 26, 44, .6);color:#e8f2ff;}
-.gl-internal-list__button:hover{border-color:rgba(150, 200, 255, .6);background:rgba(16, 34, 54, .75);}
-.gl-internal-list__name{font-weight:700;}
-.gl-internal-list__empty{margin:0;color:rgba(195, 220, 245, .8);}
+/* 内部スタッフのダイアログの、学部以下の所属（GlInternalStaffDialog.vue） */
+.gl-internal-academic-fields{display:flex;flex-direction:column;gap:var(--space-related);}
+.gl-academic-field,
+.gl-academic-custom{display:flex;flex-direction:column;gap:var(--space-inner);}
+.gl-academic-label{font-size:0.75rem;color:rgba(210, 232, 255, .85);}
 .gl-applicant-matrix__badges{display:flex;gap:var(--space-related);flex-wrap:wrap;}
 .gl-badge{display:inline-flex;align-items:center;gap:var(--space-inner);padding:var(--padding-tag);border-radius:64rem;font-size:0.75rem;font-weight:700;line-height:1;background:rgba(12, 28, 48, .6);border:0.0625rem solid rgba(120, 160, 200, .3);color:#dfefff;}
 .gl-badge--source[data-source-type="internal"]{background:rgba(40, 130, 90, .35);border-color:rgba(80, 200, 140, .6);color:#caffe0;}

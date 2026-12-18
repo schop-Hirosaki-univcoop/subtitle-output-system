@@ -1,4 +1,4 @@
-<!-- GlApplications.vue: GL リストの「応募一覧」（絞り込み・印刷・日程別・応募者別・内部スタッフの切り替え） -->
+<!-- GlApplications.vue: GL リストの「応募一覧」（絞り込み・印刷・内部スタッフの追加・日程別と応募者別の切り替え） -->
 <template>
   <section class="gl-applications-card" aria-labelledby="gl-application-title">
     <div class="gl-card-header">
@@ -43,8 +43,12 @@
         >
           スタッフ印刷
         </button>
+        <button class="btn btn-primary btn-sm" type="button" :disabled="!state.hasEvent" @click="actions.addInternal()">内部スタッフを追加</button>
       </div>
     </div>
+    <p class="gl-card-status" role="status" aria-live="polite" :data-variant="state.notice.variant" :hidden="!state.notice.message">
+      {{ state.notice.message }}
+    </p>
     <div class="gl-card-body">
       <p v-if="!state.hasEvent" class="gl-card-note">イベントを選択してください。</p>
       <p v-else-if="!state.loading && empty" class="gl-card-note">該当する応募はありません。フォームの公開や条件を確認してください。</p>
@@ -118,6 +122,15 @@
                             <span class="gl-shift-entry__name">{{ entry.applicant.name }}</span>
                             <span v-if="entry.applicant.phonetic" class="gl-shift-entry__phonetic">{{ entry.applicant.phonetic }}</span>
                           </div>
+                          <button
+                            v-if="entry.applicant.sourceType === 'internal'"
+                            class="btn btn-ghost btn-sm"
+                            type="button"
+                            :aria-label="`${entry.applicant.name}を編集`"
+                            @click="actions.editInternal(entry.applicant.id)"
+                          >
+                            編集
+                          </button>
                           <span
                             v-if="entry.applicant.grade"
                             class="gl-shift-entry__grade gl-grade-badge"
@@ -195,6 +208,15 @@
                             <span class="gl-applicant-matrix__name">{{ row.applicant.name }}</span>
                             <span v-if="row.applicant.phonetic" class="gl-applicant-matrix__phonetic">{{ row.applicant.phonetic }}</span>
                           </div>
+                          <button
+                            v-if="row.applicant.sourceType === 'internal'"
+                            class="btn btn-ghost btn-sm"
+                            type="button"
+                            :aria-label="`${row.applicant.name}を編集`"
+                            @click="actions.editInternal(row.applicant.id)"
+                          >
+                            編集
+                          </button>
                           <span
                             v-if="row.applicant.grade"
                             class="gl-applicant-matrix__grade gl-grade-badge"
@@ -251,22 +273,13 @@
           </div>
         </section>
 
-        <!-- 内部スタッフの登録・編集は、まだ Vue に移していない（次の PR で移す）。operator.html の該当部分をここへ移して表示する -->
-        <section
-          v-show="state.view === 'internal'"
-          id="gl-application-view-internal"
-          ref="internalSlot"
-          class="gl-application-view"
-          role="tabpanel"
-          aria-labelledby="gl-view-internal"
-        ></section>
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import {
   glApplicationsState as state,
   useGlApplicationsActions,
@@ -280,15 +293,10 @@ import {
 const actions = useGlApplicationsActions();
 const empty = computed(() => isGlApplicationsEmpty(state));
 const tabButtons = [];
-const internalSlot = ref(null);
 
 function moveTab(index, direction) {
   const next = (index + direction + GL_VIEWS.length) % GL_VIEWS.length;
   actions.setView(GL_VIEWS[next].value);
   tabButtons[next]?.focus();
 }
-
-onMounted(() => {
-  if (internalSlot.value) actions.mountInternal(internalSlot.value);
-});
 </script>
