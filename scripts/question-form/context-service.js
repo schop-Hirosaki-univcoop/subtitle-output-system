@@ -81,13 +81,13 @@ async function fetchScheduleInfo(database, eventId, scheduleId) {
 async function fetchParticipantInfo(database, eventId, scheduleId, participantId) {
   if (!eventId || !scheduleId || !participantId) return null;
   try {
-    const participantRef = ref(database, `questionIntake/participants/${eventId}/${scheduleId}/${participantId}`);
-    const snapshot = await get(participantRef);
+    // 公開で読めるのは name だけ（参加者ノード全体は管理者のみ）。ノード全体を get すると権限エラーになる。
+    const nameRef = ref(database, `questionIntake/participants/${eventId}/${scheduleId}/${participantId}/name`);
+    const snapshot = await get(nameRef);
     if (!snapshot.exists()) return null;
-    const data = snapshot.val() || {};
-    return { name: String(data.name || "") };
+    return { name: String(snapshot.val() || "") };
   } catch (error) {
-    // 参加者情報の取得に失敗した場合（nameフィールドは読み取り可能になったが、念のためエラーハンドリングを維持）
+    // 参加者情報の取得に失敗しても、フォーム自体は表示できるようにする
     console.warn("Failed to fetch participant info", error);
     return null;
   }
