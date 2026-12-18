@@ -277,11 +277,8 @@ export class UIRenderer {
       return;
     }
     this.app.state.renderChannelOnline = normalized;
-    if (typeof this.app.updateActionAvailability === "function") {
-      this.app.updateActionAvailability();
-    }
-    if (typeof this.app.updateBatchButtonVisibility === "function") {
-      this.app.updateBatchButtonVisibility();
+    if (typeof this.app.refreshActionPanel === "function") {
+      this.app.refreshActionPanel();
     }
     this.renderChannelBanner();
   }

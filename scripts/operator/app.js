@@ -276,9 +276,7 @@ const MODULE_METHOD_GROUPS = [
       "exportAnsweredCsv",
       "handleBatchUnanswer",
       "clearNowShowing",
-      "updateActionAvailability",
-      "updateBatchButtonVisibility",
-      "syncSelectAllState"
+      "refreshActionPanel"
     ]
   },
   {
@@ -1036,7 +1034,7 @@ export class OperatorApp {
   init() {
     this.setupEventListeners();
     this.applyPreferredSubTab();
-    this.updateActionAvailability();
+    this.refreshActionPanel();
     this.attachRenderMonitor();
     this.applyInitialDictionaryState();
     this.applyInitialLogsState();
@@ -1065,7 +1063,7 @@ export class OperatorApp {
       this.state.isDisplayAssetChecked = true;
       this.state.isDisplayAssetChecking = false;
       this.displayAssetProbe = null;
-      this.updateActionAvailability();
+      this.refreshActionPanel();
       this.renderChannelBanner();
       return normalized;
     };
@@ -1148,9 +1146,7 @@ export class OperatorApp {
     }
     this.dom.cardsContainer?.addEventListener("change", (event) => {
       if (event.target instanceof HTMLInputElement && event.target.classList.contains("row-checkbox")) {
-        this.syncSelectAllState();
-        this.updateBatchButtonVisibility();
-        this.updateActionAvailability();
+        this.refreshActionPanel();
       }
     });
     this.setupConfirmDialog();
@@ -1443,8 +1439,7 @@ export class OperatorApp {
       this.dom.scheduleTimeRange.textContent = "";
       this.dom.scheduleTimeRange.hidden = true;
     }
-    this.updateActionAvailability();
-    this.updateBatchButtonVisibility();
+    this.refreshActionPanel();
     if (this.dom.logStream) this.dom.logStream.innerHTML = "";
     if (this.dom.dictionaryCardsContainer) this.dom.dictionaryCardsContainer.innerHTML = "";
     if (this.dom.pickupList) this.dom.pickupList.innerHTML = "";
@@ -2083,8 +2078,7 @@ export class OperatorApp {
           }
         }
         this.updateScheduleContext({ presenceOptions: { allowFallback: false }, trackIntent: false });
-        this.updateActionAvailability();
-        this.updateBatchButtonVisibility();
+        this.refreshActionPanel();
         this.renderQuestions();
         this.renderChannelBanner();
         this.evaluateScheduleConflict();
@@ -2261,8 +2255,7 @@ export class OperatorApp {
     this.state.displaySessionLastActive = nextActive;
 
     if (previousActive !== nextActive) {
-      this.updateActionAvailability();
-      this.updateBatchButtonVisibility();
+      this.refreshActionPanel();
     }
   }
 
