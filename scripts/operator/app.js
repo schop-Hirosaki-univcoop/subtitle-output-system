@@ -107,8 +107,6 @@ function createInitialState(autoScroll = true) {
     operatorPresenceSelf: null,
     channelAssignment: null,
     isChannelLocking: false,
-    scheduleConflict: null,
-    conflictSelection: "",
     operatorMode: OPERATOR_MODE_TELOP,
     sideTelopChannelKey: "",
     sideTelopLastPushedText: "",
@@ -509,13 +507,8 @@ export class OperatorApp {
     this.operatorPresencePurgeUid = "";
     this.operatorPresencePurgeExclude = "";
     this.operatorPresencePurgeRequestId = 0;
-    this.conflictDialogOpen = false;
     this.operatorMode = OPERATOR_MODE_TELOP;
-    this.currentConflictSignature = "";
-    this.conflictDialogSnoozedSignature = "";
     this.preflightContext = null;
-    this.pendingConsensusAdoption = null;
-    this.consensusAdoptionScheduled = false;
 
     this.toast = showToast;
     bindModuleMethods(this);
@@ -1013,72 +1006,6 @@ export class OperatorApp {
   }
 
   /**
-   * presence衝突情報を元にダイアログのUIを更新します。
-   * 選択肢の表示と操作ボタンの活性状態を整えます。
-   */
-  renderConflictDialog() {
-    return this.uiRenderer.renderConflictDialog();
-  }
-
-  /**
-   * ダイアログ要素を開き、フォーカスマネジメントを開始します。
-   */
-  openConflictDialog() {
-    if (!this.dom.conflictDialog) {
-      return;
-    }
-    UIHelpers.openDialog(this, this.dom.conflictDialog, this.dom.conflictConfirmButton);
-    this.conflictDialogOpen = true;
-  }
-
-  /**
-   * ダイアログを閉じてフォーカスを元の要素に戻します。
-   */
-  closeConflictDialog() {
-    if (!this.dom.conflictDialog) {
-      return;
-    }
-    if (this.dom.conflictError) {
-      this.dom.conflictError.hidden = true;
-      this.dom.conflictError.textContent = "";
-    }
-    UIHelpers.closeDialog(this, this.dom.conflictDialog);
-    this.conflictDialogOpen = false;
-  }
-
-  /**
-   * 利用者が選択したスケジュールで表示端末のロックを試行します。
-   * 選択肢が無効な場合は操作をブロックします。
-   */
-  submitConflictSelection() {
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[submitConflictSelection] Called");
-    }
-    const conflict = this.state?.scheduleConflict;
-    if (!conflict || !Array.isArray(conflict.options) || conflict.options.length === 0) {
-      this.closeConflictDialog();
-      return;
-    }
-    const selectedKey = String(this.state.conflictSelection || "").trim();
-    const option = conflict.options.find((item) => item.key === selectedKey);
-    if (!option) {
-      if (this.dom.conflictError) {
-        this.dom.conflictError.textContent = "日程を選択してください。";
-        this.dom.conflictError.hidden = false;
-      }
-      return;
-    }
-    if (typeof console !== "undefined" && typeof console.log === "function") {
-      console.log("[submitConflictSelection] Calling lockDisplayToSchedule", {
-        eventId: option.eventId || conflict.eventId,
-        scheduleId: option.scheduleId,
-        label: option.label
-      });
-    }
-    this.lockDisplayToSchedule(option.eventId || conflict.eventId, option.scheduleId, option.label, { fromModal: true });
-  }
-
-  /**
    * 現在選択中のイベント/日程を送出端末にロックさせます。
    * サイレントモードや自動ロック時の挙動をオプションで制御します。
    * @param {{ silent?: boolean, autoLock?: boolean }} options
@@ -1113,57 +1040,6 @@ export class OperatorApp {
   }
 
   /**
-   * 現在のpresence状況から衝突状態を特定するシグネチャを生成します。
-   * シグネチャを使って前回の状態との差分を検出します。
-   * @param {Array<{ key: string }>} options
-   * @returns {string}
-   */
-  computeConflictSignature(options = []) {
-    return this.channelManager.computeConflictSignature(options);
-  }
-
-  /**
-   * 指定した衝突シグネチャを一時的にスヌーズし、同一状態の再通知を抑制します。
-   * @param {string} signature
-   */
-  snoozeConflictDialog(signature = "") {
-    if (!signature) {
-      return;
-    }
-    this.conflictDialogSnoozedSignature = signature;
-  }
-
-  /**
-   * 衝突状態が既にスヌーズされているか、または再通知不要かを判定します。
-   * @param {string} signature
-   * @param {Array} options
-   * @param {{ uniqueKeys: Set<string>, channelAligned: boolean, assignmentAlignedKey: string }} meta
-   * @returns {boolean}
-   */
-  isConflictDialogSnoozed(signature = "", options = [], { uniqueKeys = new Set(), channelAligned = false, assignmentAlignedKey = "" } = {}) {
-    return this.channelManager.isConflictDialogSnoozed(signature, options, { uniqueKeys, channelAligned, assignmentAlignedKey });
-  }
-
-  /**
-   * 衝突解消後に合意された日程へ自動的に合わせる処理を遅延実行でスケジュールします。
-   * evaluateScheduleConflict内で直接stateを書き換えると再帰が発生するため、マイクロタスクで適用します。
-   * @param {{ eventId?: string, scheduleId?: string, key?: string, label?: string, startAt?: string, endAt?: string }} option
-   * @param {{ reason?: string, presenceOptions?: object, publishPresence?: boolean }} meta
-   */
-  scheduleConsensusAdoption(option, meta = {}) {
-    return this.channelManager.scheduleConsensusAdoption(option, meta);
-  }
-
-  /**
-   * 合意された日程をローカルstateとpresenceへ反映します。
-   * @param {{ eventId?: string, scheduleId?: string, key?: string, label?: string, startAt?: string, endAt?: string }} option
-   * @param {{ reason?: string, presenceOptions?: object, publishPresence?: boolean }} meta
-   */
-  applyConsensusAdoption(option, meta = {}) {
-    return this.channelManager.applyConsensusAdoption(option, meta);
-  }
-
-  /**
    * presence情報と割当を照合し、衝突ダイアログの表示や自動ロックを制御します。
    */
   evaluateScheduleConflict() {
@@ -1179,10 +1055,6 @@ export class OperatorApp {
     }
     if (this.activeDialog === this.dom.editDialog) {
       this.closeEditDialog();
-      return;
-    }
-    if (this.activeDialog === this.dom.conflictDialog) {
-      this.closeConflictDialog();
       return;
     }
     UIHelpers.closeDialog(this, this.activeDialog);
@@ -1327,42 +1199,11 @@ export class OperatorApp {
         }
       });
     }
-    if (this.dom.conflictDialog) {
-      this.dom.conflictDialog.addEventListener("click", (event) => {
-        if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
-          event.preventDefault();
-          this.closeConflictDialog();
-        }
-      });
-    }
     if (this.dom.channelLockButton) {
       this.dom.channelLockButton.addEventListener("click", (event) => {
         event.preventDefault();
-        this.lockDisplayToCurrentSchedule();
-      });
-    }
-    if (this.dom.conflictForm) {
-      this.dom.conflictForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        this.submitConflictSelection();
-      });
-    }
-    if (this.dom.conflictOptions) {
-      this.dom.conflictOptions.addEventListener("change", (event) => {
-        if (!(event.target instanceof HTMLInputElement) || event.target.type !== "radio") {
-          return;
-        }
-        const nextValue = String(event.target.value || "").trim();
-        if (this.state.conflictSelection === nextValue) {
-          return;
-        }
-        this.state.conflictSelection = nextValue;
-        if (nextValue) {
-          this.state.currentSchedule = nextValue;
-          this.state.lastNormalSchedule = nextValue;
-          this.updateScheduleContext({ syncPresence: false });
-          this.renderQuestions();
-        }
+        // 利用者が明示的に押した「固定」は、表示中の割り当てを前提に引き継ぐ
+        this.lockDisplayToCurrentSchedule({ takeover: true });
       });
     }
     this.dom.cardsContainer?.addEventListener("change", (event) => {
@@ -1576,7 +1417,6 @@ export class OperatorApp {
    */
   cleanupRealtime() {
     this.clearOperatorPresence();
-    this.closeConflictDialog();
     if (this.questionsUnsubscribe) {
       this.questionsUnsubscribe();
       this.questionsUnsubscribe = null;
@@ -1645,9 +1485,6 @@ export class OperatorApp {
     this.state.operatorPresenceSelf = null;
     this.state.channelAssignment = null;
     this.state.isChannelLocking = false;
-    this.state.scheduleConflict = null;
-    this.state.conflictSelection = "";
-    this.conflictDialogOpen = false;
     const autoScroll = this.dom.logAutoscroll ? this.dom.logAutoscroll.checked : true;
     this.state = createInitialState(autoScroll);
     this.operatorMode = OPERATOR_MODE_TELOP;

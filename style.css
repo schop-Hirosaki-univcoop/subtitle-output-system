@@ -1885,29 +1885,13 @@ table{ width:100%; border-collapse:separate; border-spacing:0; margin-top:.75rem
   font-size:0.675rem;
   color:var(--muted);
 }
-#op-conflict-options,
-#flow-schedule-conflict-options,
-#flow-schedule-fallback-options{
+#flow-schedule-conflict-options{
   margin:0;
   padding:0;
   border:0;
   display:flex;
   flex-direction:column;
   gap:.75rem;
-}
-
-#flow-schedule-fallback-summary,
-#flow-schedule-fallback-current{
-  color:var(--muted);
-  margin-bottom:clamp(.55rem, 1.6vw, .85rem);
-}
-
-#flow-schedule-fallback-current{
-  margin-top:-.35rem;
-}
-
-#flow-schedule-fallback-error{
-  margin-top:.5rem;
 }
 
 .flow-consensus-toast{
@@ -1999,15 +1983,10 @@ table{ width:100%; border-collapse:separate; border-spacing:0; margin-top:.75rem
   font-size:0.675rem;
   color:var(--muted);
 }
-#flow-stage-panels .flow-nav-button[data-conflict-pending="true"]{
-  box-shadow:0 0 0 2px rgba(93,208,255,.45);
-}
-#op-conflict-description,
 #flow-schedule-conflict-description{
   margin-bottom:clamp(.6rem, 1.2vw, .85rem);
   color:var(--muted);
 }
-#op-conflict-error,
 #flow-schedule-conflict-error{
   margin-top:.5rem;
 }

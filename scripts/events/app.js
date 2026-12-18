@@ -51,7 +51,7 @@ import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventFirebaseManager } from "./managers/firebase-manager.js";
-import { DisplayLockManager } from "./managers/display-lock-manager.js";
+import { EventScheduleConflictManager } from "./managers/schedule-conflict-manager.js";
 // consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import {
@@ -179,8 +179,8 @@ export class EventAdminApp {
     this.applyMetaNote();
     // Firebase操作を初期化
     this.firebaseManager = new EventFirebaseManager(this);
-    // ディスプレイロック機能を初期化
-    this.displayLockManager = new DisplayLockManager(this);
+    // 日程の競合処理（ディスプレイの割り当てを正解として判定する）を初期化
+    this.scheduleConflictManager = new EventScheduleConflictManager(this);
     // プロパティを初期同期
     this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
     this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
@@ -191,11 +191,6 @@ export class EventAdminApp {
     this.hostPresenceDisconnect = this.firebaseManager.hostPresenceDisconnect;
     this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
     this.hostPresenceLastSignature = this.firebaseManager.hostPresenceLastSignature;
-    this.scheduleConsensusEventId = this.firebaseManager.scheduleConsensusEventId;
-    this.scheduleConsensusUnsubscribe = this.firebaseManager.scheduleConsensusUnsubscribe;
-    this.scheduleConsensusState = this.firebaseManager.scheduleConsensusState;
-    this.scheduleConsensusLastSignature = this.firebaseManager.scheduleConsensusLastSignature;
-    this.scheduleConsensusLastKey = this.firebaseManager.scheduleConsensusLastKey;
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
@@ -213,17 +208,11 @@ export class EventAdminApp {
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
-    this.scheduleConflictContext = null;
-    this.scheduleConflictLastSignature = "";
-    this.scheduleConflictPromptSignature = "";
-    this.scheduleConflictLastPromptSignature = "";
     this.lastScheduleCommitChanged = false;
     this.pendingNavigationTarget = ""; // EventNavigationManager に移行（後方互換性のため保持）
     this.pendingNavigationMeta = null; // EventNavigationManager に移行（後方互換性のため保持）
     this.pendingNavigationClearTimer = 0; // EventNavigationManager に移行（後方互換性のため保持）
-    this.awaitingScheduleConflictPrompt = false;
     this.scheduleConflictRadioName = generateShortId("flow-conflict-radio-");
-    this.scheduleFallbackRadioName = generateShortId("flow-fallback-radio-");
     this.operatorModeRadioName = generateShortId("flow-operator-mode-radio-");
     this.flowDebugEnabled = false;
     this.operatorPresenceDebugEnabled = false;
@@ -231,10 +220,8 @@ export class EventAdminApp {
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
     this.scheduleConsensusHideTimer = 0;
-    this.scheduleFallbackContext = null;
     this.operatorModeChoiceContext = null;
     this.operatorModeChoiceResolver = null;
-    this.suppressScheduleConflictPromptOnce = false;
     this._internalStaffRegistrationSubmitHandler = null;
     this._internalStaffRegistrationCancelHandler = null;
     this._internalStaffRegistrationFacultyChangeHandler = null;
@@ -267,7 +254,6 @@ export class EventAdminApp {
     this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
     this.handleFullscreenError = this.handleFullscreenError.bind(this);
     this.handleScheduleConflictSubmit = this.handleScheduleConflictSubmit.bind(this);
-    this.handleScheduleFallbackSubmit = this.handleScheduleFallbackSubmit.bind(this);
     this.handleOperatorModeSubmit = this.handleOperatorModeSubmit.bind(this);
     this.resolveOperatorModeChoice = this.resolveOperatorModeChoice.bind(this);
     // EventAuthManager のプロパティを app に同期
@@ -734,15 +720,10 @@ export class EventAdminApp {
       this.dom.scheduleConflictForm.addEventListener("submit", this.handleScheduleConflictSubmit);
     }
 
-    if (this.dom.scheduleFallbackForm) {
-      this.dom.scheduleFallbackForm.addEventListener("submit", this.handleScheduleFallbackSubmit);
-    }
-
     this.bindDialogDismiss(this.dom.eventDialog);
     this.bindDialogDismiss(this.dom.scheduleDialog);
     this.bindDialogDismiss(this.dom.confirmDialog);
     this.bindDialogDismiss(this.dom.scheduleConflictDialog);
-    this.bindDialogDismiss(this.dom.scheduleFallbackDialog);
     this.bindDialogDismiss(this.dom.operatorModeDialog);
     this.bindDialogDismiss(this.dom.fullscreenPromptDialog);
     this.bindDialogDismiss(this.dom.scheduleCompletionDialog);
@@ -1688,6 +1669,8 @@ export class EventAdminApp {
     if (normalized === OPERATOR_MODE_SUPPORT && this.activePanel === "operator") {
       this.showPanel("operator");
     }
+    // テロップ操作の有無で競合の判定が変わるため再判定する
+    this.scheduleConflictManager.refresh();
     this.tools
       .syncOperatorContext({ force: true })
       .catch((error) => logError("Failed to apply operator mode to embed", error));
@@ -2553,7 +2536,6 @@ export class EventAdminApp {
     this.clearPendingNavigationTimer();
     this.pendingNavigationTarget = "";
     this.navigationManager.pendingNavigationTarget = "";
-    this.awaitingScheduleConflictPrompt = false;
     this.pendingNavigationMeta = null;
     this.navigationManager.pendingNavigationMeta = null;
     this.logFlowState("フローナビゲーションが要求されました", {
@@ -2596,14 +2578,12 @@ export class EventAdminApp {
         this.navigationManager.pendingNavigationTarget = "";
         this.pendingNavigationMeta = null;
         this.navigationManager.pendingNavigationMeta = null;
-        this.awaitingScheduleConflictPrompt = false;
         this.setHostCommittedSchedule("", {
           reason: "support-mode",
           sync: true,
           updateContext: true,
           force: true
         });
-        this.syncScheduleConflictPromptState();
         this.lastScheduleCommitChanged = false;
       } else {
         this.pendingNavigationTarget = normalized;
@@ -2614,7 +2594,6 @@ export class EventAdminApp {
           reason: "flow-navigation"
         };
         this.navigationManager.pendingNavigationMeta = this.pendingNavigationMeta;
-        this.awaitingScheduleConflictPrompt = true;
         if (typeof console !== "undefined" && typeof console.log === "function") {
           console.log("[handleFlowNavigation] About to call commitSelectedScheduleForTelop", {
             selectedScheduleId: ensureString(this.selectedScheduleId) || "(empty)",
@@ -2634,30 +2613,20 @@ export class EventAdminApp {
           this.navigationManager.pendingNavigationTarget = "";
           this.pendingNavigationMeta = null;
           this.navigationManager.pendingNavigationMeta = null;
-          this.awaitingScheduleConflictPrompt = false;
-          this.syncScheduleConflictPromptState();
           this.lastScheduleCommitChanged = false;
           return;
         }
-        const context = this.buildScheduleConflictContext();
-        this.scheduleConflictContext = context;
-        if (context.hasConflict) {
-          this.clearPendingNavigationTimer();
-          this.awaitingScheduleConflictPrompt = false;
-          void this.requestScheduleConflictPrompt(context);
-          this.openScheduleConflictDialog(context, {
-            reason: "navigation",
-            originPanel,
-            target: normalized
-          });
-          this.syncScheduleConflictPromptState(context);
-          this.lastScheduleCommitChanged = false;
-          return;
-        }
-        this.schedulePendingNavigationClear();
-        this.enforceScheduleConflictState(context);
-        this.syncScheduleConflictPromptState(context);
+        // ディスプレイの割り当てを自分の日程にするよう GAS に頼む。
+        // 他の人が別の日程を表示中なら、ダイアログで判断してもらってから遷移する（遷移は manager が続ける）
+        this.clearPendingNavigationTimer();
+        const canProceed = await this.scheduleConflictManager.claimForNavigation({
+          target: normalized,
+          originPanel
+        });
         this.lastScheduleCommitChanged = false;
+        if (!canProceed) {
+          return;
+        }
       }
     }
     this.schedulePendingNavigationClear();
@@ -2676,216 +2645,25 @@ export class EventAdminApp {
   }
 
   isScheduleConflictDialogOpen() {
-    return Boolean(this.dom.scheduleConflictDialog && !this.dom.scheduleConflictDialog.hasAttribute("hidden"));
+    return this.scheduleConflictManager.isDialogOpen();
   }
 
   clearScheduleConflictError() {
-    if (this.dom.scheduleConflictError) {
-      this.dom.scheduleConflictError.hidden = true;
-      this.dom.scheduleConflictError.textContent = "";
-    }
+    this.scheduleConflictManager.setError("");
   }
 
   setScheduleConflictError(message = "") {
-    if (!this.dom.scheduleConflictError) {
-      return;
-    }
-    const trimmed = String(message || "").trim();
-    if (!trimmed) {
-      this.clearScheduleConflictError();
-      return;
-    }
-    this.dom.scheduleConflictError.hidden = false;
-    this.dom.scheduleConflictError.textContent = trimmed;
+    this.scheduleConflictManager.setError(message);
   }
 
   renderScheduleConflictDialog(context = null) {
-    if (!context) {
-      context = this.buildScheduleConflictContext();
-    }
-    const description = this.dom.scheduleConflictDescription;
-    if (description) {
-      if (!description.dataset.defaultText) {
-        description.dataset.defaultText = description.textContent || "";
-      }
-      const event = this.getSelectedEvent();
-      const eventName = event?.name || event?.id || "";
-      if (eventName) {
-        description.textContent = `イベント「${eventName}」で複数の日程が選択されています。テロップ操作パネルで操作する日程を選んでください。`;
-      } else {
-        description.textContent = description.dataset.defaultText || description.textContent || "";
-      }
-    }
-    this.renderScheduleConflictPresence(context);
-    this.renderScheduleConflictOptions(context);
+    // EventScheduleConflictManager に委譲
+    this.scheduleConflictManager.renderDialog();
   }
 
   openScheduleConflictDialog(context = null, meta = {}) {
-    // EventUIRenderer に委譲
-    this.uiRenderer.openScheduleConflictDialog(context, meta);
-  }
-
-  renderScheduleConflictPresence(context = null) {
-    const list = this.dom.scheduleConflictPresence;
-    const placeholder = this.dom.scheduleConflictPresenceEmpty;
-    if (!list) {
-      return;
-    }
-    list.innerHTML = "";
-    const options = Array.isArray(context?.options) ? context.options : [];
-    if (!options.length) {
-      list.hidden = true;
-      if (placeholder) {
-        placeholder.hidden = false;
-      }
-      return;
-    }
-    list.hidden = false;
-    if (placeholder) {
-      placeholder.hidden = true;
-    }
-    options.forEach((option) => {
-      const item = document.createElement("li");
-      item.className = "channel-presence-group";
-      if (option.containsSelf) {
-        item.classList.add("is-active");
-      }
-      const label = document.createElement("div");
-      label.className = "channel-presence-group__label";
-      const rangeText = option.scheduleRange ? `（${option.scheduleRange}）` : "";
-      label.textContent = option.scheduleLabel ? `${option.scheduleLabel}${rangeText}` : `未選択${rangeText}`;
-      item.appendChild(label);
-      const members = document.createElement("div");
-      members.className = "channel-presence-group__names";
-      if (Array.isArray(option.members) && option.members.length) {
-        option.members.forEach((member) => {
-          const entry = document.createElement("span");
-          entry.className = "channel-presence-group__name";
-          entry.textContent = member.displayName || member.uid || "—";
-          if (member.isSelf) {
-            const badge = document.createElement("span");
-            badge.className = "channel-presence-self";
-            badge.textContent = "自分";
-            entry.appendChild(badge);
-          }
-          if (member.skipTelop) {
-            const badge = document.createElement("span");
-            badge.className = "channel-presence-support";
-            badge.textContent = "テロップ操作なし";
-            entry.appendChild(badge);
-          }
-          members.appendChild(entry);
-        });
-      } else {
-        const empty = document.createElement("span");
-        empty.className = "channel-presence-group__name";
-        empty.textContent = "オペレーターなし";
-        members.appendChild(empty);
-      }
-      item.appendChild(members);
-      list.appendChild(item);
-    });
-  }
-
-  renderScheduleConflictOptions(context = null) {
-    const container = this.dom.scheduleConflictOptions;
-    if (!container) {
-      return;
-    }
-    const legend = container.querySelector("legend");
-    container.innerHTML = "";
-    if (legend) {
-      container.appendChild(legend);
-    }
-    const options = Array.isArray(context?.selectableOptions) && context.selectableOptions.length
-      ? context.selectableOptions
-      : Array.isArray(context?.options)
-        ? context.options.filter((option) => option.isSelectable)
-        : [];
-    if (!options.length) {
-      const helper = document.createElement("p");
-      helper.className = "modal-helper";
-      helper.textContent = "選択できる日程がありません。いずれかのオペレーターが日程を選択するまでお待ちください。";
-      container.appendChild(helper);
-      return;
-    }
-    const eventId = ensureString(context?.eventId || this.selectedEventId);
-    const updateSelectionState = () => {
-      const wrappers = container.querySelectorAll(".conflict-option");
-      wrappers.forEach((wrapperEl) => {
-        const input = wrapperEl.querySelector(`input[name="${this.scheduleConflictRadioName}"]`);
-        wrapperEl.classList.toggle("is-selected", Boolean(input?.checked));
-      });
-    };
-    const defaultKey = context?.hostScheduleKey || context?.defaultKey || options[0]?.key || "";
-    options.forEach((option, index) => {
-      const optionId = `flow-schedule-conflict-option-${index}`;
-      const wrapper = document.createElement("label");
-      wrapper.className = "conflict-option";
-
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.id = optionId;
-      radio.name = this.scheduleConflictRadioName;
-      const scheduleId = option.scheduleId || this.extractScheduleIdFromKey(option.key, eventId);
-      const radioValue = option.key || this.derivePresenceScheduleKey(eventId, {
-        scheduleId,
-        scheduleLabel: option.scheduleLabel
-      });
-      radio.value = radioValue || "";
-      radio.className = "visually-hidden";
-      radio.required = true;
-      radio.dataset.scheduleId = scheduleId || "";
-      wrapper.dataset.scheduleId = scheduleId || "";
-      wrapper.dataset.scheduleKey = radioValue || "";
-      wrapper.dataset.containsSelf = option.containsSelf ? "true" : "false";
-      const shouldCheck = option.key === defaultKey || (!defaultKey && index === 0);
-      if (shouldCheck) {
-        radio.checked = true;
-      }
-      radio.addEventListener("change", updateSelectionState);
-      wrapper.appendChild(radio);
-
-      const header = document.createElement("div");
-      header.className = "conflict-option__header";
-      const title = document.createElement("span");
-      title.className = "conflict-option__title";
-      title.textContent = option.scheduleLabel || "未選択";
-      header.appendChild(title);
-      if (option.scheduleRange) {
-        const meta = document.createElement("span");
-        meta.className = "conflict-option__meta";
-        meta.textContent = option.scheduleRange;
-        header.appendChild(meta);
-      }
-      wrapper.appendChild(header);
-
-      const membersLine = document.createElement("div");
-      membersLine.className = "conflict-option__members";
-      if (Array.isArray(option.members) && option.members.length) {
-          const names = option.members.map((member) => {
-            let text = member.displayName || member.uid || "—";
-            const badges = [];
-            if (member.isSelf) {
-              badges.push("自分");
-            }
-            if (member.skipTelop) {
-              badges.push("テロップ操作なし");
-            }
-            if (badges.length) {
-              text += `（${badges.join("・")}）`;
-            }
-            return text;
-          });
-        membersLine.textContent = names.join("、");
-      } else {
-        membersLine.textContent = "選択しているオペレーターはいません";
-      }
-      wrapper.appendChild(membersLine);
-
-      container.appendChild(wrapper);
-    });
-    updateSelectionState();
+    // EventScheduleConflictManager に委譲
+    this.scheduleConflictManager.openDialog(meta || {});
   }
 
   buildPresenceScheduleKey(eventId, payload = {}, entryId = "") {
@@ -2903,24 +2681,9 @@ export class EventAdminApp {
     return this.firebaseManager.normalizeOperatorPresenceEntries(raw, eventId);
   }
 
-  buildScheduleConflictContext() {
-    // EventUIRenderer に委譲
-    return this.uiRenderer.buildScheduleConflictContext();
-  }
-
-  syncScheduleConflictPromptState(context = null) {
-    // EventUIRenderer に委譲
-    this.uiRenderer.syncScheduleConflictPromptState(context);
-  }
-
   updateScheduleConflictState() {
-    // EventUIRenderer に委譲
-    this.uiRenderer.updateScheduleConflictState();
-  }
-
-  enforceScheduleConflictState(context = null) {
-    // EventUIRenderer に委譲
-    this.uiRenderer.enforceScheduleConflictState(context);
+    // EventScheduleConflictManager に委譲（割り当て・自分の日程・モードの変化で再判定）
+    this.scheduleConflictManager.refresh();
   }
 
   syncOperatorPresenceSubscription() {
@@ -2933,36 +2696,13 @@ export class EventAdminApp {
   }
 
   syncScheduleConsensusSubscription() {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.syncScheduleConsensusSubscription();
-    // プロパティを同期
-    this.scheduleConsensusEventId = this.firebaseManager.scheduleConsensusEventId;
-    this.scheduleConsensusUnsubscribe = this.firebaseManager.scheduleConsensusUnsubscribe;
-    this.scheduleConsensusState = this.firebaseManager.scheduleConsensusState;
-    this.scheduleConsensusLastSignature = this.firebaseManager.scheduleConsensusLastSignature;
-    this.scheduleConsensusLastKey = this.firebaseManager.scheduleConsensusLastKey;
-    // app固有の処理
-    this.hideScheduleConsensusToast();
+    // ディスプレイの割り当て（activeSchedule）の購読を張り替える
+    this.scheduleConflictManager.syncSubscription();
   }
 
   clearScheduleConsensusState({ reason = "" } = {}) {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.clearScheduleConsensusState({ reason });
-    // プロパティを同期
-    this.scheduleConsensusEventId = this.firebaseManager.scheduleConsensusEventId;
-    this.scheduleConsensusUnsubscribe = this.firebaseManager.scheduleConsensusUnsubscribe;
-    this.scheduleConsensusState = this.firebaseManager.scheduleConsensusState;
-    this.scheduleConsensusLastSignature = this.firebaseManager.scheduleConsensusLastSignature;
-    this.scheduleConsensusLastKey = this.firebaseManager.scheduleConsensusLastKey;
-    // app固有のプロパティをクリア
-    this.scheduleConflictPromptSignature = "";
-    this.scheduleConflictLastPromptSignature = "";
+    this.scheduleConflictManager.reset();
     this.hideScheduleConsensusToast();
-  }
-
-  normalizeScheduleConsensus(raw = null) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.normalizeScheduleConsensus(raw);
   }
 
   scheduleHostPresenceHeartbeat() {
@@ -2983,258 +2723,6 @@ export class EventAdminApp {
     this.hostPresenceLastSignature = this.firebaseManager.hostPresenceLastSignature;
   }
 
-  handleScheduleConsensusUpdate(eventId, consensus) {
-    if (!eventId || eventId !== ensureString(this.selectedEventId)) {
-      if (!consensus) {
-        this.hideScheduleConsensusToast();
-      }
-      return;
-    }
-    this.scheduleConsensusState = consensus || null;
-    if (!consensus) {
-      if (this.scheduleConsensusLastSignature || this.scheduleConsensusLastKey) {
-        this.logFlowState("スケジュール合意情報をクリアしました", {
-          eventId
-        });
-      }
-      this.scheduleConsensusLastSignature = "";
-      this.scheduleConsensusLastKey = "";
-      this.scheduleConflictPromptSignature = "";
-      this.scheduleConflictLastPromptSignature = "";
-      this.hideScheduleConsensusToast();
-      return;
-    }
-    const signature = consensus.conflictSignature || "";
-    const key = consensus.scheduleKey || "";
-    const changed =
-      this.scheduleConsensusLastSignature !== signature ||
-      this.scheduleConsensusLastKey !== key;
-    if (changed) {
-      this.logFlowState("スケジュール合意情報を受信しました", {
-        eventId,
-        conflictSignature: signature,
-        scheduleKey: key,
-        scheduleId: consensus.scheduleId || "",
-        resolvedByUid: consensus.resolvedByUid || ""
-      });
-      this.scheduleConsensusLastSignature = signature;
-      this.scheduleConsensusLastKey = key;
-      if (signature && key) {
-        this.scheduleConflictPromptSignature = "";
-        this.scheduleConflictLastPromptSignature = "";
-        this.applyScheduleConsensus(consensus);
-      } else if (signature && !key) {
-        this.scheduleConflictPromptSignature = signature;
-        this.hideScheduleConsensusToast();
-        this.handleScheduleConsensusPrompt(consensus);
-      } else {
-        this.hideScheduleConsensusToast();
-      }
-    }
-  }
-
-  handleScheduleConsensusPrompt(consensus) {
-    if (!consensus) {
-      return;
-    }
-    const signature = ensureString(consensus.conflictSignature);
-    if (!signature) {
-      return;
-    }
-    const context = this.scheduleConflictContext || this.buildScheduleConflictContext();
-    this.scheduleConflictContext = context;
-    if (!context?.hasConflict || ensureString(context.signature) !== signature) {
-      return;
-    }
-    this.scheduleConflictContext = context;
-    if (context?.signature) {
-      this.scheduleConflictLastSignature = context.signature;
-    }
-    this.syncScheduleConflictPromptState(context);
-    this.logFlowState("スケジュール合意の確認が保留中です", {
-      eventId: context?.eventId || "",
-      conflictSignature: signature,
-      originPanel: this.activePanel,
-      pendingNavigationTarget: this.pendingNavigationTarget || ""
-    });
-
-    const requestedBySessionId = ensureString(consensus.requestedBySessionId);
-    const hostSessionId = ensureString(this.hostPresenceSessionId);
-    const isRequester = requestedBySessionId && requestedBySessionId === hostSessionId;
-    const hasCommittedSchedule = Boolean(ensureString(this.hostCommittedScheduleId));
-    const hasSelection = Boolean(ensureString(this.selectedScheduleId));
-    if (!isRequester && hasCommittedSchedule && hasSelection && !this.isScheduleConflictDialogOpen()) {
-      this.openScheduleConflictDialog(context, {
-        reason: "consensus-prompt",
-        originPanel: this.activePanel,
-        target: this.activePanel
-      });
-    }
-  }
-
-  applyScheduleConsensus(consensus) {
-    if (!consensus) {
-      return;
-    }
-    const eventId = ensureString(this.selectedEventId);
-    if (!eventId) {
-      return;
-    }
-    this.setScheduleConflictSubmitting(false);
-    const scheduleKey = ensureString(consensus.scheduleKey);
-    let scheduleId = ensureString(consensus.scheduleId);
-    const context = this.scheduleConflictContext || this.buildScheduleConflictContext();
-    const options = Array.isArray(context?.selectableOptions) && context.selectableOptions.length
-      ? context.selectableOptions
-      : Array.isArray(context?.options)
-        ? context.options
-        : [];
-    let option = null;
-    if (options.length) {
-      option =
-        options.find((item) => {
-          if (scheduleKey && item.key === scheduleKey) return true;
-          if (scheduleId && item.scheduleId === scheduleId) return true;
-          return false;
-        }) || null;
-    }
-    if (!scheduleId && option && option.scheduleId) {
-      scheduleId = option.scheduleId;
-    }
-    if (this.dom.scheduleConflictForm) {
-      this.dom.scheduleConflictForm.reset();
-    }
-    if (this.dom.scheduleConflictDialog) {
-      this.closeDialog(this.dom.scheduleConflictDialog);
-    }
-    this.clearScheduleConflictError();
-    const navMeta = this.pendingNavigationMeta;
-    const pendingTarget = this.pendingNavigationTarget || "";
-    this.pendingNavigationTarget = "";
-    this.navigationManager.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
-    this.navigationManager.pendingNavigationMeta = null;
-    this.awaitingScheduleConflictPrompt = false;
-    this.clearPendingNavigationTimer();
-    let resolvedTarget = pendingTarget;
-    let usedFallback = false;
-    const metaOrigin = navMeta?.originPanel || "";
-    const metaTarget = navMeta?.target || "";
-    const isFlowFromSchedules =
-      navMeta?.reason === "flow-navigation" && metaOrigin === "schedules";
-    if (!resolvedTarget && metaTarget) {
-      resolvedTarget = metaTarget;
-      usedFallback = resolvedTarget !== pendingTarget;
-    }
-    if (isFlowFromSchedules) {
-      const preferredTarget = metaTarget && metaTarget !== metaOrigin ? metaTarget : "";
-      const fallbackTarget = preferredTarget || "participants";
-      if (resolvedTarget !== fallbackTarget) {
-        usedFallback = usedFallback || resolvedTarget !== pendingTarget;
-        resolvedTarget = fallbackTarget;
-      }
-    }
-    if (resolvedTarget) {
-      this.showPanel(resolvedTarget);
-      const message = usedFallback
-        ? "スケジュール合意の適用により参加者パネルへ移動しました"
-        : "スケジュール合意の適用後に保留していたパネルを開きます";
-      this.logFlowState(message, {
-        target: resolvedTarget,
-        scheduleId: scheduleId || "",
-        scheduleKey
-      });
-    }
-    const fallbackSchedule = scheduleId
-      ? this.schedules.find((schedule) => schedule.id === scheduleId) || null
-      : null;
-    const label = option?.scheduleLabel || ensureString(consensus.scheduleLabel) || fallbackSchedule?.label || scheduleId || "";
-    let range = option?.scheduleRange || ensureString(consensus.scheduleRange);
-    if (!range && fallbackSchedule) {
-      range = formatScheduleRange(fallbackSchedule.startAt, fallbackSchedule.endAt);
-    }
-    const byline = ensureString(consensus.resolvedByDisplayName) || ensureString(consensus.resolvedByUid);
-    this.logFlowState("スケジュール合意を適用しました", {
-      eventId,
-      scheduleId: scheduleId || "",
-      scheduleKey,
-      label,
-      range,
-      byline
-    });
-    this.showScheduleConsensusToast({ label, range, byline });
-    const selectedScheduleId = ensureString(this.selectedScheduleId);
-    const committedScheduleId = ensureString(this.hostCommittedScheduleId);
-    const selectionMatches = Boolean(scheduleId) && scheduleId === selectedScheduleId;
-    const shouldFollow = Boolean(scheduleId) &&
-      (scheduleId === committedScheduleId || selectionMatches || (!selectedScheduleId && scheduleId));
-    if (shouldFollow) {
-      if (!selectionMatches && scheduleId && this.schedules.some((schedule) => schedule.id === scheduleId)) {
-        this.selectSchedule(scheduleId);
-      }
-      this.setHostCommittedSchedule(scheduleId, {
-        schedule: fallbackSchedule,
-        reason: "consensus-apply",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-    } else if (scheduleId && selectedScheduleId && scheduleId !== selectedScheduleId) {
-      const currentSchedule = this.schedules.find((schedule) => schedule.id === selectedScheduleId) || null;
-      const currentLabel = currentSchedule?.label || selectedScheduleId;
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-pending",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      if (this.operatorMode === OPERATOR_MODE_SUPPORT) {
-        this.logFlowState("テロップ操作なしモードのためスケジュール合意モーダルを表示しません", {
-          consensusScheduleId: scheduleId,
-          currentScheduleId: selectedScheduleId,
-          consensusLabel: label || "",
-          consensusRange: range || ""
-        });
-      } else {
-        const conflictContext =
-          (this.scheduleConflictContext &&
-            ensureString(this.scheduleConflictContext?.signature) === ensureString(consensus.conflictSignature))
-            ? this.scheduleConflictContext
-            : this.buildScheduleConflictContext();
-        this.openScheduleFallbackDialog({
-          consensusScheduleId: scheduleId,
-          consensusLabel: label,
-          consensusRange: range,
-          consensusByline: byline,
-          currentScheduleId: selectedScheduleId,
-          currentScheduleLabel: currentLabel,
-          conflictContext,
-          pendingNavigationTarget: this.pendingNavigationTarget || ""
-        });
-      }
-    } else if (scheduleId) {
-      this.setHostCommittedSchedule(scheduleId, {
-        schedule: fallbackSchedule,
-        reason: "consensus-align",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-    } else {
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-clear",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-    }
-    this.syncScheduleConflictPromptState();
-  }
-
   showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
     // EventUIRenderer に委譲
     return this.uiRenderer.showScheduleConsensusToast({ label, range, byline });
@@ -3245,11 +2733,6 @@ export class EventAdminApp {
     return this.uiRenderer.hideScheduleConsensusToast();
   }
 
-  maybeClearScheduleConsensus(context = null) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.maybeClearScheduleConsensus(context);
-  }
-
   setHostCommittedSchedule(
     scheduleId,
     {
@@ -3257,8 +2740,7 @@ export class EventAdminApp {
       reason = "state-change",
       sync = true,
       updateContext = true,
-      force = false,
-      suppressConflictPrompt = false
+      force = false
     } = {}
   ) {
     // EventFirebaseManager に委譲（Firebase関連の処理）
@@ -3272,9 +2754,6 @@ export class EventAdminApp {
     const normalizedId = ensureString(scheduleId);
     
     // UI関連の処理
-    if (suppressConflictPrompt) {
-      this.suppressScheduleConflictPromptOnce = true;
-    }
     if (updateContext) {
       this.uiRenderer.updateScheduleConflictState();
     }
@@ -3289,49 +2768,9 @@ export class EventAdminApp {
       this.navigationManager.updateStageHeader();
       this.uiRenderer.updateSelectionNotes();
     }
-    if (normalizedId && this.shouldAutoLockDisplaySchedule(reason)) {
-      const resolvedSchedule = schedule || this.schedules.find((item) => item.id === normalizedId) || null;
-      this.requestDisplayScheduleLockWithRetry(normalizedId, {
-        schedule: resolvedSchedule,
-        reason
-      });
-    }
+    // ディスプレイの割り当ての変更は、ここでは行わない。
+    // 日程確定時の handleFlowNavigation → scheduleConflictManager.claimForNavigation だけが GAS に頼む。
     return changed;
-  }
-
-  shouldAutoLockDisplaySchedule(reason = "") {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.shouldAutoLockDisplaySchedule(reason);
-  }
-
-  async requestDisplayScheduleLock(scheduleId, { schedule = null, reason = "" } = {}) {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.requestDisplayScheduleLock(scheduleId, { schedule, reason });
-  }
-
-  requestDisplayScheduleLockWithRetry(scheduleId, { schedule = null, reason = "" } = {}) {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.requestDisplayScheduleLockWithRetry(scheduleId, { schedule, reason });
-  }
-
-  async performDisplayLockAttempt() {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.performDisplayLockAttempt();
-  }
-
-  scheduleDisplayLockRetry(scheduleId, { schedule = null, reason = "" } = {}) {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.scheduleDisplayLockRetry(scheduleId, { schedule, reason });
-  }
-
-  clearDisplayLockRetryTimer() {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.clearDisplayLockRetryTimer();
-  }
-
-  clearPendingDisplayLock() {
-    // DisplayLockManager に委譲
-    return this.displayLockManager.clearPendingDisplayLock();
   }
 
   getHostPresenceStorage() {
@@ -3395,15 +2834,10 @@ export class EventAdminApp {
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
-    this.scheduleConflictContext = null;
-    this.scheduleConflictLastSignature = "";
-    this.scheduleConflictPromptSignature = "";
-    this.scheduleConflictLastPromptSignature = "";
     this.pendingNavigationTarget = "";
     this.navigationManager.pendingNavigationTarget = "";
     this.pendingNavigationMeta = null;
     this.navigationManager.pendingNavigationMeta = null;
-    this.awaitingScheduleConflictPrompt = false;
     this.clearPendingNavigationTimer();
     this.setScheduleConflictSubmitting(false);
     this.clearScheduleConflictError();
@@ -3413,17 +2847,10 @@ export class EventAdminApp {
     if (this.dom.scheduleConflictDialog) {
       this.closeDialog(this.dom.scheduleConflictDialog);
     }
-    this.scheduleFallbackContext = null;
     this.clearScheduleConsensusState({ reason: "presence-reset" });
-    this.hideScheduleConsensusToast();
     this.lastScheduleCommitChanged = false;
     this.logFlowState("オペレーター選択状況をリセットしました");
     this.updateScheduleConflictState();
-  }
-
-  async requestScheduleConflictPrompt(context = null) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.requestScheduleConflictPrompt(context);
   }
 
   clearOperatorModeChoiceError() {
@@ -3597,8 +3024,8 @@ export class EventAdminApp {
   }
 
   handleScheduleConflictSubmit(event) {
-    // EventUIRenderer に委譲
-    this.uiRenderer.handleScheduleConflictSubmit(event);
+    // EventScheduleConflictManager に委譲
+    void this.scheduleConflictManager.handleSubmit(event);
   }
 
   openScheduleCompletionDialog() {
@@ -3694,285 +3121,6 @@ export class EventAdminApp {
     }
   }
 
-  clearScheduleFallbackError() {
-    if (this.dom.scheduleFallbackError) {
-      this.dom.scheduleFallbackError.hidden = true;
-      this.dom.scheduleFallbackError.textContent = "";
-    }
-  }
-
-  setScheduleFallbackError(message = "") {
-    if (!this.dom.scheduleFallbackError) {
-      return;
-    }
-    const trimmed = String(message || "").trim();
-    if (!trimmed) {
-      this.clearScheduleFallbackError();
-      return;
-    }
-    this.dom.scheduleFallbackError.hidden = false;
-    this.dom.scheduleFallbackError.textContent = trimmed;
-  }
-
-  renderScheduleFallbackDialog(context = null) {
-    if (!context) {
-      context = this.scheduleFallbackContext || {};
-    }
-    const summary = this.dom.scheduleFallbackSummary;
-    if (summary) {
-      if (!summary.dataset.defaultText) {
-        summary.dataset.defaultText = summary.textContent || "";
-      }
-      const label = ensureString(context?.consensusLabel) || ensureString(context?.consensusScheduleId);
-      const range = ensureString(context?.consensusRange);
-      if (label) {
-        summary.textContent = range
-          ? `テロップ操作では日程「${label}」（${range}）を使用します。`
-          : `テロップ操作では日程「${label}」を使用します。`;
-      } else {
-        summary.textContent = summary.dataset.defaultText || "テロップ操作に使用する日程が確定しました。";
-      }
-    }
-    const current = this.dom.scheduleFallbackCurrent;
-    if (current) {
-      if (!current.dataset.defaultText) {
-        current.dataset.defaultText = current.textContent || "";
-      }
-      const currentLabel = ensureString(context?.currentScheduleLabel) || ensureString(context?.currentScheduleId);
-      if (currentLabel) {
-        current.textContent = `現在あなたは日程「${currentLabel}」を選択しています。対応を選んでください。`;
-      } else {
-        current.textContent = current.dataset.defaultText || "対応方法を選択してください。";
-      }
-    }
-    const container = this.dom.scheduleFallbackOptions;
-    if (container) {
-      container.innerHTML = "";
-      const winnerLabel = ensureString(context?.consensusLabel) || ensureString(context?.consensusScheduleId);
-      const winnerRange = ensureString(context?.consensusRange);
-      const currentLabel = ensureString(context?.currentScheduleLabel) || ensureString(context?.currentScheduleId);
-      const hasConflictContext = Boolean(context?.conflictContext?.hasConflict);
-      const options = [
-        {
-          value: "retry",
-          title: "もう一度テロップ操作する日程を選び直す",
-          description: hasConflictContext
-            ? "再度、テロップ操作に使用する日程を選ぶモーダルを開きます。"
-            : "テロップ操作に使用する日程を改めて選択します。"
-        },
-        {
-          value: "support",
-          title: "自分が選んでいた日程をテロップ操作なしモードで開く",
-          description: currentLabel
-            ? `日程「${currentLabel}」をテロップ操作なしモードで開きます。`
-            : "テロップ操作を行わず、参加者向けツールのみ利用します。"
-        },
-        {
-          value: "follow",
-          title: "現在のテロップ操作ありモードの日程を開く",
-          description: winnerLabel
-            ? winnerRange
-              ? `テロップ操作パネルを「${winnerLabel}」（${winnerRange}）で開きます。`
-              : `テロップ操作パネルを「${winnerLabel}」で開きます。`
-            : "確定した日程でテロップ操作を行います。"
-        },
-        {
-          value: "reselect",
-          title: "日程選択パネルに戻って選び直す",
-          description: "日程管理パネルへ戻ります。"
-        }
-      ];
-      const radioName = this.scheduleFallbackRadioName;
-      const updateSelectionState = () => {
-        const wrappers = container.querySelectorAll(".conflict-option");
-        wrappers.forEach((wrapperEl) => {
-          const input = wrapperEl.querySelector(`input[name="${radioName}"]`);
-          wrapperEl.classList.toggle("is-selected", Boolean(input?.checked));
-        });
-      };
-      options.forEach((option, index) => {
-        const optionId = `flow-schedule-fallback-option-${index}`;
-        const wrapper = document.createElement("label");
-        wrapper.className = "conflict-option";
-
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = radioName;
-        radio.id = optionId;
-        radio.value = option.value;
-        radio.className = "visually-hidden";
-        if (index === 0) {
-          radio.checked = true;
-          radio.setAttribute("data-autofocus", "true");
-          radio.required = true;
-        } else {
-          radio.required = false;
-        }
-        radio.addEventListener("change", updateSelectionState);
-        wrapper.appendChild(radio);
-
-        const header = document.createElement("div");
-        header.className = "conflict-option__header";
-        const title = document.createElement("span");
-        title.className = "conflict-option__title";
-        title.textContent = option.title;
-        header.appendChild(title);
-        wrapper.appendChild(header);
-
-        if (option.description) {
-          const meta = document.createElement("div");
-          meta.className = "conflict-option__meta";
-          meta.textContent = option.description;
-          wrapper.appendChild(meta);
-        }
-
-        container.appendChild(wrapper);
-      });
-      updateSelectionState();
-    }
-    this.clearScheduleFallbackError();
-  }
-
-  openScheduleFallbackDialog(context = null) {
-    if (!this.dom.scheduleFallbackDialog) {
-      return;
-    }
-    this.scheduleFallbackContext = context || {};
-    this.renderScheduleFallbackDialog(context);
-    this.openDialog(this.dom.scheduleFallbackDialog);
-    this.logFlowState("テロップ操作の対応選択モーダルを表示します", {
-      consensusScheduleId: ensureString(context?.consensusScheduleId) || "",
-      currentScheduleId: ensureString(context?.currentScheduleId) || ""
-    });
-  }
-
-  handleScheduleFallbackSubmit(event) {
-    if (event) {
-      event.preventDefault();
-    }
-    if (!this.dom.scheduleFallbackForm) {
-      return;
-    }
-    const formData = new FormData(this.dom.scheduleFallbackForm);
-    const action = ensureString(formData.get(this.scheduleFallbackRadioName || "fallbackAction")) || "";
-    if (!action) {
-      this.setScheduleFallbackError("対応方法を選択してください。");
-      return;
-    }
-    const context = this.scheduleFallbackContext || {};
-    const consensusScheduleId = ensureString(context.consensusScheduleId);
-    const schedule = consensusScheduleId
-      ? this.schedules.find((item) => item.id === consensusScheduleId) || null
-      : null;
-    this.clearScheduleFallbackError();
-    let followupAction = null;
-    if (action === "follow") {
-      if (consensusScheduleId) {
-        this.selectSchedule(consensusScheduleId);
-      }
-      if (this.operatorMode !== OPERATOR_MODE_TELOP) {
-        this.setOperatorMode(OPERATOR_MODE_TELOP);
-      }
-      this.setHostCommittedSchedule(consensusScheduleId, {
-        schedule,
-        reason: "consensus-follow",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.logFlowState("確定した日程に移動する対応を選択しました", {
-        scheduleId: consensusScheduleId || ""
-      });
-    } else if (action === "support") {
-      if (this.operatorMode !== OPERATOR_MODE_SUPPORT) {
-        this.setOperatorMode(OPERATOR_MODE_SUPPORT);
-      }
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-support",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.logFlowState("テロップ操作なしモードで続ける対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else if (action === "reselect") {
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-reselect",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.selectSchedule("");
-      this.showPanel("schedules");
-      this.logFlowState("別の日程を選び直す対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else if (action === "retry") {
-      const conflictContext =
-        context.conflictContext && context.conflictContext.hasConflict
-          ? context.conflictContext
-          : this.buildScheduleConflictContext();
-      if (this.operatorMode !== OPERATOR_MODE_TELOP) {
-        this.setOperatorMode(OPERATOR_MODE_TELOP);
-      }
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-retry",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.pendingNavigationTarget = context.pendingNavigationTarget || "participants";
-      this.navigationManager.pendingNavigationTarget = this.pendingNavigationTarget;
-      this.pendingNavigationMeta = {
-        target: this.pendingNavigationTarget,
-        originPanel: "schedules",
-        reason: "fallback-retry"
-      };
-      this.navigationManager.pendingNavigationMeta = this.pendingNavigationMeta;
-      this.awaitingScheduleConflictPrompt = false;
-      if (conflictContext && conflictContext.hasConflict) {
-        followupAction = { type: "conflict", context: conflictContext };
-      } else {
-        this.showPanel("schedules");
-      }
-      this.logFlowState("テロップ操作日程を再選択する対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else {
-      this.setScheduleFallbackError("対応方法を選択してください。");
-      return;
-    }
-    this.closeDialog(this.dom.scheduleFallbackDialog);
-    if (this.dom.scheduleFallbackForm) {
-      this.dom.scheduleFallbackForm.reset();
-    }
-    if (this.dom.scheduleFallbackOptions) {
-      this.dom.scheduleFallbackOptions.innerHTML = "";
-    }
-    this.scheduleFallbackContext = null;
-    if (followupAction?.type === "conflict") {
-      const conflictContext = followupAction.context;
-      this.scheduleConflictContext = conflictContext;
-      void this.requestScheduleConflictPrompt(conflictContext);
-      this.openScheduleConflictDialog(conflictContext, {
-        reason: "fallback-retry",
-        originPanel: "schedules",
-        target: this.pendingNavigationTarget || "participants"
-      });
-      this.syncScheduleConflictPromptState(conflictContext);
-    }
-  }
-
-  async confirmScheduleConsensus(selection) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.confirmScheduleConsensus(selection);
-  }
-
   cleanup() {
     // 内部スタッフ登録モーダル用のカタログ購読をクリーンアップ
     if (this.internalStaffRegistrationCatalogUnsubscribe) {
@@ -4010,9 +3158,9 @@ export class EventAdminApp {
     if (this.stateManager) {
       this.stateManager.cleanup();
     }
-    // DisplayLockManager のクリーンアップ
-    if (this.displayLockManager) {
-      this.displayLockManager.cleanup();
+    // 日程の競合処理（割り当ての購読）のクリーンアップ
+    if (this.scheduleConflictManager) {
+      this.scheduleConflictManager.cleanup();
     }
     this.teardownChatLayoutObservers();
     this.stopChatReadListener();
@@ -4235,309 +3383,7 @@ export class EventAdminApp {
   }
 
   setScheduleConflictSubmitting(isSubmitting) {
-    const confirmButton = this.dom.scheduleConflictConfirmButton;
-    const cancelButton = this.dom.scheduleConflictCancelButton;
-    if (confirmButton) {
-      confirmButton.disabled = Boolean(isSubmitting);
-      if (isSubmitting) {
-        confirmButton.setAttribute("aria-busy", "true");
-      } else {
-        confirmButton.removeAttribute("aria-busy");
-      }
-    }
-    if (cancelButton) {
-      cancelButton.disabled = Boolean(isSubmitting);
-    }
-  }
-
-  handleScheduleConflictCancel() {
-    this.setScheduleConflictSubmitting(false);
-    this.pendingNavigationTarget = "";
-    this.navigationManager.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
-    this.navigationManager.pendingNavigationMeta = null;
-    this.awaitingScheduleConflictPrompt = false;
-    this.clearPendingNavigationTimer();
-    if (this.dom.scheduleConflictForm) {
-      this.dom.scheduleConflictForm.reset();
-    }
-    this.clearScheduleConflictError();
-    this.closeDialog(this.dom.scheduleConflictDialog);
-    this.syncScheduleConflictPromptState();
-  }
-
-  clearScheduleFallbackError() {
-    if (this.dom.scheduleFallbackError) {
-      this.dom.scheduleFallbackError.hidden = true;
-      this.dom.scheduleFallbackError.textContent = "";
-    }
-  }
-
-  setScheduleFallbackError(message = "") {
-    if (!this.dom.scheduleFallbackError) {
-      return;
-    }
-    const trimmed = String(message || "").trim();
-    if (!trimmed) {
-      this.clearScheduleFallbackError();
-      return;
-    }
-    this.dom.scheduleFallbackError.hidden = false;
-    this.dom.scheduleFallbackError.textContent = trimmed;
-  }
-
-  renderScheduleFallbackDialog(context = null) {
-    if (!context) {
-      context = this.scheduleFallbackContext || {};
-    }
-    const summary = this.dom.scheduleFallbackSummary;
-    if (summary) {
-      if (!summary.dataset.defaultText) {
-        summary.dataset.defaultText = summary.textContent || "";
-      }
-      const label = ensureString(context?.consensusLabel) || ensureString(context?.consensusScheduleId);
-      const range = ensureString(context?.consensusRange);
-      if (label) {
-        summary.textContent = range
-          ? `テロップ操作では日程「${label}」（${range}）を使用します。`
-          : `テロップ操作では日程「${label}」を使用します。`;
-      } else {
-        summary.textContent = summary.dataset.defaultText || "テロップ操作に使用する日程が確定しました。";
-      }
-    }
-    const current = this.dom.scheduleFallbackCurrent;
-    if (current) {
-      if (!current.dataset.defaultText) {
-        current.dataset.defaultText = current.textContent || "";
-      }
-      const currentLabel = ensureString(context?.currentScheduleLabel) || ensureString(context?.currentScheduleId);
-      if (currentLabel) {
-        current.textContent = `現在あなたは日程「${currentLabel}」を選択しています。対応を選んでください。`;
-      } else {
-        current.textContent = current.dataset.defaultText || "対応方法を選択してください。";
-      }
-    }
-    const container = this.dom.scheduleFallbackOptions;
-    if (container) {
-      container.innerHTML = "";
-      const winnerLabel = ensureString(context?.consensusLabel) || ensureString(context?.consensusScheduleId);
-      const winnerRange = ensureString(context?.consensusRange);
-      const currentLabel = ensureString(context?.currentScheduleLabel) || ensureString(context?.currentScheduleId);
-      const hasConflictContext = Boolean(context?.conflictContext?.hasConflict);
-      const options = [
-        {
-          value: "retry",
-          title: "もう一度テロップ操作する日程を選び直す",
-          description: hasConflictContext
-            ? "再度、テロップ操作に使用する日程を選ぶモーダルを開きます。"
-            : "テロップ操作に使用する日程を改めて選択します。"
-        },
-        {
-          value: "support",
-          title: "自分が選んでいた日程をテロップ操作なしモードで開く",
-          description: currentLabel
-            ? `日程「${currentLabel}」をテロップ操作なしモードで開きます。`
-            : "テロップ操作を行わず、参加者向けツールのみ利用します。"
-        },
-        {
-          value: "follow",
-          title: "現在のテロップ操作ありモードの日程を開く",
-          description: winnerLabel
-            ? winnerRange
-              ? `テロップ操作パネルを「${winnerLabel}」（${winnerRange}）で開きます。`
-              : `テロップ操作パネルを「${winnerLabel}」で開きます。`
-            : "確定した日程でテロップ操作を行います。"
-        },
-        {
-          value: "reselect",
-          title: "日程選択パネルに戻って選び直す",
-          description: "日程管理パネルへ戻ります。"
-        }
-      ];
-      const radioName = this.scheduleFallbackRadioName;
-      const updateSelectionState = () => {
-        const wrappers = container.querySelectorAll(".conflict-option");
-        wrappers.forEach((wrapperEl) => {
-          const input = wrapperEl.querySelector(`input[name="${radioName}"]`);
-          wrapperEl.classList.toggle("is-selected", Boolean(input?.checked));
-        });
-      };
-      options.forEach((option, index) => {
-        const optionId = `flow-schedule-fallback-option-${index}`;
-        const wrapper = document.createElement("label");
-        wrapper.className = "conflict-option";
-
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = radioName;
-        radio.id = optionId;
-        radio.value = option.value;
-        radio.className = "visually-hidden";
-        if (index === 0) {
-          radio.checked = true;
-          radio.setAttribute("data-autofocus", "true");
-          radio.required = true;
-        } else {
-          radio.required = false;
-        }
-        radio.addEventListener("change", updateSelectionState);
-        wrapper.appendChild(radio);
-
-        const header = document.createElement("div");
-        header.className = "conflict-option__header";
-        const title = document.createElement("span");
-        title.className = "conflict-option__title";
-        title.textContent = option.title;
-        header.appendChild(title);
-        wrapper.appendChild(header);
-
-        if (option.description) {
-          const meta = document.createElement("div");
-          meta.className = "conflict-option__meta";
-          meta.textContent = option.description;
-          wrapper.appendChild(meta);
-        }
-
-        container.appendChild(wrapper);
-      });
-      updateSelectionState();
-    }
-    this.clearScheduleFallbackError();
-  }
-
-  openScheduleFallbackDialog(context = null) {
-    if (!this.dom.scheduleFallbackDialog) {
-      return;
-    }
-    this.scheduleFallbackContext = context || {};
-    this.renderScheduleFallbackDialog(context);
-    this.openDialog(this.dom.scheduleFallbackDialog);
-    this.logFlowState("テロップ操作の対応選択モーダルを表示します", {
-      consensusScheduleId: ensureString(context?.consensusScheduleId) || "",
-      currentScheduleId: ensureString(context?.currentScheduleId) || ""
-    });
-  }
-
-  handleScheduleFallbackSubmit(event) {
-    if (event) {
-      event.preventDefault();
-    }
-    if (!this.dom.scheduleFallbackForm) {
-      return;
-    }
-    const formData = new FormData(this.dom.scheduleFallbackForm);
-    const action = ensureString(formData.get(this.scheduleFallbackRadioName || "fallbackAction")) || "";
-    if (!action) {
-      this.setScheduleFallbackError("対応方法を選択してください。");
-      return;
-    }
-    const context = this.scheduleFallbackContext || {};
-    const consensusScheduleId = ensureString(context.consensusScheduleId);
-    const schedule = consensusScheduleId
-      ? this.schedules.find((item) => item.id === consensusScheduleId) || null
-      : null;
-    this.clearScheduleFallbackError();
-    let followupAction = null;
-    if (action === "follow") {
-      if (consensusScheduleId) {
-        this.selectSchedule(consensusScheduleId);
-      }
-      if (this.operatorMode !== OPERATOR_MODE_TELOP) {
-        this.setOperatorMode(OPERATOR_MODE_TELOP);
-      }
-      this.setHostCommittedSchedule(consensusScheduleId, {
-        schedule,
-        reason: "consensus-follow",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.logFlowState("確定した日程に移動する対応を選択しました", {
-        scheduleId: consensusScheduleId || ""
-      });
-    } else if (action === "support") {
-      if (this.operatorMode !== OPERATOR_MODE_SUPPORT) {
-        this.setOperatorMode(OPERATOR_MODE_SUPPORT);
-      }
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-support",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.logFlowState("テロップ操作なしモードで続ける対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else if (action === "reselect") {
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-reselect",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.selectSchedule("");
-      this.showPanel("schedules");
-      this.logFlowState("別の日程を選び直す対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else if (action === "retry") {
-      const conflictContext =
-        context.conflictContext && context.conflictContext.hasConflict
-          ? context.conflictContext
-          : this.buildScheduleConflictContext();
-      if (this.operatorMode !== OPERATOR_MODE_TELOP) {
-        this.setOperatorMode(OPERATOR_MODE_TELOP);
-      }
-      this.setHostCommittedSchedule("", {
-        reason: "consensus-retry",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.pendingNavigationTarget = context.pendingNavigationTarget || "participants";
-      this.navigationManager.pendingNavigationTarget = this.pendingNavigationTarget;
-      this.pendingNavigationMeta = {
-        target: this.pendingNavigationTarget,
-        originPanel: "schedules",
-        reason: "fallback-retry"
-      };
-      this.navigationManager.pendingNavigationMeta = this.pendingNavigationMeta;
-      this.awaitingScheduleConflictPrompt = false;
-      if (conflictContext && conflictContext.hasConflict) {
-        followupAction = { type: "conflict", context: conflictContext };
-      } else {
-        this.showPanel("schedules");
-      }
-      this.logFlowState("テロップ操作日程を再選択する対応を選択しました", {
-        previousScheduleId: ensureString(context.currentScheduleId) || ""
-      });
-    } else {
-      this.setScheduleFallbackError("対応方法を選択してください。");
-      return;
-    }
-    this.closeDialog(this.dom.scheduleFallbackDialog);
-    if (this.dom.scheduleFallbackForm) {
-      this.dom.scheduleFallbackForm.reset();
-    }
-    if (this.dom.scheduleFallbackOptions) {
-      this.dom.scheduleFallbackOptions.innerHTML = "";
-    }
-    this.scheduleFallbackContext = null;
-    if (followupAction?.type === "conflict") {
-      const conflictContext = followupAction.context;
-      this.scheduleConflictContext = conflictContext;
-      void this.requestScheduleConflictPrompt(conflictContext);
-      this.openScheduleConflictDialog(conflictContext, {
-        reason: "fallback-retry",
-        originPanel: "schedules",
-        target: this.pendingNavigationTarget || "participants"
-      });
-      this.syncScheduleConflictPromptState(conflictContext);
-    }
+    this.scheduleConflictManager.setSubmitting(isSubmitting);
   }
 
   cleanup() {
@@ -4572,9 +3418,9 @@ export class EventAdminApp {
     if (this.stateManager) {
       this.stateManager.cleanup();
     }
-    // DisplayLockManager のクリーンアップ
-    if (this.displayLockManager) {
-      this.displayLockManager.cleanup();
+    // 日程の競合処理（割り当ての購読）のクリーンアップ
+    if (this.scheduleConflictManager) {
+      this.scheduleConflictManager.cleanup();
     }
     this.teardownChatLayoutObservers();
     this.stopChatReadListener();
@@ -5517,6 +4363,10 @@ export class EventAdminApp {
       if (toFocus && typeof toFocus.focus === "function") {
         toFocus.focus();
       }
+      // 他のダイアログ表示中に保留していた日程の競合ダイアログを、ここで出す
+      if (element !== this.dom.scheduleConflictDialog && this.scheduleConflictManager) {
+        queueMicrotask(() => this.scheduleConflictManager.refresh());
+      }
     }
     if (element === this.dom.eventDialog && this.dom.eventForm) {
       this.dom.eventForm.reset();
@@ -5531,7 +4381,6 @@ export class EventAdminApp {
       this.navigationManager.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
       this.navigationManager.pendingNavigationMeta = null;
-      this.awaitingScheduleConflictPrompt = false;
     }
     if (element === this.dom.internalStaffRegistrationDialog) {
       if (this.dom.internalStaffRegistrationForm) {
@@ -5555,16 +4404,6 @@ export class EventAdminApp {
         }
       });
       this._internalStaffRegistrationAcademicChangeHandlers.clear();
-    }
-    if (element === this.dom.scheduleFallbackDialog) {
-      if (this.dom.scheduleFallbackForm) {
-        this.dom.scheduleFallbackForm.reset();
-      }
-      if (this.dom.scheduleFallbackOptions) {
-        this.dom.scheduleFallbackOptions.innerHTML = "";
-      }
-      this.clearScheduleFallbackError();
-      this.scheduleFallbackContext = null;
     }
     if (element === this.dom.operatorModeDialog) {
       if (this.dom.operatorModeForm) {

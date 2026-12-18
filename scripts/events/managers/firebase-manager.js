@@ -1,5 +1,6 @@
 // firebase-manager.js: イベント管理画面のFirebase操作を担当します。
-// オペレータープレゼンス、スケジュールコンセンサス、ホストプレゼンスなどのFirebase操作を管理します。
+// オペレータープレゼンス、ホストプレゼンスなどのFirebase操作を管理します。
+// 日程の競合判定は schedule-conflict-manager.js（ディスプレイの割り当てが正解）が担当します。
 
 import {
   get,
@@ -11,8 +12,6 @@ import {
   onDisconnect,
   getOperatorPresenceEventRef,
   getOperatorPresenceEntryRef,
-  getOperatorScheduleConsensusRef,
-  runTransaction,
   auth
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
@@ -38,11 +37,6 @@ export class EventFirebaseManager {
     this.operatorPresenceEntries = [];
     
     // スケジュールコンセンサス関連のプロパティ
-    this.scheduleConsensusEventId = "";
-    this.scheduleConsensusUnsubscribe = null;
-    this.scheduleConsensusState = null;
-    this.scheduleConsensusLastSignature = "";
-    this.scheduleConsensusLastKey = "";
     
     // ホストプレゼンス関連のプロパティ
     this.hostPresenceSessionId = this.generatePresenceSessionId();
@@ -673,86 +667,6 @@ export class EventFirebaseManager {
   }
 
   /**
-   * スケジュールコンセンサスの購読を同期します。
-   */
-  syncScheduleConsensusSubscription() {
-    const eventId = ensureString(this.app.selectedEventId);
-    if (this.scheduleConsensusEventId === eventId) {
-      return;
-    }
-    if (this.scheduleConsensusUnsubscribe) {
-      this.scheduleConsensusUnsubscribe();
-      this.scheduleConsensusUnsubscribe = null;
-    }
-    this.scheduleConsensusEventId = eventId;
-    this.scheduleConsensusState = null;
-    this.scheduleConsensusLastSignature = "";
-    this.scheduleConsensusLastKey = "";
-    if (!eventId) {
-      return;
-    }
-    try {
-      const ref = getOperatorScheduleConsensusRef(eventId);
-      this.scheduleConsensusUnsubscribe = onValue(
-        ref,
-        (snapshot) => {
-          const raw = snapshot.exists() ? snapshot.val() : null;
-          const consensus = this.normalizeScheduleConsensus(raw);
-          this.scheduleConsensusState = consensus;
-          this.app.handleScheduleConsensusUpdate(eventId, consensus);
-        },
-        (error) => {
-          console.error("Failed to monitor schedule consensus:", error);
-        }
-      );
-    } catch (error) {
-      console.error("Failed to subscribe schedule consensus:", error);
-      this.scheduleConsensusUnsubscribe = null;
-    }
-  }
-
-  /**
-   * スケジュールコンセンサスを正規化します。
-   */
-  normalizeScheduleConsensus(raw = null) {
-    if (!raw || typeof raw !== "object") {
-      return null;
-    }
-    return {
-      conflictSignature: ensureString(raw.conflictSignature),
-      scheduleKey: ensureString(raw.scheduleKey),
-      scheduleId: ensureString(raw.scheduleId),
-      scheduleLabel: ensureString(raw.scheduleLabel),
-      scheduleRange: ensureString(raw.scheduleRange),
-      status: ensureString(raw.status),
-      requestedByUid: ensureString(raw.requestedByUid),
-      requestedByDisplayName: ensureString(raw.requestedByDisplayName),
-      requestedBySessionId: ensureString(raw.requestedBySessionId),
-      resolvedByUid: ensureString(raw.resolvedByUid),
-      resolvedByDisplayName: ensureString(raw.resolvedByDisplayName),
-      resolvedBySessionId: ensureString(raw.resolvedBySessionId),
-      updatedAt: Number(raw.updatedAt || raw.clientTimestamp || 0) || 0
-    };
-  }
-
-  /**
-   * スケジュールコンセンサス状態をクリアします。
-   */
-  clearScheduleConsensusState({ reason = "" } = {}) {
-    if (this.scheduleConsensusUnsubscribe) {
-      this.scheduleConsensusUnsubscribe();
-      this.scheduleConsensusUnsubscribe = null;
-    }
-    this.scheduleConsensusEventId = "";
-    this.scheduleConsensusState = null;
-    this.scheduleConsensusLastSignature = "";
-    this.scheduleConsensusLastKey = "";
-    if (reason) {
-      this.app.logFlowState("スケジュール合意情報をリセットしました", { reason });
-    }
-  }
-
-  /**
    * オペレータープレゼンス状態をクリアします。
    */
   clearOperatorPresenceState() {
@@ -770,7 +684,6 @@ export class EventFirebaseManager {
    */
   cleanup() {
     this.clearOperatorPresenceState();
-    this.clearScheduleConsensusState({ reason: "cleanup" });
   }
 
   /**
@@ -833,276 +746,6 @@ export class EventFirebaseManager {
   }
 
   /**
-   * スケジュール合意を確定します。
-   * @param {Object} selection - 選択情報（scheduleId, scheduleKey, option, context）
-   * @returns {Promise<boolean>} 確定が成功したかどうか
-   */
-  async confirmScheduleConsensus(selection) {
-    const eventId = ensureString(this.app.selectedEventId);
-    if (!eventId) {
-      this.app.setScheduleConflictError("イベントが選択されていません。イベントを選択し直してください。");
-      return false;
-    }
-    const context = selection?.context || this.app.scheduleConflictContext || this.app.buildScheduleConflictContext();
-    const signature = ensureString(context?.signature);
-    if (!signature) {
-      this.app.setScheduleConflictError("現在の選択状況を確認できませんでした。再度お試しください。");
-      return false;
-    }
-    let scheduleId = ensureString(selection?.scheduleId);
-    const scheduleKey = ensureString(selection?.scheduleKey);
-    if (!scheduleKey) {
-      this.app.setScheduleConflictError("日程情報を取得できませんでした。もう一度選択してください。");
-      return false;
-    }
-    if (!scheduleId) {
-      scheduleId = this.extractScheduleIdFromKey(scheduleKey, eventId);
-    }
-    if (!scheduleId) {
-      this.app.setScheduleConflictError("日程情報を取得できませんでした。もう一度選択してください。");
-      return false;
-    }
-    const scheduleMatch = this.app.schedules.find((schedule) => {
-      if (!schedule?.id) {
-        return false;
-      }
-      if (schedule.id === scheduleId) {
-        return true;
-      }
-      return normalizeScheduleId(schedule.id) === normalizeScheduleId(scheduleId);
-    });
-    if (!scheduleMatch) {
-      this.app.setScheduleConflictError("選択した日程が現在のイベントに存在しません。日程一覧を確認してください。");
-      return false;
-    }
-    scheduleId = scheduleMatch.id;
-    const user = this.app.currentUser || auth.currentUser || null;
-    const resolvedByUid = ensureString(user?.uid);
-    if (!resolvedByUid) {
-      this.app.setScheduleConflictError("ログイン状態を確認できませんでした。ページを再読み込みしてください。");
-      return false;
-    }
-    const resolvedByDisplayName =
-      ensureString(user?.displayName) || ensureString(user?.email) || resolvedByUid;
-    const resolvedBySessionId = ensureString(this.hostPresenceSessionId);
-    const option = selection?.option || null;
-    const fallbackSchedule = this.app.schedules.find((schedule) => schedule.id === scheduleId) || null;
-    const scheduleLabel =
-      ensureString(option?.scheduleLabel) || ensureString(fallbackSchedule?.label) || scheduleId;
-    let scheduleRange = ensureString(option?.scheduleRange);
-    if (!scheduleRange && fallbackSchedule) {
-      scheduleRange = formatScheduleRange(fallbackSchedule.startAt, fallbackSchedule.endAt);
-    }
-    const consensusRef = getOperatorScheduleConsensusRef(eventId);
-    try {
-      const result = await runTransaction(consensusRef, (current) => {
-        if (current && typeof current === "object") {
-          const currentSignature = ensureString(current.conflictSignature);
-          const currentKey = ensureString(current.scheduleKey);
-          if (currentSignature && currentSignature !== signature) {
-            return current;
-          }
-          if (currentSignature === signature && currentKey) {
-            return current;
-          }
-          const next = {
-            ...current,
-            conflictSignature: signature,
-            scheduleKey,
-            scheduleId,
-            scheduleLabel,
-            scheduleRange,
-            resolvedByUid,
-            resolvedByDisplayName,
-            resolvedBySessionId,
-            resolvedAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-            status: "resolved"
-          };
-          return next;
-        }
-        return {
-          conflictSignature: signature,
-          scheduleKey,
-          scheduleId,
-          scheduleLabel,
-          scheduleRange,
-          resolvedByUid,
-          resolvedByDisplayName,
-          resolvedBySessionId,
-          resolvedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-          status: "resolved"
-        };
-      });
-      if (!result.committed) {
-        this.app.setScheduleConflictError("別のオペレーターが日程を確定しました。最新の状態に更新しています…");
-        return false;
-      }
-      this.app.clearScheduleConflictError();
-      this.app.logFlowState("スケジュール合意の書き込みが完了しました", {
-        eventId,
-        scheduleId,
-        scheduleKey,
-        conflictSignature: signature
-      });
-      const scheduleForCommit = fallbackSchedule || scheduleMatch || null;
-      this.app.setHostCommittedSchedule(scheduleId, {
-        schedule: scheduleForCommit,
-        reason: "consensus-submit",
-        sync: true,
-        updateContext: true,
-        force: true,
-        suppressConflictPrompt: true
-      });
-      this.app.scheduleSelectionCommitted = true;
-      if (typeof console !== "undefined" && typeof console.log === "function") {
-        console.log("[confirmScheduleConsensus] Set scheduleSelectionCommitted to true", {
-          scheduleId,
-          eventId,
-          hostCommittedScheduleId: ensureString(this.app.hostCommittedScheduleId) || "(empty)"
-        });
-      }
-      this.app.tools.prepareContextForSelection();
-      if (
-        this.app.tools.isPendingSync() ||
-        this.app.activePanel === "participants" ||
-        this.app.activePanel === "operator"
-      ) {
-        this.app.tools
-          .syncEmbeddedTools({ reason: "consensus-submit" })
-          .catch((error) => logError("Failed to sync tools after schedule consensus", error));
-      } else {
-        if (typeof console !== "undefined" && typeof console.log === "function") {
-          console.log("[confirmScheduleConsensus] About to sync operator context", {
-            eventId,
-            scheduleId,
-            scheduleSelectionCommitted: this.app.scheduleSelectionCommitted,
-            hostCommittedScheduleId: ensureString(this.app.hostCommittedScheduleId) || "(empty)",
-            activePanel: this.app.activePanel
-          });
-        }
-        this.app.tools
-          .syncOperatorContext({ force: true, reason: "consensus-submit" })
-          .catch((error) => logError("Failed to sync operator context after schedule consensus", error));
-      }
-      return true;
-    } catch (error) {
-      const errorMessage = error?.message || String(error || "");
-      const isTransactionError = errorMessage === "set" || 
-                                 errorMessage.includes("transaction") || 
-                                 errorMessage.includes("abort");
-      
-      if (isTransactionError) {
-        // トランザクション競合エラーの場合は、デバッグログとして記録し、エラーを無視
-        if (typeof console !== "undefined" && typeof console.debug === "function") {
-          console.debug("[confirmScheduleConsensus] トランザクション競合によりスケジュール合意の確定をスキップ", {
-            eventId: ensureString(this.app.selectedEventId),
-            scheduleId: ensureString(selection?.scheduleId),
-            error: errorMessage
-          });
-        }
-        // トランザクション競合の場合は、エラーメッセージを表示せずにfalseを返す
-        // ユーザーには表示しない（トランザクション競合は一時的な問題のため）
-        return false;
-      } else {
-        // その他のエラーの場合は、通常のエラーログとして記録
-      console.error("Failed to confirm schedule consensus:", error);
-      this.app.setScheduleConflictError("日程の確定に失敗しました。通信環境を確認して再度お試しください。");
-      return false;
-      }
-    }
-  }
-
-  /**
-   * スケジュールコンフリクトプロンプトを要求します。
-   * @param {Object} context - スケジュールコンフリクトコンテキスト（オプション）
-   * @returns {Promise<boolean>} 要求が成功したかどうか
-   */
-  async requestScheduleConflictPrompt(context = null) {
-    const eventId = ensureString(this.app.selectedEventId);
-    if (!eventId) {
-      return false;
-    }
-    const resolvedContext = context || this.app.scheduleConflictContext || this.app.buildScheduleConflictContext();
-    const signature = ensureString(resolvedContext?.signature);
-    if (!resolvedContext?.hasConflict || !signature) {
-      return false;
-    }
-    if (this.app.scheduleConflictPromptSignature === signature) {
-      return true;
-    }
-    const consensus = this.scheduleConsensusState;
-    if (consensus && ensureString(consensus.conflictSignature) === signature) {
-      const existingKey = ensureString(consensus.scheduleKey);
-      if (!existingKey) {
-        this.app.scheduleConflictPromptSignature = signature;
-      }
-      return true;
-    }
-    const user = this.app.currentUser || auth.currentUser || null;
-    const requestedByUid = ensureString(user?.uid);
-    if (!requestedByUid) {
-      return false;
-    }
-    const requestedByDisplayName =
-      ensureString(user?.displayName) || ensureString(user?.email) || requestedByUid;
-    const requestedBySessionId = ensureString(this.hostPresenceSessionId);
-    const consensusRef = getOperatorScheduleConsensusRef(eventId);
-    try {
-      const result = await runTransaction(consensusRef, (current) => {
-        if (current && typeof current === "object") {
-          const currentSignature = ensureString(current.conflictSignature);
-          const currentKey = ensureString(current.scheduleKey);
-          if (currentSignature === signature) {
-            if (!currentKey) {
-              return {
-                ...current,
-                requestedByUid: requestedByUid || current.requestedByUid || "",
-                requestedByDisplayName:
-                  requestedByDisplayName || current.requestedByDisplayName || "",
-                requestedBySessionId:
-                  requestedBySessionId || current.requestedBySessionId || "",
-                requestedAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-                status: ensureString(current.status) || "pending"
-              };
-            }
-            return current;
-          }
-        }
-        return {
-          conflictSignature: signature,
-          scheduleKey: "",
-          scheduleId: "",
-          scheduleLabel: "",
-          scheduleRange: "",
-          requestedByUid,
-          requestedByDisplayName,
-          requestedBySessionId,
-          requestedAt: serverTimestamp(),
-          status: "pending",
-          updatedAt: serverTimestamp()
-        };
-      });
-      if (result.committed) {
-        this.app.scheduleConflictPromptSignature = signature;
-        this.app.logFlowState("スケジュール合意の確認を要求しました", {
-          eventId,
-          conflictSignature: signature,
-          requestedByUid,
-          requestedBySessionId
-        });
-        this.app.uiRenderer.syncScheduleConflictPromptState(resolvedContext);
-      }
-      return result.committed;
-    } catch (error) {
-      console.debug("Failed to request schedule consensus prompt:", error);
-      return false;
-    }
-  }
-
-  /**
    * ホストコミット済みスケジュールを設定します。
    * Firebase関連の処理（プレゼンス同期など）を担当します。
    * @param {string} scheduleId - スケジュールID
@@ -1140,7 +783,6 @@ export class EventFirebaseManager {
       this.app.scheduleSelectionCommitted = true;
     } else {
       this.app.scheduleSelectionCommitted = false;
-      this.app.clearPendingDisplayLock();
     }
     
     // Firebase関連の処理
@@ -1369,87 +1011,5 @@ export class EventFirebaseManager {
     this.reconcileHostPresenceSessions(eventId, uid, sessionId).catch(() => {});
   }
 
-  /**
-   * スケジュール合意情報をクリアする可能性を判定し、必要に応じてクリアします。
-   * @param {object|null} context - コンテキスト情報
-   */
-  maybeClearScheduleConsensus(context = null) {
-    const consensus = this.app.scheduleConsensusState;
-    if (!consensus || !consensus.conflictSignature) {
-      return;
-    }
-    const eventId = ensureString(this.app.selectedEventId);
-    if (!eventId) {
-      return;
-    }
-    if (context?.hasConflict) {
-      return;
-    }
-    try {
-      const ref = getOperatorScheduleConsensusRef(eventId);
-      const signature = consensus.conflictSignature;
-      // ローカル状態を先にクリア（Firebase削除が失敗しても状態は保持される）
-      this.app.scheduleConsensusState = null;
-      this.app.scheduleConsensusLastSignature = "";
-      this.app.scheduleConsensusLastKey = "";
-      this.app.scheduleConflictPromptSignature = "";
-      this.app.scheduleConflictLastPromptSignature = "";
-      
-      // Firebaseから削除を試みる（トランザクション競合の可能性があるため、エラーハンドリングを追加）
-      // エラーが発生してもコンソールに表示されないように、エラーを完全に抑制
-      remove(ref)
-        .then(() => {
-          this.app.logFlowState("スケジュール合意情報を削除しました", {
-            eventId,
-            conflictSignature: signature
-          });
-        })
-        .catch((error) => {
-          // トランザクション競合などのエラーが発生した場合
-          // ローカル状態は既にクリアされているが、Firebase側の削除は失敗している
-          // エラーをログに記録するが、ユーザーには表示しない（トランザクション競合は一時的な問題のため）
-          // 次回の読み込み時に自動的にクリアされることを期待
-          const errorMessage = error?.message || String(error || "");
-          const isTransactionError = errorMessage.includes("transaction") || 
-                                     errorMessage.includes("abort") ||
-                                     errorMessage === "set";
-          
-          if (isTransactionError) {
-            // トランザクション競合エラーの場合は、静かに失敗を無視
-            // デバッグモードでのみログに記録
-            if (typeof console !== "undefined" && typeof console.debug === "function") {
-              console.debug("[maybeClearScheduleConsensus] トランザクション競合によりFirebase削除をスキップ（ローカル状態は既にクリア済み）", {
-                eventId,
-                conflictSignature: signature
-              });
-            }
-          } else {
-            // その他のエラーの場合は、通常のログに記録
-          logError("Failed to remove schedule consensus from Firebase (local state already cleared)", error);
-          if (typeof console !== "undefined" && typeof console.warn === "function") {
-            console.warn("[maybeClearScheduleConsensus] Firebase削除に失敗しましたが、ローカル状態は既にクリア済みです。", {
-              eventId,
-              conflictSignature: signature,
-                error: errorMessage
-            });
-            }
-          }
-        });
-      this.app.uiRenderer.syncScheduleConflictPromptState(context);
-    } catch (error) {
-      // 同期エラー（参照の取得など）が発生した場合
-      // エラーメッセージが"set"の場合は、トランザクション競合の可能性があるため、静かに失敗を無視
-      const errorMessage = error?.message || String(error || "");
-      if (errorMessage === "set" || errorMessage.includes("transaction") || errorMessage.includes("abort")) {
-        if (typeof console !== "undefined" && typeof console.debug === "function") {
-          console.debug("[maybeClearScheduleConsensus] トランザクション競合によりスケジュール合意情報のクリアをスキップ", {
-            eventId: ensureString(this.app.selectedEventId)
-          });
-        }
-      } else {
-      logError("Failed to clear schedule consensus", error);
-      }
-    }
-  }
 }
 

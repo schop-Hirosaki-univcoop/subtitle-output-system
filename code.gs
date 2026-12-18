@@ -721,7 +721,8 @@ function doPost(e) {
             req.eventId,
             req.scheduleId,
             req.scheduleLabel,
-            req.operatorName
+            req.operatorName,
+            { expectedScheduleKey: req.expectedScheduleKey }
           )
         );
       case "saveScheduleRotation":
@@ -4094,18 +4095,59 @@ function endDisplaySession_(principal, rawSessionId, reason, rawEventId) {
   return { ended: true };
 }
 
-// === 表示スケジュールの操作権をロックする ===================
-// オペレーターが「このイベントの画面表示を自分が操作する」ことを宣言する。
-// screens/locks/{eventId} に ownerUid/ownerName を書き込むことで、
-// 同時に複数のオペレーターが同じイベントを操作してしまうことを防ぐ。
-// すでに他のユーザーがロックしている場合はエラーで弾く。
+// === ディスプレイの表示日程（assignment）を設定する =================
+// イベントごとの「ディスプレイがどの日程を表示するか」は、この関数が書く
+// render/events/{eventId}/activeSchedule と各セッションの assignment が唯一の正解。
+// 画面側の日程の競合判定はすべてこの値を基準にする
+// （docs/schedule-conflict.md を参照）。
+//
+// options.expectedScheduleKey:
+//   - 文字列で渡された場合（"" を含む）: 比較して一致すれば書き換える（compare-and-set）。
+//     サーバー上の現在の割り当てのキーが expectedScheduleKey と一致する場合のみ書き換える。
+//     一致しない場合は例外ではなく { conflict: true, assignment } を返し、
+//     画面側に「最新の割り当て」を見せて判断し直してもらう。
+//     一致する場合は、他のオペレーターが設定した割り当てでも明示的に引き継げる。
+//   - 渡されない場合（旧クライアント）: 従来どおり、他人の割り当ては上書きできない。
+//
+// 読み取りから書き込みまでを ScriptLock で囲み、同時操作で後勝ちにならないようにする。
 function lockDisplaySchedule_(
   principal,
   rawEventId,
   rawScheduleId,
   rawScheduleLabel,
-  rawOperatorName
+  rawOperatorName,
+  options
 ) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) {
+    throw new Error("他の操作が処理中です。数秒後にもう一度お試しください。");
+  }
+  try {
+    return lockDisplayScheduleLocked_(
+      principal,
+      rawEventId,
+      rawScheduleId,
+      rawScheduleLabel,
+      rawOperatorName,
+      options || {}
+    );
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function lockDisplayScheduleLocked_(
+  principal,
+  rawEventId,
+  rawScheduleId,
+  rawScheduleLabel,
+  rawOperatorName,
+  options
+) {
+  const hasExpectation = typeof options.expectedScheduleKey === "string";
+  const expectedScheduleKey = hasExpectation
+    ? String(options.expectedScheduleKey).trim()
+    : "";
   const eventId = normalizeEventId_(rawEventId);
   if (!eventId) {
     throw new Error("eventId is required.");
@@ -4149,19 +4191,27 @@ function lockDisplaySchedule_(
     firstSession.assignment && typeof firstSession.assignment === "object"
       ? firstSession.assignment
       : null;
-  if (existingAssignment) {
-    const existingKey = buildScheduleKey_(
-      existingAssignment.eventId,
-      existingAssignment.scheduleId
-    );
-    const lockedByUid = normalizeKey_(existingAssignment.lockedByUid);
-    if (existingKey === scheduleKey) {
+  const currentKey = existingAssignment
+    ? buildScheduleKey_(existingAssignment.eventId, existingAssignment.scheduleId)
+    : "";
+  if (existingAssignment && currentKey === scheduleKey) {
+    return {
+      assignment: Object.assign({}, existingAssignment, {
+        scheduleKey: currentKey,
+      }),
+    };
+  }
+  if (hasExpectation) {
+    if (currentKey !== expectedScheduleKey) {
       return {
-        assignment: Object.assign({}, existingAssignment, {
-          scheduleKey: existingKey,
-        }),
+        conflict: true,
+        assignment: existingAssignment
+          ? Object.assign({}, existingAssignment, { scheduleKey: currentKey })
+          : null,
       };
     }
+  } else if (existingAssignment) {
+    const lockedByUid = normalizeKey_(existingAssignment.lockedByUid);
     if (lockedByUid && lockedByUid !== operatorUid) {
       throw new Error("他のオペレーターがディスプレイを固定しています。");
     }

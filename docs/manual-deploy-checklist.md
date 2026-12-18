@@ -17,6 +17,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 
 | PR / ブランチ | 対象 | 内容 | 反映の前提 | 反映済み |
 | --- | --- | --- | --- | --- |
+| `refactor/schedule-conflict` | code.gs | `lockDisplaySchedule_` に排他制御（`LockService`）と、比較して一致したときだけ書き換える仕組み（`expectedScheduleKey`）を追加する。旧画面とも互換性あり | **先に** GAS を反映してから PR をマージする（逆の順でも壊れないが、GAS の反映までは「他人の割り当てに切り替える」が失敗する） | |
 | `fix/participants-read-rules` | Firebase ルール | 参加者データ（`questionIntake/participants/$eventId/$scheduleId` と `$participantId`）の `".read": true` を削除し、ログインしていない人が電話番号・メールアドレス・トークンなどを読めないようにする | **先に** このブランチを `main` にマージし、GitHub Pages のデプロイ完了を確認すること（質問フォームが名前だけを読む形に変わっている必要がある） | |
 
 ---
