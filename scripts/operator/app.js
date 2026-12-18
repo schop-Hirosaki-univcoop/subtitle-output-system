@@ -32,7 +32,6 @@ import {
   displaySessionsPath,
   displaySessionPath
 } from "../shared/rtdb-paths.js";
-import { OPERATOR_MODE_TELOP, normalizeOperatorMode, isTelopMode } from "../shared/operator-modes.js";
 import { goToLogin } from "../shared/routes.js";
 import { info as logDisplayLinkInfo, error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { queryDom } from "./dom.js";
@@ -113,7 +112,6 @@ function createInitialState(autoScroll = true) {
     operatorPresenceSelf: null,
     channelAssignment: null,
     isChannelLocking: false,
-    operatorMode: OPERATOR_MODE_TELOP,
     sideTelopChannelKey: "",
     sideTelopLastPushedText: "",
     sideTelopEntries: [],
@@ -511,7 +509,6 @@ export class OperatorApp {
     this.operatorPresencePurgeUid = "";
     this.operatorPresencePurgeExclude = "";
     this.operatorPresencePurgeRequestId = 0;
-    this.operatorMode = OPERATOR_MODE_TELOP;
     this.preflightContext = null;
 
     this.toast = showToast;
@@ -601,14 +598,6 @@ export class OperatorApp {
     }
 
     return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
-  }
-
-  /**
-   * オペレーターモードがテロップ操作を許可する状態かどうかを判定します。
-   * @returns {boolean}
-   */
-  isTelopEnabled() {
-    return isTelopMode(this.operatorMode);
   }
 
   /**
@@ -955,10 +944,6 @@ export class OperatorApp {
    * @param {{ silent?: boolean, autoLock?: boolean }} options
    */
   lockDisplayToCurrentSchedule(options = {}) {
-    if (!this.isTelopEnabled()) {
-      this.toast("テロップ操作なしモードでは固定できません。", "error");
-      return;
-    }
     const { eventId, scheduleId } = this.getActiveChannel();
     const normalizedEvent = String(eventId || "").trim();
     if (!normalizedEvent) {
@@ -1420,11 +1405,7 @@ export class OperatorApp {
     this.state.isChannelLocking = false;
     const autoScroll = this.dom.logAutoscroll ? this.dom.logAutoscroll.checked : true;
     this.state = createInitialState(autoScroll);
-    this.operatorMode = OPERATOR_MODE_TELOP;
     this.resetPageContextSelection();
-    if (this.pageContext && typeof this.pageContext === "object") {
-      this.pageContext.operatorMode = OPERATOR_MODE_TELOP;
-    }
     this.applyContextToState();
     if (this.dom.selectAllCheckbox) {
       this.dom.selectAllCheckbox.checked = false;

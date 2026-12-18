@@ -1937,15 +1937,6 @@ table{ width:100%; border-collapse:separate; border-spacing:0; margin-top:1rem; 
   background:rgba(93,208,255,.22);
   color:var(--accent, #5dd0ff);
 }
-.channel-presence-support{
-  display:inline-flex;
-  align-items:center;
-  font-size:0.75rem;
-  padding:0.125rem 0.25rem;
-  border-radius:64rem;
-  background:rgba(200,200,200,.18);
-  color:var(--muted);
-}
 #op-channel-presence-empty{
   margin:0;
   font-size:0.75rem;

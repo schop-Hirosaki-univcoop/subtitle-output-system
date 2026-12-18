@@ -37,35 +37,30 @@ test("parseActiveSchedule は名前が無ければメールアドレスを使う
   assert.equal(parsed.scheduleKey, "e::s");
 });
 
-test("テロップ操作なしモードでは対象外", () => {
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day2", telopEnabled: false, assignment: assignmentA });
-  assert.equal(result.status, "inactive");
-});
-
 test("日程が未確定なら対象外", () => {
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "", telopEnabled: true, assignment: assignmentA });
+  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "", assignment: assignmentA });
   assert.equal(result.status, "inactive");
 });
 
 test("割り当てが無ければ unassigned", () => {
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", telopEnabled: true, assignment: null });
+  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", assignment: null });
   assert.equal(result.status, "unassigned");
 });
 
 test("別イベントの割り当ては無視して unassigned", () => {
   const other = parseActiveSchedule({ eventId: "ev2", scheduleId: "day1" });
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", telopEnabled: true, assignment: other });
+  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", assignment: other });
   assert.equal(result.status, "unassigned");
   assert.equal(result.assignment, null);
 });
 
 test("同じ日程なら aligned", () => {
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", telopEnabled: true, assignment: assignmentA });
+  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day1", assignment: assignmentA });
   assert.equal(result.status, "aligned");
 });
 
 test("違う日程なら mismatch", () => {
-  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day2", telopEnabled: true, assignment: assignmentA });
+  const result = evaluateScheduleConflict({ eventId: "ev1", scheduleId: "day2", assignment: assignmentA });
   assert.equal(result.status, "mismatch");
   assert.equal(result.selfKey, "ev1::day2");
   assert.equal(result.assignment.lockedByName, "Aさん");

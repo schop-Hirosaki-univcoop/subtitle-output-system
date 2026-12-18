@@ -8,7 +8,6 @@ import {
   PANEL_STAGE_INFO,
   FOCUSABLE_SELECTOR
 } from "../config.js";
-import { OPERATOR_MODE_TELOP } from "../../shared/operator-modes.js";
 import { buildContextDescription } from "../helpers.js";
 import { logError } from "../helpers.js";
 
@@ -49,19 +48,7 @@ export class EventNavigationManager {
    * @param {string} panel
    */
   showPanel(panel) {
-    let normalized = PANEL_CONFIG[panel] ? panel : "events";
-    if (normalized === "operator" && this.app.operatorMode !== OPERATOR_MODE_TELOP) {
-      const fallback = this.getOperatorPanelFallbackTarget();
-      if (fallback && fallback !== "operator") {
-        this.app.logFlowState("テロップ操作なしモードのためテロップ操作パネルを開けません", {
-          requestedPanel: panel || "",
-          fallbackPanel: fallback
-        });
-        normalized = fallback;
-      } else {
-        normalized = "events";
-      }
-    }
+    const normalized = PANEL_CONFIG[panel] ? panel : "events";
     const config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
     if (config.requireEvent && !this.app.selectedEventId) {
       this.app.revealEventSelectionCue();
@@ -142,9 +129,6 @@ export class EventNavigationManager {
    */
   canActivatePanel(panel, config = PANEL_CONFIG[panel]) {
     const rules = config || PANEL_CONFIG.events;
-    if ((panel || "") === "operator" && this.app.operatorMode !== OPERATOR_MODE_TELOP) {
-      return false;
-    }
     if (rules.requireEvent && !this.app.selectedEventId) {
       return false;
     }

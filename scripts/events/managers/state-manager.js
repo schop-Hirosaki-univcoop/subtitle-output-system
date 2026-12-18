@@ -148,7 +148,6 @@ export class EventStateManager {
       startAt,
       endAt,
       location,
-      operatorMode: this.app.operatorMode,
       committedScheduleId,
       committedScheduleLabel,
       committedScheduleKey,
@@ -199,7 +198,6 @@ export class EventStateManager {
       stage: this.app.stage,
       activePanel: this.app.activePanel,
       pendingNavigationTarget: this.app.pendingNavigationTarget || "",
-      operatorMode: this.app.operatorMode,
       currentUser: this.app.currentUser
         ? {
             uid: this.app.currentUser.uid || "",

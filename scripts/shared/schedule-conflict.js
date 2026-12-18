@@ -9,7 +9,7 @@ import { normalizeEventId, normalizeScheduleId, buildScheduleKey } from "./chann
 
 /**
  * 競合判定の結果。
- * - "inactive":   判定の対象外（イベント・日程が未確定、またはテロップ操作なしモード）
+ * - "inactive":   判定の対象外（イベント・日程が未確定）
  * - "unassigned": ディスプレイに割り当てが無い（ディスプレイ未接続、または誰も設定していない）
  * - "aligned":    自分の日程とディスプレイの割り当てが一致している
  * - "mismatch":   ディスプレイが別の日程を表示している（利用者の判断が必要）
@@ -59,11 +59,10 @@ export function parseActiveSchedule(raw) {
  * @param {Object} input
  * @param {string} input.eventId - 選択中のイベントID
  * @param {string} input.scheduleId - 自分がテロップ操作に使う（確定した）日程ID。未確定なら ""
- * @param {boolean} input.telopEnabled - テロップ操作モードなら true（テロップ操作なしモードなら false）
  * @param {ActiveSchedule | null} input.assignment - parseActiveSchedule 済みの割り当て
  * @returns {{ status: ScheduleConflictStatus, selfKey: string, assignment: ActiveSchedule | null }}
  */
-export function evaluateScheduleConflict({ eventId, scheduleId, telopEnabled, assignment }) {
+export function evaluateScheduleConflict({ eventId, scheduleId, assignment }) {
   const normalizedEventId = normalizeEventId(eventId);
   const rawScheduleId = ensureString(scheduleId);
   const selfKey = normalizedEventId && rawScheduleId ? buildScheduleKey(normalizedEventId, rawScheduleId) : "";
@@ -71,7 +70,7 @@ export function evaluateScheduleConflict({ eventId, scheduleId, telopEnabled, as
   const relevantAssignment =
     assignment && assignment.eventId === normalizedEventId ? assignment : null;
 
-  if (!telopEnabled || !selfKey) {
+  if (!selfKey) {
     return { status: "inactive", selfKey, assignment: relevantAssignment };
   }
   if (!relevantAssignment) {

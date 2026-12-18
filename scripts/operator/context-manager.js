@@ -1,6 +1,5 @@
 // context-manager.js: ページコンテキストと外部コンテキストの管理を担当します。
 import { parseChannelParams, normalizeScheduleId } from "../shared/channel-paths.js";
-import { OPERATOR_MODE_TELOP, normalizeOperatorMode } from "../shared/operator-modes.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { auth } from "./firebase.js";
 
@@ -16,7 +15,7 @@ export class ContextManager {
   /**
    * URLクエリや埋め込み設定からイベント/日程情報を解析し、ページコンテキストとして返却します。
    * エラーに強い実装とし、欠落値には空文字を設定します。
-   * @returns {{ eventId: string, scheduleId: string, eventName: string, scheduleLabel: string, startAt: string, endAt: string, scheduleKey: string, operatorMode: string }}
+   * @returns {{ eventId: string, scheduleId: string, eventName: string, scheduleLabel: string, startAt: string, endAt: string, scheduleKey: string }}
    */
   extractPageContext() {
     const context = {
@@ -26,8 +25,7 @@ export class ContextManager {
       scheduleLabel: "",
       startAt: "",
       endAt: "",
-      scheduleKey: "",
-      operatorMode: OPERATOR_MODE_TELOP
+      scheduleKey: ""
     };
     if (typeof window === "undefined") {
       return context;
@@ -102,7 +100,6 @@ export class ContextManager {
       this.app.state.currentSchedule = "";
       this.app.state.lastNormalSchedule = "";
     }
-    this.app.state.operatorMode = this.app.operatorMode;
   }
 
   /**
@@ -116,7 +113,6 @@ export class ContextManager {
     } else if (this.app.initialPageContext && typeof this.app.initialPageContext === "object") {
       baseContext = { ...this.app.initialPageContext };
     }
-    const normalizedMode = normalizeOperatorMode(baseContext.operatorMode ?? this.app.operatorMode);
     this.app.pageContext = {
       ...baseContext,
       eventId: "",
@@ -129,8 +125,7 @@ export class ContextManager {
       committedScheduleId: "",
       committedScheduleLabel: "",
       committedScheduleKey: "",
-      selectionConfirmed: false,
-      operatorMode: normalizedMode || OPERATOR_MODE_TELOP
+      selectionConfirmed: false
     };
     if (this.app.state) {
       this.app.state.selectionConfirmed = false;
@@ -211,7 +206,6 @@ export class ContextManager {
       },
       presenceEntryId
     );
-    const operatorMode = normalizeOperatorMode(context.operatorMode ?? context.mode);
 
     this.app.clearOperatorPresenceIntent();
 
@@ -251,11 +245,8 @@ export class ContextManager {
       startAt: selectionConfirmed ? startAt : "",
       endAt: selectionConfirmed ? endAt : "",
       scheduleKey: selectionConfirmed ? scheduleKey : "",
-      operatorMode,
       selectionConfirmed
     };
-
-    this.app.operatorMode = operatorMode;
 
     this.applyContextToState();
 

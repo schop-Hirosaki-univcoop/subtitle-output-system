@@ -17,7 +17,6 @@ import {
 import { ensureString, logError } from "../helpers.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";
-import { normalizeOperatorMode, OPERATOR_MODE_SUPPORT } from "../../shared/operator-modes.js";
 import { formatScheduleRange } from "../../operator/utils.js";
 import { generateShortId } from "../../shared/admin-utils.js";
 
@@ -633,8 +632,6 @@ export class EventFirebaseManager {
       }
       const displayName = ensureString(payload.displayName) || ensureString(payload.email) || ensureString(payload.uid) || normalizedId;
       const uid = ensureString(payload.uid);
-      const mode = normalizeOperatorMode(payload.mode);
-      const skipTelop = payload.skipTelop === true || mode === OPERATOR_MODE_SUPPORT;
       const updatedAt = Number(payload.clientTimestamp || payload.updatedAt || 0) || 0;
       const sessionId = ensureString(payload.sessionId) || normalizedId;
       const source = ensureString(payload.source);
@@ -649,8 +646,6 @@ export class EventFirebaseManager {
         scheduleKey,
         selectedScheduleId: ensureString(payload.selectedScheduleId),
         selectedScheduleLabel: ensureString(payload.selectedScheduleLabel),
-        mode,
-        skipTelop,
         updatedAt,
         isSelf: Boolean(selfUid && uid && uid === selfUid)
       });
@@ -706,8 +701,6 @@ export class EventFirebaseManager {
       const derivedFromKey = this.extractScheduleIdFromKey(entry.scheduleKey, normalizedEventId);
       const resolvedScheduleId = ensureString(scheduleFromMap?.id || baseScheduleId || derivedFromKey);
       const schedule = resolvedScheduleId ? map.get(resolvedScheduleId) || scheduleFromMap : scheduleFromMap;
-      const normalizedMode = normalizeOperatorMode(entry.mode);
-      const skipTelop = entry.skipTelop === true || normalizedMode === OPERATOR_MODE_SUPPORT;
       const isSelf = Boolean(entry.isSelf || (normalizedSelfUid && entry.uid && entry.uid === normalizedSelfUid));
       
       if (isSelf) {
@@ -736,8 +729,6 @@ export class EventFirebaseManager {
         scheduleLabel,
         scheduleRange,
         isSelf,
-        mode: normalizedMode,
-        skipTelop,
         updatedAt: entry.updatedAt || 0
       });
     });
@@ -914,15 +905,12 @@ export class EventFirebaseManager {
         effectiveScheduleLabel = ensureString(fallbackSchedule?.label) || presenceScheduleId;
       }
     }
-    const operatorMode = normalizeOperatorMode(this.app.operatorMode);
-    const skipTelop = operatorMode === OPERATOR_MODE_SUPPORT;
     const signature = JSON.stringify({
       eventId,
       scheduleId: presenceScheduleId,
       scheduleKey,
       scheduleLabel: effectiveScheduleLabel,
       sessionId,
-      skipTelop,
       committedScheduleId,
       selectedScheduleId,
       selectedScheduleLabel,
@@ -961,7 +949,6 @@ export class EventFirebaseManager {
       scheduleLabel: effectiveScheduleLabel,
       selectedScheduleId,
       selectedScheduleLabel,
-      skipTelop,
       updatedAt: serverTimestamp(),
       clientTimestamp: Date.now(),
       reason,

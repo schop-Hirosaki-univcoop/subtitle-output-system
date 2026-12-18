@@ -1,6 +1,5 @@
 // tool-coordinator.js: イベント向けツール同期のハブとなるコーディネーターモジュールです。
 import { logError } from "./helpers.js";
-import { normalizeOperatorMode } from "../shared/operator-modes.js";
 import { OperatorToolManager } from "./panels/operator-panel.js";
 import { PANEL_CONFIG } from "./config.js";
 import { GlToolManager } from "./panels/gl-panel.js";
@@ -47,8 +46,7 @@ export class ToolCoordinator {
         scheduleLabel: "",
         location: "",
         startAt: "",
-        endAt: "",
-        operatorMode: this.app.operatorMode
+        endAt: ""
       },
       force: true,
       reason: "reset-context"
@@ -134,7 +132,6 @@ export class ToolCoordinator {
       ensure(context.committedScheduleId),
       ensure(context.committedScheduleLabel),
       ensure(context.committedScheduleKey),
-      ensure(normalizeOperatorMode(context.operatorMode ?? this.app.operatorMode)),
       ensure(context.ownerUid)
     ].join("::");
   }
@@ -261,9 +258,6 @@ export class ToolCoordinator {
         baseContext.location = ensure(scheduleDetail.location);
       }
     }
-    baseContext.operatorMode = normalizeOperatorMode(
-      baseContext.operatorMode ?? this.app.operatorMode
-    );
     // selectionConfirmedを設定: 日程が確定されている場合にtrue
     const finalCommittedScheduleId = ensure(baseContext.committedScheduleId);
     const hasCommittedSchedule = Boolean(finalCommittedScheduleId);
@@ -299,8 +293,7 @@ export class ToolCoordinator {
         context: {
           eventId: baseContext.eventId || "",
           scheduleId: baseContext.scheduleId || "",
-          scheduleLabel: baseContext.scheduleLabel || "",
-          operatorMode: baseContext.operatorMode || ""
+          scheduleLabel: baseContext.scheduleLabel || ""
         }
       });
       await this.operator.applyContext(baseContext);

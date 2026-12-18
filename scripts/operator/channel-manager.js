@@ -585,13 +585,6 @@ export class ChannelManager {
       }
       return;
     }
-    if (!this.app.isTelopEnabled()) {
-      const message = "テロップ操作なしモードでは固定できません。";
-      if (!silent) {
-        this.app.toast(message, "error");
-      }
-      return;
-    }
     if (!normalizedEvent) {
       const message = "イベントが選択されていないため固定できません。";
       if (!silent) {
@@ -727,7 +720,7 @@ export class ChannelManager {
     // 日程の競合の判断とダイアログは、イベント管理画面（scripts/events/managers/schedule-conflict-manager.js）が担当する。
     // ここでは「ディスプレイに割り当てが無いとき、自分の日程を設定する」ことだけを行う。
     // GAS には「割り当て無し」を前提として送るので、先に誰かが設定していたら上書きしない（docs/schedule-conflict.md）。
-    if (!this.app.isTelopEnabled() || this.app.state?.selectionConfirmed !== true) {
+    if (this.app.state?.selectionConfirmed !== true) {
       return;
     }
     const eventId = String(this.app.state?.activeEventId || "").trim();

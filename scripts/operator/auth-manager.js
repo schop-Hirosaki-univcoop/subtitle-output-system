@@ -1,7 +1,6 @@
 // auth-manager.js: 認証管理とユーザー権限チェックを担当します。
 import { auth, provider, signInWithPopup, signOut, onAuthStateChanged } from "./firebase.js";
 import { questionsRef, questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "./firebase.js";
-import { OPERATOR_MODE_TELOP } from "../shared/operator-modes.js";
 import { goToLogin } from "../shared/routes.js";
 import {
   loadAuthPreflightContext,
@@ -303,7 +302,6 @@ export class AuthManager {
     const userChanged = !wasAuthorized || !previousUid || previousUid !== nextUid;
     this.app.isAuthorized = true;
     if (userChanged) {
-      this.app.operatorMode = OPERATOR_MODE_TELOP;
       this.app.stopOperatorPresenceHeartbeat();
       this.app.operatorPresenceSyncQueued = false;
       this.app.operatorPresenceEntryKey = "";
@@ -322,9 +320,6 @@ export class AuthManager {
         this.app.state.operatorPresenceSelf = null;
       }
       this.app.resetPageContextSelection();
-      if (this.app.pageContext && typeof this.app.pageContext === "object") {
-        this.app.pageContext.operatorMode = OPERATOR_MODE_TELOP;
-      }
       this.app.applyContextToState();
       if (typeof this.app.clearOperatorPresenceIntent === "function") {
         this.app.clearOperatorPresenceIntent();

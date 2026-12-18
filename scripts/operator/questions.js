@@ -1027,7 +1027,6 @@ function summarizeActionPanelDebug(debug) {
   summaryParts.push(`displayOnline=${debug.displayOnline}`);
   summaryParts.push(`sessionActive=${debug.sessionActive}`);
   summaryParts.push(`channelAligned=${debug.channelAligned}`);
-  summaryParts.push(`telopEnabled=${debug.telopEnabled}`);
   summaryParts.push(`assetAvailable=${debug.assetAvailable}`);
   summaryParts.push(`selection=${debug.selectionUid || "(none)"}`);
   summaryParts.push(`checked=${debug.checkedCount || 0}`);
@@ -1077,11 +1076,10 @@ export function updateActionAvailability(app) {
   const checkedCount = getBatchSelectionCount(app);
   const hasBatchSelection = displayOnline && checkedCount > 0;
   const channelAligned = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
-  const telopEnabled = typeof app.isTelopEnabled === "function" ? app.isTelopEnabled() : true;
   const mode =
     !assetAvailable && assetChecked
       ? "inactive"
-      : !displayOnline || !telopEnabled
+      : !displayOnline
         ? "inactive"
         : hasBatchSelection
           ? "multi"
@@ -1098,7 +1096,6 @@ export function updateActionAvailability(app) {
     assetChecked,
     assetAvailable,
     channelAligned,
-    telopEnabled,
     hasSelection: Boolean(selection),
     hasBatchSelection,
     checkedCount,
@@ -1140,12 +1137,6 @@ export function updateActionAvailability(app) {
     logAvailability("asset-unavailable", { effectiveCheckedCount: 0 });
     return;
   }
-  if (!telopEnabled) {
-    app.dom.selectedInfo.textContent = "テロップ操作なしモードです";
-    updateBatchButtonVisibility(app, 0);
-    logAvailability("telop-disabled", { effectiveCheckedCount: 0 });
-    return;
-  }
   if (!renderOnline) {
     app.dom.selectedInfo.textContent = "送出端末の表示画面が切断されています";
     updateBatchButtonVisibility(app, 0);
@@ -1185,7 +1176,7 @@ export function updateActionAvailability(app) {
     app.dom.selectedInfo.textContent = "行を選択してください";
       if (app.dom.clearButton) {
         app.dom.clearButton.hidden = false;
-        const canClear = assetAvailable && telopEnabled && displayOnline;
+        const canClear = assetAvailable && displayOnline;
         app.dom.clearButton.disabled = !canClear;
       }
       // 送出ボタンは非表示
@@ -1220,7 +1211,7 @@ export function updateActionAvailability(app) {
     // 送出中のものを選択した場合: 送出クリアボタンを表示
     if (app.dom.clearButton) {
       app.dom.clearButton.hidden = false;
-      const canClear = assetAvailable && telopEnabled && displayOnline;
+      const canClear = assetAvailable && displayOnline;
       app.dom.clearButton.disabled = !canClear;
     }
     // 送出ボタンは非表示
@@ -1255,12 +1246,11 @@ export function updateActionAvailability(app) {
 export function updateBatchButtonVisibility(app, providedCount) {
   if (!app.dom.batchUnanswerBtn) return;
   const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
-  const telopEnabled = typeof app.isTelopEnabled === "function" ? app.isTelopEnabled() : true;
   const assetAvailable = app.state.displayAssetAvailable !== false;
   const assetChecked = app.state.isDisplayAssetChecked === true;
   const checkedCount = displayOnline ? providedCount ?? getBatchSelectionCount(app) : 0;
   const disabled = assetChecked && !assetAvailable;
-  app.dom.batchUnanswerBtn.disabled = disabled || !displayOnline || !telopEnabled || checkedCount === 0;
+  app.dom.batchUnanswerBtn.disabled = disabled || !displayOnline || checkedCount === 0;
 }
 
 export function syncSelectAllState(app) {

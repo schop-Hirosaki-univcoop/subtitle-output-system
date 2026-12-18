@@ -75,13 +75,6 @@ export class EventUIRenderer {
   }
 
   /**
-   * オペレーターモードUIを同期します（サイドバーの操作のボタンは Vue が shellState から描く）。
-   */
-  syncOperatorModeUi() {
-    this.app.syncShellView();
-  }
-
-  /**
    * チャットインジケーターを更新します。
    */
   refreshChatIndicators() {

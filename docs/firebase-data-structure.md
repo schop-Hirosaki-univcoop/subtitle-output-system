@@ -462,7 +462,6 @@ GL の割り当て情報を管理。
 - `clientTimestamp` (number, 任意): クライアント側タイムスタンプ
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
 - `reason` (string, 任意): 理由
-- `skipTelop` (boolean, 任意): テロップをスキップするか
 - `source` (string, 任意): ソース（実際のコードでは`"operator"`が使用される）
 
 **注意:** 完全正規化により、以下のフィールドは削除されました:
