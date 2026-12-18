@@ -567,6 +567,15 @@
         import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "./scripts/shared/firebase/sdk-auth.js";
         import { getFirebaseApp } from "./scripts/shared/firebase/app.js";
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
+        import {
+          isUsableKey,
+          displaySessionPath,
+          displayPresencePath,
+          questionIntakeEventPath,
+          questionIntakeSchedulePath,
+          normalQuestionPath,
+          pickupQuestionPath
+        } from "./scripts/shared/rtdb-paths.js";
         import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "./scripts/shared/display-link-logger.js";
 
         const app = getFirebaseApp();
@@ -659,13 +668,18 @@
             logDisplayLinkError('Display channel update failed: eventId is required');
             return;
           }
+          // データベースのキーに使えない文字（. # $ [ ] /）を含む ID では、別の場所を読み書きしてしまうため表示しない
+          if (!isUsableKey(channelEventId) || (channelScheduleId && !isUsableKey(channelScheduleId))) {
+            logDisplayLinkError('Display channel update failed: invalid eventId or scheduleId');
+            return;
+          }
           renderRef = ref(database, getRenderStatePath(channelEventId, channelScheduleId));
           nowShowingRef = ref(database, getNowShowingPath(channelEventId, channelScheduleId));
           sideTelopRef = ref(database, getSideTelopPath(channelEventId, channelScheduleId));
           // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションパスを分ける
           // セッションパスはbeginDisplaySession後に設定されるため、ここでは更新しない
           if (auth.currentUser && auth.currentUser.uid) {
-            displaySessionRef = ref(database, `render/events/${channelEventId}/sessions/${auth.currentUser.uid}`);
+            displaySessionRef = ref(database, displaySessionPath(channelEventId, auth.currentUser.uid));
             subscribeDisplaySession();
           }
           subscribeNowShowing();
@@ -826,7 +840,7 @@
             return displayPresenceRef;
           }
           displayPresenceUid = normalized;
-          displayPresenceRef = ref(database, `render/displayPresence/${normalized}`);
+          displayPresenceRef = ref(database, displayPresencePath(normalized));
           return displayPresenceRef;
         }
 
@@ -1062,8 +1076,7 @@
               const expiresAt = now + (60 * 1000); // 60秒TTL（DISPLAY_SESSION_TTL_MS相当）
               
               // 既存のセッションを確認（期限切れの場合はクリーンアップ）
-              const sessionPath = `render/events/${channelEventId}/sessions/${user.uid}`;
-              displaySessionRef = ref(database, sessionPath);
+              displaySessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
               
               try {
                 const currentSnapshot = await get(displaySessionRef);
@@ -1136,8 +1149,7 @@
             const expiresAt = now + (60 * 1000); // 60秒TTL
             
             // セッションのTTLを更新
-            const sessionPath = `render/events/${channelEventId}/sessions/${user.uid}`;
-            const sessionRef = ref(database, sessionPath);
+            const sessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
             
             const sessionUpdate = {
               lastSeenAt: now,
@@ -1174,8 +1186,7 @@
           try {
             // GASを使わずにFirebase直接書き込みでセッションを終了
             const now = Date.now();
-            const sessionPath = `render/events/${channelEventId}/sessions/${user.uid}`;
-            const sessionRef = ref(database, sessionPath);
+            const sessionRef = ref(database, displaySessionPath(channelEventId, user.uid));
             
             // セッションが存在することを確認してから終了処理
             try {
@@ -1841,8 +1852,8 @@
           const token = ++sideTelopMetaToken;
           try {
             const [eventSnap, scheduleSnap] = await Promise.all([
-              get(ref(database, `questionIntake/events/${normalizedEvent}`)),
-              scheduleId ? get(ref(database, `questionIntake/schedules/${normalizedEvent}/${scheduleId}`)) : Promise.resolve(null)
+              get(ref(database, questionIntakeEventPath(normalizedEvent))),
+              scheduleId ? get(ref(database, questionIntakeSchedulePath(normalizedEvent, scheduleId))) : Promise.resolve(null)
             ]);
             if (token !== sideTelopMetaToken) return;
             if (!eventSnap?.exists()) return;
@@ -1875,7 +1886,7 @@
           if (uid) {
             try {
               // questions/normal/{uid}から取得
-              const questionRef = ref(database, `questions/normal/${uid}`);
+              const questionRef = ref(database, normalQuestionPath(uid));
               const questionSnap = await get(questionRef);
               if (questionSnap?.exists()) {
                 const questionData = questionSnap.val() || {};
@@ -1897,7 +1908,7 @@
                 // 既存データとの互換性のため、telopDataから取得した値を保持
               } else {
                 // questions/pickup/{uid}を確認
-                const pickupRef = ref(database, `questions/pickup/${uid}`);
+                const pickupRef = ref(database, pickupQuestionPath(uid));
                 const pickupSnap = await get(pickupRef);
                 if (pickupSnap?.exists()) {
                   const pickupData = pickupSnap.val() || {};
@@ -2065,8 +2076,8 @@
             scheduleMetadataUnsubscribe = null;
             return;
           }
-          const scheduleRef = ref(database, `questionIntake/schedules/${normalizedEvent}/${normalizedSchedule}`);
-          const eventRef = ref(database, `questionIntake/events/${normalizedEvent}`);
+          const scheduleRef = ref(database, questionIntakeSchedulePath(normalizedEvent, normalizedSchedule));
+          const eventRef = ref(database, questionIntakeEventPath(normalizedEvent));
           logDisplayLinkInfo('Subscribing schedule metadata stream', {
             eventId: normalizedEvent,
             scheduleId: normalizedSchedule

@@ -2,6 +2,7 @@
 import { LOGS_STATE_KEY } from "../constants.js";
 import { escapeHtml, getLogLevel, parseLogTimestamp } from "../utils.js";
 import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../firebase.js";
+import { LOGS_HISTORY_PATH } from "../../shared/rtdb-paths.js";
 
 const LOGS_LOADER_STEPS = [
   { label: "初期化", message: "操作ログパネルを初期化しています…" },
@@ -122,7 +123,7 @@ export function resetLogsLoader(app) {
 export async function fetchLogs(app) {
   setLogsLoaderStep(app, 1);
   try {
-    const logsQuery = query(ref(database, 'logs/history'), orderByChild('timestamp'), limitToLast(LOGS_FETCH_LIMIT));
+    const logsQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild('timestamp'), limitToLast(LOGS_FETCH_LIMIT));
     const snapshot = await get(logsQuery);
     const exists = snapshot && typeof snapshot.exists === 'function' ? snapshot.exists() : false;
     const branch = exists ? snapshot.val() : {};

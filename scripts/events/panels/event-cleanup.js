@@ -1,6 +1,23 @@
 // event-cleanup.js: イベントを削除するときに、ほかの場所に残るデータの削除パスを組み立てます。
 // ルールでは親の場所をまとめて削除できないもの（書き込み権限が子の場所にしかないもの）があるため、
 // 読み取った子の場所を1つずつ null にするパスを作ります。
+import {
+  glEventConfigPath,
+  glEventSchedulePath,
+  glEventScheduleTeamsPath,
+  glSlugIndexPath,
+  glApplicationPath,
+  glAssignmentPath,
+  glLegacyAssignmentFieldPath,
+  questionStatusEventPath,
+  questionStatusSchedulePath,
+  renderEventChildPath,
+  renderSchedulePath,
+  displaySessionPath,
+  activeSchedulePath,
+  questionIntakeSubmissionsPath,
+  normalQuestionPath
+} from "../../shared/rtdb-paths.js";
 
 const ensureKey = (value) => String(value ?? "").trim();
 const childKeys = (branch) =>
@@ -36,23 +53,23 @@ export function buildEventCleanupUpdates({
     throw new Error("イベントIDが不明です。");
   }
   const updates = {
-    [`glIntake/events/${eventKey}`]: null,
-    [`questionStatus/${eventKey}`]: null
+    [glEventConfigPath(eventKey)]: null,
+    [questionStatusEventPath(eventKey)]: null
   };
 
   const slug = ensureKey(glConfig && typeof glConfig === "object" ? glConfig.slug : "");
   if (slug) {
-    updates[`glIntake/slugIndex/${slug}`] = null;
+    updates[glSlugIndexPath(slug)] = null;
   }
 
   childKeys(glApplications).forEach((applicationId) => {
-    updates[`glIntake/applications/${eventKey}/${applicationId}`] = null;
+    updates[glApplicationPath(eventKey, applicationId)] = null;
   });
 
   if (glAssignments && typeof glAssignments === "object") {
     childKeys(glAssignments).forEach((scheduleId) => {
       childKeys(glAssignments[scheduleId]).forEach((glId) => {
-        updates[`glAssignments/${eventKey}/${scheduleId}/${glId}`] = null;
+        updates[glAssignmentPath(eventKey, scheduleId, glId)] = null;
       });
     });
   }
@@ -62,10 +79,10 @@ export function buildEventCleanupUpdates({
     childKeys(renderBranch).forEach((key) => {
       if (key === "sessions") {
         childKeys(renderBranch.sessions).forEach((uid) => {
-          updates[`render/events/${eventKey}/sessions/${uid}`] = null;
+          updates[displaySessionPath(eventKey, uid)] = null;
         });
       } else {
-        updates[`render/events/${eventKey}/${key}`] = null;
+        updates[renderEventChildPath(eventKey, key)] = null;
       }
     });
   }
@@ -85,14 +102,14 @@ export function buildEventCleanupUpdates({
 function addQuestionCleanupUpdates(updates, questionTokens, normalQuestions) {
   const tokens = new Set(Array.from(questionTokens || [], ensureKey).filter(Boolean));
   tokens.forEach((token) => {
-    updates[`questionIntake/submissions/${token}`] = null;
+    updates[questionIntakeSubmissionsPath(token)] = null;
   });
   if (tokens.size && normalQuestions && typeof normalQuestions === "object") {
     Object.entries(normalQuestions).forEach(([uid, question]) => {
       const questionToken = ensureKey(question && typeof question === "object" ? question.token : "");
       const uidKey = ensureKey(uid);
       if (uidKey && tokens.has(questionToken)) {
-        updates[`questions/normal/${uidKey}`] = null;
+        updates[normalQuestionPath(uidKey)] = null;
       }
     });
   }
@@ -126,22 +143,63 @@ export function buildScheduleCleanupUpdates({
     throw new Error("イベントIDまたは日程IDが不明です。");
   }
   const updates = {
-    [`render/events/${eventKey}/${scheduleKey}`]: null,
-    [`questionStatus/${eventKey}/${scheduleKey}`]: null,
-    [`glIntake/events/${eventKey}/schedules/${scheduleKey}`]: null,
-    [`glIntake/events/${eventKey}/scheduleTeams/${scheduleKey}`]: null
+    [renderSchedulePath(eventKey, scheduleKey)]: null,
+    [questionStatusSchedulePath(eventKey, scheduleKey)]: null,
+    [glEventSchedulePath(eventKey, scheduleKey)]: null,
+    [glEventScheduleTeamsPath(eventKey, scheduleKey)]: null
   };
 
   const activeScheduleId = ensureKey(activeSchedule && typeof activeSchedule === "object" ? activeSchedule.scheduleId : "");
   if (activeScheduleId && activeScheduleId === scheduleKey) {
-    updates[`render/events/${eventKey}/activeSchedule`] = null;
+    updates[activeSchedulePath(eventKey)] = null;
   }
 
   childKeys(glAssignments).forEach((glId) => {
-    updates[`glAssignments/${eventKey}/${scheduleKey}/${glId}`] = null;
+    updates[glAssignmentPath(eventKey, scheduleKey, glId)] = null;
   });
 
   addQuestionCleanupUpdates(updates, questionTokens, normalQuestions);
 
+  return updates;
+}
+
+// 旧形式の割り当て（glAssignments/{eventId}/{glId} の直下）に置かれていた項目
+const LEGACY_ASSIGNMENT_FIELDS = ["status", "teamId", "updatedAt", "updatedByUid", "updatedByName", "schedules"];
+
+/**
+ * 内部スタッフ（GL の応募）1件と、その割り当ての削除パスを返します。
+ * 割り当ては normalizeAssignmentSnapshot（gl-utils.js）の結果の1件で、
+ * 日程ごとの割り当て（schedules）と旧形式の割り当て（fallback）を含みます。
+ * 旧形式は glAssignments/{eventId}/{glId} を丸ごと消すとルールで拒まれ、まとめた書き込み全体が失敗するため、項目ごとに消します。
+ * @param {{
+ *   eventId: string,
+ *   applicationId: string,
+ *   assignmentEntry?: { fallback?: unknown, schedules?: Map<string, unknown> } | null
+ * }} input
+ * @returns {Record<string, null>}
+ */
+export function buildGlApplicationCleanupUpdates({ eventId, applicationId, assignmentEntry = null }) {
+  const eventKey = ensureKey(eventId);
+  const applicationKey = ensureKey(applicationId);
+  if (!eventKey) {
+    throw new Error("イベントIDが無効です。");
+  }
+  if (!applicationKey) {
+    throw new Error("応募IDが無効です。");
+  }
+  const updates = {
+    [glApplicationPath(eventKey, applicationKey)]: null
+  };
+  const scheduleKeys =
+    assignmentEntry?.schedules instanceof Map ? Array.from(assignmentEntry.schedules.keys(), ensureKey).filter(Boolean) : [];
+  scheduleKeys.forEach((scheduleKey) => {
+    updates[glAssignmentPath(eventKey, scheduleKey, applicationKey)] = null;
+  });
+  if (assignmentEntry?.fallback) {
+    // 旧形式では、日程ごとの割り当ても glAssignments/{eventId}/{glId}/{scheduleId} に置かれていた
+    new Set([...LEGACY_ASSIGNMENT_FIELDS, ...scheduleKeys]).forEach((field) => {
+      updates[glLegacyAssignmentFieldPath(eventKey, applicationKey, field)] = null;
+    });
+  }
   return updates;
 }

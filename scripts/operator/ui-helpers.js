@@ -2,6 +2,7 @@
 import { STEP_LABELS } from "./constants.js";
 import { escapeHtml } from "./utils.js";
 import { database, ref, update } from "./firebase.js";
+import { normalQuestionPath, pickupQuestionPath } from "../shared/rtdb-paths.js";
 
 // ============================================================================
 // ローダー機能
@@ -237,10 +238,11 @@ export async function handleEditSubmit(app) {
     app.dom.editSaveButton.disabled = true;
   }
   try {
-    const branch = app.pendingEditType === "pickup" ? "questions/pickup" : "questions/normal";
+    const questionPath =
+      app.pendingEditType === "pickup" ? pickupQuestionPath(app.pendingEditUid) : normalQuestionPath(app.pendingEditUid);
     const editPayload = { question: newText, updatedAt: Date.now() };
-    console.log("[原稿修正] 更新用JSON:", JSON.stringify({ [`${branch}/${app.pendingEditUid}`]: editPayload }, null, 2));
-    await update(ref(database, `${branch}/${app.pendingEditUid}`), editPayload);
+    console.log("[原稿修正] 更新用JSON:", JSON.stringify({ [questionPath]: editPayload }, null, 2));
+    await update(ref(database, questionPath), editPayload);
     // 以前は GAS の editQuestion も呼んでいたが、同じ内容を書き直すだけで、Pick Up Question では必ず失敗していたため呼ばない
     app.api.logAction("EDIT", `UID: ${app.pendingEditUid}`);
     app.toast("質問を更新しました。", "success");

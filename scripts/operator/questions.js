@@ -3,6 +3,7 @@ import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp } from "./firebase.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
+import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
 import {
   isPickUpQuestion,
@@ -946,7 +947,7 @@ async function resolvePreviousQuestion(app, nowShowing) {
   }
   let isPickup = nowShowing?.pickup === true;
   try {
-    const pickupSnapshot = await get(ref(database, `questions/pickup/${uid}`));
+    const pickupSnapshot = await get(ref(database, pickupQuestionPath(uid)));
     isPickup = isPickup || pickupSnapshot.exists();
   } catch (error) {
     console.warn(`[clearNowShowing] Failed to check pickup question for UID: ${uid}`, error);

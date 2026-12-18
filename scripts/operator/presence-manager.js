@@ -3,6 +3,7 @@ import { auth } from "./firebase.js";
 import {
   getOperatorPresenceEventRef,
   getOperatorPresenceEntryRef,
+  operatorPresenceRootRef,
   set,
   update,
   remove,
@@ -345,7 +346,7 @@ export class PresenceManager {
     const requestId = ++this.app.operatorPresencePurgeRequestId;
     this.app.operatorPresencePurgeUid = normalizedUid;
     this.app.operatorPresencePurgeExclude = excludeSessionId;
-    const rootRef = getOperatorPresenceEventRef();
+    const rootRef = operatorPresenceRootRef;
     const purgePromise = get(rootRef)
       .then((snapshot) => {
         if (!snapshot || typeof snapshot.exists !== "function" || !snapshot.exists()) {

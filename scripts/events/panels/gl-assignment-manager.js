@@ -10,6 +10,7 @@ import {
   getGlAssignmentsRef
 } from "../../operator/firebase.js";
 import { ensureString } from "../helpers.js";
+import { glAssignmentPath } from "../../shared/rtdb-paths.js";
 import {
   normalizeAssignmentSnapshot,
   resolveAssignmentStatus,
@@ -145,7 +146,7 @@ export class GlAssignmentManager {
       throw new Error("イベント、応募者ID、またはスケジュールIDが無効です。");
     }
     const { status, teamId } = resolveAssignmentStatus(value);
-    const basePath = `glAssignments/${eventId}/${scheduleId}/${glId}`;
+    const basePath = glAssignmentPath(eventId, scheduleId, glId);
     if (!status && !teamId) {
       await update(ref(database), {
         [basePath]: null

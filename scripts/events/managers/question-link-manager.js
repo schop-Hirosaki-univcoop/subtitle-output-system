@@ -3,6 +3,7 @@
 
 import { database, ref, get, update, getScheduleTokenRef } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
+import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../../shared/rtdb-paths.js";
 import {
   generateQuestionToken,
   buildSharedTokenRecord,
@@ -32,7 +33,7 @@ export class EventQuestionLinkManager {
     const pointerSnapshot = await get(getScheduleTokenRef(normalizedEventId, normalizedScheduleId));
     const existingToken = ensureString(pointerSnapshot.exists() ? pointerSnapshot.val() : "");
     if (existingToken) {
-      const recordSnapshot = await get(ref(database, `questionIntake/tokens/${existingToken}`));
+      const recordSnapshot = await get(ref(database, questionIntakeTokenPath(existingToken)));
       const record = recordSnapshot.exists() ? recordSnapshot.val() : null;
       if (isUsableSharedToken(record, { eventId: normalizedEventId, scheduleId: normalizedScheduleId, now })) {
         return existingToken;
@@ -41,12 +42,12 @@ export class EventQuestionLinkManager {
     const token = generateQuestionToken();
     // token レコードと日程からの参照を1回の書き込みで作る（片方だけ残らないように）
     await update(ref(database), {
-      [`questionIntake/tokens/${token}`]: buildSharedTokenRecord({
+      [questionIntakeTokenPath(token)]: buildSharedTokenRecord({
         eventId: normalizedEventId,
         scheduleId: normalizedScheduleId,
         now
       }),
-      [`questionIntake/scheduleTokens/${normalizedEventId}/${normalizedScheduleId}`]: token
+      [questionIntakeScheduleTokenPath(normalizedEventId, normalizedScheduleId)]: token
     });
     this.app.logFlowState("質問フォームの共通リンクを発行しました", {
       eventId: normalizedEventId,
