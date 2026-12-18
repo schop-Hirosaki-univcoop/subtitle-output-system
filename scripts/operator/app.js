@@ -234,6 +234,8 @@ const MODULE_METHOD_GROUPS = [
       "applyInitialPickupState",
       "startPickupListener",
       "stopPickupListener",
+      "receivePickupSnapshot",
+      "handlePickupSnapshotError",
       "openPickupAddDialog",
       "closePickupAddDialog",
       "handlePickupFormSubmit",
@@ -441,7 +443,9 @@ export class OperatorApp {
       database,
       ops: { ref, query, orderByChild, equalTo, onValue },
       paths: { tokens: QUESTION_INTAKE_TOKENS_PATH, normal: NORMAL_QUESTIONS_PATH, pickup: PICKUP_QUESTIONS_PATH },
-      onChange: (questions) => this.applyEventQuestions(questions)
+      onChange: (questions) => this.applyEventQuestions(questions),
+      onPickup: (pickup) => this.receivePickupSnapshot(pickup),
+      onPickupError: (error) => this.handlePickupSnapshotError(error)
     });
     this.displaySessionUnsubscribe = null;
     this.displaySessionSubscribedEventId = "";
@@ -472,7 +476,6 @@ export class OperatorApp {
     this.dictionaryLoaderSetup = false;
     this.dictionaryLoaderCurrentStep = 0;
     this.dictionaryLoaderCompleted = false;
-    this.pickupUnsubscribe = null;
     this.pickupEntries = [];
     this.pickupLoaded = false;
     this.pickupActiveFilter = "all";

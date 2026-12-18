@@ -1,6 +1,6 @@
 // pickup-panel.js: Pick Up Question 管理パネルの実装です。 Pick Up Question機能の抽選・管理ロジックをまとめています。
 import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
-import { pickupQuestionsRef, database, ref, update, onValue, get, getQuestionStatusRef } from "../firebase.js";
+import { pickupQuestionsRef, database, ref, update, get, getQuestionStatusRef } from "../firebase.js";
 import { escapeHtml, resolveGenreLabel, formatRelative } from "../utils.js";
 import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
 import { selectQuestionStatus } from "../question-list-model.js";
@@ -733,32 +733,39 @@ export function applyInitialPickupState(app) {
   updatePickupActionPanel(app);
 }
 
+/**
+ * Pick Up Question のパネルを使い始めます。
+ * データは質問一覧と同じ購読（event-question-source.js）から受け取る（receivePickupSnapshot）。
+ * 以前はパネルでも questions/pickup を購読していて、同じ変更を2回受けていた。
+ */
 export function startPickupListener(app) {
-  if (app.pickupUnsubscribe) {
-    app.pickupUnsubscribe();
-    app.pickupUnsubscribe = null;
-  }
   setPickupLoaderStep(app, 1);
   setupPickupEditDialog(app);
   setupPickupConfirmDialog(app);
-  app.pickupUnsubscribe = onValue(
-    pickupQuestionsRef,
-    (snapshot) => {
-      applyPickupSnapshot(app, snapshot.val() || {});
-    },
-    (error) => {
-      console.error("Failed to subscribe pickup questions", error);
-      showPickupAlert(app, "Pick Up Question の取得に失敗しました。");
-      hidePickupLoader(app);
-    }
-  );
+  app.pickupPanelActive = true;
+  if (app.latestPickupSnapshot !== undefined) {
+    applyPickupSnapshot(app, app.latestPickupSnapshot || {});
+  }
 }
 
 export function stopPickupListener(app) {
-  if (app.pickupUnsubscribe) {
-    app.pickupUnsubscribe();
-    app.pickupUnsubscribe = null;
+  app.pickupPanelActive = false;
+  app.latestPickupSnapshot = undefined;
+}
+
+/** 質問一覧の購読から届いた Pick Up Question を受け取ります。 */
+export function receivePickupSnapshot(app, value) {
+  app.latestPickupSnapshot = value && typeof value === "object" ? value : {};
+  if (app.pickupPanelActive) {
+    applyPickupSnapshot(app, app.latestPickupSnapshot);
   }
+}
+
+/** Pick Up Question を読めなかったとき。 */
+export function handlePickupSnapshotError(app, error) {
+  console.error("Failed to subscribe pickup questions", error);
+  showPickupAlert(app, "Pick Up Question の取得に失敗しました。");
+  hidePickupLoader(app);
 }
 
 function setBusy(target, busy) {

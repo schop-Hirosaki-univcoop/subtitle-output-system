@@ -30,18 +30,20 @@ const paths = { tokens: "questionIntake/tokens", normal: "questions/normal", pic
 function setup() {
   const fake = fakeOps();
   const changes = [];
+  const pickups = [];
   const source = createEventQuestionSource({
     database: {},
     ops: fake.ops,
     paths,
     onChange: (value) => changes.push(value),
+    onPickup: (value) => pickups.push(value),
     schedule: (callback) => callback()
   });
   const pushTokens = (eventId, value) =>
     fake.push((t) => t.path === paths.tokens && t.value === eventId, value);
   const pushQuestions = (token, value) => fake.push((t) => t.path === paths.normal && t.value === token, value);
   const pushPickup = (value) => fake.push((t) => t.path === paths.pickup, value);
-  return { fake, changes, source, pushTokens, pushQuestions, pushPickup };
+  return { fake, changes, pickups, source, pushTokens, pushQuestions, pushPickup };
 }
 
 test("イベントの token を eventId で絞り、token ごとに質問を token で絞って購読する", () => {
@@ -103,4 +105,14 @@ test("stop ですべての購読をやめる", () => {
   pushTokens("e1", { t1: { eventId: "e1", scheduleId: "s1" } });
   source.stop();
   assert.equal(fake.listeners.size, 0);
+});
+
+test("Pick Up Question が変わったときだけ onPickup に渡す（通常の質問の変化では呼ばない）", () => {
+  const { pickups, source, pushTokens, pushQuestions, pushPickup } = setup();
+  source.setEvent("e1");
+  pushPickup({ p1: { uid: "p1" } });
+  pushTokens("e1", { t1: { eventId: "e1", scheduleId: "s1" } });
+  pushQuestions("t1", { q1: { uid: "q1" } });
+  assert.equal(pickups.length, 1);
+  assert.deepEqual(Object.keys(pickups[0]), ["p1"]);
 });

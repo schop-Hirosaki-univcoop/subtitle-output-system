@@ -27,10 +27,20 @@
  *   ops: DatabaseOps,
  *   paths: { tokens: string, normal: string, pickup: string },
  *   onChange: (questions: EventQuestions) => void,
+ *   onPickup?: (pickup: Record<string, object>) => void,
+ *   onPickupError?: (error: unknown) => void,
  *   schedule?: (callback: () => void) => void
  * }} options
  */
-export function createEventQuestionSource({ database, ops, paths, onChange, schedule = queueMicrotask }) {
+export function createEventQuestionSource({
+  database,
+  ops,
+  paths,
+  onChange,
+  onPickup = () => {},
+  onPickupError = () => {},
+  schedule = queueMicrotask
+}) {
   let eventId = "";
   let stopTokens = null;
   let stopPickup = null;
@@ -104,11 +114,17 @@ export function createEventQuestionSource({ database, ops, paths, onChange, sche
     setEvent(nextEventId) {
       const normalized = String(nextEventId || "").trim();
       if (!stopPickup) {
-        stopPickup = ops.onValue(ops.ref(database, paths.pickup), (snapshot) => {
-          const value = snapshot.val();
-          pickup = value && typeof value === "object" ? value : {};
-          emit();
-        });
+        // Pick Up Question のパネルも、この購読の結果を使う（onPickup。同じ場所を2回購読しない）
+        stopPickup = ops.onValue(
+          ops.ref(database, paths.pickup),
+          (snapshot) => {
+            const value = snapshot.val();
+            pickup = value && typeof value === "object" ? value : {};
+            onPickup(pickup);
+            emit();
+          },
+          (error) => onPickupError(error)
+        );
       }
       if (normalized === eventId && (stopTokens || !normalized)) return;
       stopEvent();
