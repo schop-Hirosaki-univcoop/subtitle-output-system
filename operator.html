@@ -56,20 +56,8 @@
   <main id="events-main" class="flow-main" data-stage="events">
     <!-- ステップ進捗: 現在の作業段階を視覚的に示す -->
     <section class="flow-stage" aria-live="polite">
-      <ol class="flow-progress" aria-label="進行ステップ">
-        <li class="flow-progress__item is-active" data-stage-indicator="events" aria-current="step">
-          <span class="flow-progress__step">1</span>
-          <span class="flow-progress__label">イベント</span>
-        </li>
-        <li class="flow-progress__item" data-stage-indicator="schedules">
-          <span class="flow-progress__step">2</span>
-          <span class="flow-progress__label">日程</span>
-        </li>
-        <li class="flow-progress__item" data-stage-indicator="tabs">
-          <span class="flow-progress__step">3</span>
-          <span class="flow-progress__label">テロップ / ツール</span>
-        </li>
-      </ol>
+      <!-- ステップ表示（Vue: src/components/events/FlowStepper.vue） -->
+      <div id="events-stepper-root" class="events-shell-root"></div>
     </section>
 
     <div class="events-layout">
@@ -117,36 +105,8 @@
             <path d="M6.7 5.3 5.3 6.7 10.6 12l-5.3 5.3 1.4 1.4L12 13.4l5.3 5.3 1.4-1.4L13.4 12l5.3-5.3-1.4-1.4L12 10.6z" />
           </svg>
         </button>
-        <button id="flow-event-summary-pane" class="sidebar-card sidebar-card--action" type="button" data-panel-target="events">
-          <span class="sidebar-card__title">選択中のイベント <kbd>1</kbd></span>
-          <span id="flow-event-summary-name" class="sidebar-card__name">—</span>
-          <span class="sidebar-card__stats" role="presentation">
-            <span class="sidebar-card__stat"><span class="sidebar-card__stat-label">日程数</span><span id="flow-event-summary-schedules" class="sidebar-card__stat-value">—</span></span>
-          </span>
-        </button>
-        <div id="flow-event-summary-actions" class="sidebar-card-actions" hidden>
-          <button id="flow-event-summary-copy" class="sidebar-card-actions__button" type="button" disabled>
-            表示URLをコピー
-          </button>
-          <button
-            id="flow-event-summary-goto-schedule"
-            class="sidebar-card-actions__button"
-            type="button"
-            disabled
-          >
-            テロップ操作の日程へ移動
-          </button>
-          <span id="flow-event-summary-copy-status" class="visually-hidden" aria-live="polite"></span>
-        </div>
-        <button id="flow-schedule-summary-pane" class="sidebar-card sidebar-card--action" type="button" data-panel-target="schedules">
-          <span class="sidebar-card__title">選択中の日程 <kbd>2</kbd></span>
-          <span id="flow-schedule-summary" class="flow-selection-summary" hidden>
-            <span class="flow-selection-summary__item"><span class="flow-selection-summary__label">日程</span><span id="flow-schedule-summary-label">—</span></span>
-            <span class="flow-selection-summary__item" id="flow-schedule-summary-range-row" hidden><span class="flow-selection-summary__label">時間</span><span id="flow-schedule-summary-range">—</span></span>
-            <span class="flow-selection-summary__item" id="flow-schedule-summary-location-row" hidden><span class="flow-selection-summary__label">場所</span><span id="flow-schedule-summary-location">—</span></span>
-          </span>
-          <span id="flow-schedule-summary-empty" class="sidebar-card__placeholder">イベントと日程を選択してください。</span>
-        </button>
+        <!-- 選択中のイベント・日程（Vue: src/components/events/SidebarSelection.vue） -->
+        <div id="events-sidebar-selection-root" class="events-shell-root"></div>
 
         <div id="op-channel-banner" role="region" aria-live="polite" hidden>
           <div class="channel-banner__heading">
@@ -165,14 +125,8 @@
             </div>
           </div>
         </div>
-        <nav class="sidebar-nav" aria-label="パネル選択">
-          <button id="flow-tab-gl" class="sidebar-nav__button" type="button" data-panel-target="gl">GLリスト <kbd>4</kbd></button>
-          <button id="flow-tab-gl-faculties" class="sidebar-nav__button" type="button" data-panel-target="gl-faculties" >学部・学科設定 <kbd>5</kbd></button>
-          <button id="flow-tab-operator" class="sidebar-nav__button" type="button" data-panel-target="operator">テロップ操作 <kbd>6</kbd></button>
-          <button id="flow-tab-dictionary" class="sidebar-nav__button" type="button" data-panel-target="dictionary">ルビ辞書 <kbd>7</kbd></button>
-          <button id="flow-tab-pickup" class="sidebar-nav__button" type="button" data-panel-target="pickup">Pick Up Question <kbd>8</kbd></button>
-          <button id="flow-tab-logs" class="sidebar-nav__button" type="button" data-panel-target="logs">操作ログ <kbd>9</kbd></button>
-        </nav>
+        <!-- ツールの一覧（Vue: src/components/events/SidebarTools.vue） -->
+        <div id="events-sidebar-tools-root" class="events-shell-root"></div>
       </aside>
       <!-- 右ペイン: 各種管理モジュールの本体 -->
       <div id="flow-stage-panels" class="flow-panels">

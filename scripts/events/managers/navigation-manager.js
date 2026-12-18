@@ -254,32 +254,10 @@ export class EventNavigationManager {
   }
 
   /**
-   * サイドバーボタンを更新します。
+   * サイドバーのツールのボタンを更新します（Vue が shellState から描く）。
    */
   updateSidebarButtons() {
-    // サイドバーボタン（4-9: gl, gl-faculties, operator, dictionary, pickup, logs）
-    // をイベント確定または日程確定後に有効化
-    const buttons = this.app.dom.sidebarPanelButtons || [];
-    const eventCommitted = this.app.eventSelectionCommitted;
-    const scheduleCommitted = this.app.scheduleSelectionCommitted;
-    const canUseSidebarButtons = eventCommitted || scheduleCommitted;
-
-    buttons.forEach((button) => {
-      if (!button) return;
-      const target = button.dataset.panelTarget || "";
-      
-      // イベントと日程のカード（1-2）は除外
-      if (target === "events" || target === "schedules") {
-        return;
-      }
-
-      const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const canActivate = this.canActivatePanel(target, config);
-      
-      // サイドバーボタン（3-9）は、イベント確定または日程確定後に有効化
-      const shouldEnable = canUseSidebarButtons && canActivate && target !== this.activePanel;
-      button.disabled = !shouldEnable;
-    });
+    this.app.syncShellView();
   }
 
   /**
@@ -328,23 +306,10 @@ export class EventNavigationManager {
   }
 
   /**
-   * ステージインジケーターを更新します。
+   * ステップ表示を更新します（Vue が shellState から描く）。
    */
   updateStageIndicator() {
-    if (!Array.isArray(this.app.dom.stageIndicators)) return;
-    const currentIndex = STAGE_SEQUENCE.indexOf(this.stage);
-    this.app.dom.stageIndicators.forEach((indicator) => {
-      const stageId = indicator?.dataset?.stageIndicator || "";
-      const stageIndex = STAGE_SEQUENCE.indexOf(stageId);
-      if (stageIndex === -1) return;
-      indicator.classList.toggle("is-active", stageIndex === currentIndex);
-      indicator.classList.toggle("is-complete", stageIndex < currentIndex);
-      if (stageIndex === currentIndex) {
-        indicator.setAttribute("aria-current", "step");
-      } else {
-        indicator.removeAttribute("aria-current");
-      }
-    });
+    this.app.syncShellView();
   }
 
   /**

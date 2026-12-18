@@ -3063,14 +3063,36 @@ label kbd{
 
 .flow-progress__item{
   display:flex;
-  align-items:center;
-  gap:0.25rem;
-  padding:0.125rem 0.25rem;
-  border-radius:64rem;
+  border-radius:var(--radius-pill);
   background:rgba(15,26,43,.6);
-  color:var(--muted);
-  border:0.0625rem solid rgba(72,107,146,.4);
+  color:var(--color-text-muted);
+  border:var(--border-width) solid rgba(72,107,146,.4);
   transition:background .25s ease, color .25s ease, border-color .25s ease, transform .25s ease;
+}
+
+/* ステップは押してそのステップへ戻れる（押せないとき＝まだ選んでいない・今いる所） */
+.flow-progress__button{
+  display:flex;
+  align-items:center;
+  gap:var(--space-inner);
+  padding:var(--padding-chip);
+  border:none;
+  border-radius:inherit;
+  background:none;
+  color:inherit;
+  font:inherit;
+  font-size:var(--font-size-body);
+  cursor:pointer;
+}
+.flow-progress__button:disabled{
+  cursor:default;
+}
+.flow-progress__item:has(.flow-progress__button:not(:disabled)):hover{
+  border-color:var(--color-standby);
+}
+.flow-progress__button:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-accent);
+  outline-offset:var(--border-width-strong);
 }
 
 .flow-progress__item.is-active{
@@ -3095,12 +3117,11 @@ label kbd{
   border-radius:50%;
   background:rgba(255,255,255,.08);
   font-weight:600;
-  font-size:0.75rem;
+  font-size:var(--font-size-caption);
 }
 
 .flow-progress__label{
   font-weight:500;
-  font-size:0.75rem;
 }
 
 .flow-stage__header{
@@ -3973,6 +3994,9 @@ body.events-page .flow-stage-panel{
   }
 }
 
+/* Vue の部品のマウント先。中身だけをレイアウトに並べる */
+.events-shell-root{ display:contents; }
+
 .events-sidebar{
   padding: 0.03125rem 0.0625rem;
   display:flex;
@@ -4113,17 +4137,40 @@ body.events-page .flow-stage-panel{
 
 .sidebar-card-actions{
   display:flex;
+  flex-wrap:wrap;
   justify-content:flex-end;
-  gap:0.5rem;
+  gap:var(--space-related);
   margin:0;
+}
+
+/* 操作を中に持つカード：カードそのものを押すボタン（__main）と、操作のボタンを並べる */
+.sidebar-card--with-actions{
+  gap:var(--space-related);
+}
+.sidebar-card__main{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  width:100%;
+  padding:0;
+  border:none;
+  background:none;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.sidebar-card__main:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-accent);
+  outline-offset:var(--border-width-strong);
 }
 
 .sidebar-card-actions__button{
   min-width:0;
-  font-size:0.75rem;
+  font-size:var(--font-size-caption);
   font-weight:600;
-  padding:0.5rem 1rem;
-  border-radius:0.5rem;
+  padding:var(--padding-chip);
+  border-radius:var(--radius-control);
   border:0.0625rem solid rgba(108,156,218,.45);
   color:rgba(222,234,255,.92);
   background:linear-gradient(180deg, rgba(20,32,56,.82), rgba(12,22,38,.78));
@@ -4173,14 +4220,30 @@ body.events-page .flow-stage-panel{
   backdrop-filter:blur(1rem);
 }
 
+/* ツールの群（このイベント／共通） */
+.sidebar-nav__group{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.sidebar-nav__group + .sidebar-nav__group{
+  margin-top:var(--space-related);
+}
+.sidebar-nav__heading{
+  margin:0;
+  font-size:var(--font-size-caption);
+  font-weight:600;
+  color:var(--color-text-muted);
+}
+
 .sidebar-nav__button{
-  font-size: 0.75rem;
+  font-size:var(--font-size-body);
   display:flex;
   align-items:center;
   justify-content:space-between;
   width:100%;
-  padding:0.5rem 1rem;
-  border-radius:1rem;
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
   border:0.0625rem solid rgba(70,108,156,.32);
   background:linear-gradient(180deg, rgba(18,30,50,.82), rgba(10,18,34,.82));
   color:#eaf2ff;

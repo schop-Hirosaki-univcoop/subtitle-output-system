@@ -19,6 +19,7 @@ import {
 import { createApiClient } from "../operator/api-client.js";
 import { generateShortId, normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
+import { shellState, syncShellState } from "../../src/events/shell-state.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -809,25 +810,6 @@ export class EventAdminApp {
       });
     });
 
-    if (this.dom.eventSummaryCopyButton) {
-      const button = this.dom.eventSummaryCopyButton;
-      if (!button.dataset.defaultLabel) {
-        button.dataset.defaultLabel = button.textContent?.trim() || "表示URLをコピー";
-      }
-      this.dom.eventSummaryCopyButton.addEventListener("click", () => {
-        this.handleDisplayUrlCopy().catch((error) => {
-          logError("Failed to copy display URL", error);
-          this.announceDisplayUrlCopy(false);
-        });
-      });
-    }
-
-    if (this.dom.eventSummaryGotoScheduleButton) {
-      this.dom.eventSummaryGotoScheduleButton.addEventListener("click", () => {
-        this.navigateToTelopSchedule();
-      });
-    }
-
     if (this.dom.operatorModeForm) {
       this.dom.operatorModeForm.addEventListener("submit", this.handleOperatorModeSubmit);
     }
@@ -1589,11 +1571,7 @@ export class EventAdminApp {
   }
 
   async handleDisplayUrlCopy() {
-    if (!this.dom.eventSummaryCopyButton) {
-      return;
-    }
-    const button = this.dom.eventSummaryCopyButton;
-    if (button.disabled) {
+    if (this.displayUrlCopying) {
       return;
     }
     const eventId = ensureString(this.selectedEventId);
@@ -1606,7 +1584,7 @@ export class EventAdminApp {
       this.announceDisplayUrlCopy(false);
       return;
     }
-    button.disabled = true;
+    this.displayUrlCopying = true;
     let success = false;
     try {
       if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -1633,44 +1611,38 @@ export class EventAdminApp {
       }
     }
     this.announceDisplayUrlCopy(success, url);
-    button.disabled = false;
+    this.displayUrlCopying = false;
   }
 
+  /**
+   * 表示URLのコピーの結果を、サイドバーのボタン（Vue）に出します。3.2秒で元に戻します。
+   */
   announceDisplayUrlCopy(success, url = "") {
-    const button = this.dom.eventSummaryCopyButton;
-    if (!button) {
-      return;
-    }
-    const status = this.dom.eventSummaryCopyStatus;
-    const defaultLabel = button.dataset.defaultLabel || "表示URLをコピー";
     if (this.displayUrlCopyTimer) {
       clearTimeout(this.displayUrlCopyTimer);
       this.displayUrlCopyTimer = 0;
     }
-    if (success) {
-      button.classList.remove("is-error");
-      button.classList.add("is-success");
-      button.textContent = "コピーしました";
-      if (status) {
-        status.textContent = "ディスプレイURLをコピーしました。";
-      }
-    } else {
-      button.classList.remove("is-success");
-      button.classList.add("is-error");
-      button.textContent = "コピーできません";
-      if (status) {
-        status.textContent = url ? `コピーに失敗しました。URL: ${url}` : "コピーに失敗しました。";
-      }
-    }
-    if (typeof window !== "undefined") {
-      this.displayUrlCopyTimer = window.setTimeout(() => {
-        button.classList.remove("is-success", "is-error");
-        button.textContent = defaultLabel;
-        if (status) {
-          status.textContent = "";
-        }
-        this.displayUrlCopyTimer = 0;
-      }, 3200);
+    shellState.copyStatus = success ? "success" : "error";
+    shellState.copyMessage = success
+      ? "ディスプレイURLをコピーしました。"
+      : url
+        ? `コピーに失敗しました。URL: ${url}`
+        : "コピーに失敗しました。";
+    this.displayUrlCopyTimer = window.setTimeout(() => {
+      shellState.copyStatus = "idle";
+      shellState.copyMessage = "";
+      this.displayUrlCopyTimer = 0;
+    }, 3200);
+  }
+
+  /**
+   * 外枠（ステップ表示・サイドバー）の状態を計算し直します。描くのは Vue（src/components/events/）。
+   */
+  syncShellView() {
+    syncShellState(this, formatScheduleRange);
+    if (!this.selectedEventId && shellState.copyStatus !== "idle") {
+      shellState.copyStatus = "idle";
+      shellState.copyMessage = "";
     }
   }
 
@@ -3876,6 +3848,8 @@ export class EventAdminApp {
   }
 
   updateUserLabel() {
+    // ログインの状態でツールの押せる・押せないが変わる
+    this.syncShellView();
     const label = this.dom.userLabel;
     if (!label) {
       return;
@@ -4211,18 +4185,12 @@ export class EventAdminApp {
         // SHORTCUT_KEY_TO_PANEL を使用してパネルIDを取得（配列インデックス依存を解消）
         const panelId = SHORTCUT_KEY_TO_PANEL[numKey];
         if (panelId) {
-          // data-panel-target 属性でパネルIDに一致するボタンを検索
-          const sidebarButtons = this.dom.sidebarPanelButtons || [];
-          const targetButton = sidebarButtons.find(
-            (button) =>
-              button &&
-              button.dataset.panelTarget === panelId &&
-              !button.disabled &&
-              !button.hidden
-          );
-          if (targetButton) {
+          // ステップ表示とツールの一覧（Vue）で押せるものだけ開く
+          const targets = [...shellState.steps, ...shellState.eventTools, ...shellState.sharedTools];
+          const target = targets.find((item) => (item.panel || item.id) === panelId);
+          if (target?.enabled) {
             event.preventDefault();
-            targetButton.click();
+            this.showPanel(panelId);
             return;
           }
         }
