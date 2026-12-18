@@ -16,10 +16,11 @@ import {
 } from '../scripts/shared/admin-utils.js';
 
 test('sleep returns a promise that resolves after delay', async () => {
-  const start = Date.now();
+  const start = performance.now();
   await sleep(10);
-  const elapsed = Date.now() - start;
-  assert(elapsed >= 10);
+  const elapsed = performance.now() - start;
+  // タイマーの精度により、指定より 1ms ほど早く戻ることがあるため、その分の誤差を許す
+  assert(elapsed >= 9, `elapsed: ${elapsed}`);
 });
 
 test('isPermissionDenied detects permission denied errors', () => {
