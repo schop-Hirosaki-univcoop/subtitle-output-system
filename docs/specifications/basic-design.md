@@ -474,7 +474,6 @@ operatorChat/
 - `saveScheduleRotation`, `clearScheduleRotation`: スケジュールローテーション管理
 - `logAction`: 操作ログの記録
 - `backupRealtimeDatabase`, `restoreRealtimeDatabase`: データバックアップ・復元
-- `migrateLegacyPaths`: レガシーパスの移行
 - `whoami`: デバッグ用（現在の認証情報を返す）
 
 ## 7. エラーハンドリング

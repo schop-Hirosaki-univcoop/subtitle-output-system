@@ -22,6 +22,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 | `feat/remove-participants-mail` | Firebase ルール・code.gs・データ移行 | メール送信と参加者リストを廃止し、質問フォームを日程ごとの共通リンクにする | ① code.gs を反映 → ② PR をマージ → ③ ルールを反映 → ④ C-5 の移行を実行。①〜④の間は、日程の管理画面の「質問フォームのURLをコピー」がルール反映前のため失敗することがある | |
 | `fix/security-hardening` | Firebase ルール・code.gs・設定 | 権限と入力の検証を強化する（詳細は手元の TODO.md の S2〜S9） | ① code.gs を反映 → ② C-4 のスクリプトプロパティとトリガーを設定 → ③ PR をマージ → ④ ルールを反映。反映後、オペレーター画面で日程を設定したとき、ディスプレイに質問が表示されることを確認する | |
 | `refactor/schedule-conflict` | code.gs | `lockDisplaySchedule_` に排他制御（`LockService`）と、比較して一致したときだけ書き換える仕組み（`expectedScheduleKey`）を追加する。旧画面とも互換性あり | **先に** GAS を反映してから PR をマージする（逆の順でも壊れないが、GAS の反映までは「他人の割り当てに切り替える」が失敗する） | |
+| `chore/gas-remove-unused` | code.gs | 使われていない関数（`migrateLegacyPaths_` とその action、`include_` など）を削除する | GAS を反映すれば効く。順番の制約は無い | |
 | `fix/gas-edit-pickup` | code.gs | 使われなくなった `editQuestion`（質問文の編集）を削除する。Pick Up Question では必ず失敗していた（画面は `fix/remove-edit-question-call` で呼ぶのをやめた） | **先に** `fix/remove-edit-question-call` を `main` にマージし、GitHub Pages のデプロイ完了を確認すること（古い画面が呼ぶと「未知の action」のエラーになる。fire-and-forget なので画面の操作は止まらない） | |
 | `chore/gas-remove-selecting-actions` | code.gs | 使われなくなった `updateSelectingStatus`・`clearSelectingStatus` を削除する（画面は #734 で呼ぶのをやめた） | **先に** #734 を `main` にマージし、GitHub Pages のデプロイ完了を確認すること（古い画面が呼ぶと「未知の action」のエラーになる。fire-and-forget なので画面の操作は止まらない） | |
 | `fix/rules-tighten` | Firebase ルール | 読み取り・書き込みの範囲と入力の上限を見直す（詳細は手元の TODO.md の S10〜S14） | ほかのルールの変更と一緒に反映すればよい（画面側の変更は不要。必要な読み書きが通ることは `npm run test:rules` で確認済み） | |
@@ -103,8 +104,8 @@ B-1 の手順3で保存したルールを、同じ手順で貼り付けて公開
 
 **スクリプトプロパティ `SUPER_ADMIN_EMAILS`**
 
-- 用途: データベース全体を上書きする「復元」（`restoreRealtimeDatabase`）と「移行」（`migrateLegacyPaths`）を実行できる人を決めます。
-- 未設定のままだと、誰もこの2つを実行できません（バックアップの取得は、これまでどおり users シートの全員ができます）。
+- 用途: データベース全体を上書きする「復元」（`restoreRealtimeDatabase`）を実行できる人を決めます（以前は「移行」（`migrateLegacyPaths`）も対象でしたが、削除しました）。
+- 未設定のままだと、誰も復元を実行できません（バックアップの取得は、これまでどおり users シートの全員ができます）。
 - 設定方法: Apps Script エディタ左の **⚙ プロジェクトの設定 → スクリプト プロパティ → スクリプト プロパティを追加** で、プロパティ名に `SUPER_ADMIN_EMAILS`、値にメールアドレスをカンマ区切りで入れます（例: `a@example.com,b@example.com`）。
 
 **時間主導型トリガー `pruneAdmins`**
