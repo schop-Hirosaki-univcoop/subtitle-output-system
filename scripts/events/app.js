@@ -323,13 +323,8 @@ export class EventAdminApp {
     return this.firebaseManager.generatePresenceSessionId();
   }
 
-  buildFlowState() {
-    // EventStateManager に委譲
-    return this.stateManager.buildFlowState();
-  }
-
   logFlowState(message, detail = null) {
-    const state = this.buildFlowState();
+    const state = this.stateManager.buildFlowState();
     const payload = {};
     if (detail && typeof detail === "object" && !Array.isArray(detail)) {
       Object.assign(payload, detail);
@@ -474,16 +469,16 @@ export class EventAdminApp {
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
     this.updateStageUi();
-    this.updateFlowButtons();
+    this.navigationManager.updateFlowButtons();
     this.updateEventSummary();
     this.updateScheduleSummary();
     this.updateStageHeader();
-    this.updatePanelVisibility();
+    this.navigationManager.updatePanelVisibility();
     this.updatePanelNavigation();
     this.updateSelectionNotes();
     this.applyMetaNote();
     this.chat.init();
-    this.refreshChatIndicators();
+    this.uiRenderer.refreshChatIndicators();
     this.setupChatLayoutObservers();
     this.observeAuthState();
     this.syncMobilePanelAccessibility();
@@ -551,11 +546,11 @@ export class EventAdminApp {
     this.updateEventSummary();
     this.updateStageHeader();
     this.updateStageUi();
-    this.updateFlowButtons();
-    this.updatePanelVisibility();
+    this.navigationManager.updateFlowButtons();
+    this.navigationManager.updatePanelVisibility();
     this.updatePanelNavigation();
     this.updateSelectionNotes();
-    this.refreshChatIndicators();
+    this.uiRenderer.refreshChatIndicators();
     this.applyBackupRestoreState();
   }
 
@@ -791,7 +786,7 @@ export class EventAdminApp {
       this.dom.eventDeleteButton.addEventListener("click", () => {
         const selected = this.getSelectedEvent();
         if (selected) {
-          void this.deleteEvent(selected).catch((error) => {
+          void this.eventPanel.deleteEvent(selected).catch((error) => {
             logError("Failed to delete event", error);
             this.showAlert(error.message || "イベントの削除に失敗しました。");
           });
@@ -818,7 +813,7 @@ export class EventAdminApp {
       this.dom.scheduleDeleteButton.addEventListener("click", () => {
         const selected = this.getSelectedSchedule();
         if (selected) {
-          void this.deleteSchedule(selected).catch((error) => {
+          void this.schedulePanel.deleteSchedule(selected).catch((error) => {
             logError("Failed to delete schedule", error);
             this.showAlert(error.message || "日程の削除に失敗しました。");
           });
@@ -1038,7 +1033,7 @@ export class EventAdminApp {
       this.dom.main.hidden = false;
     }
     this.updateStageUi();
-    this.updateFlowButtons();
+    this.navigationManager.updateFlowButtons();
     this.updateSelectionNotes();
   }
 
@@ -1083,16 +1078,6 @@ export class EventAdminApp {
     return this.authManager.loadPreflightContextForUser(user);
   }
 
-  async tryResumeAuth() {
-    // EventAuthManager に委譲
-    return await this.authManager.tryResumeAuth();
-  }
-
-  isValidTransferPayload(payload) {
-    // EventAuthManager に委譲
-    return this.authManager.isValidTransferPayload(payload);
-  }
-
   scheduleAuthResumeFallback(reason = "unknown") {
     // EventAuthManager に委譲
     this.authManager.scheduleAuthResumeFallback(reason);
@@ -1112,21 +1097,6 @@ export class EventAdminApp {
     this.currentUser = this.authManager.currentUser;
     this.preflightContext = this.authManager.preflightContext;
     this.hasSeenAuthenticatedUser = this.authManager.hasSeenAuthenticatedUser;
-  }
-
-  async ensureAdminAccess() {
-    // EventAuthManager に委譲
-    return await this.authManager.ensureAdminAccess();
-  }
-
-  async safeSignOut() {
-    // EventAuthManager に委譲
-    return await this.authManager.safeSignOut();
-  }
-
-  isPermissionError(error) {
-    // EventAuthManager に委譲
-    return this.authManager.isPermissionError(error);
   }
 
   async loadEvents() {
@@ -1163,7 +1133,7 @@ export class EventAdminApp {
     this.ensureSelectedEvent(previousEventId);
     this.renderEvents();
     this.updateScheduleStateFromSelection(previousScheduleId);
-    this.updateFlowButtons();
+    this.navigationManager.updateFlowButtons();
 
     if (this.stage === "tabs") {
       const activeConfig = PANEL_CONFIG[this.activePanel] || PANEL_CONFIG.events;
@@ -1392,14 +1362,14 @@ export class EventAdminApp {
     this.updateScheduleStateFromSelection();
     this.updateEventSummary();
     this.updateStageHeader();
-    this.updateFlowButtons();
-    this.updateSidebarButtons();
+    this.navigationManager.updateFlowButtons();
+    this.navigationManager.updateSidebarButtons();
     this.updateSelectionNotes();
     this.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
     this.updateScheduleConflictState();
     this.syncOperatorPresenceSubscription();
-    this.syncScheduleConsensusSubscription();
+    this.scheduleConflictManager.syncSubscription();
     this.updateEventActionPanelState();
     if (changed) {
       this.notifySelectionListeners("host");
@@ -1478,11 +1448,6 @@ export class EventAdminApp {
   getCurrentSelectionContext() {
     // EventStateManager に委譲
     return this.stateManager.getCurrentSelectionContext();
-  }
-
-  resolveHostScheduleContext(eventId = "", { scheduleMap = null } = {}) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.resolveHostScheduleContext(eventId, { scheduleMap });
   }
 
   derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
@@ -1589,26 +1554,6 @@ export class EventAdminApp {
     }
   }
 
-  findScheduleByIdOrAlias(scheduleId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.findScheduleByIdOrAlias(scheduleId);
-  }
-
-  resolveScheduleFromPresenceEntry(entry = null) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.resolveScheduleFromPresenceEntry(entry);
-  }
-
-  getPresenceSourcePriority(entry = null) {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.getPresenceSourcePriority(entry);
-  }
-
-  getAssignedScheduleFromPresence() {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.getAssignedScheduleFromPresence();
-  }
-
   navigateToTelopSchedule() {
     if (!this.selectedEventId) {
       this.showPanel("events");
@@ -1616,12 +1561,12 @@ export class EventAdminApp {
       return;
     }
 
-    const assignment = this.getAssignedScheduleFromPresence();
+    const assignment = this.firebaseManager.getAssignedScheduleFromPresence();
     const committedId = ensureString(this.hostCommittedScheduleId);
     let targetScheduleId = committedId;
 
     if (!targetScheduleId && assignment?.scheduleId) {
-      const assignedSchedule = assignment.schedule || this.findScheduleByIdOrAlias(assignment.scheduleId);
+      const assignedSchedule = assignment.schedule || this.firebaseManager.findScheduleByIdOrAlias(assignment.scheduleId);
       if (assignedSchedule) {
         targetScheduleId = ensureString(assignedSchedule.id);
       }
@@ -1629,19 +1574,19 @@ export class EventAdminApp {
 
     if (!targetScheduleId) {
       this.logFlowState("テロップ操作用日程が未確定のため日程選択パネルを案内します", {});
-      const fallbackPanel = this.getOperatorPanelFallbackTarget({ preferSchedules: true });
+      const fallbackPanel = this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules: true });
       const normalizedTarget = fallbackPanel === "operator" ? "schedules" : fallbackPanel;
       this.showPanel(normalizedTarget);
       this.revealScheduleSelectionCue();
       return;
     }
 
-    const schedule = this.findScheduleByIdOrAlias(targetScheduleId);
+    const schedule = this.firebaseManager.findScheduleByIdOrAlias(targetScheduleId);
     if (!schedule) {
       this.logFlowState("テロップ操作有効日程が現在のイベントに見つかりません", {
         scheduleId: targetScheduleId
       });
-      const fallbackPanel = this.getOperatorPanelFallbackTarget({ preferSchedules: true });
+      const fallbackPanel = this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules: true });
       const normalizedTarget = fallbackPanel === "operator" ? "schedules" : fallbackPanel;
       this.showPanel(normalizedTarget);
       this.revealScheduleSelectionCue();
@@ -1664,7 +1609,7 @@ export class EventAdminApp {
       this.setOperatorMode(OPERATOR_MODE_TELOP);
     }
 
-    if (this.canActivatePanel("operator", PANEL_CONFIG.operator)) {
+    if (this.navigationManager.canActivatePanel("operator", PANEL_CONFIG.operator)) {
       this.showPanel("operator");
     }
   }
@@ -1673,7 +1618,7 @@ export class EventAdminApp {
     const normalized = normalizeOperatorMode(mode);
     const previous = this.operatorMode;
     this.operatorMode = normalized;
-    this.syncOperatorModeUi();
+    this.uiRenderer.syncOperatorModeUi();
     if (previous === normalized) {
       return;
     }
@@ -1697,11 +1642,6 @@ export class EventAdminApp {
     } else {
       this.tools.setPendingSync(true);
     }
-  }
-
-  syncOperatorModeUi() {
-    // EventUIRenderer に委譲
-    this.uiRenderer.syncOperatorModeUi();
   }
 
   getParticipantEventsSnapshot() {
@@ -1771,7 +1711,7 @@ export class EventAdminApp {
     this.renderScheduleList();
     this.updateScheduleSummary();
     this.updateStageHeader();
-    this.updateFlowButtons();
+    this.navigationManager.updateFlowButtons();
     this.updateSelectionNotes();
     this.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
@@ -1805,7 +1745,7 @@ export class EventAdminApp {
     this.renderScheduleList();
     this.updateScheduleSummary();
     this.updateStageHeader();
-    this.updateFlowButtons();
+    this.navigationManager.updateFlowButtons();
     this.updateSelectionNotes();
     this.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
@@ -1864,7 +1804,7 @@ export class EventAdminApp {
     }
     this.updateEventActionPanelState();
     try {
-      await Promise.all(events.map((event) => this.deleteEvent(event)));
+      await Promise.all(events.map((event) => this.eventPanel.deleteEvent(event)));
     } catch (error) {
       logError("Failed to delete events in batch", error);
       this.showAlert(error.message || "イベントの削除に失敗しました。");
@@ -1898,7 +1838,7 @@ export class EventAdminApp {
     }
     this.updateScheduleActionPanelState();
     try {
-      await Promise.all(schedules.map((schedule) => this.deleteSchedule(schedule)));
+      await Promise.all(schedules.map((schedule) => this.schedulePanel.deleteSchedule(schedule)));
     } catch (error) {
       logError("Failed to delete schedules in batch", error);
       this.showAlert(error.message || "日程の削除に失敗しました。");
@@ -1957,19 +1897,9 @@ export class EventAdminApp {
     this.stage = this.navigationManager.stage;
   }
 
-  updateStageIndicator() {
-    // EventNavigationManager に委譲
-    this.navigationManager.updateStageIndicator();
-  }
-
   updateStageHeader() {
     // EventNavigationManager に委譲
     this.navigationManager.updateStageHeader();
-  }
-
-  setModuleAccessibility(module, isActive) {
-    // EventNavigationManager に委譲
-    this.navigationManager.setModuleAccessibility(module, isActive);
   }
 
   isFullscreenSupported() {
@@ -2113,11 +2043,6 @@ export class EventAdminApp {
   handleFullscreenError(event) {
     this.updateFullscreenButton();
     logError("Fullscreen operation failed", event);
-  }
-
-  updateFlowButtons() {
-    // EventNavigationManager に委譲
-    this.navigationManager.updateFlowButtons();
   }
 
   loadEventPrintSettings() {
@@ -2466,11 +2391,6 @@ export class EventAdminApp {
     this.stageHistory = this.navigationManager.stageHistory;
   }
 
-  canActivatePanel(panel, config = PANEL_CONFIG[panel]) {
-    // EventNavigationManager に委譲
-    return this.navigationManager.canActivatePanel(panel, config);
-  }
-
   showPanel(panel) {
     // EventNavigationManager に委譲
     this.navigationManager.showPanel(panel);
@@ -2480,46 +2400,11 @@ export class EventAdminApp {
     this.stageHistory = this.navigationManager.stageHistory;
   }
 
-  async handlePanelSetup(panel, config) {
-    // EventNavigationManager に委譲
-    return await this.navigationManager.handlePanelSetup(panel, config);
-  }
-
-  getOperatorPanelFallbackTarget({ preferSchedules = false } = {}) {
-    // EventNavigationManager に委譲
-    return this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules });
-  }
-
-  getPanelModules() {
-    // EventNavigationManager に委譲
-    return this.navigationManager.getPanelModules();
-  }
-
-  setModuleVisibility(module, isVisible) {
-    // EventNavigationManager に委譲
-    this.navigationManager.setModuleVisibility(module, isVisible);
-  }
-
-  updatePanelVisibility() {
-    // EventNavigationManager に委譲
-    this.navigationManager.updatePanelVisibility();
-  }
-
   updatePanelNavigation() {
     // EventNavigationManager に委譲
     this.navigationManager.updatePanelNavigation();
     // EventNavigationManager のプロパティを app に同期
     this.activePanel = this.navigationManager.activePanel;
-  }
-
-  updateNavigationButtons() {
-    // EventNavigationManager に委譲
-    this.navigationManager.updateNavigationButtons();
-  }
-
-  updateSidebarButtons() {
-    // EventNavigationManager に委譲
-    this.navigationManager.updateSidebarButtons();
   }
 
   clearPendingNavigationTimer() {
@@ -2555,7 +2440,7 @@ export class EventAdminApp {
     const isScheduleConfirm =
       normalized === "operator" && originPanel === "schedules" && Boolean(this.selectedEventId);
     if (!isScheduleConfirm && normalized === "operator" && this.operatorMode !== OPERATOR_MODE_TELOP) {
-      const fallbackTarget = this.getOperatorPanelFallbackTarget();
+      const fallbackTarget = this.navigationManager.getOperatorPanelFallbackTarget();
       this.logFlowState("テロップ操作なしモードのためテロップ操作パネルへの移動をスキップします", {
         requestedTarget: normalized,
         fallbackTarget
@@ -2654,43 +2539,6 @@ export class EventAdminApp {
     });
   }
 
-  isScheduleConflictDialogOpen() {
-    return this.scheduleConflictManager.isDialogOpen();
-  }
-
-  clearScheduleConflictError() {
-    this.scheduleConflictManager.setError("");
-  }
-
-  setScheduleConflictError(message = "") {
-    this.scheduleConflictManager.setError(message);
-  }
-
-  renderScheduleConflictDialog(context = null) {
-    // EventScheduleConflictManager に委譲
-    this.scheduleConflictManager.renderDialog();
-  }
-
-  openScheduleConflictDialog(context = null, meta = {}) {
-    // EventScheduleConflictManager に委譲
-    this.scheduleConflictManager.openDialog(meta || {});
-  }
-
-  buildPresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.buildPresenceScheduleKey(eventId, payload, entryId);
-  }
-
-  extractScheduleIdFromKey(scheduleKey, eventId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.extractScheduleIdFromKey(scheduleKey, eventId);
-  }
-
-  normalizeOperatorPresenceEntries(raw = {}, eventId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.normalizeOperatorPresenceEntries(raw, eventId);
-  }
-
   updateScheduleConflictState() {
     // EventScheduleConflictManager に委譲（割り当て・自分の日程・モードの変化で再判定）
     this.scheduleConflictManager.refresh();
@@ -2705,14 +2553,9 @@ export class EventAdminApp {
     this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
   }
 
-  syncScheduleConsensusSubscription() {
-    // ディスプレイの割り当て（activeSchedule）の購読を張り替える
-    this.scheduleConflictManager.syncSubscription();
-  }
-
   clearScheduleConsensusState({ reason = "" } = {}) {
     this.scheduleConflictManager.reset();
-    this.hideScheduleConsensusToast();
+    this.uiRenderer.hideScheduleConsensusToast();
   }
 
   scheduleHostPresenceHeartbeat() {
@@ -2736,11 +2579,6 @@ export class EventAdminApp {
   showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
     // EventUIRenderer に委譲
     return this.uiRenderer.showScheduleConsensusToast({ label, range, byline });
-  }
-
-  hideScheduleConsensusToast() {
-    // EventUIRenderer に委譲
-    return this.uiRenderer.hideScheduleConsensusToast();
   }
 
   setHostCommittedSchedule(
@@ -2783,41 +2621,6 @@ export class EventAdminApp {
     return changed;
   }
 
-  getHostPresenceStorage() {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.getHostPresenceStorage();
-  }
-
-  getHostPresenceStorageKey(uid = "", eventId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.getHostPresenceStorageKey(uid, eventId);
-  }
-
-  loadStoredHostPresenceSessionId(uid = "", eventId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.loadStoredHostPresenceSessionId(uid, eventId);
-  }
-
-  persistHostPresenceSessionId(uid = "", eventId = "", sessionId = "") {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.persistHostPresenceSessionId(uid, eventId, sessionId);
-  }
-
-  collectLocalHostPresenceEntries(presenceEntries = [], uid = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.collectLocalHostPresenceEntries(presenceEntries, uid);
-  }
-
-  async fetchHostPresenceEntries(eventId = "", uid = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.fetchHostPresenceEntries(eventId, uid);
-  }
-
-  pruneHostPresenceEntries(eventId = "", entries = [], sessionId = "") {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.pruneHostPresenceEntries(eventId, entries, sessionId);
-  }
-
   async reconcileHostPresenceSessions(eventId = "", uid = "", sessionId = "", prefetchedEntries = null) {
     // EventFirebaseManager に委譲
     await this.firebaseManager.reconcileHostPresenceSessions(eventId, uid, sessionId, prefetchedEntries);
@@ -2849,8 +2652,8 @@ export class EventAdminApp {
     this.pendingNavigationMeta = null;
     this.navigationManager.pendingNavigationMeta = null;
     this.clearPendingNavigationTimer();
-    this.setScheduleConflictSubmitting(false);
-    this.clearScheduleConflictError();
+    this.scheduleConflictManager.setSubmitting(false);
+    this.scheduleConflictManager.setError("");
     if (this.dom.scheduleConflictForm) {
       this.dom.scheduleConflictForm.reset();
     }
@@ -3052,7 +2855,7 @@ export class EventAdminApp {
       if (!button) return;
       const target = button.dataset.panelTarget || "";
       const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const canActivate = this.canActivatePanel(target, config);
+      const canActivate = this.navigationManager.canActivatePanel(target, config);
       button.disabled = !canActivate;
     });
   }
@@ -3179,10 +2982,6 @@ export class EventAdminApp {
         .catch((error) => logError("Failed to sync operator context after schedule commit", error));
     }
     return true;
-  }
-
-  setScheduleConflictSubmitting(isSubmitting) {
-    this.scheduleConflictManager.setSubmitting(isSubmitting);
   }
 
   cleanup() {
@@ -3317,7 +3116,7 @@ export class EventAdminApp {
         this.closeMobilePanel({ restoreFocus: false });
       }
       this.syncMobilePanelAccessibility();
-      this.refreshChatIndicators();
+      this.uiRenderer.refreshChatIndicators();
     });
   }
 
@@ -3379,7 +3178,7 @@ export class EventAdminApp {
   handleChatUnreadCountChange(count) {
     const numeric = Number.isFinite(count) ? Math.max(0, Math.trunc(count)) : 0;
     this.chatScrollUnreadCount = numeric;
-    this.refreshChatIndicators();
+    this.uiRenderer.refreshChatIndicators();
   }
 
   handleChatActivity(activity = {}) {
@@ -3431,7 +3230,7 @@ export class EventAdminApp {
     if (!this.currentUser) {
       this.chatUnreadCount = 0;
       this.chatAcknowledged = true;
-      this.refreshChatIndicators();
+      this.uiRenderer.refreshChatIndicators();
       return;
     }
     const messages = Array.isArray(this.chatMessages) ? this.chatMessages : [];
@@ -3464,7 +3263,7 @@ export class EventAdminApp {
     }
     this.chatUnreadCount = unread;
     this.chatAcknowledged = unread <= 0;
-    this.refreshChatIndicators();
+    this.uiRenderer.refreshChatIndicators();
   }
 
   startChatReadListener(user) {
@@ -3546,11 +3345,6 @@ export class EventAdminApp {
     await set(readRef, payload);
   }
 
-  refreshChatIndicators() {
-    // EventUIRenderer に委譲
-    this.uiRenderer.refreshChatIndicators();
-  }
-
   toggleMobilePanel(target) {
     if (!target) {
       return;
@@ -3618,7 +3412,7 @@ export class EventAdminApp {
     if (target === "chat") {
       this.acknowledgeChatActivity();
     } else {
-      this.refreshChatIndicators();
+      this.uiRenderer.refreshChatIndicators();
     }
     this.syncMobilePanelAccessibility();
   }
@@ -3631,7 +3425,7 @@ export class EventAdminApp {
         }
       });
       this.syncMobilePanelAccessibility();
-      this.refreshChatIndicators();
+      this.uiRenderer.refreshChatIndicators();
       return;
     }
     const target = this.activeMobilePanel;
@@ -3664,7 +3458,7 @@ export class EventAdminApp {
     this.activeMobilePanel = "";
     this.lastMobileFocus = null;
     this.syncMobilePanelAccessibility();
-    this.refreshChatIndicators();
+    this.uiRenderer.refreshChatIndicators();
     if (focusTarget && typeof focusTarget.focus === "function") {
       focusTarget.focus();
     }
@@ -3781,10 +3575,6 @@ export class EventAdminApp {
 
   endScheduleLoading() {
     this.scheduleLoadingTracker.end();
-  }
-
-  updateScheduleLoadingMessage(message = "") {
-    this.scheduleLoadingTracker.updateMessage(message);
   }
 
   applyScheduleLoadingState(state = this.scheduleLoadingTracker.getState()) {
@@ -3949,9 +3739,9 @@ export class EventAdminApp {
         recruitGl
       };
       if (mode === "edit") {
-        await this.updateSchedule(scheduleId, payload);
+        await this.schedulePanel.updateSchedule(scheduleId, payload);
       } else {
-        await this.createSchedule(payload);
+        await this.schedulePanel.createSchedule(payload);
       }
       this.rememberLastScheduleLocation(locationValue);
       this.rememberLastScheduleTimeRange(payload.start, payload.end);
@@ -3981,26 +3771,6 @@ export class EventAdminApp {
     if (endPart) {
       this.lastScheduleEndTime = endPart;
     }
-  }
-
-  resolveScheduleFormValues({ label, location, date, start, end }) {
-    // schedulePanel に委譲
-    return this.schedulePanel.resolveScheduleFormValues({ label, location, date, start, end });
-  }
-
-  async createSchedule(payload) {
-    // schedulePanel に委譲
-    return await this.schedulePanel.createSchedule(payload);
-  }
-
-  async updateSchedule(scheduleId, payload) {
-    // schedulePanel に委譲
-    return await this.schedulePanel.updateSchedule(scheduleId, payload);
-  }
-
-  async deleteSchedule(schedule) {
-    // schedulePanel に委譲
-    return await this.schedulePanel.deleteSchedule(schedule);
   }
 
   applyMetaNote() {
@@ -4092,10 +3862,10 @@ export class EventAdminApp {
       const eventId = this.dom.eventForm.dataset.eventId || "";
       const name = this.dom.eventNameInput.value;
       if (mode === "edit") {
-        await this.updateEvent(eventId, name);
+        await this.eventPanel.updateEvent(eventId, name);
         this.showAlert(`イベント「${name}」を更新しました。`);
       } else {
-        await this.createEvent(name);
+        await this.eventPanel.createEvent(name);
         this.showAlert(`イベント「${name}」を追加しました。`);
       }
       this.dom.eventForm.reset();
@@ -4105,21 +3875,6 @@ export class EventAdminApp {
     } finally {
       if (submitButton) submitButton.disabled = false;
     }
-  }
-
-  async createEvent(name) {
-    // eventPanel に委譲
-    return await this.eventPanel.createEvent(name);
-  }
-
-  async updateEvent(eventId, name) {
-    // eventPanel に委譲
-    return await this.eventPanel.updateEvent(eventId, name);
-  }
-
-  async deleteEvent(event) {
-    // eventPanel に委譲
-    return await this.eventPanel.deleteEvent(event);
   }
 
   bindDialogDismiss(element) {
@@ -4182,7 +3937,7 @@ export class EventAdminApp {
       if (this.dom.scheduleConflictForm) {
         this.dom.scheduleConflictForm.reset();
       }
-      this.clearScheduleConflictError();
+      this.scheduleConflictManager.setError("");
       this.pendingNavigationTarget = "";
       this.navigationManager.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
@@ -4667,7 +4422,7 @@ export class EventAdminApp {
           const selected = this.getSelectedEvent();
           if (!selected) return;
           event.preventDefault();
-          void this.deleteEvent(selected).catch((error) => {
+          void this.eventPanel.deleteEvent(selected).catch((error) => {
             logError("Failed to delete event via shortcut", error);
             this.showAlert(error?.message || "イベントの削除に失敗しました。");
           });
@@ -4729,7 +4484,7 @@ export class EventAdminApp {
           const selected = this.getSelectedSchedule();
           if (!selected) return;
           event.preventDefault();
-          void this.deleteSchedule(selected).catch((error) => {
+          void this.schedulePanel.deleteSchedule(selected).catch((error) => {
             logError("Failed to delete schedule via shortcut", error);
             this.showAlert(error?.message || "日程の削除に失敗しました。");
           });

@@ -552,16 +552,6 @@ export class OperatorApp {
   }
 
   /**
-   * URLクエリや埋め込み設定からイベント/日程情報を解析し、ページコンテキストとして返却します。
-   * エラーに強い実装とし、欠落値には空文字を設定します。
-   * @returns {{ eventId: string, scheduleId: string, eventName: string, scheduleLabel: string, startAt: string, endAt: string, scheduleKey: string, operatorMode: string }}
-   * @deprecated ContextManagerを使用してください
-   */
-  extractPageContext() {
-    return this.contextManager.extractPageContext();
-  }
-
-  /**
    * ページ読み込み時に抽出した文脈情報をアプリケーションのstateに反映します。
    */
   applyContextToState() {
@@ -850,25 +840,6 @@ export class OperatorApp {
   }
 
   /**
-   * presence一覧から自身に該当するエントリを特定します。
-   * @param {string} eventId
-   * @param {Map<string, any>} presenceMap
-   * @returns {{ payload: any, sessionId: string, duplicates: any[] }|null}
-   */
-  resolveSelfPresenceEntry(eventId, presenceMap) {
-    return this.presenceManager.resolveSelfPresenceEntry(eventId, presenceMap);
-  }
-
-  /**
-   * 自身のセッションIDが変化した場合にローカル状態を更新し、新しいIDでpresence監視を継続します。
-   * @param {string} eventId
-   * @param {string} sessionId
-   */
-  adoptOperatorPresenceSession(eventId, sessionId) {
-    return this.presenceManager.adoptOperatorPresenceSession(eventId, sessionId);
-  }
-
-  /**
    * 現在のユーザーに紐づく古いpresenceエントリを全イベントから削除します。
    * @param {string} uid
    * @param {{ excludeSessionId?: string }} [options]
@@ -896,35 +867,12 @@ export class OperatorApp {
   }
 
 
-  /**
-   * 定期的にpresenceを更新するハートビートタイマーを設定します。
-   */
-  scheduleOperatorPresenceHeartbeat() {
-    return this.presenceManager.scheduleOperatorPresenceHeartbeat();
-  }
-
-  /**
-   * 現在のpresenceレコードにアクセスし、最終更新時刻をサーバータイムスタンプで更新します。
-   * @returns {Promise<void>}
-   */
-  touchOperatorPresence() {
-    return this.presenceManager.touchOperatorPresence();
-  }
-
 
   /**
    * ハートビートタイマーを解除して、追加のpresence更新を停止します。
    */
   stopOperatorPresenceHeartbeat() {
     return this.presenceManager.stopOperatorPresenceHeartbeat();
-  }
-
-  /**
-   * presenceから自身のエントリを削除し、ローカルに保持している参照も破棄します。
-   * @returns {Promise<void>}
-   */
-  clearOperatorPresence() {
-    return this.presenceManager.clearOperatorPresence();
   }
 
 
@@ -995,14 +943,6 @@ export class OperatorApp {
 
   renderChannelBanner() {
     return this.uiRenderer.renderChannelBanner();
-  }
-
-  /**
-   * 現在イベントに参加しているオペレーター一覧を描画します。
-   * 自身のpresenceやスキップ設定に応じて補足情報を加えます。
-   */
-  renderChannelPresenceList() {
-    return this.uiRenderer.renderChannelPresenceList();
   }
 
   /**
@@ -1100,7 +1040,7 @@ export class OperatorApp {
     this.attachRenderMonitor();
     this.applyInitialDictionaryState();
     this.applyInitialLogsState();
-    this.updateCopyrightYear();
+    this.uiRenderer.updateCopyrightYear();
     this.probeDisplayAssetAvailability().catch(() => {});
     onAuthStateChanged(auth, (user) => {
       if (this.authFlow === "prompting") {
@@ -1390,20 +1330,12 @@ export class OperatorApp {
     return this.authManager.login();
   }
 
-  async logout() {
-    return this.authManager.logout();
-  }
-
   loadPreflightContextForUser(user) {
     return this.authManager.loadPreflightContextForUser(user);
   }
 
   async handleAuthState(user) {
     return this.authManager.handleAuthState(user);
-  }
-
-  async renderLoggedInUi(user) {
-    return this.authManager.renderLoggedInUi(user);
   }
 
   showLoggedOutState() {
@@ -1416,7 +1348,7 @@ export class OperatorApp {
    * すべてのリアルタイム購読とpresence関連のリソースを破棄します。
    */
   cleanupRealtime() {
-    this.clearOperatorPresence();
+    this.presenceManager.clearOperatorPresence();
     if (this.questionsUnsubscribe) {
       this.questionsUnsubscribe();
       this.questionsUnsubscribe = null;
@@ -2462,10 +2394,4 @@ export class OperatorApp {
     this.displayPresenceLastInactiveAt = now;
   }
 
-  /**
-   * フッターに表示する著作権表記を現在の年に合わせて更新します。
-   */
-  updateCopyrightYear() {
-    return this.uiRenderer.updateCopyrightYear();
-  }
 }
