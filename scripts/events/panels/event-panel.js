@@ -328,7 +328,7 @@ export class EventPanelManager {
       await update(ref(database), updates);
       // イベント本体を消したあとで、ほかの場所に残るデータを消す。
       // 失敗してもイベントの削除は済んでいるので、記録して知らせるだけにする。
-      const cleanedUp = await this.deleteEventRelatedData(trimmedEventId);
+      const cleanedUp = await this.deleteEventRelatedData(trimmedEventId, tokensToRemove);
       if (reload) {
         await this.app.loadEvents();
         this.app.showAlert(
@@ -346,24 +346,30 @@ export class EventPanelManager {
   }
 
   /**
-   * イベントに紐づくデータ（GL・GL の割り当て・質問の状態・表示用データ）を削除する
+   * イベントに紐づくデータ（GL・GL の割り当て・質問・質問の状態・表示用データ）を削除する
    * @param {string} eventId
+   * @param {string[]} questionTokens イベントの質問フォームのリンク（token）。この token から投稿された質問を削除する
    * @returns {Promise<boolean>} すべて削除できた場合は true
    */
-  async deleteEventRelatedData(eventId) {
+  async deleteEventRelatedData(eventId, questionTokens = []) {
     try {
-      const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot] = await Promise.all([
-        get(ref(database, `glIntake/events/${eventId}`)),
-        get(ref(database, `glIntake/applications/${eventId}`)),
-        get(ref(database, `glAssignments/${eventId}`)),
-        get(ref(database, `render/events/${eventId}`))
-      ]);
+      const hasTokens = questionTokens.some((token) => String(token || "").trim());
+      const [glConfigSnapshot, glApplicationsSnapshot, glAssignmentsSnapshot, renderSnapshot, questionsSnapshot] =
+        await Promise.all([
+          get(ref(database, `glIntake/events/${eventId}`)),
+          get(ref(database, `glIntake/applications/${eventId}`)),
+          get(ref(database, `glAssignments/${eventId}`)),
+          get(ref(database, `render/events/${eventId}`)),
+          hasTokens ? get(ref(database, "questions/normal")) : Promise.resolve(null)
+        ]);
       const updates = buildEventCleanupUpdates({
         eventId,
         glConfig: glConfigSnapshot.exists() ? glConfigSnapshot.val() : null,
         glApplications: glApplicationsSnapshot.exists() ? glApplicationsSnapshot.val() : null,
         glAssignments: glAssignmentsSnapshot.exists() ? glAssignmentsSnapshot.val() : null,
-        renderBranch: renderSnapshot.exists() ? renderSnapshot.val() : null
+        renderBranch: renderSnapshot.exists() ? renderSnapshot.val() : null,
+        questionTokens,
+        normalQuestions: questionsSnapshot && questionsSnapshot.exists() ? questionsSnapshot.val() : null
       });
       await update(ref(database), updates);
       return true;
