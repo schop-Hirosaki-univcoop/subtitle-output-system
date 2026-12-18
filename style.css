@@ -5416,30 +5416,6 @@ body.sidebar-overlay-open{
   font-size: 0.75rem;
 }
 
-.side-telop-form label {
-  display: block;
-  margin-bottom: var(--space-inner);
-  font-weight: 600;
-  color: #e8eaf6;
-}
-
-.side-telop-form__actions {
-  margin-top: var(--space-item);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-item);
-  flex-wrap: wrap;
-}
-
-.side-telop-form__toolbar,
-.side-telop-form__submit {
-  display: flex;
-  align-items: center;
-  gap: var(--space-related);
-  flex-wrap: wrap;
-}
-
 .side-telop-selection {
   color: #b8c2d6;
   font-size: 0.75rem;

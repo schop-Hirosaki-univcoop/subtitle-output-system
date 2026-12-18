@@ -518,15 +518,6 @@ export function closeSideTelopDialog(app) {
   closeDialog(app, dialog);
 }
 
-// 後方互換性のため残す（非表示フォーム用）
-export function handleSideTelopFormSubmit(app, event) {
-  handleSideTelopDialogSubmit(app, event);
-}
-
-export function handleSideTelopCancel(app) {
-  closeSideTelopDialog(app);
-}
-
 export function handleSideTelopListClick(app, event) {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;

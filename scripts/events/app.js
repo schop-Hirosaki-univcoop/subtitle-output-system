@@ -3828,11 +3828,11 @@ export class EventAdminApp {
       
       switch (normalized) {
         case "a": {
-          // Aキー: テロップ追加（テキストエリアにフォーカス）
-          const sideTelopText = document.getElementById("side-telop-text");
-          if (sideTelopText && !sideTelopText.disabled) {
+          // Aキー: 「文言を追加」のダイアログを開く
+          const sideTelopAddButton = document.getElementById("side-telop-add");
+          if (sideTelopAddButton && !sideTelopAddButton.disabled) {
             event.preventDefault();
-            sideTelopText.focus();
+            sideTelopAddButton.click();
             return;
           }
           break;
