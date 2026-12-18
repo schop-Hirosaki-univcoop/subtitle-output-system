@@ -26,3 +26,6 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+
+# 個人用のTODO（公開リポジトリに載せない）
+TODO.md

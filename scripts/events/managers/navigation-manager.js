@@ -454,8 +454,6 @@ export class EventNavigationManager {
       this.pendingNavigationClearTimer = 0;
       this.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
-      this.app.awaitingScheduleConflictPrompt = false;
-      this.app.syncScheduleConflictPromptState();
     }, this.getPendingNavigationClearDelayMs());
   }
 

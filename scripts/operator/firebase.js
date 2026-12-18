@@ -63,7 +63,6 @@ const glIntakeApplicationsRootRef = ref(database, "glIntake/applications");
 const glAssignmentsRootRef = ref(database, "glAssignments");
 export const glIntakeFacultyCatalogRef = ref(database, "glIntake/facultyCatalog");
 const operatorPresenceRootRef = ref(database, "operatorPresence");
-const operatorScheduleConsensusRootRef = ref(database, "operatorPresenceConsensus");
 
 /**
  * レンダリング状態の参照を返します。
@@ -140,9 +139,15 @@ export function getOperatorPresenceEntryRef(eventId = "", operatorId = "") {
   return ref(database, `operatorPresence/${eventKey}/${userKey}`);
 }
 
-export function getOperatorScheduleConsensusRef(eventId = "") {
+/**
+ * ディスプレイの割り当て（どの日程を表示するか）への参照。GAS の lockDisplaySchedule_ だけが書く。
+ * 日程の競合判定の唯一の正解（scripts/shared/schedule-conflict.js を参照）。
+ * @param {string} eventId
+ * @returns {import("firebase/database").DatabaseReference | null}
+ */
+export function getActiveScheduleRef(eventId = "") {
   const eventKey = String(eventId || "").trim();
-  return eventKey ? ref(database, `operatorPresenceConsensus/${eventKey}`) : operatorScheduleConsensusRootRef;
+  return eventKey ? ref(database, `render/events/${eventKey}/activeSchedule`) : null;
 }
 
 export function getGlEventConfigRef(eventId = "") {

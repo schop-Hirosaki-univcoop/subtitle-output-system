@@ -1155,25 +1155,6 @@
                     </div>
                   </div>
 
-                  <div id="op-conflict-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-conflict-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <form id="op-conflict-form" class="modal-form">
-                        <div class="modal-header">
-                          <h2 id="op-conflict-dialog-title">日程の調整が必要です</h2>
-                        </div>
-                        <div class="modal-body">
-                          <p id="op-conflict-description" class="modal-helper">複数のオペレーターが異なる日程を選択しています。送出する日程を選んでください。</p>
-                          <fieldset id="op-conflict-options"></fieldset>
-                          <div id="op-conflict-error" class="hub-alert hub-alert--error" role="alert" hidden></div>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-ghost" id="op-conflict-cancel-button" data-dialog-dismiss="true">あとで決める</button>
-                          <button type="submit" class="btn btn-primary" id="op-conflict-confirm-button">この日程に固定</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
                 </div>
               </div>
         </section>
@@ -1719,14 +1700,14 @@
     <div class="modal-panel">
       <form id="flow-schedule-conflict-form" class="modal-form">
         <div class="modal-header">
-          <h2 id="flow-schedule-conflict-title">テロップ操作の日程を選択</h2>
+          <h2 id="flow-schedule-conflict-title">ディスプレイの日程が異なります</h2>
         </div>
         <div class="modal-body">
           <p id="flow-schedule-conflict-description" class="modal-helper">
-            同じイベントで複数の日程が選択されています。テロップ操作パネルで操作する日程を選んでください。
+            ディスプレイが表示している日程と、あなたがテロップ操作に選んだ日程が異なります。
           </p>
           <div class="modal-field">
-            <h3 id="flow-schedule-conflict-presence-heading" class="modal-label">現在の選択状況</h3>
+            <h3 id="flow-schedule-conflict-presence-heading" class="modal-label">各オペレーターが開いている日程（参考）</h3>
             <ul
               id="flow-schedule-conflict-presence"
               class="channel-presence-list"
@@ -1744,7 +1725,7 @@
             class="modal-field"
             aria-describedby="flow-schedule-conflict-description"
           >
-            <legend class="modal-label">テロップ操作で使用する日程</legend>
+            <legend class="modal-label">対応を選んでください</legend>
           </fieldset>
           <div id="flow-schedule-conflict-error" class="hub-alert hub-alert--error" role="alert" hidden></div>
         </div>
@@ -1754,7 +1735,7 @@
             class="btn btn-primary"
             id="flow-schedule-conflict-confirm-button"
             data-autofocus="true"
-          >この日程で確定する</button>
+          >決定する</button>
         </div>
       </form>
     </div>
@@ -1788,50 +1769,6 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" id="flow-operator-mode-cancel-button" data-dialog-dismiss="true">キャンセル</button>
           <button type="submit" class="btn btn-primary" id="flow-operator-mode-confirm-button" data-autofocus="true">決定する</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div
-    id="flow-schedule-fallback-dialog"
-    class="modal"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="flow-schedule-fallback-title"
-    hidden
-  >
-    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-    <div class="modal-panel">
-      <form id="flow-schedule-fallback-form" class="modal-form">
-        <div class="modal-header">
-          <h2 id="flow-schedule-fallback-title">テロップ操作の対応を選択</h2>
-        </div>
-        <div class="modal-body">
-          <p id="flow-schedule-fallback-summary" class="modal-helper"></p>
-          <p id="flow-schedule-fallback-current" class="modal-helper"></p>
-          <fieldset
-            id="flow-schedule-fallback-options"
-            class="modal-field"
-            aria-describedby="flow-schedule-fallback-summary"
-          >
-            <legend class="modal-label">対応方法</legend>
-          </fieldset>
-          <div id="flow-schedule-fallback-error" class="hub-alert hub-alert--error" role="alert" hidden></div>
-        </div>
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-ghost"
-            id="flow-schedule-fallback-cancel-button"
-            data-dialog-dismiss="true"
-          >キャンセル</button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            id="flow-schedule-fallback-confirm-button"
-            data-autofocus="true"
-          >決定する</button>
         </div>
       </form>
     </div>

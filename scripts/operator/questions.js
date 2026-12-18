@@ -173,7 +173,6 @@ export function resolveNormalScheduleKey(app) {
   const scheduleCandidates = [
     app?.state?.currentSchedule,
     app?.state?.committedScheduleKey,
-    app?.state?.conflictSelection,
     app?.state?.lastNormalSchedule,
     context.selectionConfirmed ? context.scheduleKey : ""
   ];

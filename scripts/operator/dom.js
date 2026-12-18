@@ -183,12 +183,6 @@ export function queryDom() {
     confirmMessage: resolve("confirm-dialog-message"),
     confirmAcceptButton: resolve("confirm-accept-button"),
     confirmCancelButton: resolve("confirm-cancel-button"),
-    conflictDialog: resolve("op-conflict-dialog"),
-    conflictForm: resolve("op-conflict-form"),
-    conflictOptions: resolve("op-conflict-options"),
-    conflictConfirmButton: resolve("op-conflict-confirm-button"),
-    conflictCancelButton: resolve("op-conflict-cancel-button"),
-    conflictError: resolve("op-conflict-error"),
     render: {
       indicator: resolveQuery(".render-indicator"),
       lamp: resolve("render-lamp"),

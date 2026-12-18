@@ -233,22 +233,12 @@ export class EventStateManager {
       mode: entry.mode,
       updatedAt: entry.updatedAt
     }));
-    const conflict = this.app.scheduleConflictContext
+    const conflictManager = this.app.scheduleConflictManager;
+    const conflict = conflictManager
       ? {
-          eventId: this.app.scheduleConflictContext.eventId,
-          hasConflict: this.app.scheduleConflictContext.hasConflict,
-          hasOtherOperators: this.app.scheduleConflictContext.hasOtherOperators,
-          hostScheduleId: this.app.scheduleConflictContext.hostScheduleId,
-          hostScheduleKey: this.app.scheduleConflictContext.hostScheduleKey,
-          defaultKey: this.app.scheduleConflictContext.defaultKey,
-          options: this.app.scheduleConflictContext.options.map((option) => ({
-            key: option.key,
-            scheduleId: option.scheduleId,
-            scheduleLabel: option.scheduleLabel,
-            scheduleRange: option.scheduleRange,
-            containsSelf: option.containsSelf,
-            memberCount: option.members?.length || 0
-          }))
+          status: conflictManager.status,
+          assignmentKey: conflictManager.assignment?.scheduleKey || "",
+          lockedByName: conflictManager.assignment?.lockedByName || ""
         }
       : null;
     return {
