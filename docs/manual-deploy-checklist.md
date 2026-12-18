@@ -8,6 +8,8 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 - [C. code.gs の反映手順](#c-codegs-の反映手順)
 - [D. 反映の順番の考え方](#d-反映の順番の考え方)
 
+> 反映を GitHub Actions（CI）に組み込む手順は、[Firebase ルールと GAS の反映を CI に組み込む手順](./ci-backend-deploy-guide.md) にまとめています。
+
 ---
 
 ## A. 未反映の変更一覧
