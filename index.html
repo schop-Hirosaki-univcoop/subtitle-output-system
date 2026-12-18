@@ -13,14 +13,14 @@
     }
 
     body.access-guide-page {
-      --card-max: min(780px, 90vw);
-      --card-padding: clamp(1.8rem, 4vw, 2.6rem);
-      --card-radius: 24px;
-      --card-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+      --card-max: min(64rem, 90vw);
+      --card-padding: clamp(1rem, 4vw,4rem);
+      --card-radius: 2rem;
+      --card-shadow: 0 1rem 4rem rgba(0, 0, 0, 0.35);
       --border: rgba(71, 105, 160, 0.4);
       --backdrop: rgba(10, 16, 28, 0.85);
-      --heading-size: clamp(1.5rem, 4vw, 2.2rem);
-      --body-size: clamp(1rem, 2.4vw, 1.12rem);
+      --heading-size: clamp(1rem, 4vw,4rem);
+      --body-size: clamp(1rem, 2.4vw,2rem);
       --muted: rgba(230, 238, 247, 0.78);
     }
 
@@ -28,20 +28,19 @@
       width: 100%;
       display: flex;
       justify-content: center;
-      padding-inline: clamp(1.4rem, 5vw, 3rem);
-      padding-block: clamp(2rem, 5vw, 3.4rem);
+      padding: 2rem 4rem;
     }
 
     .guide-card {
       position: relative;
       max-width: var(--card-max);
       width: 100%;
-      padding: var(--card-padding);
+      padding: 2rem 4rem;
       border-radius: var(--card-radius);
-      border: 1px solid var(--border);
+      border: 0.0625rem solid var(--border);
       background: var(--backdrop);
       box-shadow: var(--card-shadow);
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(1rem);
       overflow: hidden;
     }
 
@@ -54,26 +53,26 @@
       background: radial-gradient(circle at 30% 40%, rgba(30, 200, 255, 0.22), transparent 55%),
         radial-gradient(circle at 80% 30%, rgba(255, 79, 216, 0.18), transparent 60%),
         radial-gradient(circle at 60% 75%, rgba(30, 200, 255, 0.14), transparent 65%);
-      filter: blur(28px);
+      filter: blur(2rem);
       opacity: 0.8;
       z-index: -1;
     }
 
     .guide-card h1 {
       margin: 0;
-      font-size: var(--heading-size);
-      letter-spacing: 0.04em;
+      font-size: 1.5rem;
+      letter-spacing: 0.03125em;
     }
 
     .guide-card p {
-      margin: 0.6rem 0 0;
-      font-size: var(--body-size);
+      margin: 0.5rem 0 0;
+      font-size: 1.125rem;
       color: var(--muted);
       line-height: 1.9;
     }
 
     .guide-card p + p {
-      margin-top: 0.9rem;
+      margin-top: 1rem;
     }
 
     .guide-card strong {
