@@ -29,11 +29,11 @@ import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeE
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
   questionStatusEventPath,
-  displaySessionsPath,
-  displaySessionPath
+  displaySessionsPath
 } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
 import { info as logDisplayLinkInfo, error as logDisplayLinkError } from "../shared/display-link-logger.js";
+import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-session-signature.js";
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "./toast.js";
@@ -187,10 +187,16 @@ const ACTION_BUTTON_BINDINGS = [
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 const DISPLAY_PRESENCE_HEARTBEAT_MS = 20_000;
+
+/** セッションの期限など（表示に関わらない項目）だけを写します。代入ではなく書き換えなので、質問一覧は読み直さない。 */
+function copyVolatileSessionFields(target, source) {
+  if (!target || !source || typeof target !== "object") return;
+  VOLATILE_SESSION_KEYS.forEach((key) => {
+    if (key in source) target[key] = source[key];
+  });
+}
 const DISPLAY_PRESENCE_STALE_THRESHOLD_MS = 90_000;
 const DISPLAY_PRESENCE_CLEANUP_INTERVAL_MS = 30_000;
-const DISPLAY_SESSION_TTL_MS = 60_000;
-const DISPLAY_SESSION_REFRESH_MARGIN_MS = 15_000;
 
 const MODULE_METHOD_GROUPS = [
   {
@@ -430,7 +436,6 @@ export class OperatorApp {
     this.displayPresenceUnsubscribe = null;
     this.displayPresenceCleanupTimer = 0;
     this.displayPresenceEntries = [];
-    this.displayPresenceRefreshedAt = 0;
     this.displayPresenceLastInactiveAt = 0;
     this.displayPresencePrimedForSession = false;
     this.displayPresencePrimedSessionId = "";
@@ -1351,7 +1356,6 @@ export class OperatorApp {
       this.displayPresenceCleanupTimer = 0;
     }
     this.displayPresenceEntries = [];
-    this.displayPresenceRefreshedAt = 0;
     this.displayPresenceLastInactiveAt = 0;
     this.displayPresencePrimedForSession = false;
     this.displayPresencePrimedSessionId = "";
@@ -1770,11 +1774,13 @@ export class OperatorApp {
     if (!activeEventId) {
       // eventIdが必須のため、空の場合は監視しない
       this.displaySessionUnsubscribe = null;
+      this.displaySessionSignature = null;
       this.state.displaySession = null;
       this.state.displaySessions = [];
       this.displaySessionStatusFromSnapshot = false;
       return;
     }
+    this.displaySessionSignature = null;
     const sessionsRef = ref(database, displaySessionsPath(activeEventId));
     this.displaySessionUnsubscribe = onValue(
       sessionsRef,
@@ -1820,6 +1826,22 @@ export class OperatorApp {
         if (representativeSession && representativeAssignment) {
           representativeSession.assignment = representativeAssignment;
         }
+
+        // ディスプレイは 20 秒ごとに期限を延ばす。表示に関わる中身が同じなら、期限だけを今のセッションに写し、
+        // 一覧・バナー・競合の判定などは作り直さない（state.displaySession に代入すると質問一覧が読み直す）
+        const signature = displaySessionSignature(activeSessions, representativeSession);
+        if (signature === this.displaySessionSignature && this.state.displaySession && representativeSession) {
+          const current = Array.isArray(this.state.displaySessions) ? this.state.displaySessions : [];
+          activeSessions.forEach(({ uid, session }) => {
+            const target = current.find((entry) => String(entry?.uid || "") === String(session?.uid || uid));
+            if (target) copyVolatileSessionFields(target, session);
+          });
+          copyVolatileSessionFields(this.state.displaySession, representativeSession);
+          this.displaySessionStatusFromSnapshot = hasActiveSession;
+          this.evaluateDisplaySessionActivity("session-snapshot");
+          return;
+        }
+        this.displaySessionSignature = signature;
 
         this.state.displaySession = representativeSession;
         this.state.displaySessions = activeSessions.map(({ session }) => session); // 全有効セッションを保存
@@ -2044,15 +2066,8 @@ export class OperatorApp {
         hasActiveConnection = true;
         this.displayPresencePrimedForSession = true;
         this.displayPresencePrimedSessionId = String(activePresenceEntry.sessionId || "").trim();
-        
-        // presenceエントリに対応するセッションがあれば、TTLを延長
-        const matchingSession = displaySessions.find((s) => 
-          s && String(s.uid || "").trim() === String(activePresenceEntry.uid || "").trim() &&
-          String(s.sessionId || "").trim() === String(activePresenceEntry.sessionId || "").trim()
-        ) || representativeSession;
-        if (matchingSession && String(matchingSession.uid || "").trim() === String(activePresenceEntry.uid || "").trim()) {
-          this.refreshDisplaySessionFromPresence(matchingSession, activePresenceEntry, reason);
-        }
+        // セッションの期限はディスプレイ自身が heartbeat で延ばす（display-session.js）。
+        // 以前はオペレーター全員がここでも延ばしていて、その書き込みを全員が受けて一覧などを作り直していた
       }
     }
     
@@ -2082,58 +2097,6 @@ export class OperatorApp {
     if (previousActive !== nextActive) {
       this.refreshActionPanel();
     }
-  }
-
-  /**
-   * presenceの最新情報をもとに render/events/$eventId/sessions/$uid のTTLを延長します。
-   * @param {any} session
-   * @param {any} entry
-   * @param {string} reason
-   */
-  refreshDisplaySessionFromPresence(session, entry, reason = "presence") {
-    const sessionId = String(session?.sessionId || "").trim();
-    const entrySessionId = String(entry?.sessionId || "").trim();
-    const uid = String(session?.uid || entry?.uid || "").trim();
-    if (!sessionId || !entrySessionId || !uid || sessionId !== entrySessionId) {
-      return;
-    }
-    const now = Date.now();
-    const lastRefresh = this.displayPresenceRefreshedAt || 0;
-    const expiresAt = Number(session?.expiresAt || 0) || 0;
-    const shouldRefresh =
-      !expiresAt ||
-      expiresAt <= now + DISPLAY_SESSION_REFRESH_MARGIN_MS ||
-      now - lastRefresh >= DISPLAY_PRESENCE_HEARTBEAT_MS;
-    if (!shouldRefresh) {
-      return;
-    }
-    const payload = {
-      status: "active",
-      lastSeenAt: entry.lastSeenAt || entry.clientTimestamp || now,
-      expiresAt: now + DISPLAY_SESSION_TTL_MS,
-      lastPresenceReason: reason,
-      lastPresenceUid: uid,
-      lastPresenceClientTimestamp: entry.clientTimestamp || now,
-      presenceUpdatedAt: now
-    };
-    if (!session?.eventId && entry.eventId) {
-      payload.eventId = entry.eventId;
-    }
-    if (!session?.scheduleId && entry.scheduleId) {
-      payload.scheduleId = entry.scheduleId;
-    }
-    // 複数display.html対応: セッションのイベントIDとuidに基づいて正しいパスを使用
-    const sessionEventId = String(session?.eventId || entry?.eventId || "").trim();
-    if (!sessionEventId) {
-      // eventIdが必須のため、ない場合は処理をスキップ
-      console.debug("refreshDisplaySessionTTL: eventId is missing, skipping TTL refresh");
-      return;
-    }
-    const sessionRef = ref(database, displaySessionPath(sessionEventId, uid));
-    update(sessionRef, payload).catch((error) => {
-      console.debug("Failed to extend display session TTL:", error);
-    });
-    this.displayPresenceRefreshedAt = now;
   }
 
   /**
