@@ -3,6 +3,7 @@ import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
 import { pickupQuestionsRef, database, ref, update, onValue, get, getQuestionStatusRef } from "../firebase.js";
 import { escapeHtml, resolveGenreLabel, formatRelative } from "../utils.js";
 import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
+import { selectQuestionStatus } from "../question-list-model.js";
 
 const ALL_FILTER_VALUE = GENRE_ALL_VALUE;
 
@@ -1040,8 +1041,12 @@ export async function handlePickupEditSubmit(app, event) {
     // pickupquestionの更新時は現在のscheduleIdに対応するquestionStatusのみを更新
     if (eventId && eventId.length > 0 && scheduleId && scheduleId.length > 0) {
       const statusPath = questionStatusEntryPath(eventId, scheduleId, state.uid);
-      const statusMap = app.state?.questionStatusByUid;
-      const statusEntry = statusMap instanceof Map ? statusMap.get(state.uid) : null;
+      // この日程にすでに状態があれば、回答済み・選択中を残して更新日時だけ書き換える
+      const statusEntry = selectQuestionStatus(
+        app.state?.questionStatusEvent,
+        { UID: state.uid, ピックアップ: true },
+        { eventId, scheduleId }
+      );
       if (statusEntry) {
         updates[`${statusPath}/updatedAt`] = now;
         updates[`${statusPath}/pickup`] = true;

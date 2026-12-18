@@ -171,8 +171,8 @@ export class AuthManager {
       this.app.eventsBranch = eventsSnapshot.val() || {};
       this.app.schedulesBranch = schedulesSnapshot.val() || {};
       this.app.applyQuestionsBranch(questionsValue);
-      // questionStatusはstartQuestionStatusStreamで取得するため、ここでは空のMapを設定
-      this.app.applyQuestionStatusSnapshot({});
+      // questionStatusはstartQuestionStatusStreamで取得するため、ここでは空にする
+      this.app.setQuestionStatusEvent(null);
       this.app.rebuildScheduleMetadata();
       this.app.applyContextToState();
       this.app.startQuestionsStream();

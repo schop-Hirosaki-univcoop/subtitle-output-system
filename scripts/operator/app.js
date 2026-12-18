@@ -8,7 +8,6 @@ import {
   onValue,
   get,
   questionsRef,
-  pickupQuestionsRef,
   getQuestionStatusRef,
   questionIntakeEventsRef,
   questionIntakeSchedulesRef,
@@ -26,10 +25,9 @@ import {
   ref,
   database
 } from "./firebase.js";
-import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, getQuestionStatusPath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
+import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
-  questionIntakeSchedulesPath,
   questionStatusEventPath,
   displaySessionsPath,
   displaySessionPath
@@ -45,6 +43,7 @@ import {
   preflightContextMatchesUser
 } from "../shared/auth-preflight.js";
 import * as Questions from "./questions.js";
+import { selectQuestionStatus } from "./question-list-model.js";
 import { resolveGenreLabel } from "./utils.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
 import * as Logs from "./panels/logs-panel.js";
@@ -70,7 +69,8 @@ import { UIRenderer } from "./ui-renderer.js";
 function createInitialState(autoScroll = true) {
   return {
     questionsByUid: new Map(),
-    questionStatusByUid: new Map(),
+    // 購読している質問の状態（questionStatus/{eventId}）。読み方は question-list-model.js の selectQuestionStatus
+    questionStatusEvent: null,
     allQuestions: [],
     allLogs: [],
     currentSubTab: "all",
@@ -1525,155 +1525,30 @@ export class OperatorApp {
   }
 
   /**
-   * 全ての日程の全てのPUQのquestionStatusを初期化します。
-   * 日程選択時に一度だけ実行されます。
-   */
-  async initializePickupQuestionStatuses() {
-    const eventId = String(this.state?.activeEventId || "").trim();
-    if (!eventId) {
-      return;
-    }
-
-    try {
-      // 全てのPUQを取得
-      const pickupSnapshot = await get(pickupQuestionsRef);
-      const pickupQuestions = pickupSnapshot.val() || {};
-      if (Object.keys(pickupQuestions).length === 0) {
-        return;
-      }
-
-      // 全ての日程を取得
-      const schedulesRef = ref(database, questionIntakeSchedulesPath(eventId));
-      const schedulesSnapshot = await get(schedulesRef);
-      const schedules = schedulesSnapshot.val() || {};
-      if (Object.keys(schedules).length === 0) {
-        return;
-      }
-
-      const now = Date.now();
-      const updates = {};
-      const normalizedEventId = normalizeEventId(eventId);
-
-      // 既存のquestionStatusを取得して、存在しないもののみ初期化
-      const eventStatusRef = ref(database, questionStatusEventPath(normalizedEventId));
-      const eventStatusSnapshot = await get(eventStatusRef);
-      const existingStatuses = eventStatusSnapshot.val() || {};
-
-      // 各日程×各PUQの組み合わせで初期化
-      Object.keys(schedules).forEach((scheduleId) => {
-        const normalizedScheduleId = normalizeScheduleId(scheduleId);
-        Object.keys(pickupQuestions).forEach((uid) => {
-          const statusPath = getQuestionStatusPath(normalizedEventId, true, normalizedScheduleId);
-          const statusKey = `${statusPath}/${uid}`;
-          // 既存のstatusが存在するか確認（存在しない場合のみ初期化）
-          const existingScheduleStatus = existingStatuses[normalizedScheduleId];
-          const existingUidStatus = existingScheduleStatus && existingScheduleStatus[uid];
-          if (!existingUidStatus) {
-            // 既存のstatusが存在しない場合のみ初期化
-            updates[statusKey] = {
-              answered: false,
-              selecting: false,
-              pickup: true,
-              updatedAt: now
-            };
-          }
-        });
-      });
-
-      if (Object.keys(updates).length > 0) {
-        await update(ref(database), updates);
-        console.log(`[initializePickupQuestionStatuses] Initialized ${Object.keys(updates).length} pickup question statuses for ${Object.keys(schedules).length} schedules`);
-      }
-    } catch (error) {
-      console.error("[initializePickupQuestionStatuses] Failed to initialize pickup question statuses:", error);
-      // エラーが発生しても処理を続行（初期化は非同期で実行されるため）
-    }
-  }
-
-  /**
    * 質問状態ノードの購読を開始し、ステータスの変化を反映します。
    * 現在のイベントIDのquestionStatusを監視します（通常質問もPick Up Questionも同じパス）。
    */
   startQuestionStatusStream() {
     if (this.questionStatusUnsubscribe) this.questionStatusUnsubscribe();
+    this.questionStatusUnsubscribe = null;
     const eventId = String(this.state?.activeEventId || "").trim();
     if (!eventId) {
       console.debug("startQuestionStatusStream: activeEventId is empty; skipping subscription.");
-      this.questionStatusUnsubscribe = null;
+      this.setQuestionStatusEvent(null);
       return;
     }
+    // 前のイベントの状態を残さない
+    this.setQuestionStatusEvent(null);
 
-    // 日程選択時に全ての日程の全てのPUQを初期化（非同期で実行）
-    this.initializePickupQuestionStatuses().catch((error) => {
-      console.error("[startQuestionStatusStream] Failed to initialize pickup question statuses:", error);
-    });
-
-    const { scheduleId = "" } = this.getActiveChannel() || {};
-    const normalizedScheduleId = scheduleId ? normalizeScheduleId(scheduleId) : "";
-
-    // 通常質問とPick Up Questionは、全てスケジュールごとに分かれたパスで管理される
-    // 通常質問: questionStatus/${eventId}/${scheduleId}
-    // Pick Up Question: questionStatus/${eventId}/${scheduleId}
-    // 全てのスケジュールのquestionStatusを監視するため、questionStatus/${eventId}を監視し、
-    // その配下の各スケジュールノードから通常質問とPUQを抽出する
+    // 状態は questionStatus/{eventId}/{scheduleId}/{uid} に置かれる。イベント全体を購読し、
+    // 質問ごとにどの日程の状態を使うかは一覧を作るとき（rebuildQuestions）に決める
     const eventStatusRef = ref(database, questionStatusEventPath(eventId));
-
-    // イベント全体のquestionStatusを監視（全てのスケジュールを含む）
-    const eventUnsubscribe = onValue(eventStatusRef, (snapshot) => {
-      const value = snapshot.val() || {};
-      const allStatus = {};
-      const questionsByUid = this.state.questionsByUid instanceof Map ? this.state.questionsByUid : new Map();
-      
-      // 現在のチャンネルのスケジュールIDを取得（PUQのステータス選択に使用）
-      const { scheduleId: currentScheduleId } = this.getActiveChannel() || {};
-      const normalizedCurrentScheduleId = currentScheduleId ? normalizeScheduleId(currentScheduleId) : "";
-      
-      // 各スケジュールノードを走査
-      Object.entries(value).forEach(([scheduleKey, scheduleStatus]) => {
-        if (!scheduleStatus || typeof scheduleStatus !== "object") {
-          return;
-        }
-        // スケジュールノード配下の各UIDを処理
-        Object.entries(scheduleStatus).forEach(([uidKey, status]) => {
-          if (!status || typeof status !== "object") {
-            return;
-          }
-          // 通常質問とPUQの両方を処理
-          if (status.answered !== undefined || status.selecting !== undefined) {
-            // 既存のステータスがある場合、マージする
-            // PUQの場合は、answered: trueを優先する（複数のスケジュールに存在する可能性があるため）
-            if (allStatus[uidKey]) {
-              const existing = allStatus[uidKey];
-              // answered: trueを優先する
-              if (status.answered === true || existing.answered === true) {
-                allStatus[uidKey] = {
-                  ...existing,
-                  ...status,
-                  answered: true
-                };
-              } else {
-                // 両方ともanswered: falseの場合は、現在のチャンネルのスケジュールIDを優先する
-                if (normalizedCurrentScheduleId && scheduleKey === normalizedCurrentScheduleId) {
-                  allStatus[uidKey] = status;
-                } else {
-                  // 既存のステータスを保持
-                  allStatus[uidKey] = existing;
-                }
-              }
-            } else {
-              allStatus[uidKey] = status;
-            }
-          }
-        });
-      });
-      
-      // 全てのstatusを適用
-      this.applyQuestionStatusSnapshot(allStatus);
-      });
-
-    this.questionStatusUnsubscribe = () => {
-      eventUnsubscribe();
-    };
+    this.questionStatusUnsubscribe = onValue(eventStatusRef, (snapshot) => {
+      if (String(this.state?.activeEventId || "").trim() !== eventId) {
+        return;
+      }
+      this.setQuestionStatusEvent({ eventId: normalizeEventId(eventId), branch: snapshot.val() || {} });
+    });
   }
 
   /**
@@ -1716,34 +1591,11 @@ export class OperatorApp {
   }
 
   /**
-   * 質問のステータス情報をMapへ変換し、既存リストにマージします。
-   * 通常質問とpickupquestionの両方のリスナーから呼び出される可能性があるため、
-   * 既存のquestionStatusByUidとマージする。
-   * @param {Record<string, any>} value
+   * 購読している質問の状態を差し替え、一覧を作り直します（足し合わせない。消えた状態や前のイベントの状態を残さないため）。
+   * @param {{ eventId: string, branch: Record<string, unknown> } | null} eventStatus
    */
-  applyQuestionStatusSnapshot(value) {
-    const branch = value && typeof value === "object" ? value : {};
-    // 既存のquestionStatusByUidを取得（マージするため）
-    const current = this.state.questionStatusByUid instanceof Map ? this.state.questionStatusByUid : new Map();
-    
-    Object.entries(branch).forEach(([uidKey, record]) => {
-      if (!record || typeof record !== "object") {
-        return;
-      }
-      const resolvedUid = String(record.uid ?? uidKey ?? "").trim();
-      if (!resolvedUid) {
-        return;
-      }
-      // 既存のstatusを更新または追加
-      const newStatus = {
-        answered: record.answered === true,
-        selecting: record.selecting === true,
-        pickup: record.pickup === true,
-        updatedAt: Number(record.updatedAt || 0)
-      };
-      current.set(resolvedUid, newStatus);
-    });
-    this.state.questionStatusByUid = current;
+  setQuestionStatusEvent(eventStatus) {
+    this.state.questionStatusEvent = eventStatus;
     this.rebuildQuestions();
   }
 
@@ -1830,11 +1682,14 @@ export class OperatorApp {
    */
   rebuildQuestions() {
     const questionMap = this.state.questionsByUid instanceof Map ? this.state.questionsByUid : new Map();
-    const statusMap = this.state.questionStatusByUid instanceof Map ? this.state.questionStatusByUid : new Map();
+    const eventStatus = this.state.questionStatusEvent;
+    const channel = this.getActiveChannel() || { eventId: "", scheduleId: "" };
     const list = [];
     questionMap.forEach((record, uid) => {
-      const status = statusMap.get(uid) || {};
-      list.push(this.normalizeQuestionRecord({ ...record, ...status, uid }));
+      // 状態を置く日程は質問の日程とピックアップで決まるため、先に状態なしで整形してから、その場所の状態を重ねる
+      const base = this.normalizeQuestionRecord({ ...record, uid });
+      const status = selectQuestionStatus(eventStatus, base, channel);
+      list.push(status ? { ...base, 回答済: status.answered, 選択中: status.selecting } : base);
     });
     this.state.allQuestions = list;
     this.updateScheduleContext({ syncPresence: false });
