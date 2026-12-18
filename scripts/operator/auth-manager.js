@@ -189,9 +189,7 @@ export class AuthManager {
       }
       this.app.startDisplaySessionMonitor();
       this.app.startDisplayPresenceMonitor();
-      this.app.fetchLogs().catch((error) => {
-        console.error("ログの取得に失敗しました", error);
-      });
+      // 操作ログは、開いたときに取る（toggleLogsDrawer）
       this.app.finishLoaderSteps("準備完了");
       this.app.hideLoader();
       this.app.toggleDictionaryDrawer(!!this.app.preferredDictionaryOpen, false);

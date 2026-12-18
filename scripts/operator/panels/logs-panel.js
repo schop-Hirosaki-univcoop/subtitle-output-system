@@ -1,7 +1,9 @@
 // logs-panel.js: 操作ログパネルの実装です。 操作ログの取得・整形・表示を司るモジュールです。
 import { LOGS_STATE_KEY } from "../constants.js";
-import { escapeHtml, getLogLevel, parseLogTimestamp } from "../utils.js";
+import { escapeHtml } from "../utils.js";
+import { normalizeLogEntry } from "../log-entry.js";
 import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../firebase.js";
+import { startAt } from "../../shared/firebase/sdk-database.js";
 import { LOGS_HISTORY_PATH } from "../../shared/rtdb-paths.js";
 
 const LOGS_LOADER_STEPS = [
@@ -120,33 +122,63 @@ export function resetLogsLoader(app) {
   hideLogsLoader(app);
 }
 
+const LOGS_VIEW_LIMIT = 500;
+const LOGS_SEARCH_DELAY_MS = 150;
+
+function snapshotToRows(snapshot) {
+  const exists = snapshot && typeof snapshot.exists === "function" ? snapshot.exists() : false;
+  const branch = exists ? snapshot.val() : {};
+  const rows = branch && typeof branch === "object"
+    ? Object.entries(branch).map(([id, entry]) => normalizeLogEntry(id, entry))
+    : [];
+  rows.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  return rows;
+}
+
+/** 直近のログをまとめて取り直します（開いたとき・再読み込みのとき）。 */
 export async function fetchLogs(app) {
   setLogsLoaderStep(app, 1);
   try {
-    const logsQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild('timestamp'), limitToLast(LOGS_FETCH_LIMIT));
+    const logsQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild("timestamp"), limitToLast(LOGS_FETCH_LIMIT));
     const snapshot = await get(logsQuery);
-    const exists = snapshot && typeof snapshot.exists === 'function' ? snapshot.exists() : false;
-    const branch = exists ? snapshot.val() : {};
-    const rows = branch && typeof branch === 'object'
-      ? Object.entries(branch).map(([id, entry]) => ({
-          id,
-          Timestamp: entry?.Timestamp ?? entry?.timestamp ?? '',
-          timestamp: typeof entry?.timestamp === 'number' ? entry.timestamp : parseLogTimestamp(entry?.Timestamp)?.getTime() || 0,
-          User: entry?.User ?? entry?.user ?? '',
-          Action: entry?.Action ?? entry?.action ?? '',
-          Details: entry?.Details ?? entry?.details ?? '',
-          Level: entry?.Level ?? entry?.level ?? '',
-          raw: entry || {}
-        }))
-      : [];
-    rows.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-    app.state.allLogs = rows;
+    app.state.allLogs = snapshotToRows(snapshot);
+    app.logsStale = false;
     renderLogs(app);
   } catch (error) {
-    console.error('ログの取得に失敗しました', error);
+    console.error("ログの取得に失敗しました", error);
     hideLogsLoader(app);
-    app.toast?.('ログの取得に失敗: ' + (error?.message || '不明なエラー'), 'error');
+    app.toast?.("ログの取得に失敗: " + (error?.message || "不明なエラー"), "error");
   }
+}
+
+/** 持っている最後のログより新しいものだけを取り、一覧の後ろに足します（更新の通知を受けたとき）。 */
+export async function fetchNewLogs(app) {
+  const current = Array.isArray(app.state.allLogs) ? app.state.allLogs : [];
+  const lastTimestamp = current.length ? current[current.length - 1].timestamp || 0 : 0;
+  if (!current.length || !lastTimestamp) {
+    await fetchLogs(app);
+    return;
+  }
+  try {
+    const newQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild("timestamp"), startAt(lastTimestamp));
+    const known = new Set(current.slice(-LOGS_VIEW_LIMIT).map((row) => row.id));
+    const added = snapshotToRows(await get(newQuery)).filter((row) => !known.has(row.id));
+    app.logsStale = false;
+    if (!added.length) return;
+    const merged = current.concat(added);
+    app.state.allLogs = merged.length > LOGS_FETCH_LIMIT ? merged.slice(-LOGS_FETCH_LIMIT) : merged;
+    if (searchQuery(app)) {
+      renderLogs(app);
+    } else {
+      appendLogsToStream(app, added);
+    }
+  } catch (error) {
+    console.error("ログの取得に失敗しました", error);
+  }
+}
+
+function searchQuery(app) {
+  return (app.dom.logSearch?.value || "").trim().toLowerCase();
 }
 
 export function renderLogs(app) {
@@ -159,47 +191,39 @@ export function renderLogs(app) {
   completeLogsLoaderIfReady(app);
 }
 
+/** 検索欄の入力（打つたびではなく、少し止まってから絞り込む）。 */
+export function scheduleRenderLogs(app) {
+  if (app.logsSearchTimer) clearTimeout(app.logsSearchTimer);
+  app.logsSearchTimer = setTimeout(() => {
+    app.logsSearchTimer = null;
+    renderLogs(app);
+  }, LOGS_SEARCH_DELAY_MS);
+}
+
 export function applyLogFilters(app, logs) {
-  const query = (app.dom.logSearch?.value || "").trim().toLowerCase();
-  if (!query) return logs;
-  return logs.filter((row) => {
-    const rawTs = row.Timestamp ?? row.timestamp ?? row["時刻"] ?? row["タイムスタンプ"] ?? "";
-    const tsText = (
-      parseLogTimestamp(rawTs)?.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) || String(rawTs)
-    ).toLowerCase();
-    const user = String(row.User ?? row.user ?? row["ユーザー"] ?? "").toLowerCase();
-    const action = String(row.Action ?? row.action ?? row["アクション"] ?? "").toLowerCase();
-    const details = String(row.Details ?? row.details ?? row["詳細"] ?? "").toLowerCase();
-    const level = getLogLevel(row).toLowerCase();
-    return tsText.includes(query) || user.includes(query) || action.includes(query) || details.includes(query) || level.includes(query);
-  });
+  const text = searchQuery(app);
+  if (!text) return logs;
+  return logs.filter((row) => (row.searchText ?? "").includes(text));
 }
 
 export function renderLogsStream(app, rows) {
-  if (!app.dom.logStream) return;
-  const max = 500;
-  const viewRows = rows.slice(-max);
-  app.dom.logStream.innerHTML = "";
-  for (const log of viewRows) {
-    const rawTs = log.Timestamp ?? log.timestamp ?? log["時刻"] ?? log["タイムスタンプ"] ?? "";
-    const d = parseLogTimestamp(rawTs);
-    const tsText = d ? d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) : String(rawTs || "");
-    const user = String(log.User ?? "");
-    const action = String(log.Action ?? "");
-    const details = String(log.Details ?? "");
-    const level = getLogLevel(log);
-    const line = document.createElement("div");
-    line.className = `log-line lvl-${level}`;
-    line.innerHTML =
-      `<span class="ts">[${escapeHtml(tsText)}]</span> ` +
-      `<span class="badge level ${escapeHtml(level)}">${escapeHtml(level.toUpperCase())}</span> ` +
-      `<span class="badge user">@${escapeHtml(user)}</span> ` +
-      `<span class="badge action">${escapeHtml(action.toUpperCase())}</span> ` +
-      `<span class="details">${escapeHtml(details)}</span>`;
-    app.dom.logStream.appendChild(line);
+  const stream = app.dom.logStream;
+  if (!stream) return;
+  stream.innerHTML = rows.slice(-LOGS_VIEW_LIMIT).map((row) => row.html).join("");
+  if (app.state.autoScrollLogs) {
+    stream.scrollTop = stream.scrollHeight;
+  }
+}
+
+function appendLogsToStream(app, rows) {
+  const stream = app.dom.logStream;
+  if (!stream) return;
+  stream.insertAdjacentHTML("beforeend", rows.map((row) => row.html).join(""));
+  while (stream.childElementCount > LOGS_VIEW_LIMIT) {
+    stream.firstElementChild.remove();
   }
   if (app.state.autoScrollLogs) {
-    app.dom.logStream.scrollTop = app.dom.logStream.scrollHeight;
+    stream.scrollTop = stream.scrollHeight;
   }
 }
 
@@ -249,6 +273,9 @@ export function toggleLogsDrawer(app, force, persist = true) {
   }
   if (nextOpen && (!Array.isArray(app.state.allLogs) || app.state.allLogs.length === 0)) {
     fetchLogs(app).catch((error) => console.error("ログの読み込みに失敗しました", error));
+  } else if (nextOpen && app.logsStale) {
+    // 閉じている間に届いた更新の分だけ取る
+    fetchNewLogs(app).catch((error) => console.error("ログの読み込みに失敗しました", error));
   }
 }
 
@@ -256,8 +283,16 @@ export function startLogsUpdateMonitor(app) {
   if (app.updateTriggerUnsubscribe) app.updateTriggerUnsubscribe();
   app.updateTriggerUnsubscribe = onValue(updateTriggerRef, (snapshot) => {
     if (!snapshot.exists()) return;
+    // ログを閉じている間は取らない（開いたときに、閉じていた間の分だけ取る）
+    if (!isLogsPanelVisible(app)) {
+      app.logsStale = true;
+      return;
+    }
     if (app.logsUpdateTimer) clearTimeout(app.logsUpdateTimer);
-    app.logsUpdateTimer = setTimeout(() => fetchLogs(app), 150);
+    app.logsUpdateTimer = setTimeout(() => {
+      app.logsUpdateTimer = null;
+      fetchNewLogs(app);
+    }, 150);
   });
   app.logsLoaderMonitorReady = true;
   setLogsLoaderStep(app, 4);

@@ -166,7 +166,7 @@ const DOM_EVENT_BINDINGS = [
   { element: "batchUnanswerBtn", type: "click", handler: "handleBatchUnanswer" },
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
-  { element: "logSearch", type: "input", handler: (app) => app.renderLogs() },
+  { element: "logSearch", type: "input", handler: (app) => app.scheduleRenderLogs() },
   {
     element: "logAutoscroll",
     type: "change",
@@ -263,6 +263,7 @@ const MODULE_METHOD_GROUPS = [
     methods: [
       "fetchLogs",
       "renderLogs",
+      "scheduleRenderLogs",
       "applyLogFilters",
       "renderLogsStream",
       "applyInitialLogsState",
