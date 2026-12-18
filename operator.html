@@ -118,41 +118,8 @@
 
         <!-- 日程パネル: イベント決定後に担当日程を選択・整合 -->
         <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules">
-        <div class="module-header">
-          <div class="module-heading">
-            <h2 id="schedule-admin-title">日程の管理</h2>
-            <p class="module-description">選択したイベントに紐づく日程を整理できます。日程を選択し、次のツールに引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> で日程を選択, <kbd>A</kbd> で追加, <kbd>R</kbd> で再読み込み, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除</p>
-          </div>
-          <div class="module-actions">
-            <button id="flow-add-schedule-button" class="btn btn-primary btn-sm" type="button" disabled>日程を追加 <kbd>A</kbd></button>
-            <button id="flow-schedule-refresh-button" class="btn btn-ghost btn-sm" type="button" disabled>再読み込み <kbd>R</kbd></button>
-          </div>
-        </div>
-        <div class="module-body">
-          <div class="flow-pane flow-pane--primary">
-            <div id="flow-schedule-loading" class="hub-loading" role="status" aria-live="polite" hidden>
-              <span class="spinner" aria-hidden="true"></span>
-              <span id="flow-schedule-loading-text">日程情報を読み込んでいます…</span>
-            </div>
-            <p id="flow-schedule-selection-note" class="flow-selection-note" hidden>次のステップに進む日程をカードから選択してください。</p>
-            <p id="flow-schedule-committed-note" class="flow-selection-note flow-selection-note--status" hidden>
-              現在のテロップ操作: <span id="flow-schedule-committed-label">—</span>
-            </p>
-            <ul id="flow-schedule-list" class="entity-list" aria-live="polite"></ul>
-            <p id="flow-schedule-empty" class="entity-empty" hidden>このイベントにはまだ日程が登録されていません。まずは日程を追加してください。</p>
-          </div>
-        </div>
-        <div id="flow-schedule-action-panel" class="action-panel is-idle">
-          <div class="action-panel__toolbar">
-            <button id="flow-schedule-edit-button" class="btn btn-ghost btn-sm" type="button" disabled>編集</button>
-            <button id="flow-schedule-delete-button" class="btn btn-ghost btn-sm" type="button" disabled>削除</button>
-            <button id="flow-schedule-question-link-button" class="btn btn-ghost btn-sm" type="button" disabled title="この日程の参加者に配る、質問フォームの共通リンクをコピーします">質問フォームのURLをコピー</button>
-          </div>
-          <span id="flow-schedule-selected-info" class="action-panel__meta">日程を選択してください</span>
-          <div class="action-panel-right">
-            <button id="flow-schedule-batch-delete-button" class="btn btn-danger btn-sm" type="button" hidden>選択項目を削除</button>
-          </div>
-        </div>
+        <!-- 見出し・一覧・下の操作（Vue: src/components/events/SchedulesPanel.vue） -->
+        <div id="schedules-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">
           <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events">前へ</button>
           <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator">確定</button>

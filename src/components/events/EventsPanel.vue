@@ -23,8 +23,7 @@
         <span class="spinner" aria-hidden="true"></span>
         <span>{{ state.loading.active ? state.loading.message : '' }}</span>
       </div>
-      <!-- 知らせ：エラーは赤、成功は緑、注意は黄 -->
-      <div class="hub-alert" :class="`hub-alert--${state.alert.tone}`" role="alert" :hidden="!state.alert.message">{{ state.alert.message }}</div>
+      <FlowAlert />
       <p
         class="flow-selection-note"
         :class="{ 'section-focus-highlight': state.selectionNote.highlight }"
@@ -61,6 +60,7 @@
 <script setup>
 import EntityList from '../common/EntityList.vue';
 import EntityActionBar from '../common/EntityActionBar.vue';
+import FlowAlert from './FlowAlert.vue';
 import { eventsPanelState as state, useEventsPanelActions } from '../../events/events-panel-state.js';
 
 const actions = useEventsPanelActions();

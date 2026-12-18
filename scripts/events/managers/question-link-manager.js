@@ -4,6 +4,7 @@
 import { database, ref, get, update, getScheduleTokenRef } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../../shared/rtdb-paths.js";
+import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import {
   generateQuestionToken,
   buildSharedTokenRecord,
@@ -63,7 +64,6 @@ export class EventQuestionLinkManager {
     if (this.busy) {
       return;
     }
-    const button = this.app.dom.scheduleQuestionLinkButton;
     const schedule = this.app.getSelectedSchedule();
     const eventId = ensureString(this.app.selectedEventId);
     if (!schedule || !eventId) {
@@ -71,7 +71,7 @@ export class EventQuestionLinkManager {
       return;
     }
     this.busy = true;
-    if (button) button.disabled = true;
+    schedulesPanelState.linkCopy.busy = true;
     // URL は token の発行（DB の読み書き）を待ってから決まる。
     // Safari は await を挟むとクリップボードへの書き込み許可が切れるため、
     // ClipboardItem に「あとで決まる中身（Promise）」を渡して、クリック直後に書き込みを始める。
@@ -80,7 +80,7 @@ export class EventQuestionLinkManager {
     );
     try {
       await this.writeClipboard(urlPromise);
-      this.flashButton(button, "コピーしました");
+      this.flashCopied();
     } catch (error) {
       let url = "";
       try {
@@ -95,7 +95,7 @@ export class EventQuestionLinkManager {
       this.app.showAlert(`クリップボードにコピーできませんでした。次のURLを手でコピーしてください: ${url}`);
     } finally {
       this.busy = false;
-      if (button) button.disabled = !this.app.getSelectedSchedule();
+      schedulesPanelState.linkCopy.busy = false;
     }
   }
 
@@ -118,13 +118,12 @@ export class EventQuestionLinkManager {
     throw new Error("Clipboard API is not available");
   }
 
-  flashButton(button, text) {
-    if (!button) return;
-    const original = button.dataset.defaultLabel || button.textContent;
-    button.dataset.defaultLabel = original;
-    button.textContent = text;
-    setTimeout(() => {
-      button.textContent = button.dataset.defaultLabel || original;
+  /** ボタン（Vue）の文字を、2秒だけ「コピーしました」にする */
+  flashCopied() {
+    schedulesPanelState.linkCopy.copied = true;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => {
+      schedulesPanelState.linkCopy.copied = false;
     }, 2000);
   }
 }

@@ -20,7 +20,9 @@ import { createApiClient } from "../operator/api-client.js";
 import { generateShortId, normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
 import { shellState, syncShellState } from "../../src/events/shell-state.js";
-import { eventsPanelState, computeEventsPanel, ALERT_TONES } from "../../src/events/events-panel-state.js";
+import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
+import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
+import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -846,59 +848,7 @@ export class EventAdminApp {
       });
     }
 
-    if (this.dom.addScheduleButton) {
-      this.dom.addScheduleButton.addEventListener("click", () => this.openScheduleDialog({ mode: "create" }));
-    }
-
-    if (this.dom.scheduleEditButton) {
-      this.dom.scheduleEditButton.addEventListener("click", () => {
-        const selected = this.getSelectedSchedule();
-        if (selected) {
-          this.openScheduleDialog({ mode: "edit", schedule: selected });
-        }
-      });
-    }
-
-    if (this.dom.scheduleDeleteButton) {
-      this.dom.scheduleDeleteButton.addEventListener("click", () => {
-        const selected = this.getSelectedSchedule();
-        if (selected) {
-          void this.schedulePanel.deleteSchedule(selected).catch((error) => {
-            logError("Failed to delete schedule", error);
-            this.showAlert(error.message || "日程の削除に失敗しました。");
-          });
-        }
-      });
-    }
-
-    if (this.dom.scheduleQuestionLinkButton) {
-      this.dom.scheduleQuestionLinkButton.addEventListener("click", () => {
-        void this.questionLinkManager.copySelectedScheduleLink();
-      });
-    }
-
-    if (this.dom.scheduleBatchDeleteButton) {
-      this.dom.scheduleBatchDeleteButton.addEventListener("click", () => {
-        this.handleScheduleBatchDelete();
-      });
-    }
-
-    if (this.dom.scheduleRefreshButton) {
-      this.dom.scheduleRefreshButton.addEventListener("click", async () => {
-        if (this.dom.scheduleRefreshButton.disabled) {
-          return;
-        }
-        this.dom.scheduleRefreshButton.disabled = true;
-        try {
-          await this.reloadSchedules();
-        } catch (error) {
-          logError("Failed to refresh schedules", error);
-          this.showAlert(error.message || "日程の再読み込みに失敗しました。");
-        } finally {
-          this.dom.scheduleRefreshButton.disabled = false;
-        }
-      });
-    }
+    // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
 
     (this.dom.mobileToggleButtons || []).forEach((button) => {
       if (!button) {
@@ -1091,17 +1041,17 @@ export class EventAdminApp {
   }
 
   clearAlert() {
-    eventsPanelState.alert.message = "";
+    flowAlertState.message = "";
   }
 
   /**
-   * イベントの管理パネルの上に知らせを出します。
+   * イベント・日程のパネルの上に知らせを出します（開いているほうで見える）。
    * @param {string} message
    * @param {{ tone?: "error" | "success" | "warning" }} [options] 種類。成功は緑、注意（一部だけ失敗など）は黄、エラーは赤
    */
   showAlert(message, { tone = "error" } = {}) {
-    eventsPanelState.alert.tone = ALERT_TONES.includes(tone) ? tone : "error";
-    eventsPanelState.alert.message = message;
+    flowAlertState.tone = ALERT_TONES.includes(tone) ? tone : "error";
+    flowAlertState.message = message;
   }
 
   loadPreflightContextForUser(user) {
@@ -1686,10 +1636,94 @@ export class EventAdminApp {
   }
 
   renderScheduleList() {
-    // SchedulePanelManager に委譲
-    this.schedulePanel.renderScheduleList();
-    // app.js 固有の処理を実行
-        this.updateScheduleActionPanelState();
+    // 一覧は Vue（SchedulesPanel.vue）が描く。読み込みが済んだので、空なら「まだ登録されていません」を出してよい
+    schedulesPanelState.ready = true;
+    this.syncSchedulesPanel();
+  }
+
+  /**
+   * 日程の管理パネル（Vue）の状態を、app の状態に合わせます。
+   */
+  syncSchedulesPanel() {
+    const next = computeSchedulesPanel({
+      schedules: this.schedules,
+      selectedScheduleId: this.selectedScheduleId,
+      checkedIds: this.scheduleBatchSet,
+      signedIn: Boolean(this.currentUser),
+      hasEvent: Boolean(this.selectedEventId),
+      committedId: ensureString(this.hostCommittedScheduleId),
+      committedLabel: ensureString(this.hostCommittedScheduleLabel)
+    });
+    schedulesPanelState.items = next.items;
+    schedulesPanelState.selectedId = next.selectedId;
+    schedulesPanelState.selectedLabel = next.selectedLabel;
+    schedulesPanelState.checkedIds = next.checkedIds;
+    schedulesPanelState.canAdd = next.canAdd;
+    schedulesPanelState.canRefresh = next.canRefresh;
+    schedulesPanelState.committedLabel = next.committedLabel;
+    schedulesPanelState.selectionNote.visible = next.selectionNoteVisible;
+  }
+
+  async refreshSchedules() {
+    if (schedulesPanelState.refreshing || !schedulesPanelState.canRefresh) return;
+    schedulesPanelState.refreshing = true;
+    try {
+      this.beginScheduleLoading("日程情報を再読み込みしています…");
+      await this.reloadSchedules();
+    } catch (error) {
+      logError("Failed to refresh schedules", error);
+      this.showAlert(error?.message || "日程の再読み込みに失敗しました。");
+    } finally {
+      this.endScheduleLoading();
+      schedulesPanelState.refreshing = false;
+    }
+  }
+
+  /** 一覧で Enter を押したとき：その日程を選んで、確定ボタンと同じように進む */
+  confirmScheduleFromList(scheduleId) {
+    this.selectSchedule(scheduleId);
+    if (!this.selectedScheduleId) return;
+    void this.handleFlowNavigation("operator", { sourceButton: null, originPanel: "schedules" });
+  }
+
+  setScheduleChecked(scheduleId, checked) {
+    if (checked) {
+      this.scheduleBatchSet.add(scheduleId);
+    } else {
+      this.scheduleBatchSet.delete(scheduleId);
+    }
+    this.updateScheduleActionPanelState();
+  }
+
+  editSelectedSchedule() {
+    const selected = this.getSelectedSchedule();
+    if (selected) {
+      this.openScheduleDialog({ mode: "edit", schedule: selected });
+    }
+  }
+
+  deleteSelectedSchedule() {
+    const selected = this.getSelectedSchedule();
+    if (!selected) return;
+    void this.schedulePanel.deleteSchedule(selected).catch((error) => {
+      logError("Failed to delete schedule", error);
+      this.showAlert(error?.message || "日程の削除に失敗しました。");
+    });
+  }
+
+  /**
+   * 一覧の外（パネル）にフォーカスがあるときの ↑↓ で、選択を1つ動かします（並びは画面と同じ日時順）。
+   * @param {number} delta 1 なら下、-1 なら上
+   */
+  moveScheduleSelection(delta) {
+    const ids = schedulesPanelState.items.map((item) => item.id);
+    if (!ids.length) return false;
+    const index = ids.indexOf(this.selectedScheduleId);
+    const nextIndex = index < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, index + delta));
+    const nextId = ids[nextIndex];
+    this.selectSchedule(nextId);
+    requestAnimationFrame(() => document.getElementById(`flow-schedule-option-${nextId}`)?.focus());
+    return true;
   }
 
   updateEventActionPanelState() {
@@ -1797,36 +1831,6 @@ export class EventAdminApp {
   updateEventSummary() {
     // EventUIRenderer に委譲
     this.uiRenderer.updateEventSummary();
-  }
-
-  getScheduleListItems() {
-    const list = this.dom.scheduleList;
-    if (!list) return [];
-    return Array.from(list.querySelectorAll(".entity-item"));
-  }
-
-  getScheduleListItemByScheduleId(scheduleId) {
-    const items = this.getScheduleListItems();
-    if (!scheduleId) {
-      return items[0] || null;
-    }
-    return items.find((item) => item.dataset.scheduleId === scheduleId) || null;
-  }
-
-  focusScheduleListItem(element, { select = false } = {}) {
-    if (!(element instanceof HTMLElement)) return;
-    const scheduleId = ensureString(element.dataset.scheduleId);
-    if (select && scheduleId) {
-      this.selectSchedule(scheduleId);
-      requestAnimationFrame(() => {
-        const refreshed = this.getScheduleListItemByScheduleId(scheduleId);
-        if (refreshed instanceof HTMLElement) {
-          refreshed.focus();
-        }
-      });
-      return;
-    }
-    element.focus();
   }
 
   updateScheduleSummary() {
@@ -3480,12 +3484,8 @@ export class EventAdminApp {
 
   applyScheduleLoadingState(state = this.scheduleLoadingTracker.getState()) {
     const { active, message } = state;
-    if (this.dom.scheduleLoading) {
-      this.dom.scheduleLoading.hidden = !active;
-    }
-    if (this.dom.scheduleLoadingText) {
-      this.dom.scheduleLoadingText.textContent = active ? message || "" : "";
-    }
+    schedulesPanelState.loading.active = Boolean(active);
+    schedulesPanelState.loading.message = active ? message || "" : "";
   }
 
   async reloadSchedules() {
@@ -4212,26 +4212,10 @@ export class EventAdminApp {
       const key = typeof event.key === "string" ? event.key : "";
       if (key === "ArrowDown" || key === "Down" || key === "ArrowUp" || key === "Up") {
         // 日程選択パネルがアクティブで、日程リストがある場合
-        if (this.activePanel === "schedules" && this.dom.scheduleList) {
-          const items = this.getScheduleListItems?.() || [];
-          if (items.length > 0) {
-            event.preventDefault();
-            const currentIndex = items.findIndex((el) => el.dataset.scheduleId === this.selectedScheduleId);
-            const activeIndex = currentIndex >= 0 ? currentIndex : -1;
-            let nextIndex = activeIndex >= 0 ? activeIndex : 0;
-            
-            if (key === "ArrowDown" || key === "Down") {
-              nextIndex = Math.min(items.length - 1, activeIndex + 1 || 0);
-            } else if (key === "ArrowUp" || key === "Up") {
-              nextIndex = Math.max(0, activeIndex >= 0 ? activeIndex - 1 : 0);
-            }
-            
-            const nextItem = items[nextIndex];
-            if (nextItem) {
-              this.focusScheduleListItem(nextItem, { select: true });
-            }
-            return;
-          }
+        if (this.activePanel === "schedules" && schedulesPanelState.items.length > 0) {
+          event.preventDefault();
+          this.moveScheduleSelection(key === "ArrowDown" || key === "Down" ? 1 : -1);
+          return;
         }
         // イベントパネルがアクティブで、イベントがある場合
         if (this.activePanel === "events" && this.events.length > 0) {
@@ -4309,28 +4293,15 @@ export class EventAdminApp {
         case "a": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
           event.preventDefault();
-          if (this.dom.addScheduleButton?.disabled) return;
+          if (!schedulesPanelState.canAdd) return;
           this.openScheduleDialog({ mode: "create" });
           return;
         }
         case "r": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
-          const refreshButton = this.dom.scheduleRefreshButton;
-          if (!refreshButton || refreshButton.disabled) return;
+          if (!schedulesPanelState.canRefresh || schedulesPanelState.refreshing) return;
           event.preventDefault();
-          refreshButton.disabled = true;
-          void (async () => {
-            try {
-              this.beginScheduleLoading("日程情報を再読み込みしています…");
-              await this.reloadSchedules();
-            } catch (error) {
-              logError("Failed to refresh schedules via shortcut", error);
-              this.showAlert(error?.message || "日程の再読み込みに失敗しました。");
-            } finally {
-              this.endScheduleLoading();
-              refreshButton.disabled = false;
-            }
-          })();
+          void this.refreshSchedules();
           return;
         }
         case "e": {
@@ -4343,13 +4314,9 @@ export class EventAdminApp {
         }
         case "Delete": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
-          const selected = this.getSelectedSchedule();
-          if (!selected) return;
+          if (!this.getSelectedSchedule()) return;
           event.preventDefault();
-          void this.schedulePanel.deleteSchedule(selected).catch((error) => {
-            logError("Failed to delete schedule via shortcut", error);
-            this.showAlert(error?.message || "日程の削除に失敗しました。");
-          });
+          this.deleteSelectedSchedule();
           return;
         }
         case "Enter": {

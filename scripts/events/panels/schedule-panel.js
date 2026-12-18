@@ -9,7 +9,6 @@ import {
 } from "../../operator/firebase.js";
 import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
 import { normalizeDateInputValue } from "../schedule-calendar.js";
-import { formatScheduleRange } from "../../operator/utils.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
 import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
 import {
@@ -77,128 +76,10 @@ export class SchedulePanelManager {
   }
 
   /**
-   * 日程一覧を描画する
+   * 日程一覧を描画する（Vue の SchedulesPanel.vue が描く。ここでは状態を合わせるだけ）
    */
   renderScheduleList() {
-    const list = this.dom.scheduleList;
-    if (!list) return;
-
-    const committedId = ensureString(this.app.hostCommittedScheduleId);
-    const committedLabel = ensureString(this.app.hostCommittedScheduleLabel);
-    const committedSchedule = committedId
-      ? this.schedules.find((schedule) => schedule.id === committedId) || null
-      : null;
-    const resolvedCommittedLabel = committedLabel || committedSchedule?.label || committedId;
-    if (this.dom.scheduleCommittedNote) {
-      const labelEl = this.dom.scheduleCommittedLabel;
-      const hasCommitted = Boolean(committedId);
-      this.dom.scheduleCommittedNote.hidden = !hasCommitted;
-      if (labelEl) {
-        labelEl.textContent = hasCommitted ? resolvedCommittedLabel || "未設定" : "未設定";
-      }
-    }
-
-    list.innerHTML = "";
-    if (!this.schedules.length) {
-      list.hidden = true;
-      if (this.dom.scheduleEmpty) this.dom.scheduleEmpty.hidden = false;
-      list.removeAttribute("role");
-      list.removeAttribute("aria-label");
-      list.removeAttribute("aria-orientation");
-      return;
-    }
-
-    list.hidden = false;
-    if (this.dom.scheduleEmpty) this.dom.scheduleEmpty.hidden = true;
-
-    list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "日程一覧");
-    list.setAttribute("aria-orientation", "vertical");
-    // 日付順にソート（startAtまたはdateでソート）
-    const sortedSchedules = [...this.schedules].sort((a, b) => {
-      const aTime = a.startAt || (a.date ? Date.parse(a.date) : 0) || 0;
-      const bTime = b.startAt || (b.date ? Date.parse(b.date) : 0) || 0;
-      return aTime - bTime;
-    });
-    const fragment = document.createDocumentFragment();
-    sortedSchedules.forEach((schedule) => {
-      const item = document.createElement("li");
-      item.className = "entity-item";
-      item.dataset.scheduleId = schedule.id;
-      item.setAttribute("role", "option");
-
-      const isSelected = schedule.id === this.selectedScheduleId && this.selectedScheduleId;
-      if (isSelected) {
-        item.classList.add("is-selected");
-        item.setAttribute("aria-selected", "true");
-      } else {
-        item.setAttribute("aria-selected", "false");
-      }
-      item.tabIndex = 0;
-
-      const indicator = document.createElement("span");
-      indicator.className = "entity-indicator";
-      indicator.setAttribute("aria-hidden", "true");
-      const indicatorDot = document.createElement("span");
-      indicatorDot.className = "entity-indicator__dot";
-      indicator.appendChild(indicatorDot);
-
-      const label = document.createElement("div");
-      label.className = "entity-label";
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "entity-name";
-      nameEl.textContent = schedule.label || schedule.id;
-      if (committedId && schedule.id === committedId) {
-        const badge = document.createElement("span");
-        badge.className = "entity-badge entity-badge--active";
-        badge.textContent = "テロップ操作中";
-        nameEl.appendChild(badge);
-      }
-
-      const metaEl = document.createElement("span");
-      metaEl.className = "entity-meta";
-      const rangeText = formatScheduleRange(schedule.startAt, schedule.endAt);
-      const metaParts = [];
-      if (rangeText) metaParts.push(rangeText);
-      const locationText = ensureString(schedule.location).trim();
-      if (locationText) metaParts.push(`会場 ${locationText}`);
-      metaEl.textContent = metaParts.join(" / ");
-
-      label.append(nameEl, metaEl);
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.className = "entity-checkbox";
-      checkbox.setAttribute("aria-label", `${schedule.label || schedule.id} を選択`);
-      checkbox.checked = this.scheduleBatchSet.has(schedule.id);
-      checkbox.addEventListener("change", (evt) => {
-        evt.stopPropagation();
-        if (checkbox.checked) {
-          this.scheduleBatchSet.add(schedule.id);
-        } else {
-          this.scheduleBatchSet.delete(schedule.id);
-        }
-        this.app.updateScheduleActionPanelState();
-      });
-
-      item.append(indicator, label, checkbox);
-
-      item.addEventListener("click", () => {
-        this.selectSchedule(schedule.id);
-      });
-      item.addEventListener("keydown", (evt) => {
-        if (evt.key === "Enter" || evt.key === " ") {
-          evt.preventDefault();
-          this.selectSchedule(schedule.id);
-        }
-      });
-
-      fragment.appendChild(item);
-    });
-
-    list.appendChild(fragment);
-    this.app.updateScheduleActionPanelState();
+    this.app.renderScheduleList();
   }
 
   /**

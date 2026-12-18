@@ -4,9 +4,6 @@ import { reactive, inject } from "vue";
 
 export const EVENTS_PANEL_KEY = Symbol("events-panel-actions");
 
-/** 知らせの種類：エラー（赤）・成功（緑）・注意（黄） */
-export const ALERT_TONES = ["error", "success", "warning"];
-
 export const eventsPanelState = reactive({
   /** 一覧を一度描いたか（読み込む前に「まだ登録されていません」を出さないため） */
   ready: false,
@@ -19,8 +16,7 @@ export const eventsPanelState = reactive({
   canRefresh: false,
   refreshing: false,
   selectionNote: { visible: false, highlight: false },
-  loading: { active: false, message: "" },
-  alert: { message: "", tone: "error" }
+  loading: { active: false, message: "" }
 });
 
 /**
