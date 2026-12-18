@@ -563,9 +563,9 @@
 
   <!-- Firebase の接続設定は scripts/shared/firebase-config.js にまとめています -->
   <script type="module">
-        import { getDatabase, ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "./scripts/shared/firebase/sdk-database.js";
+        import { ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "./scripts/shared/firebase/sdk-database.js";
         import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "./scripts/shared/firebase/sdk-auth.js";
-        import { getFirebaseApp } from "./scripts/shared/firebase/app.js";
+        import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "./scripts/shared/firebase/app.js";
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
         import { selectRubyEntries, renderRubyHtml } from "./scripts/shared/ruby-dictionary.js";
         import {
@@ -593,8 +593,8 @@
         if (urlSearchParams.get('lowgpu') === '1') {
           document.body.classList.add('low-gpu');
         }
-        const database = getDatabase(app);
-        const auth = getAuth(app);
+        const database = getFirebaseDatabase();
+        const auth = prepareAuth(getAuth(app));
 
         const initialChannel = parseChannelParams(urlSearchParams);
         const initialEventId = typeof initialChannel.eventId === 'string' ? initialChannel.eventId.trim() : '';
