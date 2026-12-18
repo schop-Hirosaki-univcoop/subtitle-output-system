@@ -203,7 +203,7 @@ import {
   buildSubmissionPayload,
   submitQuestionRecord,
 } from "../../scripts/question-form/submission-service.js";
-import { ref as firebaseRef, set, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { ref as firebaseRef, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import IntakeFormLayout from "./IntakeFormLayout.vue";
 import ContextGuard from "./ContextGuard.vue";
 import ContextBanner from "./ContextBanner.vue";
@@ -596,7 +596,7 @@ const handleSubmit = async (event) => {
       token: submissionToken,
       submission,
       context: context.value,
-      databaseOps: { ref: firebaseRef, set, remove },
+      databaseOps: { ref: firebaseRef, update },
     });
     handleSubmitSuccess(result);
   } catch (error) {
