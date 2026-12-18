@@ -636,6 +636,13 @@
                           <h1 id="op-questions-title">テロップ操作パネル</h1>
                           <p class="module-description">質問を選択・送出できます。</p>
                         </div>
+                        <!-- 全選択は一覧に対する操作なので、一覧の側に置く -->
+                        <div class="module-actions">
+                          <label class="chk">
+                            <input id="op-select-all-checkbox" type="checkbox">
+                            全選択
+                          </label>
+                        </div>
                       </div>
                       <div class="module-body" id="op-questions-content">
                         <div class="cards-scroll">
@@ -691,12 +698,6 @@
                               </select>
                               <button id="op-export-csv-unanswered" class="btn btn-ghost btn-sm" type="button">未回答CSV</button>
                               <button id="op-export-csv-answered" class="btn btn-ghost btn-sm" type="button">回答済CSV</button>
-                            </div>
-                            <div class="toolbar-right">
-                              <label class="chk">
-                                <input id="op-select-all-checkbox" type="checkbox">
-                                全選択
-                              </label>
                             </div>
                           </div>
                         </div>
