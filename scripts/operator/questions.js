@@ -748,31 +748,32 @@ export async function handleDisplay(app) {
       normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/updatedAt`] = serverTimestamp();
     }
     
-    // 同じイベント内のほかの質問の selecting を外す（token がない場合のみ。ある場合は GAS の updateSelectingStatus が行う）
+    // 同じイベント内で選択中になっているほかの質問の selecting を外す。
+    // 以前は token のある質問を GAS（updateSelectingStatus）に任せていたが、GAS が通常質問の状態を
+    // 見つけられず失敗していたため、画面側で常に行う。状態の無い質問に余分なレコードを作らないよう、
+    // 選択中（一覧が購読している状態）のものだけを対象にする。
     const currentQuestionRecord = app.state.questionsByUid instanceof Map
       ? app.state.questionsByUid.get(selected.uid)
       : null;
     const hasToken = currentQuestionRecord && typeof currentQuestionRecord.token === "string" && currentQuestionRecord.token.trim();
     const clearingUpdatesByPath = new Map();
-    if (!hasToken) {
-      // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
-      const sameEventQuestions = app.state.allQuestions.filter((q) => {
-        const qEventId = String(q["イベントID"] ?? "").trim();
-        return qEventId === eventId && String(q.UID) !== selected.uid;
-      });
-      sameEventQuestions.forEach((q) => {
-        const qUid = String(q.UID);
-        const qIsPickup = q.ピックアップ === true;
-        const questionEventId = qIsPickup ? eventId : String(q["イベントID"] ?? "").trim() || eventId;
-        const questionScheduleId = qIsPickup ? scheduleId : String(q["日程ID"] ?? "").trim() || scheduleId;
-        const pathKey = getQuestionStatusPath(questionEventId, qIsPickup, questionScheduleId);
-        if (!clearingUpdatesByPath.has(pathKey)) {
-          clearingUpdatesByPath.set(pathKey, { updates: {} });
-        }
-        clearingUpdatesByPath.get(pathKey).updates[`${qUid}/selecting`] = false;
-        clearingUpdatesByPath.get(pathKey).updates[`${qUid}/updatedAt`] = serverTimestamp();
-      });
-    }
+    // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
+    const sameEventQuestions = app.state.allQuestions.filter((q) => {
+      const qEventId = String(q["イベントID"] ?? "").trim();
+      return qEventId === eventId && String(q.UID) !== selected.uid && q["選択中"] === true;
+    });
+    sameEventQuestions.forEach((q) => {
+      const qUid = String(q.UID);
+      const qIsPickup = q.ピックアップ === true;
+      const questionEventId = qIsPickup ? eventId : String(q["イベントID"] ?? "").trim() || eventId;
+      const questionScheduleId = qIsPickup ? scheduleId : String(q["日程ID"] ?? "").trim() || scheduleId;
+      const pathKey = getQuestionStatusPath(questionEventId, qIsPickup, questionScheduleId);
+      if (!clearingUpdatesByPath.has(pathKey)) {
+        clearingUpdatesByPath.set(pathKey, { updates: {} });
+      }
+      clearingUpdatesByPath.get(pathKey).updates[`${qUid}/selecting`] = false;
+      clearingUpdatesByPath.get(pathKey).updates[`${qUid}/updatedAt`] = serverTimestamp();
+    });
 
     // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
