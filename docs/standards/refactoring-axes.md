@@ -188,7 +188,7 @@ grep -rcn "is[A-Z][a-zA-Z]* *[=:] *\(true\|false\)" scripts src | sort -t: -k2 -
 **兆候**
 - `` `events/${eventId}/schedules/${scheduleId}` `` のような RTDB パスを、各ファイルで手書きしている
 - 引数の `eventId` と `scheduleId` を取り違えても気づけない（どちらもただの文字列）
-- GAS の `action` 名（`"beginDisplaySession"` など）が、画面側とGAS側でそれぞれ文字列リテラルとして書かれている
+- GAS の `action` 名（`"lockDisplaySchedule"` など）が、画面側とGAS側でそれぞれ文字列リテラルとして書かれている
 - `sheet.getRange(row, 7)` のように、列番号がそのまま書かれている
 - 空の ID の扱い（`""` / `null` / 既定値）が場所によって違う
 
