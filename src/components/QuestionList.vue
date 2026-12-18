@@ -85,13 +85,15 @@ const filteredQuestions = computed(() =>
 
 /**
  * 操作パネルの状態（ボタンの有効・無効、一括選択）を更新します。
+ * これらのメソッドは OperatorApp に結び付けられていて、app を自動で先頭の引数に渡すため、引数は付けません
+ * （updateBatchButtonVisibility は2番目の引数をチェック数として扱うので、app を渡すと誤動作します）。
  */
 function syncActionPanel() {
   const operatorApp = app.value;
   if (!operatorApp) return;
-  operatorApp.updateActionAvailability?.(operatorApp);
-  operatorApp.syncSelectAllState?.(operatorApp);
-  operatorApp.updateBatchButtonVisibility?.(operatorApp);
+  operatorApp.updateActionAvailability?.();
+  operatorApp.syncSelectAllState?.();
+  operatorApp.updateBatchButtonVisibility?.();
 }
 
 /**
@@ -188,7 +190,7 @@ function clearSelection() {
   if (!app.value) return;
   selectedUid.value = null;
   app.value.state.selectedRowData = null;
-  app.value.updateActionAvailability?.(app.value);
+  app.value.updateActionAvailability?.();
 }
 
 function handleCardClick(question) {
@@ -201,7 +203,7 @@ function handleCardClick(question) {
   }
   selectedUid.value = uid;
   app.value.state.selectedRowData = buildSelectedRowData(question);
-  app.value.updateActionAvailability?.(app.value);
+  app.value.updateActionAvailability?.();
 }
 
 // 余白クリックで選択解除
