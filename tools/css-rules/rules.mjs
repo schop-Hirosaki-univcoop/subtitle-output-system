@@ -6,9 +6,11 @@
 //    - 余白（padding・margin・gap）・字・角丸・線・影などは、決まった大きさにする（画面幅で変わる値にしない）
 // ③ padding は1つの書き方（`padding: V H`）だけにし、H は V の2倍（または `padding: 0`）
 // ⑤ 字の大きさは 0.75・0.875・1・1.125・1.25・1.5rem（12・14・16・18・20・24px）だけ
+// ⑥ 角丸は、その要素の padding の小さい方の 1/2（丸い形はそのまま。radius.mjs）
 //
 // ④（モダン CSS か Vue で表せるものを JS で作らない）は CSS では確かめられないので、レビューで見る。
 import postcss from "postcss";
+import { checkRadius, collectPaddingBySelector } from "./radius.mjs";
 
 export const ABSOLUTE_UNITS = ["px", "pt", "pc", "cm", "mm", "in", "q"];
 export const FONT_SIZES_REM = [0.75, 0.875, 1, 1.125, 1.25, 1.5];
@@ -155,6 +157,7 @@ export function checkCss(css, { tokens: extraTokens } = {}) {
     }
   });
 
+  const paddingBySelector = collectPaddingBySelector(root);
   root.walkDecls((decl) => {
     if (decl.parent?.type === "atrule" && decl.parent.name === "font-face") return;
     const prop = decl.prop.toLowerCase();
@@ -164,6 +167,9 @@ export function checkCss(css, { tokens: extraTokens } = {}) {
     }
     if (prop === "font-size" || prop.startsWith("--font-size")) {
       for (const problem of checkFontSize(decl, tokens)) report(decl, prop, decl.value, problem);
+    }
+    if (/^border(-[a-z]+)*-radius$/.test(prop)) {
+      for (const problem of checkRadius(decl, paddingBySelector, tokens)) report(decl, prop, decl.value, problem);
     }
   });
   return violations;

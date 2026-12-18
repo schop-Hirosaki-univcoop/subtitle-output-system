@@ -45,7 +45,7 @@ body.question-admin-page::after{
   padding:0.5rem 1rem;
   margin-bottom:1rem;
   border:0.0625rem solid rgba(80,104,142,.45);
-  border-radius:1rem;
+  border-radius:var(--radius-control);
   background:rgba(12,20,36,.75);
 }
 
@@ -75,7 +75,7 @@ body.question-admin-page::after{
 .context-guard{
   margin:0 0 2rem;
   padding:1rem 2rem;
-  border-radius:1rem;
+  border-radius:var(--radius-surface);
   border:0.0625rem solid rgba(255,107,107,.45);
   background:rgba(120,28,28,.22);
   color:var(--danger);
@@ -209,7 +209,7 @@ body.question-admin-page::after{
 .form-meta{
   margin-top:2rem;
   padding:1rem 2rem;
-  border-radius:1rem;
+  border-radius:var(--radius-surface);
   border:0.0625rem solid rgba(80,104,142,.35);
   background:rgba(12,18,32,.55);
   display:flex;
@@ -257,7 +257,7 @@ body.question-admin-page::after{
   gap:1rem;
   padding:0.5rem 1rem;
   border:0.0625rem solid rgba(60,84,120,.45);
-  border-radius:1rem;
+  border-radius:var(--radius-control);
   background:rgba(10,18,32,.65);
   transition:border-color .18s ease, background .18s ease;
   cursor:pointer;
@@ -322,7 +322,7 @@ body.question-admin-page::after{
 .entity-empty{
   margin:0;
   padding:1rem 2rem;
-  border-radius:1rem;
+  border-radius:var(--radius-surface);
   border:0.0625rem dashed rgba(70,96,132,.4);
   color:var(--muted);
   font-size:0.875rem;
@@ -400,7 +400,7 @@ body.question-admin-page::after{
   gap:0.5rem;
   margin-top:1rem;
   padding:0.5rem 1rem;
-  border-radius:1rem;
+  border-radius:var(--radius-control);
   border:0.0625rem solid rgba(56,189,248,.35);
   background:rgba(12,26,44,.7);
 }
@@ -438,7 +438,7 @@ body.question-admin-page::after{
   gap:0.5rem;
   align-items:flex-start;
   padding:0.5rem 1rem;
-  border-radius:0.5rem;
+  border-radius:var(--radius-control);
   border:0.0625rem solid rgba(56,189,248,.25);
   background:rgba(8,18,32,.6);
 }
@@ -596,7 +596,7 @@ body.question-admin-page::after{
   align-items:center;
   gap:0.25rem;
   padding:0.25rem 0.5rem;
-  border-radius:0.5rem;
+  border-radius:var(--radius-chip);
   border:0.0625rem solid rgba(70,96,132,.55);
   background:rgba(14,24,42,.65);
   color:var(--accent);
@@ -623,7 +623,7 @@ body.question-admin-page::after{
   align-items:center;
   gap:0.25rem;
   padding:0.25rem 0.5rem;
-  border-radius:0.5rem;
+  border-radius:var(--radius-chip);
   border:0.0625rem solid rgba(239,68,68,.55);
   background:rgba(127,29,29,.35);
   color:#fca5a5;
@@ -663,7 +663,7 @@ body.question-admin-page::after{
   align-items:center;
   gap:0.25rem;
   padding:0.25rem 0.5rem;
-  border-radius:0.5rem;
+  border-radius:var(--radius-chip);
   border:0.0625rem solid rgba(90,112,152,.55);
   background:rgba(18,30,48,.6);
   color:var(--text);
@@ -753,7 +753,7 @@ body.question-admin-page::after{
   gap:0.5rem;
   padding:1rem 2rem;
   border:0.0625rem solid rgba(78,122,186,.36);
-  border-radius:0.5rem;
+  border-radius:var(--radius-surface);
   background:rgba(12,20,36,.6);
   font-size:0.875rem;
   line-height:1.6;

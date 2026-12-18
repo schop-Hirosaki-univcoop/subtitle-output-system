@@ -33,8 +33,10 @@
 | --- | --- | --- |
 | `--border-width` | 0.0625rem | ふつうの線 |
 | `--border-width-strong` | 0.125rem | 選択中・フォーカス |
-| `--radius-control` | 0.5rem | 入力欄・ボタン・チップ |
-| `--radius-surface` | 1rem | カード・パネル・ダイアログ |
+| `--radius-tag` | 0.0625rem | `--padding-tag` の要素 |
+| `--radius-chip` | 0.125rem | `--padding-chip` の要素 |
+| `--radius-control` | 0.25rem | `--padding-control` の要素（ボタン・入力欄） |
+| `--radius-surface` | 0.5rem | `--padding-surface` の要素（カード・パネル・ダイアログ） |
 | `--radius-pill` | 64rem | 丸い形（バッジ・タグ。両端が半円になる） |
 | `--shadow-float` | `0 0.5rem 1rem` | 浮いた部品（メニューなど） |
 | `--shadow-dialog` | `0 1rem 2rem` | ダイアログ |
