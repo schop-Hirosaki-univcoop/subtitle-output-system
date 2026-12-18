@@ -1,8 +1,8 @@
 // questions.js: 質問キューの操作と選択ロジックを管理します。
 import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
-import { database, ref, update, get, getNowShowingRef, serverTimestamp, getQuestionStatusRef } from "./firebase.js";
+import { database, ref, update, get, getNowShowingRef, serverTimestamp } from "./firebase.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
-import { normalizeScheduleId, getQuestionStatusPath, getNowShowingPath } from "../shared/channel-paths.js";
+import { normalizeScheduleId, getNowShowingPath } from "../shared/channel-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
 import {
   isPickUpQuestion,
@@ -718,99 +718,14 @@ export async function handleUnanswer(app) {
     tone: "danger"
   });
   if (!confirmed) return;
-  const uid = app.state.selectedRowData.uid;
-  
-  // ローディング状態を開始（更新前の状態を記録）
-  const currentItem = app.state.allQuestions.find((q) => String(q.UID) === uid);
-  const currentAnswered = currentItem ? !!currentItem["回答済"] : false;
-  const isPickup = app.state.selectedRowData.isPickup === true;
-  // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-  // PUQの場合は現在のチャンネルのイベントIDとスケジュールIDを使用
-  let eventId = String(app.state.activeEventId || "").trim();
-  let scheduleId = "";
-  if (isPickup) {
-    const { scheduleId: channelScheduleId } = resolveNowShowingReference(app);
-    scheduleId = channelScheduleId;
-  } else {
-    // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-    const questionEventId = currentItem ? String(currentItem["イベントID"] ?? "").trim() : "";
-    const questionScheduleId = currentItem ? String(currentItem["日程ID"] ?? "").trim() : "";
-    if (questionEventId) {
-      eventId = questionEventId;
-    }
-    if (questionScheduleId) {
-      scheduleId = questionScheduleId;
-    } else {
-      const { scheduleId: channelScheduleId } = resolveNowShowingReference(app);
-      scheduleId = channelScheduleId;
-    }
-  }
-  loadingUids.add(uid);
-  loadingUidStates.set(uid, {
-    expectedAnswered: false, // 未回答に戻すので、最終的にfalseになることを期待
-    previousAnswered: currentAnswered // 更新前の状態
-  });
-  
-  
-  // 即座に再描画してローディング状態を表示
-  renderQuestions(app);
-  
-  try {
-    // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-    // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-    let questionEventId = eventId;
-    let questionScheduleId = scheduleId;
-    if (!isPickup) {
-      const itemEventId = String(currentItem["イベントID"] ?? "").trim();
-      const itemScheduleId = String(currentItem["日程ID"] ?? "").trim();
-      if (itemEventId) {
-        questionEventId = itemEventId;
-      }
-      if (itemScheduleId) {
-        questionScheduleId = itemScheduleId;
-      }
-    }
-    const statusRef = getQuestionStatusRef(questionEventId, isPickup, questionScheduleId);
-    const unanswerPayload = { answered: false, updatedAt: serverTimestamp() };
-    const statusPath = getQuestionStatusPath(questionEventId, isPickup, questionScheduleId);
-    console.log("[未回答にする] questionStatus更新用JSON:", JSON.stringify({ [`${statusPath}/${uid}`]: unanswerPayload }, null, 2));
-    await update(statusRef, { [`${uid}`]: unanswerPayload });
-    app.api.logAction("UNANSWER", `UID: ${uid}, RN: ${displayLabel}`);
-    
-    // Firebaseの更新が反映されるまで少し待つ（最大5秒）
-    const maxWaitTime = 5000;
-    const checkInterval = 150;
-    const startTime = Date.now();
-    const checkLoading = () => {
-      const question = app.state.allQuestions.find((q) => String(q.UID) === uid);
-      const loadingState = loadingUidStates.get(uid);
-      // 更新が反映されたか確認（answeredがfalseになった）
-      if (question && !question["回答済"] && loadingState && loadingState.previousAnswered === true) {
-        // 更新が反映された
-        loadingUids.delete(uid);
-        loadingUidStates.delete(uid);
-        // 再描画してローディング状態を解除
-        renderQuestions(app);
-        return;
-      }
-      // タイムアウトチェック
-      if (Date.now() - startTime < maxWaitTime) {
-        setTimeout(checkLoading, checkInterval);
-      } else {
-        // タイムアウト時もローディング状態を解除
-        loadingUids.delete(uid);
-        loadingUidStates.delete(uid);
-        renderQuestions(app);
-      }
-    };
-    setTimeout(checkLoading, checkInterval);
-  } catch (error) {
-    // エラー時はローディング状態を解除
-    loadingUids.delete(uid);
-    loadingUidStates.delete(uid);
-    renderQuestions(app);
-//    console.error("Failed to revert question to unanswered", error);
-    app.toast("未回答への戻し中にエラーが発生しました。", "error");
+  const selected = app.state.selectedRowData;
+  if (!selected) return;
+  const question =
+    app.state.allQuestions.find((q) => String(q.UID) === selected.uid) ||
+    { UID: selected.uid, ピックアップ: selected.isPickup === true, 回答済: true };
+  const reverted = await revertQuestionsToUnanswered(app, [question]);
+  if (reverted) {
+    app.api.logAction("UNANSWER", `UID: ${selected.uid}, RN: ${displayLabel}`);
   }
 }
 
@@ -876,137 +791,74 @@ export async function handleBatchUnanswer(app) {
     tone: "danger"
   });
   if (!confirmed) return;
-  const uidsToUpdate = answeredUids;
-  
-  // ローディング状態を開始（更新前の状態を記録）
-  uidsToUpdate.forEach((uid) => {
-    const currentItem = app.state.allQuestions.find((q) => String(q.UID) === uid);
-    const currentAnswered = currentItem ? !!currentItem["回答済"] : false;
-    loadingUids.add(uid);
-    loadingUidStates.set(uid, {
-      expectedAnswered: false, // 未回答に戻すので、最終的にfalseになることを期待
-      previousAnswered: currentAnswered // 更新前の状態
-    });
+  const questions = answeredUids
+    .map((uid) => app.state.allQuestions.find((q) => String(q.UID) === uid))
+    .filter(Boolean);
+  const reverted = await revertQuestionsToUnanswered(app, questions);
+  if (!reverted) return;
+  app.api.logAction("BATCH_UNANSWER", `Count: ${questions.length}`);
+  checkedBoxes.forEach((checkbox) => {
+    checkbox.checked = false;
   });
-  
-  // 即座に再描画してローディング状態を表示
-  renderQuestions(app);
-  
-  const { eventId, scheduleId } = resolveNowShowingReference(app);
-  
-  // イベント/Pick Up Question/scheduleIdごとにグループ化
-  const updatesByPath = new Map();
-  for (const uid of uidsToUpdate) {
-    const item = app.state.allQuestions.find((q) => String(q.UID) === uid);
-    if (!item) {
-      console.warn(`[handleBatchUnanswer] Question not found for UID: ${uid}`);
-      continue;
-    }
-    const isPickup = isPickUpQuestion(item);
-    // 各質問のイベントIDを取得
-    // PUQの場合はtokenがないため、現在アクティブなeventIdを使用
-    // 通常質問の場合も、item["イベントID"]が空の場合は、現在アクティブなeventIdをフォールバックとして使用
-    let questionEventId = String(item["イベントID"] ?? "").trim();
-    if (!questionEventId) {
-      // PUQの場合も通常質問の場合も、現在アクティブなeventIdを使用
-      const { eventId: fallbackEventId } = resolveNowShowingReference(app);
-      questionEventId = String(fallbackEventId || "").trim();
-    }
-    if (!questionEventId) {
-      console.warn(`[handleBatchUnanswer] EventId not found for UID: ${uid}`);
-      continue;
-    }
-    // 通常質問もPick Up Questionも、スケジュールの中に作成する
-    // 通常質問の場合は、その質問のスケジュールIDを使用
-    // PUQの場合は現在のチャンネルのscheduleIdを使用
-    let questionScheduleId = scheduleId;
-    if (!isPickup) {
-      const itemScheduleId = String(item["日程ID"] ?? "").trim();
-      if (itemScheduleId) {
-        questionScheduleId = itemScheduleId;
-      }
-    }
-    const statusRef = getQuestionStatusRef(questionEventId, isPickup, questionScheduleId);
-    const pathKey = getQuestionStatusPath(questionEventId, isPickup, questionScheduleId);
-    if (!updatesByPath.has(pathKey)) {
-      updatesByPath.set(pathKey, { ref: statusRef, updates: {} });
-    }
-    const group = updatesByPath.get(pathKey);
-    group.updates[`${uid}/answered`] = false;
-    group.updates[`${uid}/updatedAt`] = serverTimestamp();
+  if (app.dom.selectAllCheckbox) {
+    app.dom.selectAllCheckbox.checked = false;
+    app.dom.selectAllCheckbox.indeterminate = false;
   }
-  
-  if (updatesByPath.size === 0) {
-    // 更新対象がない場合はエラーを表示
+  syncSelectAllState(app);
+  updateBatchButtonVisibility(app);
+}
+
+/** 反映を待つローディング表示を、反映が届かなくても消すまでの時間 */
+const LOADING_FALLBACK_MS = 5000;
+
+/**
+ * 質問を未回答に戻します。状態の置き場所は送出と同じ規則（resolveQuestionStatusLocation）で決め、
+ * すべての質問を1回の multi-path update で書き込みます。
+ * 反映を待つ間はローディング表示を出します。反映が届くと質問一覧（QuestionList の syncLoadingUids）が消し、
+ * 届かなくても LOADING_FALLBACK_MS 後に消します。
+ * @param {object} app
+ * @param {Array<Record<string, unknown>>} questions
+ * @returns {Promise<boolean>} 書き込めたら true
+ */
+async function revertQuestionsToUnanswered(app, questions) {
+  if (!questions.length) {
     app.toast("更新対象の質問が見つかりませんでした。", "error");
-    // ローディング状態を解除
-    uidsToUpdate.forEach((uid) => {
-      loadingUids.delete(uid);
-      loadingUidStates.delete(uid);
-    });
-    renderQuestions(app);
-    return;
+    return false;
   }
-  
-  try {
-    // 各パスごとに更新を実行
-    for (const [pathKey, { ref: statusRef, updates }] of updatesByPath) {
-      console.log("[チェックしたものをまとめて未回答にする] questionStatus更新用JSON:", JSON.stringify({ [pathKey]: updates }, null, 2));
-      await update(statusRef, updates);
-    }
-    if (uidsToUpdate.length) {
-      app.api.logAction("BATCH_UNANSWER", `Count: ${uidsToUpdate.length}`);
-    }
-    checkedBoxes.forEach((checkbox) => {
-      checkbox.checked = false;
-    });
-    if (app.dom.selectAllCheckbox) {
-      app.dom.selectAllCheckbox.checked = false;
-      app.dom.selectAllCheckbox.indeterminate = false;
-    }
-    syncSelectAllState(app);
-    updateBatchButtonVisibility(app);
-    
-    // Firebaseの更新が反映されるまで少し待つ（最大5秒）
-    const maxWaitTime = 5000;
-    const checkInterval = 150;
-    const startTime = Date.now();
-    const checkLoading = () => {
-      const remainingUids = uidsToUpdate.filter((uid) => {
-        const question = app.state.allQuestions.find((q) => String(q.UID) === uid);
-        const loadingState = loadingUidStates.get(uid);
-        // 更新が反映されたか確認（answeredがfalseになった）
-        if (question && !question["回答済"] && loadingState && loadingState.previousAnswered === true) {
-          // 更新が反映された
-          loadingUids.delete(uid);
-          loadingUidStates.delete(uid);
-          return false;
-        }
-        return true;
-      });
-      
-      // タイムアウトチェック
-      if (remainingUids.length > 0 && Date.now() - startTime < maxWaitTime) {
-        setTimeout(checkLoading, checkInterval);
-      } else {
-        // 残っているローディング状態をすべて解除
-        remainingUids.forEach((uid) => {
-          loadingUids.delete(uid);
-          loadingUidStates.delete(uid);
-        });
-        // 再描画してローディング状態を解除
-        renderQuestions(app);
-      }
-    };
-    setTimeout(checkLoading, checkInterval);
-  } catch (error) {
-    // エラー時はローディング状態を解除
-    uidsToUpdate.forEach((uid) => {
+  const { eventId, scheduleId } = resolveNowShowingReference(app);
+  const channel = { eventId, scheduleId };
+  const uids = questions.map((q) => String(q.UID));
+  const clearLoading = () => {
+    uids.forEach((uid) => {
       loadingUids.delete(uid);
       loadingUidStates.delete(uid);
     });
     renderQuestions(app);
+  };
+  questions.forEach((q) => {
+    const uid = String(q.UID);
+    loadingUids.add(uid);
+    loadingUidStates.set(uid, { expectedAnswered: false, previousAnswered: !!q["回答済"] });
+  });
+  renderQuestions(app);
+
+  const statusUpdates = {};
+  const now = serverTimestamp();
+  questions.forEach((q) => addQuestionStatusUpdates(statusUpdates, q, channel, { answered: false, updatedAt: now }));
+  try {
+    console.log("[未回答に戻す] 更新用JSON:", JSON.stringify(statusUpdates, null, 2));
+    await update(ref(database), statusUpdates);
+    setTimeout(() => {
+      if (uids.some((uid) => loadingUids.has(uid))) {
+        clearLoading();
+      }
+    }, LOADING_FALLBACK_MS);
+    return true;
+  } catch (error) {
+    console.error("Failed to revert questions to unanswered", error);
+    clearLoading();
     app.toast("未回答への戻し中にエラーが発生しました。", "error");
+    return false;
   }
 }
 
