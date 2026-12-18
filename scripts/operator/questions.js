@@ -4,7 +4,12 @@ import { database, ref, update, get, getNowShowingRef, serverTimestamp, getQuest
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getQuestionStatusPath, getNowShowingPath } from "../shared/channel-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
-import { isPickUpQuestion } from "./question-list-model.js";
+import {
+  isPickUpQuestion,
+  belongsToChannelEvent,
+  findQuestionForNowShowing,
+  addQuestionStatusUpdates
+} from "./question-list-model.js";
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
 const DEFAULT_SIDE_TELOP = "まずは自己紹介です…";
@@ -631,144 +636,26 @@ export async function handleDisplay(app) {
     return;
   }
   const previousNowShowing = snapshot.val();
-  const previousUid =
-    previousNowShowing && typeof previousNowShowing.uid !== "undefined" ? String(previousNowShowing.uid || "") : "";
-  const isPickup = selected.isPickup === true;
+  const channel = { eventId, scheduleId };
   try {
-    // 選択中の質問のquestionStatus参照を取得
-    const currentStatusRef = getQuestionStatusRef(eventId, isPickup, scheduleId);
-    
-    // 前回表示中の質問と現在の質問のステータスを更新
-    // pickupquestionの場合はscheduleIdを含むパスを使用するため、通常質問とpickupquestionを分けて処理
-    const normalUpdates = {};
-    const pickupUpdates = {};
-    
-    // previousUidが存在する場合、それがpickupquestionかどうかを判定
-    let previousUidIsPickup = false;
-    let previousUidItem = null;
-    if (previousUid) {
-      previousUidItem = app.state.allQuestions.find((q) => String(q.UID || "") === previousUid);
-      if (previousUidItem) {
-        previousUidIsPickup = isPickUpQuestion(previousUidItem);
-      }
+    // 質問の状態の更新を、RTDB のルートからのパスで組み立てる（置き場所は resolveQuestionStatusLocation が決める）
+    const statusUpdates = {};
+    const now = serverTimestamp();
+    // 1. このイベントで選択中になっているほかの質問の selecting を外す。
+    //    状態の無い質問に余分なレコードを作らないよう、選択中（一覧が購読している状態）のものだけを対象にする。
+    app.state.allQuestions
+      .filter((q) => String(q.UID) !== selected.uid && q["選択中"] === true && belongsToChannelEvent(q, channel))
+      .forEach((q) => addQuestionStatusUpdates(statusUpdates, q, channel, { selecting: false, updatedAt: now }));
+    // 2. 前に表示していた質問を回答済みにする
+    const previousQuestion = findQuestionForNowShowing(app.state.allQuestions, previousNowShowing);
+    if (previousQuestion) {
+      addQuestionStatusUpdates(statusUpdates, previousQuestion, channel, { selecting: false, answered: true, updatedAt: now });
     }
-    
-    // previousNowShowingからprevを取得
-    let prev = null;
-    let prevIsPickup = false;
-    if (!previousUid && previousNowShowing) {
-      // 完全正規化: uidから取得（既存データとの互換性のため、name/questionをフォールバックとして使用）
-      const prevUid = typeof previousNowShowing.uid !== "undefined" ? String(previousNowShowing.uid || "").trim() : "";
-      if (prevUid) {
-        prev = app.state.allQuestions.find((q) => String(q.UID || "") === prevUid);
-      }
-      if (!prev && previousNowShowing.name && previousNowShowing.question) {
-        // 既存データとの互換性: name/questionから検索
-        prev = app.state.allQuestions.find(
-          (q) => q["ラジオネーム"] === previousNowShowing.name && q["質問・お悩み"] === previousNowShowing.question
-        );
-      }
-      if (prev) {
-        prevIsPickup = isPickUpQuestion(prev);
-      }
-    }
-    
-    // 通常質問とpickupquestionをイベントID/スケジュールIDごとにグループ化
-    const normalUpdatesByPath = new Map();
-    const pickupUpdatesByPath = new Map();
-    
-    // previousUidまたはprevのステータスを更新
-    if (previousUid && previousUidItem) {
-      if (previousUidIsPickup) {
-        // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-        const pathKey = getQuestionStatusPath(eventId, true, scheduleId);
-        if (!pickupUpdatesByPath.has(pathKey)) {
-          pickupUpdatesByPath.set(pathKey, { ref: currentStatusRef, updates: {} });
-        }
-        pickupUpdatesByPath.get(pathKey).updates[`${previousUid}/selecting`] = false;
-        pickupUpdatesByPath.get(pathKey).updates[`${previousUid}/answered`] = true;
-        pickupUpdatesByPath.get(pathKey).updates[`${previousUid}/updatedAt`] = serverTimestamp();
-      } else {
-        // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-        const questionEventId = String(previousUidItem["イベントID"] ?? "").trim() || eventId;
-        const questionScheduleId = String(previousUidItem["日程ID"] ?? "").trim() || scheduleId;
-        const pathKey = getQuestionStatusPath(questionEventId, false, questionScheduleId);
-        if (!normalUpdatesByPath.has(pathKey)) {
-          normalUpdatesByPath.set(pathKey, { ref: getQuestionStatusRef(questionEventId, false, questionScheduleId), updates: {} });
-        }
-        normalUpdatesByPath.get(pathKey).updates[`${previousUid}/selecting`] = false;
-        normalUpdatesByPath.get(pathKey).updates[`${previousUid}/answered`] = true;
-        normalUpdatesByPath.get(pathKey).updates[`${previousUid}/updatedAt`] = serverTimestamp();
-      }
-    } else if (prev) {
-      if (prevIsPickup) {
-        // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-        const pathKey = getQuestionStatusPath(eventId, true, scheduleId);
-        if (!pickupUpdatesByPath.has(pathKey)) {
-          pickupUpdatesByPath.set(pathKey, { ref: currentStatusRef, updates: {} });
-        }
-        pickupUpdatesByPath.get(pathKey).updates[`${prev.UID}/selecting`] = false;
-        pickupUpdatesByPath.get(pathKey).updates[`${prev.UID}/answered`] = true;
-        pickupUpdatesByPath.get(pathKey).updates[`${prev.UID}/updatedAt`] = serverTimestamp();
-      } else {
-        // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-        const questionEventId = String(prev["イベントID"] ?? "").trim() || eventId;
-        const questionScheduleId = String(prev["日程ID"] ?? "").trim() || scheduleId;
-        const pathKey = getQuestionStatusPath(questionEventId, false, questionScheduleId);
-        if (!normalUpdatesByPath.has(pathKey)) {
-          normalUpdatesByPath.set(pathKey, { ref: getQuestionStatusRef(questionEventId, false, questionScheduleId), updates: {} });
-        }
-        normalUpdatesByPath.get(pathKey).updates[`${prev.UID}/selecting`] = false;
-        normalUpdatesByPath.get(pathKey).updates[`${prev.UID}/answered`] = true;
-        normalUpdatesByPath.get(pathKey).updates[`${prev.UID}/updatedAt`] = serverTimestamp();
-      }
-    }
-    
-    // 現在の質問のステータスを更新
-    if (isPickup) {
-      // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-      const pathKey = getQuestionStatusPath(eventId, true, scheduleId);
-      if (!pickupUpdatesByPath.has(pathKey)) {
-        pickupUpdatesByPath.set(pathKey, { ref: currentStatusRef, updates: {} });
-      }
-      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/selecting`] = true;
-      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/answered`] = false;
-      pickupUpdatesByPath.get(pathKey).updates[`${selected.uid}/updatedAt`] = serverTimestamp();
-    } else {
-      // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-      const currentItem = app.state.allQuestions.find((q) => String(q.UID) === selected.uid);
-      const questionEventId = currentItem ? String(currentItem["イベントID"] ?? "").trim() || eventId : eventId;
-      const questionScheduleId = currentItem ? String(currentItem["日程ID"] ?? "").trim() || scheduleId : scheduleId;
-      const pathKey = getQuestionStatusPath(questionEventId, false, questionScheduleId);
-      if (!normalUpdatesByPath.has(pathKey)) {
-        normalUpdatesByPath.set(pathKey, { ref: getQuestionStatusRef(questionEventId, false, questionScheduleId), updates: {} });
-      }
-      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/selecting`] = true;
-      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/answered`] = false;
-      normalUpdatesByPath.get(pathKey).updates[`${selected.uid}/updatedAt`] = serverTimestamp();
-    }
-    
-    // 同じイベント内で選択中になっているほかの質問の selecting を外す。
-    // 状態の無い質問に余分なレコードを作らないよう、
-    // 選択中（一覧が購読している状態）のものだけを対象にする。
-    const clearingUpdatesByPath = new Map();
-    // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
-    const sameEventQuestions = app.state.allQuestions.filter((q) => {
-      const qEventId = String(q["イベントID"] ?? "").trim();
-      return qEventId === eventId && String(q.UID) !== selected.uid && q["選択中"] === true;
-    });
-    sameEventQuestions.forEach((q) => {
-      const qUid = String(q.UID);
-      const qIsPickup = isPickUpQuestion(q);
-      const questionEventId = qIsPickup ? eventId : String(q["イベントID"] ?? "").trim() || eventId;
-      const questionScheduleId = qIsPickup ? scheduleId : String(q["日程ID"] ?? "").trim() || scheduleId;
-      const pathKey = getQuestionStatusPath(questionEventId, qIsPickup, questionScheduleId);
-      if (!clearingUpdatesByPath.has(pathKey)) {
-        clearingUpdatesByPath.set(pathKey, { updates: {} });
-      }
-      clearingUpdatesByPath.get(pathKey).updates[`${qUid}/selecting`] = false;
-      clearingUpdatesByPath.get(pathKey).updates[`${qUid}/updatedAt`] = serverTimestamp();
-    });
+    // 3. 送出する質問を選択中にする（前の質問と同じ質問を送り直した場合は、こちらが優先される）
+    const selectedQuestion =
+      app.state.allQuestions.find((q) => String(q.UID) === selected.uid) ||
+      { UID: selected.uid, ピックアップ: selected.isPickup === true };
+    addQuestionStatusUpdates(statusUpdates, selectedQuestion, channel, { selecting: true, answered: false, updatedAt: now });
 
     // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
@@ -783,19 +670,7 @@ export async function handleDisplay(app) {
     // 質問の状態と nowShowing を、1回の multi-path update でまとめて書き込む
     // （途中で失敗・中断しても、状態だけが変わったまま残らないようにする）
     // 完全正規化: nowShowing は uid だけを書く（name, question などは uid から取得できる）
-    const rootUpdates = {};
-    // selecting を外す更新を先に入れ、送出する質問・前の質問の更新で上書きする
-    for (const group of [clearingUpdatesByPath, normalUpdatesByPath, pickupUpdatesByPath]) {
-      for (const [pathKey, { updates }] of group) {
-        Object.entries(updates).forEach(([key, value]) => {
-          rootUpdates[`${pathKey}/${key}`] = value;
-        });
-      }
-    }
-    const currentStatusPath = getQuestionStatusPath(eventId, isPickup, scheduleId);
-    Object.entries(pickupUpdates).forEach(([key, value]) => {
-      rootUpdates[`${currentStatusPath}/${key}`] = value;
-    });
+    const rootUpdates = { ...statusUpdates };
     rootUpdates[`${getNowShowingPath(eventId, scheduleId)}/uid`] = selected.uid;
     logDisplayLinkInfo("Sending nowShowing payload", {
       eventId,
@@ -809,8 +684,6 @@ export async function handleDisplay(app) {
       scheduleId,
       uid: selected.uid
     });
-    // selecting の付け外しは上の update で済んでいる（以前は GAS の updateSelectingStatus も呼んでいたが、
-    // 重複していたうえ、通常質問の状態を見つけられず失敗していたため呼ばない）
     app.state.lastDisplayedUid = selected.uid;
     app.api.logAction("DISPLAY", `RN: ${selected.name}`);
     const displayLabel = formatOperatorName(selected.name) || selected.name;
@@ -1168,159 +1041,22 @@ export async function clearNowShowing(app) {
     return;
   }
   const previousNowShowing = snapshot.val();
+  const channel = { eventId, scheduleId };
   try {
     logDisplayLinkInfo("Clearing nowShowing payload", { eventId, scheduleId });
-    // イベント/Pick Up Question/scheduleIdごとにグループ化
-    const updatesByPath = new Map();
-    const selectingItems = app.state.allQuestions.filter((item) => item["選択中"] === true);
-    selectingItems.forEach((item) => {
-      const isPickup = isPickUpQuestion(item);
-      // 通常質問もPick Up Questionも、スケジュールの中に作成する
-      // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-      // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-      let itemEventId = eventId;
-      let itemScheduleId = scheduleId;
-      if (!isPickup) {
-        const questionEventId = String(item["イベントID"] ?? "").trim();
-        const questionScheduleId = String(item["日程ID"] ?? "").trim();
-        if (questionEventId) {
-          itemEventId = questionEventId;
-        }
-        if (questionScheduleId) {
-          itemScheduleId = questionScheduleId;
-        }
-      }
-      const statusRef = getQuestionStatusRef(itemEventId, isPickup, itemScheduleId);
-      const pathKey = getQuestionStatusPath(itemEventId, isPickup, itemScheduleId);
-      if (!updatesByPath.has(pathKey)) {
-        updatesByPath.set(pathKey, { ref: statusRef, updates: {} });
-      }
-      const group = updatesByPath.get(pathKey);
-      group.updates[`${item.UID}/selecting`] = false;
-      group.updates[`${item.UID}/updatedAt`] = serverTimestamp();
-    });
-    if (previousNowShowing) {
-      let prevUid = typeof previousNowShowing.uid !== "undefined" ? String(previousNowShowing.uid || "") : "";
-      let prevItem = null;
-      // まずpreviousNowShowing.pickupを確認
-      let isPickup = previousNowShowing.pickup === true;
-      
-      if (!prevUid) {
-        // uidがない場合はname/questionから検索
-        prevItem = app.state.allQuestions.find(
-          (q) => q["ラジオネーム"] === previousNowShowing.name && q["質問・お悩み"] === previousNowShowing.question
-        );
-        if (prevItem) {
-          prevUid = prevItem.UID;
-          isPickup = isPickUpQuestion(prevItem);
-        }
-      } else {
-        // uidがある場合はuidから検索
-        prevItem = app.state.allQuestions.find((q) => String(q.UID || "") === prevUid) || null;
-        if (prevItem) {
-          // prevItemが見つかった場合は、prevItemのピックアップフラグを優先
-          isPickup = isPickUpQuestion(prevItem);
-        } else {
-          // prevItemが見つからない場合、Firebaseから直接確認してpickup questionかどうかを判定
-          // バックエンド側と同じ方法で判定するため、questions/pickup/{uid}の存在を確認
-          try {
-            const pickupQuestionRef = ref(database, `questions/pickup/${prevUid}`);
-            const pickupQuestionSnap = await get(pickupQuestionRef);
-            if (pickupQuestionSnap.exists()) {
-              isPickup = true;
-            } else {
-              // previousNowShowing.pickupがtrueならisPickupをtrueのまま維持
-              // バックエンド側でpickup questionと判定される可能性があるため
-            }
-          } catch (error) {
-            // エラーが発生した場合は、previousNowShowing.pickupを信頼する
-            console.warn(`[clearNowShowing] Failed to check pickup question for UID: ${prevUid}`, error);
-          }
-        }
-      }
+    const statusUpdates = {};
+    const now = serverTimestamp();
+    // 1. このイベントで選択中の質問の selecting を外す
+    app.state.allQuestions
+      .filter((q) => q["選択中"] === true && belongsToChannelEvent(q, channel))
+      .forEach((q) => addQuestionStatusUpdates(statusUpdates, q, channel, { selecting: false, updatedAt: now }));
+    // 2. 表示していた質問を回答済みにする
+    const previousQuestion = await resolvePreviousQuestion(app, previousNowShowing);
+    if (previousQuestion) {
+      addQuestionStatusUpdates(statusUpdates, previousQuestion, channel, { selecting: false, answered: true, updatedAt: now });
+    }
 
-      if (prevUid) {
-        // pickupquestionの場合は、prevItemからscheduleIdを取得するか、現在のscheduleIdを使用
-        // prevItemが見つかった場合は、そのscheduleIdを優先
-        let pickupScheduleId = scheduleId ? String(scheduleId).trim() : "";
-        if (isPickup && prevItem) {
-          const itemScheduleId = String(prevItem["日程ID"] || "").trim();
-          if (itemScheduleId) {
-            pickupScheduleId = itemScheduleId;
-          }
-        }
-        // previousNowShowingからもscheduleIdを取得を試みる
-        if (isPickup && !pickupScheduleId) {
-          const prevScheduleId = String(previousNowShowing.scheduleId || "").trim();
-          if (prevScheduleId) {
-            pickupScheduleId = prevScheduleId;
-          }
-        }
-        // prevItemが見つからなくても、isPickupがtrueの場合はpickup questionとして扱う
-        // この場合、現在のチャンネルのscheduleIdを使用（PUQを送出する際に使用したscheduleIdである可能性が高い）
-        if (isPickup && !pickupScheduleId) {
-          // 現在のチャンネルのscheduleIdをフォールバックとして使用
-          pickupScheduleId = scheduleId ? String(scheduleId).trim() : "";
-        }
-        
-        // Firebaseのパス計算にはnormalizeScheduleIdを使用（空の場合は__default_schedule__になる）
-        // 通常質問もPick Up Questionも、スケジュールの中に作成する
-        // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-        // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
-        let finalEventId = eventId;
-        // PUQの場合は、pickupScheduleIdが空の場合はscheduleIdをフォールバックとして使用
-        let finalScheduleId = isPickup ? (pickupScheduleId || scheduleId) : scheduleId;
-        
-        if (!isPickup) {
-          // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
-          if (prevItem) {
-            const questionEventId = String(prevItem["イベントID"] ?? "").trim();
-            const questionScheduleId = String(prevItem["日程ID"] ?? "").trim();
-            if (questionEventId) {
-              finalEventId = questionEventId;
-            }
-            if (questionScheduleId) {
-              finalScheduleId = questionScheduleId;
-            }
-          } else {
-            // prevItemが見つからない場合でも、通常質問として扱う
-            // allQuestionsから該当する質問を検索して、そのスケジュールIDを使用
-            const foundQuestion = app.state.allQuestions.find((q) => String(q.UID || "") === prevUid);
-            if (foundQuestion) {
-              const questionEventId = String(foundQuestion["イベントID"] ?? "").trim();
-              const questionScheduleId = String(foundQuestion["日程ID"] ?? "").trim();
-              if (questionEventId) {
-                finalEventId = questionEventId;
-              }
-              if (questionScheduleId) {
-                finalScheduleId = questionScheduleId;
-              }
-            }
-          }
-        }
-        
-        // PUQの場合は、finalScheduleIdが空の場合でもscheduleIdをフォールバックとして使用
-        // コミット8fb8872の時点では、pickupScheduleIdが空になることはなかったが、
-        // 念のため、finalScheduleIdが空の場合はscheduleIdを使用する
-        const effectiveScheduleId = isPickup && !finalScheduleId ? scheduleId : finalScheduleId;
-        const statusRef = getQuestionStatusRef(finalEventId, isPickup, effectiveScheduleId);
-        const pathKey = getQuestionStatusPath(finalEventId, isPickup, effectiveScheduleId);
-        if (!updatesByPath.has(pathKey)) {
-          updatesByPath.set(pathKey, { ref: statusRef, updates: {} });
-        }
-        const group = updatesByPath.get(pathKey);
-        group.updates[`${prevUid}/answered`] = true;
-        group.updates[`${prevUid}/updatedAt`] = serverTimestamp();
-      }
-    }
-    // 各パスごとに更新を実行
-    for (const [pathKey, { ref: statusRef, updates }] of updatesByPath) {
-      if (Object.keys(updates).length > 0) {
-        console.log("[送出クリア] questionStatus更新用JSON:", JSON.stringify({ [pathKey]: updates }, null, 2));
-        await update(statusRef, updates);
-      }
-    }
-    // 更新前に再度チャンネルを確認
+    // 書き込む直前にチャンネルを確認する（ここで中断しても、まだ何も書き込んでいない）
     const finalChannel = resolveNowShowingReference(app);
     const finalChannelKey = finalChannel.eventId && finalChannel.scheduleId
       ? `${finalChannel.eventId}::${finalChannel.scheduleId}`
@@ -1329,21 +1065,46 @@ export async function clearNowShowing(app) {
       app.toast("チャンネルが変更されたため送出クリアを中断しました。", "warning");
       return;
     }
-    // 完全正規化: クリア時はuidを空文字にする
-    const clearedNowShowing = {
-      uid: ""
-    };
-    console.log("[送出クリア] nowShowing更新用JSON:", JSON.stringify(clearedNowShowing, null, 2));
-    await update(nowShowingRef, clearedNowShowing);
+
+    // 質問の状態と nowShowing のクリアを、1回の multi-path update でまとめて書き込む
+    // 完全正規化: クリア時は uid を空文字にする
+    const rootUpdates = { ...statusUpdates, [`${getNowShowingPath(eventId, scheduleId)}/uid`]: "" };
+    console.log("[送出クリア] 更新用JSON:", JSON.stringify(rootUpdates, null, 2));
+    await update(ref(database), rootUpdates);
     logDisplayLinkInfo("Display nowShowing cleared", { eventId, scheduleId });
-    // selecting を外す処理は上で済んでいる（以前は GAS の clearSelectingStatus も呼んでいたが、
-    // ほかのイベント・日程の選択中まで消していたため呼ばない）
     app.api.logAction("CLEAR");
     app.toast("送出をクリアしました。", "success");
   } catch (error) {
     logDisplayLinkError("Failed to clear nowShowing payload", error);
     app.toast("送出クリア中にエラーが発生しました: " + error.message, "error");
   }
+}
+
+/**
+ * 表示中（nowShowing）が指していた質問を返します。一覧に無い場合（読み込み前・別のイベントなど）は、
+ * questions/pickup にあるかどうかで Pick Up Question かを判定し、uid だけの質問として返します
+ * （置き場所はチャンネルの日程になる）。
+ * @param {object} app
+ * @param {{ uid?: string, pickup?: boolean } | null} nowShowing
+ * @returns {Promise<Record<string, unknown> | null>}
+ */
+async function resolvePreviousQuestion(app, nowShowing) {
+  const found = findQuestionForNowShowing(app.state.allQuestions, nowShowing);
+  if (found) {
+    return found;
+  }
+  const uid = String(nowShowing?.uid ?? "").trim();
+  if (!uid) {
+    return null;
+  }
+  let isPickup = nowShowing?.pickup === true;
+  try {
+    const pickupSnapshot = await get(ref(database, `questions/pickup/${uid}`));
+    isPickup = isPickup || pickupSnapshot.exists();
+  } catch (error) {
+    console.warn(`[clearNowShowing] Failed to check pickup question for UID: ${uid}`, error);
+  }
+  return { UID: uid, ピックアップ: isPickup };
 }
 
 function getBatchSelectionCount(app) {
