@@ -7,6 +7,7 @@
 // ③ padding は1つの書き方（`padding: V H`）だけにし、H は V の2倍（または `padding: 0`）
 // ⑤ 字の大きさは 0.75・0.875・1・1.125・1.25・1.5rem（12・14・16・18・20・24px）だけ
 // ⑥ 角丸は、その要素の padding の小さい方の 1/2（丸い形はそのまま。radius.mjs）
+// ⑦ 余白（padding・margin・gap）は、役割の変数（--space-*・--padding-*）か 0・auto で書く（checkSpacing）
 //
 // ④（モダン CSS か Vue で表せるものを JS で作らない）は CSS では確かめられないので、レビューで見る。
 import postcss from "postcss";
@@ -123,6 +124,23 @@ function checkPadding(decl, tokens) {
   return [];
 }
 
+const SPACING_PROP = /^(padding|margin|gap|row-gap|column-gap)(-.*)?$/;
+/** 余白に書いてよい値の1つ分：0・auto、役割の変数（--space-*・--padding-*）、画面の外枠の変数（--page-*）、その負の値 */
+const SPACING_PART =
+  /^(0|auto|inherit|initial|unset|revert|var\(--(space|padding|page)-[\w-]+\)|calc\(var\(--(space|page)-[\w-]+\) \* -1\))$/;
+
+/**
+ * ⑦ 余白は、役割の変数で書く（数字を直接書かない）。どの大きさにするかを、意味で選ぶため。
+ * @returns {string[]}
+ */
+export function checkSpacing(decl) {
+  const prop = decl.prop.toLowerCase();
+  if (!SPACING_PROP.test(prop)) return [];
+  const parts = splitTopLevel(decl.value.trim());
+  if (parts.every((part) => SPACING_PART.test(part))) return [];
+  return [`余白は役割の変数（--space-*・--padding-*）か 0・auto で書く（${decl.value}）`];
+}
+
 function checkFontSize(decl, tokens) {
   const value = resolveTokens(decl.value.trim(), tokens).toLowerCase();
   if (["inherit", "initial", "unset", "revert"].includes(value)) return [];
@@ -138,7 +156,7 @@ function checkFontSize(decl, tokens) {
  * @param {string} css
  * @returns {Array<{ line: number, prop: string, value: string, problem: string }>}
  */
-export function checkCss(css, { tokens: extraTokens } = {}) {
+export function checkCss(css, { tokens: extraTokens, spacing = false } = {}) {
   const violations = [];
   const root = postcss.parse(css);
   // デザインの基準（:root で決めた変数）。ほかのファイルで決めたものは extraTokens で渡す
@@ -167,6 +185,9 @@ export function checkCss(css, { tokens: extraTokens } = {}) {
     }
     if (prop === "font-size" || prop.startsWith("--font-size")) {
       for (const problem of checkFontSize(decl, tokens)) report(decl, prop, decl.value, problem);
+    }
+    if (spacing) {
+      for (const problem of checkSpacing(decl)) report(decl, prop, decl.value, problem);
     }
     if (/^border(-[a-z]+)*-radius$/.test(prop)) {
       for (const problem of checkRadius(decl, paddingBySelector, tokens)) report(decl, prop, decl.value, problem);

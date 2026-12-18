@@ -18,14 +18,17 @@
 
 | 変数 | 値 | 役割 |
 | --- | --- | --- |
-| `--space-inner` | 0.25rem | 部品の中（アイコンと文字の間など） |
+| `--space-inner` | 0.25rem | 部品の中（アイコンと文字の間、見出しと補足の行の間など） |
 | `--space-related` | 0.5rem | 関係する部品の間（ラベルと入力欄、ボタン同士） |
 | `--space-item` | 1rem | 項目・カードの間 |
 | `--space-section` | 2rem | パネル・セクションの間 |
 | `--padding-tag` | 0.125rem 0.25rem | バッジ・タグ・キー表示 |
 | `--padding-chip` | 0.25rem 0.5rem | 小さいボタン・絞り込みのチップ |
 | `--padding-control` | 0.5rem 1rem | ボタン・入力欄 |
-| `--padding-surface` | 1rem 2rem | カード・パネル・ダイアログ・ページ |
+| `--padding-surface` | 1rem 2rem | カード・パネル・ダイアログ |
+| `--padding-page` | 2rem 4rem | 画面全体の外枠（ログインのカード・全体を覆う読み込み中など） |
+
+間（`--space-*`）は、きょうだいの要素の間に使います（親の `gap` に書く）。使い分けは [CSS のルール ⑦](./css-rules.md)。
 
 ## 線・角丸・影
 
@@ -37,6 +40,7 @@
 | `--radius-chip` | 0.125rem | `--padding-chip` の要素 |
 | `--radius-control` | 0.25rem | `--padding-control` の要素（ボタン・入力欄） |
 | `--radius-surface` | 0.5rem | `--padding-surface` の要素（カード・パネル・ダイアログ） |
+| `--radius-page` | 1rem | `--padding-page` の要素 |
 | `--radius-pill` | 64rem | 丸い形（バッジ・タグ。両端が半円になる） |
 | `--shadow-float` | `0 0.5rem 1rem` | 浮いた部品（メニューなど） |
 | `--shadow-dialog` | `0 1rem 2rem` | ダイアログ |

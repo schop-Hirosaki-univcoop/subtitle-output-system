@@ -9,7 +9,8 @@ export const RADIUS_TOKEN_BY_PADDING = {
   "--padding-tag": "--radius-tag",
   "--padding-chip": "--radius-chip",
   "--padding-control": "--radius-control",
-  "--padding-surface": "--radius-surface"
+  "--padding-surface": "--radius-surface",
+  "--padding-page": "--radius-page"
 };
 
 const resolve = (value, tokens) => {
