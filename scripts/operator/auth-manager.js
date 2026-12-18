@@ -164,9 +164,7 @@ export class AuthManager {
       this.app.startQuestionsStream();
       this.app.startQuestionStatusStream();
       this.app.startScheduleMetadataStreams();
-      this.app.fetchDictionary().catch((error) => {
-        console.error("辞書の取得に失敗しました", error);
-      });
+      // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）
       this.app.startDictionaryListener();
       this.app.startPickupListener();
       this.app.startSideTelopListener();
