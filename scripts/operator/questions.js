@@ -749,13 +749,8 @@ export async function handleDisplay(app) {
     }
     
     // 同じイベント内で選択中になっているほかの質問の selecting を外す。
-    // 以前は token のある質問を GAS（updateSelectingStatus）に任せていたが、GAS が通常質問の状態を
-    // 見つけられず失敗していたため、画面側で常に行う。状態の無い質問に余分なレコードを作らないよう、
+    // 状態の無い質問に余分なレコードを作らないよう、
     // 選択中（一覧が購読している状態）のものだけを対象にする。
-    const currentQuestionRecord = app.state.questionsByUid instanceof Map
-      ? app.state.questionsByUid.get(selected.uid)
-      : null;
-    const hasToken = currentQuestionRecord && typeof currentQuestionRecord.token === "string" && currentQuestionRecord.token.trim();
     const clearingUpdatesByPath = new Map();
     // 通常質問はその質問の日程のパス、PUQは現在のチャンネルの日程のパスを使う
     const sameEventQuestions = app.state.allQuestions.filter((q) => {
@@ -814,13 +809,8 @@ export async function handleDisplay(app) {
       scheduleId,
       uid: selected.uid
     });
-    if (hasToken) {
-      app.api.fireAndForgetApi({ 
-        action: "updateSelectingStatus", 
-        uid: selected.uid,
-        scheduleId: isPickup ? scheduleId : undefined
-      });
-    }
+    // selecting の付け外しは上の update で済んでいる（以前は GAS の updateSelectingStatus も呼んでいたが、
+    // 重複していたうえ、通常質問の状態を見つけられず失敗していたため呼ばない）
     // previousUidまたはprevのupdateStatus API呼び出し
     if (previousUid && previousUidItem) {
       // PUQの場合はscheduleIdが必須（空文字列も無効）
@@ -1464,7 +1454,8 @@ export async function clearNowShowing(app) {
     console.log("[送出クリア] nowShowing更新用JSON:", JSON.stringify(clearedNowShowing, null, 2));
     await update(nowShowingRef, clearedNowShowing);
     logDisplayLinkInfo("Display nowShowing cleared", { eventId, scheduleId });
-    app.api.fireAndForgetApi({ action: "clearSelectingStatus" });
+    // selecting を外す処理は上で済んでいる（以前は GAS の clearSelectingStatus も呼んでいたが、
+    // ほかのイベント・日程の選択中まで消していたため呼ばない）
     app.api.logAction("CLEAR");
     app.toast("送出をクリアしました。", "success");
   } catch (error) {
