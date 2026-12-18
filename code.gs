@@ -19,7 +19,6 @@ function doGet(e) {
   );
 }
 
-const DISPLAY_SESSION_TTL_MS = 60 * 1000;
 const DEFAULT_SCHEDULE_KEY = "__default_schedule__";
 const ALLOWED_ORIGINS = [
   "https://schop-hirosaki-univcoop.github.io",
@@ -150,13 +149,6 @@ function doPost(e) {
     });
     if (!action) throw new Error("Missing action");
 
-    // 画面表示セッション系のアクション
-    const displayActions = new Set([
-      "beginDisplaySession",
-      "heartbeatDisplaySession",
-      "endDisplaySession",
-    ]);
-
     // 認証なしで呼び出せる例外アクション
     // - submitQuestion: 視聴者からの質問投稿
     // - processQuestionQueueForToken: トークン単位のキュー処理
@@ -167,12 +159,9 @@ function doPost(e) {
     let principal = null;
 
     // 認証が必要なアクションについては、idTokenを検証してユーザー情報を取得する。
-    // display系のアクションだけは匿名許可オプション付き。
+    // 匿名アカウント（ディスプレイ）で呼べるアクションは無い。
     if (!noAuthActions.has(action)) {
-      principal = requireAuth_(
-        idToken,
-        displayActions.has(action) ? { allowAnonymous: true } : {}
-      );
+      principal = requireAuth_(idToken);
     }
 
     const ok = (payload) => jsonOk(payload, requestOrigin);
@@ -188,18 +177,8 @@ function doPost(e) {
       case "processQuestionQueueForToken":
         return ok(processQuestionQueueForToken_(req.token));
 
-      // 例: 表示用セッションの開始 / 心拍 / 終了
-      // （display.html 側からの定期的な通信）
-      case "beginDisplaySession":
-        return ok(beginDisplaySession_(principal, req.eventId));
-      case "heartbeatDisplaySession":
-        return ok(
-          heartbeatDisplaySession_(principal, req.sessionId, req.eventId)
-        );
-      case "endDisplaySession":
-        return ok(
-          endDisplaySession_(principal, req.sessionId, req.reason, req.eventId)
-        );
+      // ディスプレイのセッションの開始・ハートビート・終了は、display.html が Firebase に直接書き込む
+      // （以前の beginDisplaySession / heartbeatDisplaySession / endDisplaySession は削除した）
 
       case "ensureAdmin":
         return ok(ensureAdmin_(principal));
@@ -1394,23 +1373,6 @@ function getEventSessionsPath_(eventId) {
   return eventKey ? `render/events/${eventKey}/sessions` : "";
 }
 
-function getActiveSchedulePathForSession_(session) {
-  if (!session || typeof session !== "object") {
-    return "";
-  }
-  const assignment =
-    session.assignment && typeof session.assignment === "object"
-      ? session.assignment
-      : null;
-  if (assignment && normalizeEventId_(assignment.eventId)) {
-    return getEventActiveSchedulePath_(assignment.eventId);
-  }
-  if (normalizeEventId_(session.eventId)) {
-    return getEventActiveSchedulePath_(session.eventId);
-  }
-  return "";
-}
-
 function buildActiveScheduleRecord_(assignment, session, operatorUid) {
   if (!assignment || typeof assignment !== "object") {
     return null;
@@ -1498,12 +1460,6 @@ function sanitizeOrigin_(value) {
   }
 }
 
-function requireSessionId_(raw) {
-  const sessionId = String(raw || "").trim();
-  if (!sessionId) throw new Error("Missing sessionId");
-  return sessionId;
-}
-
 // === Firebase RTDB REST APIラッパー =========================
 // fetchRtdb_: 指定パスのノードをGETしてJSONとして返す。
 // patchRtdb_: 複数パスに対する部分更新(PATCH)をまとめて行う。
@@ -1574,254 +1530,6 @@ function postRtdb_(path, data, token) {
   }
   const textBody = res.getContentText();
   return textBody ? JSON.parse(textBody) : null;
-}
-
-function isDisplayPrincipal_(principal) {
-  if (!principal) return false;
-  if (principal.isAnonymous === true) return true;
-  const email = String(principal.email || "").trim();
-  return email === "";
-}
-
-function ensureDisplayPrincipal_(principal, message) {
-  if (!isDisplayPrincipal_(principal)) {
-    throw new Error(
-      message || "Only anonymous display accounts can perform this action"
-    );
-  }
-  return principal;
-}
-
-// === display用セッションの開始(begin) ======================
-// display.html 側が立ち上がったときに最初に呼ばれるエンドポイント。
-// 1. principal(uid)とeventIdを元にセッションIDを決める
-// 2. render/events/{eventId}/sessions/{uid} にセッション情報(status, startedAt など)を書き込む
-// 3. 承認（screens/approved/{uid}）は付けない（消しもしない）。
-//    承認はオペレーターがディスプレイの日程を設定したとき（lockDisplaySchedule_）だけ付く。
-// 4. render/displayPresence/{uid} にプレゼンス情報をセットし、
-//    管理画面側から「どのスクリーンがオンラインか」を把握できるようにする。
-// 5. 複数イベントの同時操作に対応するため、render/events/{eventId}/sessions/{uid} にセッションを保存する
-function beginDisplaySession_(principal, rawEventId) {
-  ensureDisplayPrincipal_(
-    principal,
-    "Only anonymous display accounts can begin sessions"
-  );
-  const token = getFirebaseAccessToken_();
-  const now = Date.now();
-  const eventId = normalizeEventId_(rawEventId);
-  if (!eventId) {
-    throw new Error("eventId is required for display session");
-  }
-  const principalUid = normalizeKey_(principal && principal.uid);
-  if (!principalUid) {
-    throw new Error("Missing display uid for session start");
-  }
-  // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションを分ける
-  const eventSessionPath = getEventSessionPath_(eventId, principalUid);
-  const current = fetchRtdb_(eventSessionPath, token);
-  const updates = {};
-
-  // 既存のセッションがある場合、期限切れチェックとクリーンアップ
-  if (current && current.sessionId) {
-    const normalizedCurrentUid = normalizeKey_(current.uid);
-    const currentExpires = Number(current.expiresAt || 0);
-    const currentExpired = currentExpires && currentExpires <= now;
-    // 同じuidのセッションが期限切れの場合のみクリーンアップ
-    if (normalizedCurrentUid === principalUid && currentExpired) {
-      // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-      updates[`render/displayPresence/${principalUid}`] = null;
-    }
-    const previousActivePath = getActiveSchedulePathForSession_(current);
-    if (previousActivePath) {
-      updates[previousActivePath] = null;
-    }
-  }
-
-  const sessionId = Utilities.getUuid();
-  const expiresAt = now + DISPLAY_SESSION_TTL_MS;
-  // assignmentは保持しない
-  // 理由：
-  // 1. ディスプレイは複数のイベントで同時に使われる可能性がある
-  // 2. assignmentは「最後に固定したオペレーターのイベント」を表すが、これは他のオペレーターにとっては無関係な情報
-  // 3. オペレーターがイベントを選んでいない状態で、ディスプレイのassignmentが表示されるのは設計上の問題
-  // 4. オペレーターがイベントを選択した際に、必要に応じてlockDisplaySchedule_でassignmentを設定する
-  let preservedAssignment = null;
-  const session = {
-    uid: principalUid,
-    sessionId,
-    status: "active",
-    startedAt: now,
-    lastSeenAt: now,
-    expiresAt,
-    grantedBy: "gas",
-  };
-  // 完全正規化: scheduleLabelは削除（scheduleIdから取得可能）
-  if (preservedAssignment) {
-    session.assignment = preservedAssignment;
-    session.eventId = preservedAssignment.eventId;
-    session.scheduleId = preservedAssignment.scheduleId;
-    // scheduleLabelは削除（scheduleIdから取得可能）
-  } else if (current) {
-    if (current.eventId) session.eventId = normalizeKey_(current.eventId);
-    if (current.scheduleId)
-      session.scheduleId = normalizeScheduleId_(current.scheduleId);
-    // scheduleLabelは削除（scheduleIdから取得可能）
-  }
-
-  // 承認（screens/approved）はここでは付けない。匿名サインインだけで承認済みにならないようにする。
-  // 既に付いている承認も消さない。ディスプレイは書き込みを拒否されるとセッションを開始し直すため、
-  // ここで消すと「承認 → 開始し直しで消える → 拒否 → 開始し直し」を繰り返してしまう。
-  // 承認はオペレーターが日程を設定したとき（lockDisplaySchedule_）に付き、
-  // セッションの終了（endDisplaySession_）と期限切れ（heartbeat）で消える。
-  // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-  // イベントごとのセッションに保存（複数display.htmlの同時表示に対応、uidごとに分ける）
-  updates[eventSessionPath] = session;
-  updates[`render/displayPresence/${principalUid}`] = null;
-  const activeSchedulePath = getActiveSchedulePathForSession_(session);
-  const activeRecord = buildActiveScheduleRecord_(
-    session.assignment,
-    session,
-    principalUid
-  );
-  if (activeSchedulePath && activeRecord) {
-    updates[activeSchedulePath] = activeRecord;
-  }
-  patchRtdb_(updates, token);
-  return { session };
-}
-
-// === displayセッションのハートビート(heartbeat) ===========
-// 一定間隔で呼ばれ、現在のセッションがまだ生きていることを通知する。
-// screens/sessions/{uid} の lastSeenAt / expiresAt を更新し、
-// render/displayPresence/{uid} も更新することで、
-// 管理画面側から「いまも接続中かどうか」を判別できるようにする。
-function heartbeatDisplaySession_(principal, rawSessionId, rawEventId) {
-  ensureDisplayPrincipal_(
-    principal,
-    "Only anonymous display accounts can send heartbeats"
-  );
-  const sessionId = requireSessionId_(rawSessionId);
-  const eventId = normalizeEventId_(rawEventId);
-  if (!eventId) {
-    throw new Error("eventId is required for display session heartbeat");
-  }
-  const token = getFirebaseAccessToken_();
-  const now = Date.now();
-  const principalUid = normalizeKey_(principal && principal.uid);
-  if (!principalUid) {
-    throw new Error("Missing display uid for heartbeat");
-  }
-  // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションを分ける
-  const eventSessionPath = getEventSessionPath_(eventId, principalUid);
-  const current = fetchRtdb_(eventSessionPath, token);
-  const currentUid = normalizeKey_(current && current.uid);
-  if (
-    !current ||
-    currentUid !== principalUid ||
-    current.sessionId !== sessionId
-  ) {
-    const updates = {};
-    if (current && Number(current.expiresAt || 0) <= now) {
-      updates[eventSessionPath] = null;
-      if (currentUid) {
-        updates[`screens/approved/${currentUid}`] = null;
-        // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-        updates[`render/displayPresence/${currentUid}`] = null;
-      }
-      const activePath = getActiveSchedulePathForSession_(current);
-      if (activePath) {
-        updates[activePath] = null;
-      }
-    }
-    updates[`render/displayPresence/${principalUid}`] = null;
-    patchRtdb_(updates, token);
-    return { active: false };
-  }
-
-  if (Number(current.expiresAt || 0) <= now) {
-    const updates = {};
-    updates[eventSessionPath] = null;
-    updates[`screens/approved/${currentUid}`] = null;
-    // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-    const activePath = getActiveSchedulePathForSession_(current);
-    if (activePath) {
-      updates[activePath] = null;
-    }
-    updates[`render/displayPresence/${currentUid}`] = null;
-    patchRtdb_(updates, token);
-    return { active: false };
-  }
-
-  const session = Object.assign({}, current, {
-    status: "active",
-    lastSeenAt: now,
-    expiresAt: now + DISPLAY_SESSION_TTL_MS,
-    uid: principalUid,
-  });
-  const updates = {};
-  // 承認はここでは付けない（lockDisplaySchedule_ だけが付ける）
-  // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-  // イベントごとのセッションに保存（複数display.htmlの同時表示に対応、uidごとに分ける）
-  updates[eventSessionPath] = session;
-  updates[`render/displayPresence/${principalUid}`] = null;
-  patchRtdb_(updates, token);
-  return { active: true, session };
-}
-
-// === displayセッションの終了処理(end) ======================
-// display.html を閉じる／切断する際に呼ばれる想定のエンドポイント。
-// 1. render/events/{eventId}/sessions/{uid} を削除
-// 2. screens/approved/{uid}, render/displayPresence/{uid} を削除
-// 3. そのセッションに紐づいていた「アクティブなスケジュール」情報もクリア
-// といった後片付けを一括で行う。
-function endDisplaySession_(principal, rawSessionId, reason, rawEventId) {
-  ensureDisplayPrincipal_(
-    principal,
-    "Only anonymous display accounts can end sessions"
-  );
-  const sessionId = requireSessionId_(rawSessionId);
-  const eventId = normalizeEventId_(rawEventId);
-  if (!eventId) {
-    throw new Error("eventId is required for display session end");
-  }
-  const token = getFirebaseAccessToken_();
-  const now = Date.now();
-  const principalUid = normalizeKey_(principal && principal.uid);
-  if (!principalUid) {
-    throw new Error("Missing display uid for session end");
-  }
-  // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、uidごとにセッションを分ける
-  const eventSessionPath = getEventSessionPath_(eventId, principalUid);
-  const current = fetchRtdb_(eventSessionPath, token);
-  const currentUid = normalizeKey_(current && current.uid);
-  if (
-    !current ||
-    currentUid !== principalUid ||
-    current.sessionId !== sessionId
-  ) {
-    return { ended: false };
-  }
-
-  const session = Object.assign({}, current, {
-    status: "ended",
-    endedAt: now,
-    expiresAt: now,
-    lastSeenAt: now,
-    endedReason: reason || null,
-    uid: principalUid,
-  });
-  const updates = {};
-  updates[`screens/approved/${principalUid}`] = null;
-  // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
-  // イベントごとのセッションを終了（複数display.htmlの同時表示に対応、uidごとに分ける）
-  updates[eventSessionPath] = null;
-  updates[`render/displayPresence/${principalUid}`] = null;
-  const activePath = getActiveSchedulePathForSession_(current);
-  if (activePath) {
-    updates[activePath] = null;
-  }
-  patchRtdb_(updates, token);
-  return { ended: true };
 }
 
 // === ディスプレイの割り当てを書き換える処理の排他制御 =============
