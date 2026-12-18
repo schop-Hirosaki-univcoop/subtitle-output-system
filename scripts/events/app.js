@@ -117,6 +117,104 @@ function extractTimePart(value) {
  * 画面遷移、選択状態の同期、各種トースト/ダイアログ制御を提供します。
  */
 export class EventAdminApp {
+  // 選択状態とリスナーの正本は EventStateManager に1つだけ置く。
+  // app・eventPanel・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
+  get events() {
+    return this.stateManager.events;
+  }
+
+  set events(value) {
+    this.stateManager.events = value;
+  }
+
+  get selectedEventId() {
+    return this.stateManager.selectedEventId;
+  }
+
+  set selectedEventId(value) {
+    this.stateManager.selectedEventId = value;
+  }
+
+  get eventBatchSet() {
+    return this.stateManager.eventBatchSet;
+  }
+
+  set eventBatchSet(value) {
+    this.stateManager.eventBatchSet = value;
+  }
+
+  get schedules() {
+    return this.stateManager.schedules;
+  }
+
+  set schedules(value) {
+    this.stateManager.schedules = value;
+  }
+
+  get selectedScheduleId() {
+    return this.stateManager.selectedScheduleId;
+  }
+
+  set selectedScheduleId(value) {
+    this.stateManager.selectedScheduleId = value;
+  }
+
+  get scheduleBatchSet() {
+    return this.stateManager.scheduleBatchSet;
+  }
+
+  set scheduleBatchSet(value) {
+    this.stateManager.scheduleBatchSet = value;
+  }
+
+  get selectionListeners() {
+    return this.stateManager.selectionListeners;
+  }
+
+  set selectionListeners(value) {
+    this.stateManager.selectionListeners = value;
+  }
+
+  get eventListeners() {
+    return this.stateManager.eventListeners;
+  }
+
+  set eventListeners(value) {
+    this.stateManager.eventListeners = value;
+  }
+
+  get suppressSelectionNotifications() {
+    return this.stateManager.suppressSelectionNotifications;
+  }
+
+  set suppressSelectionNotifications(value) {
+    this.stateManager.suppressSelectionNotifications = value;
+  }
+
+  get lastSelectionSignature() {
+    return this.stateManager.lastSelectionSignature;
+  }
+
+  set lastSelectionSignature(value) {
+    this.stateManager.lastSelectionSignature = value;
+  }
+
+  get lastSelectionSource() {
+    return this.stateManager.lastSelectionSource;
+  }
+
+  set lastSelectionSource(value) {
+    this.stateManager.lastSelectionSource = value;
+  }
+
+  get forceSelectionBroadcast() {
+    return this.stateManager.forceSelectionBroadcast;
+  }
+
+  set forceSelectionBroadcast(value) {
+    this.stateManager.forceSelectionBroadcast = value;
+  }
+
   constructor() {
     this.dom = queryDom();
     this.scheduleCalendar = createScheduleDialogCalendarController(this.dom);
@@ -124,22 +222,10 @@ export class EventAdminApp {
     this.auth = auth; // Firebase auth サービスをインスタンスにアタッチ（後方互換性のため保持）
     this.authUnsubscribe = null; // EventAuthManager に移行（後方互換性のため保持）
     this.currentUser = null; // EventAuthManager に移行（後方互換性のため保持）
-    this.events = []; // EventStateManager に移行（後方互換性のため保持）
     this.scheduleLocationHistory = new Set();
     this.lastScheduleLocation = "";
     this.lastScheduleStartTime = "";
     this.lastScheduleEndTime = "";
-    this.selectedEventId = ""; // EventStateManager に移行（後方互換性のため保持）
-    this.eventBatchSet = new Set(); // EventStateManager に移行（後方互換性のため保持）
-    this.schedules = []; // EventStateManager に移行（後方互換性のため保持）
-    this.selectedScheduleId = ""; // EventStateManager に移行（後方互換性のため保持）
-    this.scheduleBatchSet = new Set(); // EventStateManager に移行（後方互換性のため保持）
-    this.selectionListeners = new Set(); // EventStateManager に移行（後方互換性のため保持）
-    this.eventListeners = new Set(); // EventStateManager に移行（後方互換性のため保持）
-    this.suppressSelectionNotifications = false; // EventStateManager に移行（後方互換性のため保持）
-    this.lastSelectionSignature = ""; // EventStateManager に移行（後方互換性のため保持）
-    this.lastSelectionSource = ""; // EventStateManager に移行（後方互換性のため保持）
-    this.forceSelectionBroadcast = true; // EventStateManager に移行（後方互換性のため保持）
     this.stage = "events"; // EventNavigationManager に移行（後方互換性のため保持）
     this.preflightContext = null; // EventAuthManager に移行（後方互換性のため保持）
     this.stageHistory = new Set(["events"]); // EventNavigationManager に移行（後方互換性のため保持）
@@ -267,19 +353,6 @@ export class EventAdminApp {
     this.authResumeTimerHost = this.authManager.authResumeTimerHost;
     this.authTransferAttempted = this.authManager.authTransferAttempted;
     
-    // EventStateManager のプロパティを app に同期
-    this.events = this.stateManager.events;
-    this.selectedEventId = this.stateManager.selectedEventId;
-    this.eventBatchSet = this.stateManager.eventBatchSet;
-    this.schedules = this.stateManager.schedules;
-    this.selectedScheduleId = this.stateManager.selectedScheduleId;
-    this.scheduleBatchSet = this.stateManager.scheduleBatchSet;
-    this.selectionListeners = this.stateManager.selectionListeners;
-    this.eventListeners = this.stateManager.eventListeners;
-    this.suppressSelectionNotifications = this.stateManager.suppressSelectionNotifications;
-    this.lastSelectionSignature = this.stateManager.lastSelectionSignature;
-    this.lastSelectionSource = this.stateManager.lastSelectionSource;
-    this.forceSelectionBroadcast = this.stateManager.forceSelectionBroadcast;
     
     // EventNavigationManager のプロパティを app に同期
     this.stage = this.navigationManager.stage;
@@ -505,14 +578,6 @@ export class EventAdminApp {
   resetFlowState() {
     // EventStateManager の状態をリセット
     this.stateManager.resetState();
-    // app の状態を EventStateManager と同期
-    this.events = this.stateManager.events;
-    this.selectedEventId = this.stateManager.selectedEventId;
-    this.eventBatchSet = this.stateManager.eventBatchSet;
-    this.schedules = this.stateManager.schedules;
-    this.selectedScheduleId = this.stateManager.selectedScheduleId;
-    this.scheduleBatchSet = this.stateManager.scheduleBatchSet;
-    this.forceSelectionBroadcast = this.stateManager.forceSelectionBroadcast;
     
     // EventNavigationManager の状態をリセット
     this.navigationManager.resetState();
@@ -1106,12 +1171,6 @@ export class EventAdminApp {
     const previousEventId = this.selectedEventId;
     const previousScheduleId = this.selectedScheduleId;
 
-    // eventPanel の events を app と EventStateManager に同期
-    this.events = this.eventPanel.events;
-    this.stateManager.events = this.events;
-    // eventPanel の selectedEventId と eventBatchSet を app と同期
-    this.eventPanel.selectedEventId = this.selectedEventId;
-    this.eventPanel.eventBatchSet = this.eventBatchSet;
 
     // scheduleLocationHistory を更新
     const locationHistory = new Set();
@@ -1168,11 +1227,6 @@ export class EventAdminApp {
   }
 
   renderEvents() {
-    // eventPanel の selectedEventId と eventBatchSet を EventStateManager と同期
-    this.eventPanel.selectedEventId = this.selectedEventId;
-    this.eventPanel.eventBatchSet = this.eventBatchSet;
-    this.stateManager.selectedEventId = this.selectedEventId;
-    this.stateManager.eventBatchSet = this.eventBatchSet;
     // EventPanelManager に委譲
     this.eventPanel.renderEvents();
     // app.js 固有の処理を実行
@@ -1313,10 +1367,8 @@ export class EventAdminApp {
     const desiredId = preferredId || this.selectedEventId;
     if (desiredId && availableIds.has(desiredId)) {
       this.selectedEventId = desiredId;
-      this.stateManager.selectedEventId = desiredId;
     } else {
       this.selectedEventId = "";
-      this.stateManager.selectedEventId = "";
     }
   }
 
@@ -1341,9 +1393,6 @@ export class EventAdminApp {
     }
 
     this.selectedEventId = normalized;
-    // EventStateManager と eventPanel の selectedEventId を同期
-    this.stateManager.selectedEventId = normalized;
-    this.eventPanel.selectedEventId = normalized;
     const changed = previous !== normalized;
     if (changed) {
       this.eventSelectionCommitted = false;
@@ -1412,7 +1461,6 @@ export class EventAdminApp {
     const desiredId = preferredId || this.selectedScheduleId;
     if (desiredId && availableIds.has(desiredId)) {
       this.selectedScheduleId = desiredId;
-      this.stateManager.selectedScheduleId = desiredId;
       this.logFlowState("利用可能な日程選択を維持しました", {
         scheduleId: this.selectedScheduleId,
         preferredScheduleId: preferredId || ""
@@ -1420,7 +1468,6 @@ export class EventAdminApp {
     } else {
       const previousScheduleId = this.selectedScheduleId;
       this.selectedScheduleId = "";
-      this.stateManager.selectedScheduleId = "";
       this.tools.resetContext({ clearDataset: true });
       this.logFlowState("利用可能な日程が見つからないため選択をクリアしました", {
         previousScheduleId: previousScheduleId || "",
@@ -1666,10 +1713,6 @@ export class EventAdminApp {
   notifySelectionListeners(source = "host") {
     // EventStateManager に委譲
     this.stateManager.notifySelectionListeners(source);
-    // EventStateManager のプロパティを app に同期
-    this.lastSelectionSignature = this.stateManager.lastSelectionSignature;
-    this.lastSelectionSource = this.stateManager.lastSelectionSource;
-    this.forceSelectionBroadcast = this.stateManager.forceSelectionBroadcast;
   }
 
   notifyEventListeners() {
@@ -1693,9 +1736,6 @@ export class EventAdminApp {
     }
 
     this.selectedScheduleId = normalized;
-    // EventStateManager と schedulePanel の selectedScheduleId を同期
-    this.stateManager.selectedScheduleId = normalized;
-    this.schedulePanel.selectedScheduleId = normalized;
     const changed = previous !== normalized;
     const selectedSchedule = this.getSelectedSchedule();
     this.rememberLastScheduleLocation(selectedSchedule?.location);
@@ -1730,14 +1770,6 @@ export class EventAdminApp {
   updateScheduleStateFromSelection(preferredScheduleId = "") {
     const event = this.getSelectedEvent();
     this.schedules = event ? [...event.schedules] : [];
-    // EventStateManager と schedulePanel の schedules を同期
-    this.stateManager.schedules = this.schedules;
-    this.schedulePanel.schedules = this.schedules;
-    // schedulePanel の selectedScheduleId と scheduleBatchSet を EventStateManager と同期
-    this.schedulePanel.selectedScheduleId = this.selectedScheduleId;
-    this.schedulePanel.scheduleBatchSet = this.scheduleBatchSet;
-    this.stateManager.selectedScheduleId = this.selectedScheduleId;
-    this.stateManager.scheduleBatchSet = this.scheduleBatchSet;
     this.logFlowState("イベント選択に基づいて日程一覧を更新します", {
       selectedEventId: event?.id || "",
       scheduleCount: this.schedules.length,
@@ -1760,11 +1792,6 @@ export class EventAdminApp {
   }
 
   renderScheduleList() {
-    // schedulePanel の selectedScheduleId と scheduleBatchSet を EventStateManager と同期
-    this.schedulePanel.selectedScheduleId = this.selectedScheduleId;
-    this.schedulePanel.scheduleBatchSet = this.scheduleBatchSet;
-    this.stateManager.selectedScheduleId = this.selectedScheduleId;
-    this.stateManager.scheduleBatchSet = this.scheduleBatchSet;
     // SchedulePanelManager に委譲
     this.schedulePanel.renderScheduleList();
     // app.js 固有の処理を実行
@@ -1800,7 +1827,6 @@ export class EventAdminApp {
       return;
     }
     this.eventBatchSet.clear();
-    this.stateManager.eventBatchSet.clear();
     // 選択中のイベントが削除対象でも、ここでは選択を外さない。削除後の loadEvents が、
     // 一覧から消えたことを「選択の変更」として扱い、通知と購読の切り替えまで行うため
     // （先に外すと、loadEvents が変更に気づかず、通知と購読の切り替えが抜けていた）
@@ -1848,7 +1874,6 @@ export class EventAdminApp {
       return;
     }
     this.scheduleBatchSet.clear();
-    this.stateManager.scheduleBatchSet.clear();
     // 選択中の日程が削除対象でも、ここでは選択を外さない（イベントの一括削除と同じ理由。
     // 削除後の loadEvents が、一覧から消えたことを選択の変更として扱い、通知まで行う）
     this.updateScheduleActionPanelState();
