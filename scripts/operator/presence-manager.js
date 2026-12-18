@@ -9,8 +9,8 @@ import {
   remove,
   serverTimestamp,
   onDisconnect,
-  onValue,
-  get
+  get,
+  operatorPresenceStore
 } from "./firebase.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { normalizeScheduleId, buildScheduleKey } from "../shared/channel-paths.js";
@@ -84,11 +84,10 @@ export class PresenceManager {
       return;
     }
 
-    const eventRef = getOperatorPresenceEventRef(nextEventId);
-    this.app.operatorPresenceUnsubscribe = onValue(
-      eventRef,
-      (snapshot) => {
-        const rawPresenceData = snapshot.val() || {};
+    // イベント管理画面と同じ購読を使う（operator-presence-store.js）
+    this.app.operatorPresenceUnsubscribe = operatorPresenceStore.watch(
+      nextEventId,
+      (rawPresenceData) => {
         const presenceMap = new Map();
         Object.entries(rawPresenceData).forEach(([entryId, payload]) => {
           presenceMap.set(String(entryId), payload || {});

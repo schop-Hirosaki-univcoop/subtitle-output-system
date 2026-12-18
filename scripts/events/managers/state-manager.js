@@ -169,64 +169,6 @@ export class EventStateManager {
   }
 
   /**
-   * フロー状態を構築します。
-   * @returns {object}
-   */
-  buildFlowState() {
-    const event = this.app.getSelectedEvent();
-    const schedule = this.app.getSelectedSchedule();
-    const presence = this.app.operatorPresenceEntries.map((entry) => ({
-      entryId: entry.entryId,
-      uid: entry.uid,
-      displayName: entry.displayName,
-      scheduleId: entry.scheduleId,
-      scheduleKey: entry.scheduleKey,
-      scheduleLabel: entry.scheduleLabel,
-      isSelf: Boolean(entry.isSelf),
-      mode: entry.mode,
-      updatedAt: entry.updatedAt
-    }));
-    const conflictManager = this.app.scheduleConflictManager;
-    const conflict = conflictManager
-      ? {
-          status: conflictManager.status,
-          assignmentKey: conflictManager.assignment?.scheduleKey || "",
-          lockedByName: conflictManager.assignment?.lockedByName || ""
-        }
-      : null;
-    return {
-      stage: this.app.stage,
-      activePanel: this.app.activePanel,
-      pendingNavigationTarget: this.app.pendingNavigationTarget || "",
-      currentUser: this.app.currentUser
-        ? {
-            uid: this.app.currentUser.uid || "",
-            displayName: this.app.currentUser.displayName || "",
-            email: this.app.currentUser.email || ""
-          }
-        : null,
-      selectedEvent: event
-        ? {
-            id: event.id,
-            name: event.name || "",
-            scheduleCount: Array.isArray(event.schedules) ? event.schedules.length : 0
-          }
-        : null,
-      selectedSchedule: schedule
-        ? {
-            id: schedule.id,
-            label: schedule.label || "",
-            startAt: schedule.startAt || "",
-            endAt: schedule.endAt || ""
-          }
-        : null,
-      operatorPresenceEventId: this.app.operatorPresenceEventId || "",
-      operatorPresence: presence,
-      scheduleConflict: conflict
-    };
-  }
-
-  /**
    * 状態をリセットします。
    */
   resetState() {

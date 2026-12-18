@@ -394,7 +394,6 @@ export class EventAdminApp {
     // 日程ごとの質問フォーム共通リンク
     this.questionLinkManager = new EventQuestionLinkManager(this);
     // プロパティを初期同期
-    this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
     this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
     this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
     this.hostPresenceSessionId = this.firebaseManager.hostPresenceSessionId;
@@ -2215,7 +2214,6 @@ export class EventAdminApp {
     // プロパティを同期
     this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
     this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
-    this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
   }
 
   clearScheduleConsensusState({ reason = "" } = {}) {
@@ -2301,7 +2299,6 @@ export class EventAdminApp {
     // プロパティを同期
     this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
     this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
-    this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
     // app固有のプロパティをクリア
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
