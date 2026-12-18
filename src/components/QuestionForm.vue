@@ -167,7 +167,6 @@ import {
   GENRE_OPTIONS,
   MAX_RADIO_NAME_LENGTH,
   MAX_QUESTION_LENGTH,
-  firebaseConfig,
 } from "../../scripts/question-form/constants.js";
 import {
   countGraphemes,
@@ -184,7 +183,7 @@ import {
   buildSubmissionPayload,
   submitQuestionRecord,
 } from "../../scripts/question-form/submission-service.js";
-import { ref as firebaseRef, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { ref as firebaseRef, update } from "../../scripts/shared/firebase/sdk-database.js";
 import IntakeFormLayout from "./IntakeFormLayout.vue";
 import ContextGuard from "./ContextGuard.vue";
 import ContextBanner from "./ContextBanner.vue";
@@ -240,7 +239,7 @@ function normalizeContextData(rawContext) {
 }
 
 // Firebase Database インスタンス
-const database = getDatabaseInstance(firebaseConfig);
+const database = getDatabaseInstance();
 
 // フォーム状態
 const token = ref("");

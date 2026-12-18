@@ -1,5 +1,6 @@
 // firebase.js: オペレーター向けのFirebase初期化と参照ユーティリティをまとめています。
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getApps } from "../shared/firebase/sdk-app.js";
+import { getFirebaseApp } from "../shared/firebase/app.js";
 import {
   getDatabase,
   ref,
@@ -17,7 +18,7 @@ import {
   onDisconnect,
   runTransaction,
   enableLogging
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+} from "../shared/firebase/sdk-database.js";
 import {
   initializeAuth,
   getAuth,
@@ -29,13 +30,13 @@ import {
   signOut,
   onAuthStateChanged,
   getIdToken
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+} from "../shared/firebase/sdk-auth.js";
 
-import { firebaseConfig } from "./constants.js";
 import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../shared/channel-paths.js";
 
+// 認証の初期化（initializeAuth）は最初の1回だけ行うため、アプリを作る前に既存のアプリがあるかを見ておく
 const apps = getApps();
-export const app = apps.length ? getApp() : initializeApp(firebaseConfig);
+export const app = getFirebaseApp();
 export const database = getDatabase(app);
 
 export const auth = apps.length

@@ -332,9 +332,8 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getDatabase, ref as dbRef, get, push, set, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import { FIREBASE_CONFIG } from '../../scripts/shared/firebase-config.js';
+import { getDatabase, ref as dbRef, get, push, set, serverTimestamp } from '../../scripts/shared/firebase/sdk-database.js';
+import { getFirebaseApp } from '../../scripts/shared/firebase/app.js';
 import {
   CUSTOM_OPTION_VALUE,
   ensureString,
@@ -359,9 +358,7 @@ import { useFormValidation } from '../composables/useFormValidation.js';
 import { useFormReset } from '../composables/useFormReset.js';
 
 // Firebase初期化
-const apps = getApps();
-const firebaseApp = apps.length ? getApp() : initializeApp(FIREBASE_CONFIG);
-const database = getDatabase(firebaseApp);
+const database = getDatabase(getFirebaseApp());
 
 // 定数
 const GRADE_OPTIONS = ['1年', '2年', '3年', '4年', '修士1年', '修士2年', '博士1年', '博士2年', '博士3年', 'その他（備考欄に記入してください）'];

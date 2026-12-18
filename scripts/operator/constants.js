@@ -1,7 +1,5 @@
 // constants.js: オペレーター機能で共通利用する定数群を定義します。
-import { FIREBASE_CONFIG } from "../shared/firebase-config.js";
 
-export const firebaseConfig = FIREBASE_CONFIG;
 
 export const GAS_API_URL =
   "https://script.google.com/macros/s/AKfycbxYtklsVbr2OmtaMISPMw0x2u0shjiUdwkym2oTZW7Xk14pcWxXG1lTcVC2GZAzjoba pQ/exec".replace(
