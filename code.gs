@@ -245,7 +245,13 @@ function doPost(e) {
       case "batchUpdateStatus":
         assertOperator_(principal);
         return ok(
-          batchUpdateStatus(req.uids, req.status, req.scheduleId, principal)
+          batchUpdateStatus(
+            req.uids,
+            req.status,
+            req.eventId,
+            req.scheduleId,
+            principal
+          )
         );
       case "updateSelectingStatus":
         assertOperator_(principal);
@@ -3015,13 +3021,7 @@ function processQuestionSubmissionQueue_(providedAccessToken, options) {
         if (!entryEventId || !entryEventId.trim()) {
           throw new Error(`Question UID ${uid} has no eventId.`);
         }
-        const questionStatusPath = `questionStatus/${entryEventId.trim()}/${uid}`;
-        updates[questionStatusPath] = {
-          answered: false,
-          selecting: false,
-          pickup: false,
-          updatedAt: ts,
-        };
+        // 質問の状態は作らない（状態が無い質問は、オペレーター画面で未回答として扱われる）
         processed += 1;
       } catch (error) {
         console.warn("Failed to process queued submission", error);
@@ -3057,6 +3057,22 @@ function resolveQuestionRecordForUid_(uid, token) {
     }
   }
   return { branch: "", record: null, token: accessToken };
+}
+
+// 通常質問の状態のパス。オペレーター画面（scripts/shared/channel-paths.js の getQuestionStatusPath）と同じく、
+// questionStatus/{eventId}/{scheduleId}/{uid} に置く。イベントと日程は質問の token から求め、
+// token が無いときは引数の値を使う。イベントが分からなければ "" を返す。
+function resolveNormalQuestionStatusPath_(record, uid, token, fallbackEventId, fallbackScheduleId) {
+  const questionToken = String((record && record.token) || "").trim();
+  const tokenRecord = questionToken
+    ? fetchRtdb_(`questionIntake/tokens/${questionToken}`, token) || {}
+    : {};
+  const eventId = normalizeEventId_(tokenRecord.eventId || fallbackEventId);
+  if (!eventId) {
+    return "";
+  }
+  const scheduleId = normalizeScheduleId_(tokenRecord.scheduleId || fallbackScheduleId);
+  return `questionStatus/${eventId}/${scheduleId}/${uid}`;
 }
 
 function updateAnswerStatus(uid, status, eventId, scheduleId) {
@@ -3108,7 +3124,13 @@ function updateAnswerStatus(uid, status, eventId, scheduleId) {
       statusPath = `questionStatus/${resolvedEventId}/${normalizedScheduleId}/${normalizedUid}`;
     }
   } else {
-    statusPath = `questionStatus/${resolvedEventId}/${normalizedUid}`;
+    statusPath = resolveNormalQuestionStatusPath_(
+      record,
+      normalizedUid,
+      token,
+      resolvedEventId,
+      scheduleId
+    );
   }
 
   const currentStatus = fetchRtdb_(statusPath, token);
@@ -3171,7 +3193,6 @@ function batchUpdateStatus(uids, status, eventId, scheduleId, principal) {
       // ただし、PUQにはtokenがない場合があるため、引数のscheduleIdが必須
       const questionToken = String(record.token || "").trim();
       let resolvedScheduleId = String(scheduleId || "").trim();
-      let eventId = "";
 
       // 引数でeventIdが渡されている場合はそれを使用
       let resolvedEventId = String(eventId || "").trim();
@@ -3201,20 +3222,17 @@ function batchUpdateStatus(uids, status, eventId, scheduleId, principal) {
       }
       statusPath = `questionStatus/${resolvedEventId}/${resolvedScheduleId}/${uid}`;
     } else {
-      // 通常質問の処理（既存のまま）
-      // イベントIDを確認（Pick Up Questionも通常質問も同じ構造でイベントごとに分離）
-      // record.eventIdは削除されているため、tokenから取得
-      const questionToken = String(record.token || "").trim();
-      if (!questionToken) {
-        return; // tokenがない場合はスキップ
+      // 通常質問は日程の中に置く（イベントと日程は token から求める）
+      statusPath = resolveNormalQuestionStatusPath_(
+        record,
+        uid,
+        token,
+        eventId,
+        scheduleId
+      );
+      if (!statusPath) {
+        return; // イベントが分からない場合はスキップ
       }
-      const tokenRecord =
-        fetchRtdb_(`questionIntake/tokens/${questionToken}`, token) || {};
-      const eventId = String(tokenRecord.eventId || "").trim();
-      if (!eventId) {
-        return; // eventIdがない場合はスキップ
-      }
-      statusPath = `questionStatus/${eventId}/${uid}`;
     }
 
     const currentStatus = fetchRtdb_(statusPath, token);
@@ -3588,9 +3606,17 @@ function editQuestionText(uid, newText) {
       }
     });
   } else {
-    // 通常質問の処理（既存のまま）
-    const statusPath = `questionStatus/${eventId}/${normalizedUid}`;
-    updates[`${statusPath}/updatedAt`] = now;
+    // 通常質問は日程の中に置く。状態がまだ無ければ作らない
+    const statusPath = resolveNormalQuestionStatusPath_(
+      record,
+      normalizedUid,
+      token,
+      eventId,
+      ""
+    );
+    if (statusPath && fetchRtdb_(statusPath, token)) {
+      updates[`${statusPath}/updatedAt`] = now;
+    }
   }
 
   patchRtdb_(updates, token);
