@@ -569,6 +569,13 @@
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
         import { selectRubyEntries, renderRubyHtml } from "./scripts/shared/ruby-dictionary.js";
         import {
+          formatScheduleText,
+          splitSideTelopLines,
+          resolveActiveRightPreset,
+          resolveSideTelops,
+          updateSideTelopFallback as computeSideTelopFallback
+        } from "./scripts/display/side-telop.js";
+        import {
           DICTIONARY_PATH,
           isUsableKey,
           displaySessionPath,
@@ -1605,152 +1612,32 @@
         }
 
         function setSideTelop(el, bodyEl, text){
-          const content = String(text || '').trim();
+          const { primary, secondary } = splitSideTelopLines(text);
           const primaryEl = bodyEl?.querySelector('.side-telop__line--primary');
           const secondaryEl = bodyEl?.querySelector('.side-telop__line--secondary');
-
-          const lines = content.length ? content.split(/\r?\n/).map(l => l.trim()).filter(Boolean) : [];
-          const primaryText = lines[0] || '';
-          const secondaryText = lines.slice(1).join(' ') || '';
-
-          if (primaryEl) primaryEl.textContent = primaryText;
-          if (secondaryEl) secondaryEl.textContent = secondaryText;
-          if (el) el.classList.toggle('is-empty', !(primaryText || secondaryText));
+          if (primaryEl) primaryEl.textContent = primary;
+          if (secondaryEl) secondaryEl.textContent = secondary;
+          if (el) el.classList.toggle('is-empty', !(primary || secondary));
         }
 
-        function resolveSideTelopValue(value, fallback){
-          if (typeof value === 'undefined') return fallback;
-          const normalized = String(value ?? '').trim();
-          return normalized || fallback;
-        }
-
-        function updateSideTelopFallback({ left, right } = {}) {
-          const prevFallback = { ...sideTelopState.fallback };
-          const normalizedLeft = ensureString(left);
-          const normalizedRight = ensureString(right);
-          sideTelopState.fallback = {
-            left: typeof left === 'undefined' || !normalizedLeft ? prevFallback.left : normalizedLeft,
-            right: typeof right === 'undefined' || !normalizedRight ? prevFallback.right : normalizedRight
-          };
-
-          const payload = {};
-          if (sideTelopState.active.left === prevFallback.left) {
-            payload.sideTelopLeft = sideTelopState.fallback.left;
-          }
-          if (sideTelopState.active.right === prevFallback.right) {
-            payload.sideTelopRight = sideTelopState.fallback.right;
-          }
-
+        function updateSideTelopFallback(next = {}) {
+          const { fallback, payload } = computeSideTelopFallback(sideTelopState, next);
+          sideTelopState.fallback = fallback;
           if (Object.keys(payload).length > 0) {
             applySideTelops(payload);
           }
         }
 
         function applySideTelops(payload = {}) {
-          const hasLeft = Object.prototype.hasOwnProperty.call(payload, 'sideTelopLeft')
-            || Object.prototype.hasOwnProperty.call(payload, 'sideLeft');
-          const hasRight = Object.prototype.hasOwnProperty.call(payload, 'sideTelopRight')
-            || Object.prototype.hasOwnProperty.call(payload, 'sideRight');
-
-          const leftRaw = Object.prototype.hasOwnProperty.call(payload, 'sideTelopLeft')
-            ? payload.sideTelopLeft
-            : payload.sideLeft;
-          const rightRaw = Object.prototype.hasOwnProperty.call(payload, 'sideTelopRight')
-            ? payload.sideTelopRight
-            : payload.sideRight;
-
-          const nextLeft = resolveSideTelopValue(hasLeft ? leftRaw : undefined, sideTelopState.fallback.left);
-          const nextRight = resolveSideTelopValue(hasRight ? rightRaw : undefined, sideTelopState.fallback.right);
-
-          sideTelopState.active = { left: nextLeft, right: nextRight };
-          setSideTelop(sideTelopLeftEl, sideTelopLeftBodyEl, nextLeft);
-          setSideTelop(sideTelopRightEl, sideTelopRightBodyEl, nextRight);
+          const next = resolveSideTelops(payload, sideTelopState.fallback);
+          sideTelopState.active = next;
+          setSideTelop(sideTelopLeftEl, sideTelopLeftBodyEl, next.left);
+          setSideTelop(sideTelopRightEl, sideTelopRightBodyEl, next.right);
         }
 
         function handleSideTelopPresetSnapshot(snapshot) {
-          const payload = typeof snapshot?.val === 'function' ? snapshot.val() || {} : {};
-          const items = Array.isArray(payload?.right?.items) ? payload.right.items : [];
-          const activeIndex = Number.isInteger(payload?.right?.activeIndex) ? payload.right.activeIndex : 0;
-          const clampedIndex = items.length ? Math.min(Math.max(activeIndex, 0), items.length - 1) : 0;
-          const activeText = ensureString(items[clampedIndex] || '') || sideTelopDefaults.right;
-          updateSideTelopFallback({ right: activeText });
-        }
-
-        function formatScheduleDate(schedule) {
-          const normalized = ensureString(schedule.date || schedule.scheduleDate);
-          if (!normalized) return '';
-          const match = normalized.match(/^(\d{4})[-/.]?(\d{1,2})[-/.]?(\d{1,2})/);
-          if (!match) return normalized;
-          const [, y, m, d] = match;
-          const year = Number(y);
-          const month = Number(m);
-          const day = Number(d);
-          if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return normalized;
-          const date = new Date(Date.UTC(year, month - 1, day));
-          const weekday = ['日', '月', '火', '水', '木', '金', '土'][date.getUTCDay()];
-          return `${year}.${month}/${day}(${weekday})`;
-        }
-
-        function parseDateTime(text) {
-          const match = ensureString(text).match(/^(\d{4})-(\d{2})-(\d{2})[T ]?(\d{2}):(\d{2})/);
-          if (!match) return null;
-          const [, y, m, d, hh, mm] = match;
-          const year = Number(y);
-          const month = Number(m);
-          const day = Number(d);
-          const hour = Number(hh);
-          const minute = Number(mm);
-          if ([year, month, day, hour, minute].some((v) => !Number.isFinite(v))) return null;
-          const weekday = ['日', '月', '火', '水', '木', '金', '土'][
-            new Date(Date.UTC(year, month - 1, day)).getUTCDay()
-          ];
-          return { year, month, day, hour, minute, weekday };
-        }
-
-        function formatDateWithWeekday(parts) {
-          if (!parts) return '';
-          const { year, month, day, weekday } = parts;
-          return `${year}.${month}/${day}(${weekday})`;
-        }
-
-        function formatCrossDateWithWeekday(parts) {
-          if (!parts) return '';
-          const { month, day, weekday } = parts;
-          return `${month}/${day}(${weekday})`;
-        }
-
-        function formatTime(parts) {
-          if (!parts) return '';
-          const { hour, minute } = parts;
-          return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-        }
-
-        function formatScheduleText(schedule = {}, fallbackLabel = '') {
-          const parsedStart = parseDateTime(schedule.startAt || schedule.startTime);
-          const parsedEnd = parseDateTime(schedule.endAt || schedule.endTime);
-          const dateText = parsedStart ? formatDateWithWeekday(parsedStart) : formatScheduleDate(schedule);
-          let dated = dateText;
-
-          if (parsedStart && parsedEnd) {
-            const sameDate =
-              parsedStart.year === parsedEnd.year &&
-              parsedStart.month === parsedEnd.month &&
-              parsedStart.day === parsedEnd.day;
-            const endDateText = sameDate
-              ? ''
-              : `${formatCrossDateWithWeekday(parsedEnd)}${formatTime(parsedEnd)}`;
-            const range = `${formatTime(parsedStart)}〜${sameDate ? formatTime(parsedEnd) : endDateText}`;
-            dated = `${dateText} ${range}`.trim();
-          } else if (parsedStart) {
-            const timeRange = formatTime(parsedStart);
-            dated = [dateText, timeRange].filter(Boolean).join(' ').trim();
-          } else if (parsedEnd) {
-            const timeRange = formatTime(parsedEnd);
-            dated = [dateText, timeRange].filter(Boolean).join(' ').trim();
-          }
-
-          const label = ensureString(schedule.label) || ensureString(fallbackLabel);
-          return dated || label;
+          const presets = typeof snapshot?.val === 'function' ? snapshot.val() : null;
+          updateSideTelopFallback({ right: resolveActiveRightPreset(presets, sideTelopDefaults.right) });
         }
 
         async function refreshSideTelopFallbackFromMeta(eventId, scheduleId) {
