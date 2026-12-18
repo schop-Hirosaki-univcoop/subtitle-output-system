@@ -5104,13 +5104,21 @@ body.sidebar-overlay-open{
   margin-top:1rem;
 }
 
+/* テロップ操作パネル：質問の一覧と、その右に右サイドテロップ（狭い画面では縦に並べる） */
 .operator-embedded #op-main-container{
-  display:flex;
-  flex-direction:column;
-  gap:1rem;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) clamp(16rem, 22vw, 32rem);
+  gap:var(--space-item);
+  align-items:stretch;
   flex:1 1 auto;
   min-height:0;
 }
+@media (max-width: 64em){
+  .operator-embedded #op-main-container{
+    grid-template-columns:minmax(0, 1fr);
+  }
+}
+.operator-embedded #op-main-container[hidden]{ display:none; }
 
 #op-questions-panel{
   padding: 1rem 2rem;
