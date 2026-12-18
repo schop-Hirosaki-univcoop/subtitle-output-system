@@ -20,7 +20,6 @@ export default defineConfig({
         login: resolve(__dirname, 'login.html'),
         questionForm: resolve(__dirname, 'question-form.html'),
         glForm: resolve(__dirname, 'gl-form.html'),
-        participantMailView: resolve(__dirname, 'participant-mail-view.html'),
         notFound: resolve(__dirname, '404.html'),
       },
     },

@@ -19,7 +19,7 @@ import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";
 import { normalizeOperatorMode, OPERATOR_MODE_SUPPORT } from "../../shared/operator-modes.js";
 import { formatScheduleRange } from "../../operator/utils.js";
-import { generateShortId } from "../../question-admin/utils.js";
+import { generateShortId } from "../../shared/admin-utils.js";
 
 const HOST_PRESENCE_HEARTBEAT_MS = 60_000;
 

@@ -1,6 +1,5 @@
 // helpers.js: イベント管理機能で共有するフォーマットやバリデーションの補助関数集です。
 import { formatScheduleRange } from "../operator/utils.js";
-export { collectParticipantTokens } from "../shared/participant-tokens.js";
 
 /**
  * 文字列化した値をトリムして返します。
@@ -69,26 +68,6 @@ export const logError = (context, error) => {
 };
 
 /**
- * 参加者数の表示用文字列を生成します。
- * 未設定時にはダッシュを返します。
- * @param {unknown} value
- * @returns {string}
- */
-export function formatParticipantCount(value) {
-  if (value == null || value === "") {
-    return "—";
-  }
-  const numberValue = Number(value);
-  if (!Number.isNaN(numberValue)) {
-    return `${numberValue}名`;
-  }
-  return `${value}`;
-}
-
-const PARTICIPANT_SYNC_TIMEOUT_MS = 6000;
-const PARTICIPANT_SYNC_POLL_INTERVAL_MS = 150;
-
-/**
  * 指定ミリ秒だけ遅延するPromiseを返します。
  * @param {number} [ms]
  * @returns {Promise<void>}
@@ -97,34 +76,3 @@ export const wait = (ms = 0) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-
-/**
- * question-admin 埋め込みが参加者選択を反映したかポーリングで確認します。
- * タイムアウトまでに一致すれば true を返し、失敗時は false を返します。
- * @param {string} expectedEventId
- * @param {string} expectedScheduleId
- * @returns {Promise<boolean>}
- */
-export async function waitForParticipantSelectionAck(expectedEventId, expectedScheduleId) {
-  if (
-    typeof window === "undefined" ||
-    !window.questionAdminEmbed ||
-    typeof window.questionAdminEmbed.getState !== "function"
-  ) {
-    return true;
-  }
-
-  const timeoutAt = Date.now() + PARTICIPANT_SYNC_TIMEOUT_MS;
-  while (Date.now() < timeoutAt) {
-    try {
-      const state = window.questionAdminEmbed.getState();
-      if (state && state.eventId === expectedEventId && state.scheduleId === expectedScheduleId) {
-        return true;
-      }
-    } catch (error) {
-      break;
-    }
-    await wait(PARTICIPANT_SYNC_POLL_INTERVAL_MS);
-  }
-  return false;
-}

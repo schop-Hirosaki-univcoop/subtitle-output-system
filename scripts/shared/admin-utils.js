@@ -1,4 +1,4 @@
-// utils.js: 質問管理全体で共有するユーティリティ関数群です。
+// admin-utils.js: 管理画面で共有するユーティリティ関数群です（以前は question-admin/utils.js）。
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }

@@ -160,9 +160,6 @@ export class EventNavigationManager {
    * @returns {string}
    */
   getOperatorPanelFallbackTarget({ preferSchedules = false } = {}) {
-    if (!preferSchedules && this.canActivatePanel("participants", PANEL_CONFIG.participants)) {
-      return "participants";
-    }
     if (this.canActivatePanel("schedules", PANEL_CONFIG.schedules)) {
       return "schedules";
     }
@@ -179,7 +176,6 @@ export class EventNavigationManager {
       schedules: this.app.dom.schedulesModule,
       gl: this.app.dom.glPanel,
       "gl-faculties": this.app.dom.glFacultyPanel,
-      participants: this.app.dom.participantsPanel,
       operator: this.app.dom.operatorPanel,
       dictionary: this.app.dom.dictionaryPanel,
       pickup: this.app.dom.pickupPanel,
@@ -261,7 +257,7 @@ export class EventNavigationManager {
    * サイドバーボタンを更新します。
    */
   updateSidebarButtons() {
-    // サイドバーボタン（3-9: participants, gl, gl-faculties, operator, dictionary, pickup, logs）
+    // サイドバーボタン（4-9: gl, gl-faculties, operator, dictionary, pickup, logs）
     // をイベント確定または日程確定後に有効化
     const buttons = this.app.dom.sidebarPanelButtons || [];
     const eventCommitted = this.app.eventSelectionCommitted;

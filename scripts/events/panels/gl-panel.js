@@ -12,7 +12,13 @@ import {
 import { ensureString, formatDateTimeLocal, logError } from "../helpers.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import { collectAcademicState, parseAcademicLevelChange } from "../tools/gl-academic-utils.js";
-import { buildGlShiftTablePrintHtml, logPrintWarn } from "../../shared/print-utils.js";
+import {
+  buildGlShiftTablePrintHtml,
+  buildStaffPrintHtml,
+  formatPrintDateTimeRange,
+  logPrintWarn
+} from "../../shared/print-utils.js";
+import { buildStaffPrintGroups } from "./gl-utils.js";
 // ユーティリティ関数と定数を gl-utils.js からインポート（フェーズ2 段階1）
 // UI描画機能を gl-renderer.js からインポート（フェーズ2 段階2）
 // 応募管理機能を gl-application-manager.js からインポート（フェーズ2 段階3）
@@ -1581,6 +1587,56 @@ export class GlToolManager {
     } catch (error) {
       logPrintWarn("GL shift print generation failed", error);
       return { message: "シフト表の印刷データ生成に失敗しました。" };
+    }
+  }
+
+  /**
+   * 選択中の日程のスタッフ印刷（班に入っている人と運営待機の人）を作ります。
+   * @param {{ printSettings?: object, scheduleId?: string }} options
+   */
+  buildStaffPrintPreview({ printSettings, scheduleId } = {}) {
+    if (!this.currentEventId) {
+      return { message: "イベントを選択してください。" };
+    }
+    const targetScheduleId = ensureString(scheduleId);
+    if (!targetScheduleId) {
+      return { message: "スタッフ印刷をするには、日程の管理で日程を選択してください。" };
+    }
+    const schedule =
+      (Array.isArray(this.currentSchedules) ? this.currentSchedules : []).find(
+        (item) => ensureString(item?.id) === targetScheduleId
+      ) || null;
+    const applications = Array.isArray(this.applications) ? this.applications.filter(Boolean) : [];
+    const groups = buildStaffPrintGroups(
+      applications.map((application) => ({
+        id: ensureString(application.id),
+        assignment: this.getAssignmentForSchedule(ensureString(application.id), targetScheduleId),
+        name: application.name,
+        phonetic: application.phonetic,
+        faculty: application.faculty,
+        department: application.department,
+        grade: application.grade,
+        sourceType: application.sourceType
+      }))
+    );
+    const totalCount = groups.reduce((sum, group) => sum + group.members.length, 0);
+    if (!totalCount) {
+      return { message: "この日程に印刷できるスタッフがまだ登録されていません。" };
+    }
+    try {
+      return buildStaffPrintHtml({
+        eventName: this.currentEventName,
+        scheduleLabel: ensureString(schedule?.label) || targetScheduleId,
+        scheduleLocation: ensureString(schedule?.location),
+        scheduleRange: formatPrintDateTimeRange(schedule?.startAt, schedule?.endAt),
+        groups,
+        totalCount,
+        generatedAt: new Date(),
+        printOptions: printSettings
+      });
+    } catch (error) {
+      logPrintWarn("Staff print generation failed", error);
+      return { message: "スタッフ印刷のデータ生成に失敗しました。" };
     }
   }
 

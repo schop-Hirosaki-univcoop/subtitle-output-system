@@ -10,8 +10,8 @@ import {
   update,
   serverTimestamp
 } from "../../operator/firebase.js";
-import { ensureString, logError, formatParticipantCount, collectParticipantTokens } from "../helpers.js";
-import { generateShortId, toMillis, normalizeKey } from "../../question-admin/utils.js";
+import { ensureString, logError } from "../helpers.js";
+import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
 
 /**
  * イベント管理パネルのマネージャークラス
@@ -55,7 +55,6 @@ export class EventPanelManager {
         date: ensureString(scheduleValue?.date || ""),
         startAt: ensureString(scheduleValue?.startAt || scheduleValue?.date),
         endAt: ensureString(scheduleValue?.endAt || ""),
-        participantCount: Number(scheduleValue?.participantCount || 0),
         recruitGl: scheduleValue?.recruitGl !== false,
         createdAt: scheduleValue?.createdAt || 0
       }));
@@ -66,13 +65,10 @@ export class EventPanelManager {
         return a.id.localeCompare(b.id, "ja", { numeric: true });
       });
 
-      const totalParticipants = schedules.reduce((acc, item) => acc + (item.participantCount || 0), 0);
-
       return {
         id: ensureString(eventId),
         name: ensureString(eventValue?.name) || ensureString(eventId),
         schedules,
-        totalParticipants,
         scheduleCount: schedules.length,
         createdAt: eventValue?.createdAt || 0,
         updatedAt: eventValue?.updatedAt || 0
@@ -148,7 +144,7 @@ export class EventPanelManager {
 
       const metaEl = document.createElement("span");
       metaEl.className = "entity-meta";
-      metaEl.textContent = `日程 ${event.scheduleCount} 件 / 参加者 ${formatParticipantCount(event.totalParticipants)}`;
+      metaEl.textContent = `日程 ${event.scheduleCount} 件`;
 
       label.append(nameEl, metaEl);
 
@@ -273,7 +269,7 @@ export class EventPanelManager {
     const label = event?.name || trimmedEventId;
     const confirmed = await this.app.confirm({
       title: "イベントの削除",
-      description: `イベント「${label}」と、その日程・参加者・発行済みリンクをすべて削除します。よろしいですか？`,
+      description: `イベント「${label}」と、その日程・質問フォームのリンクをすべて削除します。よろしいですか？`,
       confirmLabel: "削除する",
       cancelLabel: "キャンセル",
       tone: "danger"
@@ -285,18 +281,20 @@ export class EventPanelManager {
     try {
       this.app.beginEventsLoading(`イベント「${label}」を削除しています…`);
       
-      // スケジュールと参加者のデータを取得
-      const [schedulesSnapshot, participantSnapshot] = await Promise.all([
+      // 日程と、日程ごとの質問フォーム共通リンクの token を取得
+      const [schedulesSnapshot, scheduleTokensSnapshot] = await Promise.all([
         get(ref(database, `questionIntake/schedules/${trimmedEventId}`)),
-        get(ref(database, `questionIntake/participants/${trimmedEventId}`))
+        get(ref(database, `questionIntake/scheduleTokens/${trimmedEventId}`))
       ]);
-      
+
       const schedulesBranch = schedulesSnapshot.exists() ? schedulesSnapshot.val() : {};
-      const participantBranch = participantSnapshot.exists() ? participantSnapshot.val() : {};
-      const tokensToRemove = collectParticipantTokens(participantBranch);
+      const scheduleTokensBranch = scheduleTokensSnapshot.exists() ? scheduleTokensSnapshot.val() : {};
+      const tokensToRemove =
+        scheduleTokensBranch && typeof scheduleTokensBranch === "object" ? Object.values(scheduleTokensBranch) : [];
 
       const updates = {
-        [`questionIntake/events/${trimmedEventId}`]: null
+        [`questionIntake/events/${trimmedEventId}`]: null,
+        [`questionIntake/scheduleTokens/${trimmedEventId}`]: null
       };
       
       // 各スケジュールを個別に削除（セキュリティルールに準拠）
@@ -306,17 +304,6 @@ export class EventPanelManager {
           const trimmedScheduleId = String(scheduleId || "").trim();
           if (trimmedScheduleId) {
             updates[`questionIntake/schedules/${trimmedEventId}/${trimmedScheduleId}`] = null;
-          }
-        });
-      }
-      
-      // 各スケジュール配下の参加者を個別に削除（セキュリティルールに準拠）
-      if (participantBranch && typeof participantBranch === "object") {
-        const scheduleIds = Object.keys(participantBranch);
-        scheduleIds.forEach((scheduleId) => {
-          const trimmedScheduleId = String(scheduleId || "").trim();
-          if (trimmedScheduleId) {
-            updates[`questionIntake/participants/${trimmedEventId}/${trimmedScheduleId}`] = null;
           }
         });
       }

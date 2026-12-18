@@ -3,31 +3,14 @@
 // === WebアプリのGETリクエスト入口 ==========================
 // 通常はこのWebアプリはGETアクセスを想定しておらず、
 // 405相当のレスポンスを返すだけ。
-// ただし、特定のviewパラメータが付いているときだけ、
-// 参加者メールプレビューやQAアップロード状況といった
-// 「確認用ページ」を返すための裏口として使っている。
 /**
  * WebAppとしてアクセスされた際に応答を生成するエントリポイント。
- * 通常のGETリクエストには405相当のJSONレスポンスを返しますが、
- * 特定のviewパラメータが付与された場合のみ、
- * 参加者メールプレビューやQAアップロード状況などの確認用ページを返します。
+ * GETリクエストには405相当のJSONレスポンスを返します。
+ * （以前は参加者メールのプレビューなどを返していたが、メール機能の廃止に伴い削除した）
  * @param {GoogleAppsScript.Events.DoGet} e - リクエストコンテキスト
  * @returns {GoogleAppsScript.Content.TextOutput}
  */
 function doGet(e) {
-  const viewParam =
-    e && e.parameter ? String(e.parameter.view || "").trim() : "";
-  const pathInfo = e && typeof e.pathInfo === "string" ? e.pathInfo.trim() : "";
-  const view = viewParam || pathInfo;
-  const normalizedView = view
-    ? view.replace(/[^a-z0-9]/gi, "").toLowerCase()
-    : "";
-  if (normalizedView === "participantmail") {
-    return renderParticipantMailPage_(e);
-  }
-  if (normalizedView === "qauploadstatus") {
-    return renderQaUploadStatusResponse_(e);
-  }
   return withCors_(
     ContentService.createTextOutput(
       JSON.stringify({ success: false, error: "GET not allowed" })
@@ -42,192 +25,6 @@ const ALLOWED_ORIGINS = [
   "https://schop-hirosaki-univcoop.github.io",
   "https://schop-hirosaki-univcoop.github.io/",
 ];
-
-// === ログ用の安全な文字列化ユーティリティ =================
-// ログに出したい情報をJSON文字列に変換するが、
-// 循環参照や巨大オブジェクトが混ざっていても、
-// スクリプトが落ちないように安全側に倒しながら文字列化する。
-// ログに「何が起きたか」を残すための裏方。
-function stringifyLogPayload_(payload) {
-  const seen = [];
-  return JSON.stringify(payload, function (key, value) {
-    if (typeof value === "bigint") {
-      return value.toString();
-    }
-    if (value instanceof Date) {
-      return value.toISOString();
-    }
-    if (value instanceof Error) {
-      return {
-        name: value.name || "Error",
-        message: value.message || String(value),
-        stack: value.stack || "",
-      };
-    }
-    if (typeof value === "function") {
-      return `<Function ${value.name || "anonymous"}>`;
-    }
-    if (typeof value === "symbol") {
-      return value.toString();
-    }
-    if (value && typeof value === "object") {
-      if (seen.indexOf(value) !== -1) {
-        return "<Circular>";
-      }
-      seen.push(value);
-    }
-    return value;
-  });
-}
-
-// stringifyLogPayload_が扱えない値が来たときのフォールバック。
-// 「とりあえず中身をそれっぽく文字列にしてログに残す」ための関数。
-function stringifyLogValueFallback_(value) {
-  if (value === undefined) return "undefined";
-  if (value === null) return "null";
-  if (typeof value === "string") return value;
-  if (
-    typeof value === "number" ||
-    typeof value === "boolean" ||
-    typeof value === "bigint"
-  ) {
-    return String(value);
-  }
-  if (value instanceof Date) {
-    return value.toISOString();
-  }
-  if (value instanceof Error) {
-    const parts = [];
-    if (value.name) parts.push(value.name);
-    if (value.message) parts.push(value.message);
-    if (value.stack) parts.push(value.stack);
-    return parts.join(" | ") || String(value);
-  }
-  try {
-    return stringifyLogPayload_(value);
-  } catch (err) {
-    return `${Object.prototype.toString.call(value)} (stringify failed: ${
-      err && err.message ? err.message : err
-    })`;
-  }
-}
-
-// === メール送信ログの書き込み ==============================
-// メール送信に関するイベントをスプレッドシートの
-// ログシートに1行追記する。
-// 後から「いつ誰に何を送ったか」「どんなエラーが出たか」を
-// 追跡できるようにするための記録用関数。
-function writeMailLog_(severity, message, error, details) {
-  const prefix = `[Mail][${severity}] ${message}`;
-  if (typeof console !== "undefined") {
-    const method =
-      severity === "ERROR" ? "error" : severity === "WARN" ? "warn" : "log";
-    const consoleTarget =
-      (typeof console[method] === "function" ? console[method] : console.log) ||
-      null;
-    if (consoleTarget) {
-      const consoleArgs = [prefix];
-      if (error !== undefined && error !== null) {
-        consoleArgs.push(error);
-      }
-      if (details !== undefined) {
-        consoleArgs.push(details);
-      }
-      try {
-        consoleTarget.apply(console, consoleArgs);
-      } catch (consoleError) {
-        try {
-          if (typeof console.log === "function") {
-            console.log(
-              `${prefix} (console logging failed: ${
-                consoleError && consoleError.message
-                  ? consoleError.message
-                  : consoleError
-              })`
-            );
-          }
-        } catch (ignore) {
-          // ignore logging failures
-        }
-      }
-    }
-  }
-
-  if (typeof Logger !== "undefined" && typeof Logger.log === "function") {
-    const payload = {
-      severity,
-      message,
-      timestamp: toIsoJst_(new Date()),
-    };
-    if (error !== undefined && error !== null) {
-      payload.error = error;
-    }
-    if (details !== undefined) {
-      payload.details = details;
-    }
-    try {
-      Logger.log(stringifyLogPayload_(payload));
-    } catch (serializationError) {
-      Logger.log(
-        `${prefix}${
-          error ? ` | error=${stringifyLogValueFallback_(error)}` : ""
-        }${
-          details !== undefined
-            ? ` | details=${stringifyLogValueFallback_(details)}`
-            : ""
-        }`
-      );
-      Logger.log(
-        `[Mail][WARN] ログ詳細のJSON化に失敗しました: ${
-          serializationError && serializationError.message
-            ? serializationError.message
-            : serializationError
-        }`
-      );
-    }
-  }
-
-  try {
-    const sheet = ensureMailLogSheet_();
-    const timestamp = new Date();
-    const row = [
-      timestamp,
-      severity,
-      message,
-      error !== undefined && error !== null
-        ? stringifyLogValueFallback_(error)
-        : "",
-      details !== undefined ? stringifyLogValueFallback_(details) : "",
-    ];
-    sheet.appendRow(row);
-  } catch (sheetLoggingError) {
-    try {
-      if (
-        typeof console !== "undefined" &&
-        typeof console.error === "function"
-      ) {
-        console.error(
-          "[Mail][WARN] メールログのシート書き込みに失敗しました",
-          sheetLoggingError
-        );
-      }
-    } catch (ignoreConsoleError) {
-      // ignore logging failures
-    }
-  }
-}
-
-// メール関連の通常ログを書き込むためのヘルパー。
-// 毎回severityなどを意識せず、logMail_だけ呼べばOKにするための薄いラッパー。
-function logMail_(message, details) {
-  //  writeMailLog_('INFO', message, null, details);
-}
-
-// メール関連のエラーログ専用ヘルパー。
-// エラー内容と合わせて、ログシートとLoggerの両方に記録する。
-function logMailError_(message, error, details) {
-  //  writeMailLog_('ERROR', message, error, details);
-}
 
 // === スプレッドシートの日付セルをDate型に変換する =========
 // シリアル値や文字列など、シート上に入っている日付っぽい値を
@@ -270,22 +67,6 @@ function parseDateToMillis_(value, fallback) {
   return fallback == null ? 0 : fallback;
 }
 
-// 画面やメールに出すための「日付ラベル」を組み立てる。
-// 例: 2025/11/20(木) のような表記に揃える。
-/**
- * セル値を人が読みやすいyyyy/MM/dd HH:mm形式に整形します。
- * 日付変換できない場合はトリムした文字列を返します。
- * @param {any} value
- * @returns {string}
- */
-function formatDateLabel_(value) {
-  const date = parseDateCell_(value);
-  if (date) {
-    return Utilities.formatDate(date, "Asia/Tokyo", "yyyy/MM/dd HH:mm");
-  }
-  return String(value || "").trim();
-}
-
 // 値がDateならISO形式の文字列(2025-11-20T...Z)に変換し、
 // それ以外なら元の値をそのまま返す。
 // ログやデバッグ用に「日付をそれなりに読みやすく」するための関数。
@@ -300,51 +81,6 @@ function toIsoStringOrValue_(value) {
     return toIsoJst_(date);
   }
   return String(value || "").trim();
-}
-
-// スケジュールの開始時刻・終了時刻から、
-// 画面表示用の「◯◯〜◯◯」といったラベル文字列を作る。
-// 片方しかない場合にもそれなりに見えるように整形する。
-/**
- * 開始・終了日時を結合したスケジュール表示ラベルを生成します。
- * @param {any} startValue
- * @param {any} endValue
- * @returns {string}
- */
-function formatScheduleLabel_(startValue, endValue) {
-  const startLabel = formatDateLabel_(startValue);
-  const endLabel = formatDateLabel_(endValue);
-  if (startLabel && endLabel) {
-    if (startLabel === endLabel) {
-      return startLabel;
-    }
-    return `${startLabel}〜${endLabel}`;
-  }
-  return startLabel || endLabel || "";
-}
-
-// 複数の候補の中から、最初に見つかった「空でない文字列」を返す。
-// 例: coalesceStrings_('', null, 'fallback', 'zzz') → 'fallback'
-// 設定値やラベルの「優先順位付きデフォルト値」を決めたいときに使う。
-function coalesceStrings_(...values) {
-  for (let i = 0; i < values.length; i += 1) {
-    const value = values[i];
-    if (value == null) continue;
-    const text = typeof value === "string" ? value : String(value);
-    const trimmed = text.trim();
-    if (trimmed) {
-      return trimmed;
-    }
-  }
-  return "";
-}
-
-function truncateString_(value, maxLength) {
-  const text = typeof value === "string" ? value : String(value || "");
-  if (!maxLength || text.length <= maxLength) {
-    return text;
-  }
-  return `${text.slice(0, Math.max(0, maxLength - 1))}…`;
 }
 
 /**
@@ -377,190 +113,19 @@ function include_(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-const PARTICIPANT_MAIL_TEMPLATE_CACHE_KEY = "participantMailTemplate:v3";
-const PARTICIPANT_MAIL_TEMPLATE_FALLBACK_BASE_URL =
-  "https://raw.githubusercontent.com/schop-hirosaki-univcoop/subtitle-output-system/main/public/";
-const PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL =
-  "https://schop-hirosaki-univcoop.github.io/subtitle-output-system/participant-mail-view.html";
-const PARTICIPANT_MAIL_CONTACT_EMAIL = "gakui.hirosaki@gmail.com";
-const PUBLIC_WEB_APP_FALLBACK_BASE_URL =
-  "https://schop-hirosaki-univcoop.github.io/subtitle-output-system/";
-const QUESTION_FORM_PAGE_FILENAME = "question-form.html";
-
-function namespaceParticipantMailTemplateMarkup_(markup, namespace) {
-  if (!markup) {
-    return "";
-  }
-  const ns = typeof namespace === "string" ? namespace.trim() : "";
-  if (!ns) {
-    return String(markup);
-  }
-  try {
-    let result = String(markup);
-    const identifierMap = [
-      ["ctx", `${ns}Ctx`],
-      ["subjectEventNameMatch", `${ns}SubjectEventNameMatch`],
-      ["subjectEventName", `${ns}SubjectEventName`],
-      ["highlightLabel", `${ns}HighlightLabel`],
-      ["highlightDate", `${ns}HighlightDate`],
-      ["highlightTime", `${ns}HighlightTime`],
-      ["fallbackHighlight", `${ns}FallbackHighlight`],
-      ["contactUrl", `${ns}ContactUrl`],
-      ["contactLabel", `${ns}ContactLabel`],
-    ];
-    identifierMap.forEach(([from, to]) => {
-      const declarationPattern = new RegExp(
-        `\\b(var|let|const)\\s+${from}\\b`,
-        "g"
-      );
-      const usagePattern = new RegExp(`\\b${from}\\b`, "g");
-      result = result.replace(
-        declarationPattern,
-        (_, keyword) => `${keyword} ${to}`
-      );
-      result = result.replace(usagePattern, (match) => {
-        if (match === "context" || match === "namespace") {
-          return match;
-        }
-        return to;
-      });
-    });
-    return result;
-  } catch (error) {
-    logMailError_(
-      "メールテンプレートマークアップの名前空間化に失敗しました",
-      error,
-      { namespace: ns }
-    );
-    return String(markup);
-  }
-}
-
-function getParticipantMailTemplateBaseUrl_() {
-  const properties = PropertiesService.getScriptProperties();
-  const value = String(
-    properties.getProperty("PARTICIPANT_MAIL_TEMPLATE_BASE_URL") || ""
-  ).trim();
-  if (value) {
-    return value.replace(/\/+$/, "") + "/";
-  }
-  return PARTICIPANT_MAIL_TEMPLATE_FALLBACK_BASE_URL;
-}
-
-function fetchParticipantMailTemplateFile_(filename) {
-  const baseUrl = getParticipantMailTemplateBaseUrl_();
-  const url = `${baseUrl}${filename}`;
-  logMail_("メールテンプレートファイルの取得を開始します", { filename, url });
-  let status = 0;
-  try {
-    const response = UrlFetchApp.fetch(url, {
-      followRedirects: true,
-      muteHttpExceptions: true,
-      validateHttpsCertificates: true,
-    });
-    status = response.getResponseCode();
-    if (status >= 200 && status < 300) {
-      const content = response.getContentText();
-      logMail_("メールテンプレートファイルの取得に成功しました", {
-        filename,
-        status,
-        length: content.length,
-      });
-      return content;
-    }
-    throw new Error(`HTTP ${status}`);
-  } catch (error) {
-    logMailError_("メールテンプレートファイルの取得に失敗しました", error, {
-      filename,
-      url,
-      status,
-    });
-    throw new Error(
-      `メールテンプレート「${filename}」を取得できませんでした (${url}): ${error}`
-    );
-  }
-}
-
-function getParticipantMailTemplateMarkup_(options) {
-  const forceRefresh = Boolean(options && options.forceRefresh);
-  const cache = CacheService.getScriptCache();
-  if (cache && forceRefresh) {
-    cache.remove(PARTICIPANT_MAIL_TEMPLATE_CACHE_KEY);
-  }
-  if (cache && !forceRefresh) {
-    const cached = cache.get(PARTICIPANT_MAIL_TEMPLATE_CACHE_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (parsed && parsed.shellHtml && parsed.bodyHtml) {
-          logMail_(
-            "キャッシュされたメールテンプレートマークアップを使用します"
-          );
-          return parsed;
-        }
-        logMailError_("メールテンプレートキャッシュの形式が無効です", null, {
-          hasShell: Boolean(parsed && parsed.shellHtml),
-          hasBody: Boolean(parsed && parsed.bodyHtml),
-        });
-      } catch (cacheParseError) {
-        logMailError_(
-          "メールテンプレートキャッシュの解析に失敗しました",
-          cacheParseError
-        );
-      }
-      cache.remove(PARTICIPANT_MAIL_TEMPLATE_CACHE_KEY);
-    }
-    logMail_(
-      "メールテンプレートマークアップのキャッシュが見つからないため、取得を行います"
-    );
-  }
-  const shellHtml = fetchParticipantMailTemplateFile_(
-    "email-participant-shell.html"
-  );
-  const bodyHtml = fetchParticipantMailTemplateFile_(
-    "email-participant-body.html"
-  );
-  logMail_("メールテンプレートマークアップの組み立てが完了しました", {
-    shellLength: shellHtml.length,
-    bodyLength: bodyHtml.length,
-  });
-  const payload = { shellHtml, bodyHtml };
-  if (cache) {
-    try {
-      cache.put(
-        PARTICIPANT_MAIL_TEMPLATE_CACHE_KEY,
-        JSON.stringify(payload),
-        6 * 60 * 60
-      );
-      logMail_("メールテンプレートマークアップをキャッシュしました", {
-        ttlSeconds: 6 * 60 * 60,
-      });
-    } catch (cacheWriteError) {
-      logMailError_(
-        "メールテンプレートマークアップのキャッシュ保存に失敗しました",
-        cacheWriteError
-      );
-    }
-  }
-  return payload;
-}
-
-function shouldRefreshParticipantMailTemplateCache_(error) {
-  if (!error) {
-    return false;
-  }
-  const message = String(error && error.message ? error.message : error);
-  const name = String(error && error.name ? error.name : "");
-  if (
-    name === "SyntaxError" ||
-    name === "TemplateCompilationError" ||
-    name === "TemplateRenderingError"
-  ) {
-    return true;
-  }
-  return /Identifier '\w+' has already been declared/.test(message);
-}
-
+// 値がDateならISO形式の文字列(2025-11-20T...Z)に変換し、
+// それ以外なら元の値をそのまま返す。
+// ログやデバッグ用に「日付をそれなりに読みやすく」するための関数。
+/**
+ * 値をISO 8601(JST)文字列に正規化するか、生値のトリム結果を返します。
+ * @param {any} value
+ * @returns {string}
+ */
+/**
+ * セル値を真偽値に変換します。文字列や数値の一般的な truthy 記法にも対応します。
+ * @param {any} value
+ * @returns {boolean}
+ */
 // ================================
 // Webアプリとしての入口（POST / JSON API）
 // ================================
@@ -570,27 +135,6 @@ function shouldRefreshParticipantMailTemplateCache_(error) {
 // req.action の内容に応じて個別の処理関数へ振り分けます。
 // ここで認証チェックやCORS対応もまとめて行います。
 function doPost(e) {
-  try {
-    // メール送信のログを書き込むシートがなければここで用意しておく。
-    // ログが多少壊れていても、本体処理は止めたくないので、
-    // 失敗しても握りつぶして後続処理を続ける。
-    ensureMailLogSheet_();
-  } catch (sheetInitError) {
-    try {
-      if (
-        typeof console !== "undefined" &&
-        typeof console.error === "function"
-      ) {
-        console.error(
-          "[Mail][WARN] ensureMailLogSheet_ failed during doPost bootstrap",
-          sheetInitError
-        );
-      }
-    } catch (ignoreConsoleError) {
-      // console自体がない環境もあり得るので、ここは完全に無視。
-    }
-  }
-
   let requestOrigin = getRequestOrigin_(e);
   try {
     // リクエストボディをJSONやフォームとして解析する。
@@ -599,7 +143,7 @@ function doPost(e) {
     requestOrigin = getRequestOrigin_(e, req) || requestOrigin;
     const { action, idToken } = req;
     // どんなactionのリクエストが来たか簡単にログに残す。
-    logMail_("Apps Script doPost リクエストを受信しました", {
+    console.log("[doPost] action received", {
       action: action || "",
       origin: requestOrigin || "",
       hasIdToken: !!idToken,
@@ -616,11 +160,9 @@ function doPost(e) {
     // 認証なしで呼び出せる例外アクション
     // - submitQuestion: 視聴者からの質問投稿
     // - processQuestionQueueForToken: トークン単位のキュー処理
-    // - resolveParticipantMail: メール閲覧用リンクなどの解決
     const noAuthActions = new Set([
       "submitQuestion",
       "processQuestionQueueForToken",
-      "resolveParticipantMail",
     ]);
     let principal = null;
 
@@ -664,8 +206,6 @@ function doPost(e) {
       case "processQuestionQueue":
         assertOperator_(principal);
         return ok(processQuestionSubmissionQueue_());
-      case "resolveParticipantMail":
-        return ok(resolveParticipantMailForToken_(req));
       case "fetchSheet":
         assertOperator_(principal);
         if (
@@ -745,9 +285,6 @@ function doPost(e) {
       case "clearScheduleRotation":
         assertOperator_(principal);
         return ok(clearScheduleRotation_(principal, req.eventId));
-      case "sendParticipantMail":
-        // 参加者向けの一斉メール送信処理。
-        return ok(sendParticipantMail_(principal, req));
       case "logAction":
         assertOperator_(principal);
         return ok(logAction_(principal, req.action_type, req.details));
@@ -885,8 +422,9 @@ function submitQuestion_(payload) {
   // --- token に紐づくイベント/日程/参加者情報との整合性チェック ----
   const tokenEventId = String(tokenRecord.eventId || "").trim();
   const tokenScheduleId = String(tokenRecord.scheduleId || "").trim();
+  // 参加者ID は空でよい（質問フォームは日程ごとの共通リンクで、参加者に紐づかない）
   const tokenParticipantId = String(tokenRecord.participantId || "").trim();
-  if (!tokenEventId || !tokenScheduleId || !tokenParticipantId) {
+  if (!tokenEventId || !tokenScheduleId) {
     throw new Error(
       "リンクに紐づくイベント情報が確認できません。運営までお問い合わせください。"
     );
@@ -919,7 +457,6 @@ function submitQuestion_(payload) {
   // 正規化された場所から情報を取得
   let eventRecord = {};
   let scheduleRecord = {};
-  let participantRecord = {};
   try {
     eventRecord =
       fetchRtdb_(`questionIntake/events/${eventId}`, accessToken) || {};
@@ -935,16 +472,6 @@ function submitQuestion_(payload) {
   } catch (ignoreScheduleError) {
     scheduleRecord = {};
   }
-  try {
-    participantRecord =
-      fetchRtdb_(
-        `questionIntake/participants/${eventId}/${scheduleId}/${participantId}`,
-        accessToken
-      ) || {};
-  } catch (ignoreParticipantError) {
-    participantRecord = {};
-  }
-
   const eventName = String(eventRecord.name || payloadEventName || "").trim();
   const scheduleLabel = String(
     scheduleRecord.label || payloadScheduleLabel || ""
@@ -961,7 +488,6 @@ function submitQuestion_(payload) {
   const scheduleEndRaw = String(
     scheduleRecord.endAt || payloadScheduleEnd || ""
   ).trim();
-  const participantName = String(participantRecord.name || "").trim();
   const guidance = String(
     tokenRecord.guidance || payload.guidance || ""
   ).trim();
@@ -1088,88 +614,6 @@ function processQuestionQueueForToken_(rawToken) {
   };
 }
 
-// ================================
-// 使われていない質問用トークンをRTDBから掃除する
-// ================================
-// participantsBranch(参加者情報)とtokensBranch(発行済みトークン)を突き合わせて、
-// どの参加者からも参照されていない「余っているtoken」を削除する。
-// - 参加者に紐づくtokenはactiveTokensとして記録
-// - tokensBranch側を走査し、activeTokensに含まれないtokenをnullで上書き
-// することで RTDB(questionIntake/tokens/...) から物理削除する。
-function cleanupUnusedQuestionTokens_(
-  participantsBranch,
-  tokensBranch,
-  accessToken
-) {
-  const participantKeys = new Set();
-  const activeTokens = new Set();
-
-  // まず participantsBranch を走査して、
-  // 「イベントID::スケジュールID::参加者ID」の組をセットに集める。
-  // ここで token が埋まっている場合は activeTokens にも追加する。
-  Object.keys(participantsBranch || {}).forEach((eventId) => {
-    const schedules = participantsBranch[eventId] || {};
-    Object.keys(schedules).forEach((scheduleId) => {
-      const entries = schedules[scheduleId] || {};
-      Object.keys(entries).forEach((participantId) => {
-        const entry = entries[participantId] || {};
-        const token = String(entry.token || "").trim();
-        if (token) {
-          activeTokens.add(token);
-        }
-        const key = `${eventId || ""}::${scheduleId || ""}::${
-          participantId || ""
-        }`;
-        participantKeys.add(key);
-      });
-    });
-  });
-
-  // 次に tokensBranch 側を走査し、
-  // (eventId, scheduleId, participantId) が実在する参加者に紐づくtokenは
-  // activeTokensとしてマークし直す。
-  Object.keys(tokensBranch || {}).forEach((token) => {
-    const trimmed = String(token || "").trim();
-    if (!trimmed) {
-      return;
-    }
-    const record = tokensBranch[token] || {};
-    const key = `${record.eventId || ""}::${record.scheduleId || ""}::${
-      record.participantId || ""
-    }`;
-    if (participantKeys.has(key)) {
-      activeTokens.add(trimmed);
-    }
-  });
-
-  // activeTokens に含まれていない token を削除対象として updates に積む
-  const updates = {};
-  let removed = 0;
-  Object.keys(tokensBranch || {}).forEach((token) => {
-    const trimmed = String(token || "").trim();
-    if (!trimmed) {
-      return;
-    }
-    if (activeTokens.has(trimmed)) {
-      return;
-    }
-    updates[`questionIntake/tokens/${trimmed}`] = null;
-    removed += 1;
-  });
-
-  // 実際に RTDB を更新する（必要な場合のみ）
-  if (removed > 0 && accessToken) {
-    try {
-      patchRtdb_(updates, accessToken);
-    } catch (error) {
-      console.warn("cleanupUnusedQuestionTokens_ failed to patch RTDB", error);
-      throw error;
-    }
-  }
-
-  return { removed };
-}
-
 // === 名前の検索用にキーを正規化する =====================
 // ユーザー名・ラジオネームなどを検索や突き合わせに使うとき、
 // そのままだと全角/半角や見えない文字の違いで一致判定が難しい。
@@ -1284,6 +728,169 @@ function pruneAdmins() {
   return pruneAdmins_();
 }
 
+// === 参加者リスト廃止に伴うデータ移行（1回だけ手動で実行する） ============
+// Apps Script エディタで次のどちらかを選んで実行する（docs/manual-deploy-checklist.md の C-5）。
+//   - migrateToScheduleQuestionLinksDryRun: 何も書き換えず、移行内容を「実行ログ」に出すだけ
+//   - migrateToScheduleQuestionLinks:       実際に移行する
+// 移行内容:
+//   1. 日程ごとに、質問フォームの共通リンクの token を用意する
+//      （questionIntake/tokens/{token} と questionIntake/scheduleTokens/{eventId}/{scheduleId}）
+//   2. 参加者ごとのリンクから投稿された既存の質問（questions/normal/{uid}.token）と、
+//      処理待ちの投稿（questionIntake/submissions/{token}/...）を、同じ日程の共通リンクに付け替える
+//   3. 参加者ごとのリンクの token と、参加者データ（questionIntake/participants）を削除する
+// 何度実行しても同じ結果になる（2回目以降は変更なし）。
+function migrateToScheduleQuestionLinksDryRun() {
+  return migrateToScheduleQuestionLinks_({ dryRun: true });
+}
+
+function migrateToScheduleQuestionLinks() {
+  return migrateToScheduleQuestionLinks_({ dryRun: false });
+}
+
+function generateQuestionToken_() {
+  // 32文字の [0-9a-f]（GAS の token 形式 /^[A-Za-z0-9_-]{12,128}$/ を満たす）
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").slice(0, 32);
+}
+
+function migrateToScheduleQuestionLinks_(options) {
+  const dryRun = !options || options.dryRun !== false;
+  const token = getFirebaseAccessToken_();
+  const now = Date.now();
+  const schedules = fetchRtdb_("questionIntake/schedules", token) || {};
+  const tokens = fetchRtdb_("questionIntake/tokens", token) || {};
+  const scheduleTokens = fetchRtdb_("questionIntake/scheduleTokens", token) || {};
+  const questions = fetchRtdb_("questions/normal", token) || {};
+  const submissions = fetchRtdb_("questionIntake/submissions", token) || {};
+  const participants = fetchRtdb_("questionIntake/participants", token);
+
+  const updates = {};
+  const summary = {
+    dryRun,
+    createdScheduleTokens: 0,
+    reassignedQuestions: 0,
+    movedSubmissions: 0,
+    deletedParticipantTokens: 0,
+    deletedParticipantsBranch: Boolean(participants),
+    questionsWithUnknownToken: 0,
+    // 参加者ごとのリンクに eventId / scheduleId が無く、付け替え先を決められなかった質問・投稿
+    unresolvableReferences: 0,
+  };
+
+  // 日程ごとの共通リンク token（既存のものが有効なら使う）
+  const sharedTokenFor = {};
+  const keyOf = (eventId, scheduleId) => `${eventId}::${scheduleId}`;
+  const ensureShared = (eventId, scheduleId) => {
+    const e = normalizeKey_(eventId);
+    const sid = normalizeKey_(scheduleId);
+    if (!e || !sid) return "";
+    const key = keyOf(e, sid);
+    if (sharedTokenFor[key]) return sharedTokenFor[key];
+    const existing = normalizeKey_(scheduleTokens[e] && scheduleTokens[e][sid]);
+    const record = existing ? tokens[existing] : null;
+    if (
+      existing &&
+      record &&
+      record.revoked !== true &&
+      normalizeKey_(record.eventId) === e &&
+      normalizeKey_(record.scheduleId) === sid &&
+      !normalizeKey_(record.participantId)
+    ) {
+      sharedTokenFor[key] = existing;
+      return existing;
+    }
+    const created = generateQuestionToken_();
+    updates[`questionIntake/tokens/${created}`] = {
+      eventId: e,
+      scheduleId: sid,
+      participantId: "",
+      groupNumber: "",
+      createdAt: now,
+      updatedAt: now,
+    };
+    updates[`questionIntake/scheduleTokens/${e}/${sid}`] = created;
+    summary.createdScheduleTokens += 1;
+    sharedTokenFor[key] = created;
+    return created;
+  };
+
+  // 1. すべての日程に共通リンクを用意する
+  Object.keys(schedules).forEach((eventId) => {
+    const branch = schedules[eventId];
+    if (!branch || typeof branch !== "object") return;
+    Object.keys(branch).forEach((scheduleId) => ensureShared(eventId, scheduleId));
+  });
+
+  // 参加者ごとのリンク（participantId が入っている token）
+  const participantTokens = Object.keys(tokens).filter((oldToken) => {
+    const record = tokens[oldToken];
+    return record && typeof record === "object" && normalizeKey_(record.participantId);
+  });
+  const isParticipantToken = {};
+  participantTokens.forEach((oldToken) => {
+    isParticipantToken[oldToken] = true;
+  });
+  // 付け替え先の共通リンク。質問・投稿から実際に参照されているときだけ作る
+  // （削除済みの日程に共通リンクを作り直さないため）
+  const replacementOf = (oldToken) => {
+    const record = tokens[oldToken] || {};
+    return ensureShared(record.eventId, record.scheduleId);
+  };
+
+  // 2. 既存の質問を付け替える
+  Object.keys(questions).forEach((uid) => {
+    const question = questions[uid];
+    const oldToken = normalizeKey_(question && question.token);
+    if (!oldToken) return;
+    if (isParticipantToken[oldToken]) {
+      const next = replacementOf(oldToken);
+      if (next) {
+        updates[`questions/normal/${uid}/token`] = next;
+        summary.reassignedQuestions += 1;
+      } else {
+        summary.unresolvableReferences += 1;
+      }
+    } else if (!tokens[oldToken]) {
+      summary.questionsWithUnknownToken += 1;
+    }
+  });
+
+  // 処理待ちの投稿も付け替える
+  Object.keys(submissions).forEach((oldToken) => {
+    const entries = submissions[oldToken];
+    if (!isParticipantToken[oldToken] || !entries || typeof entries !== "object") return;
+    const next = replacementOf(oldToken);
+    if (!next) {
+      summary.unresolvableReferences += Object.keys(entries).length;
+      return;
+    }
+    Object.keys(entries).forEach((submissionId) => {
+      const entry = entries[submissionId];
+      if (!entry || typeof entry !== "object") return;
+      updates[`questionIntake/submissions/${next}/${submissionId}`] = Object.assign({}, entry, {
+        token: next,
+      });
+      summary.movedSubmissions += 1;
+    });
+    updates[`questionIntake/submissions/${oldToken}`] = null;
+  });
+
+  // 3. 参加者ごとのリンクと参加者データを削除する
+  participantTokens.forEach((oldToken) => {
+    updates[`questionIntake/tokens/${oldToken}`] = null;
+    summary.deletedParticipantTokens += 1;
+  });
+  if (participants) {
+    updates["questionIntake/participants"] = null;
+  }
+
+  console.log("[migrateToScheduleQuestionLinks] summary", JSON.stringify(summary));
+  if (!dryRun && Object.keys(updates).length) {
+    patchRtdb_(updates, token);
+    console.log("[migrateToScheduleQuestionLinks] 移行が完了しました");
+  }
+  return summary;
+}
+
 // === Firebase Realtime Database 用のフルURLを作る ========
 // スクリプトプロパティに設定してある FIREBASE_DB_URL を元に、
 // 与えられた path を結合して「◯◯.firebaseio.com/... .json」形式の
@@ -1355,23 +962,6 @@ function ensureBackupSheet_() {
   return sheet;
 }
 
-// === メール送信ログ用シート(mail_logs)を用意する =========
-// アクティブなスプレッドシート内に "mail_logs" シートを確保し、
-// なければ作成する。1行目にログのヘッダを自動挿入する。
-// writeMailLog_ などがここに1件ずつ追記していく。
-function ensureMailLogSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheetName = "mail_logs";
-  let sheet = ss.getSheetByName(sheetName);
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-  }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Timestamp", "Severity", "Message", "Error", "Details"]);
-  }
-  return sheet;
-}
-
 // === RTDB全体のスナップショットをbackupsシートに保存する ===
 // Firebase Realtime Database のルート("/")を丸ごと取得し、
 // スプレッドシート "backups" の末尾に
@@ -1420,1959 +1010,6 @@ function restoreRealtimeDatabase_() {
       ? toIsoJst_(rawTimestamp)
       : String(rawTimestamp || "");
   return { timestamp };
-}
-
-// === backupsシートの最新バックアップからRTDBを復元する ===
-// backupsシートの一番下の行(最新のバックアップ)を取得し、
-// JSONをパースしてRTDBのルート("/")にそのままputする。
-// 誤操作などでデータが壊れたときに、直近の状態に巻き戻す用途。
-// バックアップが無い・壊れている場合はエラーを投げる。
-function normalizeParticipantMailViewBaseUrl_(value) {
-  const trimmed = String(value || "").trim();
-  if (!trimmed) {
-    return "";
-  }
-  const queryIndex = trimmed.indexOf("?");
-  const basePart = queryIndex === -1 ? trimmed : trimmed.slice(0, queryIndex);
-  const queryPart = queryIndex === -1 ? "" : trimmed.slice(queryIndex);
-  let normalizedBase = basePart.replace(/\s+$/, "");
-  if (!normalizedBase) {
-    normalizedBase = "email-participant-shell.html";
-  }
-  const isAppsScriptEndpoint =
-    /script\.google(?:usercontent)?\.com\/macros\//i.test(normalizedBase);
-  const isExecEndpoint = /\/(exec|dev)(?:\/)?$/i.test(normalizedBase);
-  if (isAppsScriptEndpoint && isExecEndpoint) {
-    return normalizedBase + queryPart;
-  }
-  if (/email-participant-(shell|body)\.html?$/i.test(normalizedBase)) {
-    normalizedBase = normalizedBase.replace(
-      /email-participant-body\.html?$/i,
-      "email-participant-shell.html"
-    );
-  } else if (/\/index(?:\.html?)?$/i.test(normalizedBase)) {
-    normalizedBase = normalizedBase.replace(
-      /\/index(?:\.html?)?$/i,
-      "/email-participant-shell.html"
-    );
-  } else if (/\/$/.test(normalizedBase)) {
-    normalizedBase =
-      normalizedBase.replace(/\/+$/, "") + "/email-participant-shell.html";
-  } else if (!/\.html?$/i.test(normalizedBase)) {
-    normalizedBase =
-      normalizedBase.replace(/\/+$/, "") + "/email-participant-shell.html";
-  }
-  return normalizedBase + queryPart;
-}
-
-function normalizeQuestionFormBaseUrl_(value) {
-  const trimmed = String(value || "").trim();
-  if (!trimmed) {
-    return "";
-  }
-  const hashIndex = trimmed.indexOf("#");
-  let hashPart = "";
-  let withoutHash = trimmed;
-  if (hashIndex !== -1) {
-    hashPart = trimmed.slice(hashIndex);
-    withoutHash = trimmed.slice(0, hashIndex);
-  }
-  const queryIndex = withoutHash.indexOf("?");
-  const basePart =
-    queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex);
-  const queryPart = queryIndex === -1 ? "" : withoutHash.slice(queryIndex);
-  let normalizedBase = basePart.replace(/\s+$/, "");
-  if (!normalizedBase) {
-    return "";
-  }
-  if (/\.html?$/i.test(normalizedBase)) {
-    return normalizedBase + queryPart + hashPart;
-  }
-  normalizedBase =
-    normalizedBase.replace(/\/+$/, "") + "/" + QUESTION_FORM_PAGE_FILENAME;
-  return normalizedBase + queryPart + hashPart;
-}
-
-function getWebAppBaseUrl_() {
-  const properties = PropertiesService.getScriptProperties();
-  const propertyKeys = [
-    "PARTICIPANT_MAIL_WEB_VIEW_BASE_URL",
-    "WEB_APP_BASE_URL",
-  ];
-  let appsScriptCandidate = "";
-  for (let i = 0; i < propertyKeys.length; i += 1) {
-    const value = String(properties.getProperty(propertyKeys[i]) || "").trim();
-    if (value) {
-      const normalized = normalizeParticipantMailViewBaseUrl_(value);
-      if (!normalized) {
-        continue;
-      }
-      const isAppsScriptEndpoint =
-        /script\.google(?:usercontent)?\.com\/macros\//i.test(normalized);
-      const isExecEndpoint = /\/(exec|dev)(?:\/)?$/i.test(normalized);
-      if (!isAppsScriptEndpoint || !isExecEndpoint) {
-        return normalized;
-      }
-      if (!appsScriptCandidate) {
-        appsScriptCandidate = normalized;
-      }
-    }
-  }
-  if (PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL) {
-    const fallback = normalizeParticipantMailViewBaseUrl_(
-      PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL
-    );
-    if (fallback) {
-      return fallback;
-    }
-  }
-  if (appsScriptCandidate) {
-    return appsScriptCandidate;
-  }
-  if (typeof ScriptApp !== "undefined" && ScriptApp.getService) {
-    try {
-      const service = ScriptApp.getService();
-      if (service && typeof service.getUrl === "function") {
-        const url = service.getUrl();
-        if (url) {
-          return normalizeParticipantMailViewBaseUrl_(url);
-        }
-      }
-    } catch (error) {
-      // ignore and fall back
-    }
-  }
-  if (PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL) {
-    return normalizeParticipantMailViewBaseUrl_(
-      PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL
-    );
-  }
-  return "";
-}
-
-// === 質問フォームのベースURLを決定する ===============================
-// 「視聴者向け質問フォーム」をどのURLでホストするかを決める。
-// スクリプトプロパティなどから順番に候補を探し、
-//  1. QUESTION_FORM_BASE_URL
-//  2. PUBLIC_WEB_APP_URL
-//  3. PUBLIC_WEB_APP_FALLBACK_BASE_URL
-//  4. 参加者メールWeb表示URLから email-participant-shell.html を差し替えたURL
-// を試す。
-// 決まったURLは normalizeQuestionFormBaseUrl_ で整形してから返す。
-function getQuestionFormBaseUrl_() {
-  const properties = PropertiesService.getScriptProperties();
-  const propertyKeys = ["QUESTION_FORM_BASE_URL", "PUBLIC_WEB_APP_URL"];
-  for (let i = 0; i < propertyKeys.length; i += 1) {
-    const value = String(properties.getProperty(propertyKeys[i]) || "").trim();
-    if (value) {
-      return normalizeQuestionFormBaseUrl_(value);
-    }
-  }
-  if (PUBLIC_WEB_APP_FALLBACK_BASE_URL) {
-    return normalizeQuestionFormBaseUrl_(PUBLIC_WEB_APP_FALLBACK_BASE_URL);
-  }
-  if (PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL) {
-    const derived = PARTICIPANT_MAIL_WEB_VIEW_FALLBACK_URL.replace(
-      /email-participant-shell\.html?.*$/i,
-      QUESTION_FORM_PAGE_FILENAME
-    );
-    if (derived) {
-      return normalizeQuestionFormBaseUrl_(derived);
-    }
-  }
-  return "";
-}
-
-// === 質問フォームの完成URLを組み立てる ================================
-// getQuestionFormBaseUrl_ で決まったベースURLに対して、
-// token などのクエリパラメータを付与して完成URLを返す。
-// - 既に ? が含まれているかどうかで ? / & を切り替える
-// - #hash が付いている場合は、クエリを hash より前に挿入する
-// 例: baseUrl=https://example.com/form, token=abc
-//   → https://example.com/form?token=abc
-function buildQuestionFormUrl_(baseUrl, params) {
-  const trimmed = String(baseUrl || "").trim();
-  if (!trimmed) {
-    return "";
-  }
-  const token = params && params.token ? String(params.token).trim() : "";
-  const segments = [];
-  if (token) {
-    segments.push(`token=${encodeURIComponent(token)}`);
-  }
-  if (!segments.length) {
-    return trimmed;
-  }
-  const hashIndex = trimmed.indexOf("#");
-  let hashPart = "";
-  let baseWithoutHash = trimmed;
-  if (hashIndex !== -1) {
-    hashPart = trimmed.slice(hashIndex);
-    baseWithoutHash = trimmed.slice(0, hashIndex);
-  }
-  let separator = "?";
-  if (baseWithoutHash.includes("?")) {
-    separator =
-      baseWithoutHash.endsWith("?") || baseWithoutHash.endsWith("&") ? "" : "&";
-  }
-  return `${baseWithoutHash}${separator}${segments.join("&")}${hashPart}`;
-}
-
-// === 参加者メール全体の設定値を読み込む ===============================
-// スクリプトプロパティから、参加者メールに関する設定をまとめて取得する。
-// 具体的には：
-//  - 件名テンプレート(PARTICIPANT_MAIL_SUBJECT)
-//  - 追記事項のHTML/テキスト(PARTICIPANT_MAIL_NOTE_HTML / _TEXT)
-//  - 会場の場所や集合時刻に関する説明
-//  - フッターメッセージ、タグライン
-//  - 問い合わせ先リンク・質問フォームリンク用のラベルとURL
-// 等を一つのsettingsオブジェクトにして返す。
-// あとで buildParticipantMailContext_ などから参照する前提。
-function getParticipantMailSettings_() {
-  const properties = PropertiesService.getScriptProperties();
-  const settings = {
-    contactEmail: PARTICIPANT_MAIL_CONTACT_EMAIL,
-    subjectTemplate: String(
-      properties.getProperty("PARTICIPANT_MAIL_SUBJECT") || ""
-    ).trim(),
-    noteHtml: properties.getProperty("PARTICIPANT_MAIL_NOTE_HTML") || "",
-    noteText: properties.getProperty("PARTICIPANT_MAIL_NOTE_TEXT") || "",
-    location: String(
-      properties.getProperty("PARTICIPANT_MAIL_LOCATION") || ""
-    ).trim(),
-    arrivalNote: String(
-      properties.getProperty("PARTICIPANT_MAIL_ARRIVAL_NOTE") || ""
-    ).trim(),
-    tagline: String(
-      properties.getProperty("PARTICIPANT_MAIL_TAGLINE") || ""
-    ).trim(),
-    contactLinkLabel: String(
-      properties.getProperty("PARTICIPANT_MAIL_CONTACT_LINK_LABEL") || ""
-    ).trim(),
-    contactLinkUrl: String(
-      properties.getProperty("PARTICIPANT_MAIL_CONTACT_LINK_URL") || ""
-    ).trim(),
-    questionFormLinkLabel: String(
-      properties.getProperty("PARTICIPANT_MAIL_QUESTION_FORM_LINK_LABEL") || ""
-    ).trim(),
-    questionFormPrompt: String(
-      properties.getProperty("PARTICIPANT_MAIL_QUESTION_FORM_PROMPT") || ""
-    ).trim(),
-    footerNote: String(
-      properties.getProperty("PARTICIPANT_MAIL_FOOTER_NOTE") || ""
-    ).trim(),
-    previewTextTemplate: String(
-      properties.getProperty("PARTICIPANT_MAIL_PREVIEW_TEXT") || ""
-    ).trim(),
-  };
-  logMail_("参加者メール設定を読み込みました", {
-    hasContactEmail: Boolean(settings.contactEmail),
-    hasSubjectTemplate: Boolean(settings.subjectTemplate),
-    hasPreviewTextTemplate: Boolean(settings.previewTextTemplate),
-  });
-  return settings;
-}
-
-function buildParticipantMailViewUrl_(baseUrl, params) {
-  const trimmed = String(baseUrl || "").trim();
-  if (!trimmed) {
-    return "";
-  }
-  const token = params && params.token ? String(params.token).trim() : "";
-  const eventId = params && params.eventId ? String(params.eventId).trim() : "";
-  const scheduleId =
-    params && params.scheduleId ? String(params.scheduleId).trim() : "";
-  const participantId =
-    params && params.participantId ? String(params.participantId).trim() : "";
-  const isAppsScriptEndpoint =
-    /script\.google(?:usercontent)?\.com\/macros\//i.test(trimmed);
-  const segments = [];
-  if (isAppsScriptEndpoint) {
-    segments.push("view=participantMail");
-    if (eventId) {
-      segments.push(`eventId=${encodeURIComponent(eventId)}`);
-    }
-    if (scheduleId) {
-      segments.push(`scheduleId=${encodeURIComponent(scheduleId)}`);
-    }
-    if (participantId) {
-      segments.push(`participantId=${encodeURIComponent(participantId)}`);
-    }
-    if (token) {
-      segments.push(`token=${encodeURIComponent(token)}`);
-    }
-  } else {
-    if (token) {
-      segments.push(`token=${encodeURIComponent(token)}`);
-    }
-    if (eventId) {
-      segments.push(`eventId=${encodeURIComponent(eventId)}`);
-    }
-    if (scheduleId) {
-      segments.push(`scheduleId=${encodeURIComponent(scheduleId)}`);
-    }
-    if (participantId) {
-      segments.push(`participantId=${encodeURIComponent(participantId)}`);
-    }
-  }
-  if (!segments.length) {
-    return trimmed;
-  }
-  let separator = "?";
-  if (trimmed.includes("?")) {
-    separator = trimmed.endsWith("?") || trimmed.endsWith("&") ? "" : "&";
-  }
-  return `${trimmed}${separator}${segments.join("&")}`;
-}
-
-function formatMailDateWithWeekday_(date) {
-  if (!(date instanceof Date) || isNaN(date)) {
-    return "";
-  }
-  const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
-  const weekday = weekdays[date.getDay()] || "";
-  return `${date.getMonth() + 1}月${date.getDate()}日(${weekday})`;
-}
-
-function formatMailTimeLabel_(date) {
-  if (!(date instanceof Date) || isNaN(date)) {
-    return "";
-  }
-  return Utilities.formatDate(date, "Asia/Tokyo", "H:mm");
-}
-
-function buildArrivalWindowMessage_(windowLabel) {
-  const label = coalesceStrings_(windowLabel);
-  return label ? `${label}までの間にお越しください！` : "";
-}
-
-function buildParticipantMailSenderName_(eventName) {
-  const trimmedEventName = String(eventName || "").trim();
-  if (trimmedEventName) {
-    return `弘前大学生協学生委員会 ${trimmedEventName} 運営チーム`;
-  }
-  return "弘前大学生協学生委員会 運営チーム";
-}
-
-// === 参加者1人分の「メール差し込みデータ」を組み立てる =================
-// eventId, scheduleId と、イベント/日程/参加者の行データ、
-// そして getParticipantMailSettings_ で取得した共通設定を元に、
-// テンプレートエンジンに渡すためのコンテキストオブジェクトを構築する。
-// ここで最終的に決めるデータの例：
-//  - participantName / participantEmail
-//  - eventName / scheduleLabel / scheduleDateLabel / scheduleTimeLabel
-//  - 集合場所や集合時間帯(location, arrivalNote, arrivalWindow)
-//  - メールのWeb表示用URL(webViewUrl)と、そのためのtoken
-//  - 質問フォームURL(questionFormUrl)と誘導文
-//  - フッターメッセージや問い合わせ先リンクなど
-// 各値は「参加者行 → 日程行 → イベント行 → 設定値」の順に
-// coalesceStrings_ でフォールバックしながら決定する。
-function buildParticipantMailContext_(
-  eventId,
-  scheduleId,
-  participantRecord,
-  eventRecord,
-  scheduleRecord,
-  settings,
-  baseUrl,
-  questionFormBaseUrl
-) {
-  const participantId = String(
-    (participantRecord &&
-      (participantRecord.participantId || participantRecord.uid)) ||
-      ""
-  ).trim();
-  const participantName = String(
-    (participantRecord && participantRecord.name) || ""
-  ).trim();
-  // 完全正規化: 正規化された場所から取得（participantContextRecordには既に含まれている）
-  const eventName = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.eventName ||
-        participantRecord.eventLabel ||
-        participantRecord.eventTitle),
-    eventRecord && (eventRecord.name || eventRecord.title),
-    eventId
-  );
-  const participantScheduleLabel = coalesceStrings_(
-    participantRecord && participantRecord.scheduleLabel,
-    participantRecord && participantRecord.schedule,
-    participantRecord && participantRecord.scheduleName
-  );
-  const participantScheduleDate = coalesceStrings_(
-    participantRecord && participantRecord.scheduleDate,
-    participantRecord && participantRecord.date
-  );
-  const participantScheduleTime = coalesceStrings_(
-    participantRecord && participantRecord.scheduleTime,
-    participantRecord && participantRecord.time
-  );
-  const participantScheduleRange = coalesceStrings_(
-    participantRecord && participantRecord.scheduleRange,
-    participantRecord && participantRecord.timeRange
-  );
-  const scheduleLabel = coalesceStrings_(
-    scheduleRecord && scheduleRecord.label,
-    formatScheduleLabel_(
-      scheduleRecord && scheduleRecord.startAt,
-      scheduleRecord && scheduleRecord.endAt
-    ),
-    participantScheduleLabel,
-    participantScheduleDate,
-    scheduleId
-  );
-  const startDate = parseDateCell_(
-    scheduleRecord && (scheduleRecord.startAt || scheduleRecord.date)
-  );
-  const endDate = parseDateCell_(scheduleRecord && scheduleRecord.endAt);
-  const scheduleDateLabel = formatMailDateWithWeekday_(startDate);
-  const startTimeLabel = formatMailTimeLabel_(startDate);
-  const endTimeLabel = formatMailTimeLabel_(endDate);
-  let defaultArrivalWindow = "";
-  if (startDate instanceof Date && !isNaN(startDate) && startTimeLabel) {
-    const arrivalStartDate = new Date(startDate.getTime() - 30 * 60 * 1000);
-    const arrivalStartTimeLabel = formatMailTimeLabel_(arrivalStartDate);
-    if (arrivalStartTimeLabel) {
-      defaultArrivalWindow = `${arrivalStartTimeLabel}-${startTimeLabel}`;
-    }
-  }
-  let scheduleTimeRange = "";
-  if (startTimeLabel && endTimeLabel) {
-    scheduleTimeRange = `${startTimeLabel}〜${endTimeLabel}`;
-  } else if (startTimeLabel) {
-    scheduleTimeRange = `${startTimeLabel}〜`;
-  }
-  const resolvedScheduleDateLabel = coalesceStrings_(
-    scheduleDateLabel,
-    participantScheduleDate,
-    scheduleLabel
-  );
-  const resolvedScheduleTimeRange = coalesceStrings_(
-    scheduleTimeRange,
-    participantScheduleTime
-  );
-  const scheduleRangeLabel = coalesceStrings_(
-    resolvedScheduleDateLabel && resolvedScheduleTimeRange
-      ? `${resolvedScheduleDateLabel} ${resolvedScheduleTimeRange}`
-      : "",
-    participantScheduleRange,
-    participantScheduleLabel && resolvedScheduleTimeRange
-      ? `${participantScheduleLabel} ${resolvedScheduleTimeRange}`
-      : "",
-    resolvedScheduleDateLabel,
-    scheduleLabel
-  );
-  const token = String(
-    (participantRecord && participantRecord.token) || ""
-  ).trim();
-  const webViewUrl = buildParticipantMailViewUrl_(baseUrl, {
-    eventId,
-    scheduleId,
-    participantId,
-    token,
-  });
-  const questionFormUrl =
-    token && questionFormBaseUrl
-      ? buildQuestionFormUrl_(questionFormBaseUrl, {
-          token,
-          eventId,
-          scheduleId,
-          participantId,
-        })
-      : "";
-  const guidance = String(
-    (participantRecord && participantRecord.guidance) || ""
-  ).trim();
-  // 完全正規化: 正規化された場所から取得（scheduleRecord.locationを使用）
-  const scheduleLocation = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.scheduleLocation ||
-        participantRecord.location ||
-        participantRecord.venue),
-    scheduleRecord &&
-      (scheduleRecord.location || scheduleRecord.venue || scheduleRecord.place)
-  );
-  const location = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.location || participantRecord.venue),
-    scheduleLocation,
-    settings.location
-  );
-  const contactEmail = PARTICIPANT_MAIL_CONTACT_EMAIL;
-  const arrivalWindow = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.arrivalWindow || participantRecord.checkinWindow),
-    scheduleRecord &&
-      (scheduleRecord.arrivalWindow || scheduleRecord.checkinWindow),
-    defaultArrivalWindow
-  );
-  const arrivalNote = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.arrivalNote || participantRecord.checkinNote),
-    scheduleRecord &&
-      (scheduleRecord.arrivalNote || scheduleRecord.checkinNote),
-    buildArrivalWindowMessage_(arrivalWindow)
-  );
-  const tagline = coalesceStrings_(
-    participantRecord && participantRecord.mailTagline,
-    scheduleRecord && (scheduleRecord.mailTagline || scheduleRecord.tagline),
-    eventRecord && (eventRecord.mailTagline || eventRecord.tagline),
-    settings.tagline
-  );
-  const footerNote = coalesceStrings_(
-    participantRecord && participantRecord.mailFooter,
-    scheduleRecord && scheduleRecord.mailFooter,
-    eventRecord && eventRecord.mailFooter,
-    settings.footerNote
-  );
-  const questionFormLabel = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.questionFormLabel ||
-        participantRecord.questionFormButtonLabel),
-    scheduleRecord &&
-      (scheduleRecord.questionFormLabel ||
-        scheduleRecord.questionFormButtonLabel),
-    eventRecord &&
-      (eventRecord.questionFormLabel || eventRecord.questionFormButtonLabel),
-    settings.questionFormLinkLabel
-  );
-  const questionFormPrompt = coalesceStrings_(
-    participantRecord &&
-      (participantRecord.questionFormPrompt ||
-        participantRecord.questionPrompt),
-    scheduleRecord &&
-      (scheduleRecord.questionFormPrompt || scheduleRecord.questionPrompt),
-    eventRecord &&
-      (eventRecord.questionFormPrompt || eventRecord.questionPrompt),
-    settings.questionFormPrompt
-  );
-  const senderName = buildParticipantMailSenderName_(eventName);
-  return {
-    eventId,
-    scheduleId,
-    participantId,
-    participantName,
-    participantEmail: resolveParticipantEmail_(participantRecord),
-    eventName,
-    scheduleLabel,
-    scheduleDateLabel: resolvedScheduleDateLabel,
-    scheduleTimeRange: resolvedScheduleTimeRange,
-    scheduleRangeLabel,
-    contactEmail,
-    senderName,
-    additionalHtml: settings.noteHtml || "",
-    additionalText: settings.noteText || "",
-    location,
-    scheduleLocation,
-    guidance,
-    webViewUrl,
-    token,
-    questionFormUrl,
-    questionFormLabel,
-    questionFormPrompt,
-    arrivalNote,
-    arrivalWindow,
-    contactLinkLabel: settings.contactLinkLabel || "",
-    contactLinkUrl: settings.contactLinkUrl || "",
-    footerNote,
-    tagline,
-    previewText: "",
-    scheduleDateDisplay: resolvedScheduleDateLabel,
-    scheduleTimeDisplay: resolvedScheduleTimeRange,
-  };
-}
-
-// === 参加者メールの件名を組み立てる ===============================
-// buildParticipantMailContext_ で作った context と、
-// getParticipantMailSettings_ で取得した settings を元に、
-// 実際にメールで使う件名文字列を生成する。
-// - settings.subjectTemplate が設定されている場合は、
-//   {{eventName}}, {{scheduleLabel}}, {{participantName}} などの
-//   プレースホルダを置き換えて件名を作る。
-// - 設定が無い場合は「【◯◯】参加日時のご案内」というデフォルト形式にする。
-function buildParticipantMailSubject_(context, settings) {
-  const template = String(settings.subjectTemplate || "").trim();
-  const eventName = context.eventName || context.eventId || "";
-  const scheduleLabel =
-    context.scheduleLabel || context.scheduleRangeLabel || "";
-  const participantName = context.participantName || "";
-  if (template) {
-    return template
-      .replace(/\{\{\s*eventName\s*\}\}/g, eventName)
-      .replace(/\{\{\s*scheduleLabel\s*\}\}/g, scheduleLabel)
-      .replace(/\{\{\s*participantName\s*\}\}/g, participantName);
-  }
-  return `【${eventName || "イベント"}】参加日時のご案内`;
-}
-
-// === メールクライアント用のプレビュー文を生成する ===================
-// Gmailなどの受信一覧で表示される「冒頭の一行(プレビュー)」用の文字列を作る。
-// - 設定側に previewTextTemplate があれば、
-//   {{eventName}}, {{scheduleLabel}}, {{participantName}},
-//   {{arrivalNote}}, {{location}} などを埋め込んで作成。
-// - 設定が無ければ、eventName / scheduleLabel / arrivalNote / location などを
-//   「｜」区切りでつないで、160文字程度に丸めた簡易プレビューを返す。
-// 何も情報が無い場合の最後のfallbackは
-// 「ご参加に関する大切なお知らせです。」とする。
-function buildParticipantMailPreviewText_(context, settings) {
-  const template =
-    settings && settings.previewTextTemplate
-      ? String(settings.previewTextTemplate).trim()
-      : "";
-  const eventName = coalesceStrings_(
-    context && context.eventName,
-    context && context.eventId
-  );
-  const scheduleLabel = coalesceStrings_(
-    context && context.scheduleRangeLabel,
-    context && context.scheduleLabel
-  );
-  const participantName = coalesceStrings_(context && context.participantName);
-  const arrivalNote = coalesceStrings_(context && context.arrivalNote);
-  const location = coalesceStrings_(
-    context && context.location,
-    context && context.scheduleLocation
-  );
-  if (template) {
-    return truncateString_(
-      template
-        .replace(/\{\{\s*eventName\s*\}\}/g, eventName)
-        .replace(/\{\{\s*scheduleLabel\s*\}\}/g, scheduleLabel)
-        .replace(/\{\{\s*participantName\s*\}\}/g, participantName)
-        .replace(/\{\{\s*arrivalNote\s*\}\}/g, arrivalNote)
-        .replace(/\{\{\s*location\s*\}\}/g, location),
-      160
-    );
-  }
-  const fragments = [];
-  if (eventName) {
-    fragments.push(`${eventName}のご案内`);
-  }
-  if (scheduleLabel) {
-    fragments.push(scheduleLabel);
-  }
-  if (arrivalNote) {
-    fragments.push(arrivalNote);
-  } else if (location) {
-    fragments.push(location);
-  }
-  const joined = fragments.filter(Boolean).join("｜");
-  if (joined) {
-    return truncateString_(joined, 160);
-  }
-  return "ご参加に関する大切なお知らせです。";
-}
-
-// === 件名から「【◯◯】」内のイベント名だけ抜き出す ================
-// 件名文字列のうち、「【イベント名】」という形式が含まれていれば
-// そのカッコの中身だけを返す。
-// buildParticipantMailSubject_ で組み立てた件名から、
-// context.eventName の補完などに使うためのユーティリティ。
-function extractSubjectEventName_(subject) {
-  if (!subject) {
-    return "";
-  }
-  const text = String(subject);
-  const match = text.match(/【([^】]+)】/);
-  return match ? match[1].trim() : "";
-}
-
-// === メール差し込みコンテキストを後から整える =======================
-// buildParticipantMailContext_ で作った context に対して、
-// 抜けている値を「候補からよしなに補完」したり、
-// settings側で決めたデフォルト値を上書きしたりする仕上げ処理。
-// 例：
-//  - eventName が空なら eventLabel / eventId / 件名の【◯◯】部分から補完
-//  - tagline や footerNote が空なら settings の値で補う
-//  - questionFormLabel が空なら「質問フォームを開く」などのデフォルトをセット
-// ログに補完元を出しつつ、最終的にテンプレに渡す context を整える役割。
-function enrichParticipantMailContext_(context, settings) {
-  if (!context || typeof context !== "object") {
-    return context;
-  }
-  if (!context.eventName) {
-    const fallbackSources = [
-      ["eventLabel", context.eventLabel],
-      ["eventId", context.eventId],
-      ["subject", extractSubjectEventName_(context.subject)],
-    ];
-    let fallbackEventName = "";
-    let fallbackSource = "";
-    for (let i = 0; i < fallbackSources.length; i += 1) {
-      const [source, value] = fallbackSources[i];
-      const candidate = coalesceStrings_(value);
-      if (candidate) {
-        fallbackEventName = candidate;
-        fallbackSource = source;
-        break;
-      }
-    }
-    if (fallbackEventName) {
-      context.eventName = fallbackEventName;
-      logMail_("イベント名をフォールバックから補完しました", {
-        fallbackSource,
-        fallbackEventName,
-      });
-    } else {
-      logMailError_("イベント名を特定できませんでした", null, {
-        eventId: context.eventId || "",
-        eventLabel: context.eventLabel || "",
-        subject: context.subject || "",
-      });
-    }
-  }
-  const effectiveLocation = coalesceStrings_(
-    context.location,
-    context.scheduleLocation,
-    settings && settings.location
-  );
-  if (effectiveLocation) {
-    context.location = effectiveLocation;
-  }
-  const effectiveArrivalWindow = coalesceStrings_(
-    context.arrivalWindow,
-    settings && settings.arrivalWindow
-  );
-  if (effectiveArrivalWindow) {
-    context.arrivalWindow = effectiveArrivalWindow;
-  }
-  const effectiveArrival = coalesceStrings_(
-    context.arrivalNote,
-    settings && settings.arrivalNote
-  );
-  if (effectiveArrival) {
-    context.arrivalNote = effectiveArrival;
-  } else if (context.arrivalWindow) {
-    context.arrivalNote = buildArrivalWindowMessage_(context.arrivalWindow);
-  }
-  const effectiveTagline = coalesceStrings_(
-    context.tagline,
-    settings && settings.tagline
-  );
-  if (effectiveTagline) {
-    context.tagline = effectiveTagline;
-  }
-  const effectiveFooter = coalesceStrings_(
-    context.footerNote,
-    settings && settings.footerNote
-  );
-  if (effectiveFooter) {
-    context.footerNote = effectiveFooter;
-  }
-  if (context.questionFormUrl) {
-    const questionFormLabel = coalesceStrings_(
-      context.questionFormLabel,
-      settings && settings.questionFormLinkLabel,
-      "質問フォームを開く"
-    );
-    if (questionFormLabel) {
-      context.questionFormLabel = questionFormLabel;
-    }
-    const questionFormPrompt = coalesceStrings_(
-      context.questionFormPrompt,
-      settings && settings.questionFormPrompt,
-      "事前のご質問や相談はこちらのフォームからお送りください。"
-    );
-    if (questionFormPrompt) {
-      context.questionFormPrompt = questionFormPrompt;
-    }
-  }
-  const contactLabel = coalesceStrings_(
-    context.contactLinkLabel,
-    settings && settings.contactLinkLabel,
-    context.contactEmail ? "お問い合わせする" : ""
-  );
-  if (contactLabel) {
-    context.contactLinkLabel = contactLabel;
-  }
-  let contactLinkUrl = coalesceStrings_(
-    context.contactLinkUrl,
-    settings && settings.contactLinkUrl
-  );
-  if (!contactLinkUrl && context.contactEmail) {
-    contactLinkUrl = `mailto:${context.contactEmail}`;
-  }
-  context.contactLinkUrl = contactLinkUrl;
-  context.previewText = buildParticipantMailPreviewText_(context, settings);
-  return context;
-}
-
-// === HTMLテンプレート全体で共有して使う値を算出する =================
-// context に入っている eventName / scheduleLabel などから、
-// 「テンプレートの中で何度も使う基本的なラベル」をまとめて計算する。
-// 例：
-//  - resolvedEventName: eventName / eventLabel / 件名から抽出した名前 など
-//  - resolvedScheduleLabel: scheduleLabel / scheduleRangeLabel など
-// また、テンプレート内で安全に使うために、
-// 一部の値はHTMLエスケープ済み (& → &amp; など) にして返す。
-function deriveParticipantMailTemplateSharedValues_(context) {
-  const ctx = context && typeof context === "object" ? context : {};
-  const subjectText = ctx.subject ? String(ctx.subject) : "";
-  const subjectEventNameMatch = subjectText.match(/【([^】]+)】/);
-  const subjectEventName = subjectEventNameMatch
-    ? subjectEventNameMatch[1].trim()
-    : "";
-  const resolvedEventName = coalesceStrings_(
-    ctx.resolvedEventName,
-    ctx.eventName,
-    ctx.eventLabel,
-    ctx.eventId,
-    subjectEventName,
-    "イベント"
-  );
-  const resolvedScheduleLabel = coalesceStrings_(
-    ctx.resolvedScheduleLabel,
-    ctx.scheduleLabel,
-    ctx.scheduleRangeLabel,
-    ""
-  );
-  const fallbackSubjectBase = resolvedEventName || "ご案内";
-  let resolvedSubject = ctx.subject ? String(ctx.subject) : "";
-  if (!resolvedSubject) {
-    resolvedSubject = resolvedScheduleLabel
-      ? fallbackSubjectBase + " - " + resolvedScheduleLabel
-      : fallbackSubjectBase;
-  }
-  return {
-    resolvedEventName,
-    resolvedScheduleLabel,
-    resolvedSubject,
-  };
-}
-
-function escapeHtmlForTemplate_(value) {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  const stringValue = String(value);
-  if (!stringValue) {
-    return stringValue;
-  }
-  return stringValue
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function renderHtmlTemplateMarkup_(markup, state) {
-  const templateSource =
-    typeof markup === "string" ? markup : String(markup || "");
-  const evaluationState = Object.assign(
-    Object.create(null),
-    state && typeof state === "object" ? state : {}
-  );
-  const scriptletPattern = /<\?([\s\S]*?)\?>/g;
-  let cursor = 0;
-  const fnBody = ["const __output = [];", "let __temp;"];
-
-  let match;
-  while ((match = scriptletPattern.exec(templateSource)) !== null) {
-    const preceding = templateSource.slice(cursor, match.index);
-    if (preceding) {
-      fnBody.push(`__output.push(${JSON.stringify(preceding)});`);
-    }
-    const rawScriptlet = match[1] || "";
-    const trimmedStart = rawScriptlet.replace(/^\s+/, "");
-    if (!trimmedStart) {
-      cursor = match.index + match[0].length;
-      continue;
-    }
-    if (trimmedStart.startsWith("!=")) {
-      const expression = trimmedStart.slice(2).trim();
-      if (expression) {
-        fnBody.push(`__temp = (${expression});`);
-        fnBody.push("if (__temp !== undefined && __temp !== null) {");
-        fnBody.push("  __output.push(String(__temp));");
-        fnBody.push("}");
-      }
-    } else if (trimmedStart.startsWith("=")) {
-      const expression = trimmedStart.slice(1).trim();
-      if (expression) {
-        fnBody.push(`__temp = (${expression});`);
-        fnBody.push("if (__temp !== undefined && __temp !== null) {");
-        fnBody.push("  __output.push(__escape(String(__temp)));");
-        fnBody.push("}");
-      }
-    } else {
-      fnBody.push(rawScriptlet);
-    }
-    cursor = match.index + match[0].length;
-  }
-
-  const remainder = templateSource.slice(cursor);
-  if (remainder) {
-    fnBody.push(`__output.push(${JSON.stringify(remainder)});`);
-  }
-  fnBody.push('return __output.join("");');
-
-  const body = `with (__state) {\n${fnBody.join("\n")}\n}`;
-  let renderer;
-  try {
-    renderer = new Function("__state", "__escape", body);
-  } catch (compilationError) {
-    const error = new Error(
-      `テンプレートのコンパイルに失敗しました: ${
-        compilationError && compilationError.message
-          ? compilationError.message
-          : compilationError
-      }`
-    );
-    error.name = "TemplateCompilationError";
-    error.cause = compilationError;
-    throw error;
-  }
-
-  try {
-    return renderer(evaluationState, escapeHtmlForTemplate_);
-  } catch (runtimeError) {
-    const error =
-      runtimeError instanceof Error
-        ? runtimeError
-        : new Error(String(runtimeError));
-    if (!error.name || error.name === "Error") {
-      error.name = "TemplateRenderingError";
-    }
-    error.message = `テンプレートのレンダリングに失敗しました: ${error.message}`;
-    throw error;
-  }
-}
-
-// === メール用HTMLテンプレートにコンテキストを差し込む本体 ==========
-// getParticipantMailTemplateMarkup_ で取得した
-//  - shellHtml (外枠テンプレ)
-//  - bodyHtml  (本文テンプレ)
-// に対して、contextや共有値(sharedValues)を埋め込んで
-// 最終的な HtmlOutput を返す。
-// mode には 'email' や 'preview' などが入り、
-// テンプレート側で表示切り替えに使えるように safeContext.mode にセットする。
-// {{key}} 形式のプレースホルダを走査し、escapeHtmlForTemplate_ を通した値で置換する。
-function createParticipantMailTemplateOutput_(context, mode) {
-  const safeContext =
-    context && typeof context === "object" ? Object.assign({}, context) : {};
-  safeContext.mode = mode;
-
-  function evaluateTemplate(markup, injectedVars) {
-    const vars =
-      injectedVars && typeof injectedVars === "object" ? injectedVars : {};
-    Object.keys(vars).forEach((key) => {
-      safeContext[key] = vars[key];
-    });
-    const evaluationState = Object.assign(Object.create(null), vars, {
-      context: safeContext,
-      mode,
-    });
-    return renderHtmlTemplateMarkup_(markup, evaluationState);
-  }
-
-  try {
-    const { shellHtml, bodyHtml } = getParticipantMailTemplateMarkup_();
-    const sharedValues = deriveParticipantMailTemplateSharedValues_(context);
-    const bodyMarkup = evaluateTemplate(
-      bodyHtml,
-      Object.assign({}, sharedValues)
-    );
-    safeContext.bodyMarkup = bodyMarkup;
-    const shellInjectedVars = Object.assign({}, sharedValues, {
-      bodyMarkup,
-    });
-    const shellMarkup = evaluateTemplate(shellHtml, shellInjectedVars);
-    return HtmlService.createHtmlOutput(shellMarkup);
-  } catch (error) {
-    if (!shouldRefreshParticipantMailTemplateCache_(error)) {
-      throw error;
-    }
-    logMailError_(
-      "メールテンプレートの評価に失敗したため、キャッシュを更新します",
-      error
-    );
-    try {
-      const { shellHtml, bodyHtml } = getParticipantMailTemplateMarkup_({
-        forceRefresh: true,
-      });
-      const sharedValues = deriveParticipantMailTemplateSharedValues_(context);
-      const bodyMarkup = evaluateTemplate(
-        bodyHtml,
-        Object.assign({}, sharedValues)
-      );
-      safeContext.bodyMarkup = bodyMarkup;
-      const shellInjectedVars = Object.assign({}, sharedValues, {
-        bodyMarkup,
-      });
-      const shellMarkup = evaluateTemplate(shellHtml, shellInjectedVars);
-      return HtmlService.createHtmlOutput(shellMarkup);
-    } catch (retryError) {
-      logMailError_("メールテンプレートの再評価に失敗しました", retryError);
-      throw retryError;
-    }
-  }
-}
-
-function stripHtmlToPlainText_(input) {
-  if (!input) {
-    return "";
-  }
-  return String(input)
-    .replace(/<\s*br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|section|h[1-6])>/gi, "\n")
-    .replace(/<\s*li\s*>/gi, "\n・")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\r/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-// === 参加者メールのプレーンテキスト版本文を組み立てる ==============
-// HTMLメールだけでなく、text/plain 部分にもそれなりに読める文章を入れるため、
-// context からテキスト専用の本文を行単位で構築する。
-// 「◯◯ 様」「「イベント名」にご参加いただきありがとうございます。」
-// といった挨拶から始まり、
-// 日程・場所・持ち物・注意事項・質問フォームURL などを
-// 人間が読んで分かりやすい順番でならべて1本のテキストにする。
-function renderParticipantMailPlainText_(context) {
-  const lines = [];
-  if (context.participantName) {
-    lines.push(`${context.participantName} 様`, "");
-  }
-  const eventName = coalesceStrings_(
-    context.eventName,
-    context.eventLabel,
-    context.eventId,
-    extractSubjectEventName_(context.subject),
-    "イベント"
-  );
-  lines.push(`「${eventName}」にご参加いただきありがとうございます。`);
-  if (context.tagline) {
-    lines.push("", context.tagline);
-  }
-  if (context.scheduleRangeLabel) {
-    lines.push("", `ご参加予定日時: ${context.scheduleRangeLabel}`);
-  } else if (context.scheduleLabel) {
-    lines.push("", `ご参加予定: ${context.scheduleLabel}`);
-  }
-  const locationText = coalesceStrings_(
-    context.location,
-    context.scheduleLocation
-  );
-  if (locationText) {
-    lines.push("", `会場: ${locationText}`);
-  }
-  if (context.arrivalNote) {
-    lines.push("", context.arrivalNote);
-  }
-  const screenshotNote = coalesceStrings_(
-    context.screenshotNote,
-    "受付の際に本人確認のため、本メール画面をご提示いただく場合がございます。あらかじめスクリーンショットのご用意をお願いします。"
-  );
-  lines.push("", screenshotNote);
-  if (context.guidance) {
-    lines.push("", context.guidance);
-  }
-  if (context.additionalText) {
-    lines.push("", context.additionalText);
-  }
-  if (context.additionalHtml) {
-    const htmlText = stripHtmlToPlainText_(context.additionalHtml);
-    if (htmlText) {
-      lines.push("", htmlText);
-    }
-  }
-  if (context.webViewUrl) {
-    lines.push("", `メールが正しく表示されない場合: ${context.webViewUrl}`);
-  }
-  if (context.questionFormUrl) {
-    const questionPrompt = coalesceStrings_(
-      context.questionFormPrompt,
-      "質問フォームはこちらからご投稿いただけます。"
-    );
-    if (questionPrompt) {
-      lines.push("", questionPrompt);
-    }
-    const questionLabel = coalesceStrings_(
-      context.questionFormLabel,
-      "質問フォーム"
-    );
-    lines.push("", `${questionLabel}: ${context.questionFormUrl}`);
-  }
-  const hasContactLink =
-    context.contactLinkUrl && !/^mailto:/i.test(context.contactLinkUrl);
-  const hasContactEmail = !!context.contactEmail;
-  if (hasContactLink || hasContactEmail) {
-    const contactPrompt = coalesceStrings_(
-      context.contactPrompt,
-      "事情があって会に参加できなくなった場合や、質問がある場合はお問い合わせください。"
-    );
-    lines.push("", contactPrompt);
-    if (hasContactLink) {
-      lines.push("", `お問い合わせフォーム: ${context.contactLinkUrl}`);
-    }
-    if (hasContactEmail) {
-      lines.push("", `お問い合わせ先: ${context.contactEmail}`);
-    }
-  }
-  if (context.footerNote) {
-    lines.push("", context.footerNote);
-  }
-  const closingMessage = coalesceStrings_(
-    context.closingMessage,
-    "それでは、みなさんに会えるのをお待ちしています！"
-  );
-  lines.push("", closingMessage);
-  const signaturePrimary = coalesceStrings_(
-    context.signaturePrimary,
-    context.senderName,
-    "弘前大学生協学生委員会"
-  );
-  if (signaturePrimary) {
-    lines.push("", signaturePrimary);
-  }
-  const signatureSecondary = coalesceStrings_(
-    context.signatureSecondary,
-    context.senderTeam,
-    context.eventName ? `${context.eventName}運営チーム` : ""
-  );
-  if (signatureSecondary) {
-    lines.push(signatureSecondary);
-  }
-  return lines.join("\n");
-}
-
-function isGmailAdvancedServiceAvailable_() {
-  return (
-    typeof Gmail !== "undefined" &&
-    Gmail &&
-    Gmail.Users &&
-    Gmail.Users.Messages &&
-    typeof Gmail.Users.Messages.send === "function"
-  );
-}
-
-function encodeMailHeaderTextBase64_(value) {
-  const stringValue = String(value || "");
-  if (!stringValue) {
-    return "";
-  }
-  const encoded = Utilities.base64Encode(
-    Utilities.newBlob(stringValue, "text/plain").getBytes()
-  );
-  return `=?UTF-8?B?${encoded}?=`;
-}
-
-function buildParticipantMailRawMessage_(options) {
-  const boundary = "=_ParticipantMail_" + Utilities.getUuid().replace(/-/g, "");
-  const headers = [];
-  headers.push(`To: ${options.to}`);
-  if (options.fromHeader) {
-    headers.push(`From: ${options.fromHeader}`);
-  }
-  if (options.replyTo) {
-    headers.push(`Reply-To: ${options.replyTo}`);
-  }
-  headers.push(`Subject: ${options.subjectHeader}`);
-  headers.push("MIME-Version: 1.0");
-  headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
-  headers.push("");
-
-  headers.push(`--${boundary}`);
-  headers.push("Content-Type: text/plain; charset=UTF-8");
-  headers.push("Content-Transfer-Encoding: base64");
-  headers.push("");
-  headers.push(
-    Utilities.base64Encode(
-      Utilities.newBlob(
-        String(options.plainBody || ""),
-        "text/plain"
-      ).getBytes()
-    )
-  );
-  headers.push("");
-
-  headers.push(`--${boundary}`);
-  headers.push("Content-Type: text/html; charset=UTF-8");
-  headers.push("Content-Transfer-Encoding: base64");
-  headers.push("");
-  headers.push(
-    Utilities.base64Encode(
-      Utilities.newBlob(String(options.htmlBody || ""), "text/html").getBytes()
-    )
-  );
-  headers.push("");
-
-  headers.push(`--${boundary}--`);
-  headers.push("");
-
-  return headers.join("\r\n");
-}
-
-// === 参加者メールを1通送信する(低レベル送信処理) ====================
-// optionsとして、宛先(to)、件名(subject)、HTML本文(htmlBody)、
-// テキスト本文(textBody)、差出人名(senderName)、Reply-Toアドレス(replyTo),
-// Fromアドレス(fromEmail)などを受け取り、
-// 1. 高度なGmailサービス(Gmail.Users.Messages.send)が使える場合:
-//    MIMEメッセージを手動で組み立てて raw として送信
-// 2. 使えない場合:
-//    MailApp.sendEmail(...) を使ってHTML+テキストメールを送信
-// という二段構えで送信する。
-// stripHtmlToPlainText_ でHTMLからテキストを生成するfallbackもここで行う。
-function sendParticipantMailMessage_(options) {
-  const to = String(options.to || "").trim();
-  if (!to) {
-    throw new Error("宛先メールアドレスが指定されていません。");
-  }
-  const subject = String(options.subject || "");
-  const htmlBody = String(options.htmlBody || "");
-  const plainBody =
-    options.textBody !== undefined && options.textBody !== null
-      ? String(options.textBody)
-      : stripHtmlToPlainText_(htmlBody);
-  const senderName = String(options.senderName || "").trim();
-  const replyTo = String(options.replyTo || "").trim();
-  const fromEmail = String(options.fromEmail || "").trim();
-
-  if (isGmailAdvancedServiceAvailable_()) {
-    const subjectHeader = encodeMailHeaderTextBase64_(subject);
-    let fromHeader = "";
-    if (fromEmail) {
-      fromHeader = senderName
-        ? `${encodeMailHeaderTextBase64_(senderName)} <${fromEmail}>`
-        : fromEmail;
-    }
-    const rawMessage = buildParticipantMailRawMessage_({
-      to,
-      fromHeader,
-      replyTo,
-      subjectHeader,
-      plainBody,
-      htmlBody,
-    });
-    const encodedRaw = Utilities.base64EncodeWebSafe(
-      Utilities.newBlob(rawMessage).getBytes()
-    ).replace(/=+$/, "");
-    Gmail.Users.Messages.send({ raw: encodedRaw }, "me");
-    return;
-  }
-
-  MailApp.sendEmail({
-    to,
-    subject,
-    htmlBody,
-    body: plainBody,
-    name: senderName || undefined,
-    replyTo: replyTo || undefined,
-  });
-}
-
-/**
- * 参加者レコードからメールアドレスを取り出す（Firebase / 旧データのキー名の揺れに対応）。
- * 質問管理UIの resolveParticipantEmail と同じ候補順。
- * @param {Object|null|undefined} record
- * @returns {string}
- */
-function resolveParticipantEmail_(record) {
-  if (!record || typeof record !== "object") {
-    return "";
-  }
-  const candidates = [
-    record.email,
-    record.mail,
-    record.mailAddress,
-    record.Email,
-    record.eMail,
-    record["メールアドレス"]
-  ];
-  for (var i = 0; i < candidates.length; i++) {
-    var t = String(candidates[i] || "").trim();
-    if (t) {
-      return t;
-    }
-  }
-  return "";
-}
-
-// === 参加者一覧に対して一斉メール送信を行うメイン処理 ===============
-// doPost(action: 'sendParticipantMail') から呼ばれるエントリポイント。
-// 1. eventId / scheduleId を正規化し、principal がそのイベントの
-//    オペレーター権限を持っているか assertOperatorForEvent_ で確認する。
-// 2. RTDBから eventRecord / scheduleRecord / participant 一覧を取得し、
-//    送信対象の参加者(未送信 or force=true の場合は再送対象)を絞り込む。
-// 3. 各参加者ごとに：
-//    - buildParticipantMailContext_ で差し込み用contextを構築
-//    - enrichParticipantMailContext_ で不足情報を補完
-//    - buildParticipantMailSubject_ で件名を作成
-//    - buildParticipantMailPreviewText_ でプレビュー文を作成
-//    - createParticipantMailTemplateOutput_ でHTML本文を生成
-//    - renderParticipantMailPlainText_ でテキスト本文を生成
-//    - sendParticipantMailMessage_ で1通ずつ送信
-// 4. 送信結果をRTDBやスプレッドシートに記録し、ログも残す。
-// 5. MailApp.getRemainingDailyQuota() で日次送信枠をチェックし、
-//    足りない場合はエラーとして中断する。
-function sendParticipantMail_(principal, req) {
-  const eventId = normalizeEventId_(req && req.eventId);
-  const scheduleId = normalizeKey_(req && req.scheduleId);
-  if (!eventId) {
-    throw new Error("eventId is required.");
-  }
-  if (!scheduleId) {
-    throw new Error("scheduleId is required.");
-  }
-  assertOperatorForEvent_(principal, eventId);
-
-  const force = req && req.force === true;
-  logMail_("参加者メール送信処理を開始します", {
-    eventId,
-    scheduleId,
-    force,
-  });
-  const accessToken = getFirebaseAccessToken_();
-  const eventRecord =
-    fetchRtdb_(`questionIntake/events/${eventId}`, accessToken) || {};
-  const scheduleRecord =
-    fetchRtdb_(
-      `questionIntake/schedules/${eventId}/${scheduleId}`,
-      accessToken
-    ) || {};
-  if (!scheduleRecord || typeof scheduleRecord !== "object") {
-    throw new Error("指定された日程が見つかりません。");
-  }
-  // 完全正規化: 正規化された場所から取得
-  const eventRecordName = coalesceStrings_(
-    eventRecord &&
-      (eventRecord.name || eventRecord.title || eventRecord.eventLabel),
-    ""
-  );
-  const scheduleRecordLabel = coalesceStrings_(
-    scheduleRecord && scheduleRecord.label,
-    formatScheduleLabel_(
-      scheduleRecord && scheduleRecord.startAt,
-      scheduleRecord && scheduleRecord.endAt
-    ),
-    ""
-  );
-  logMail_("イベント・日程情報の取得結果を確認しました", {
-    eventId,
-    scheduleId,
-    eventRecordName,
-    scheduleRecordLabel,
-  });
-  const participantsBranch =
-    fetchRtdb_(
-      `questionIntake/participants/${eventId}/${scheduleId}`,
-      accessToken
-    ) || {};
-  logMail_("参加者情報を取得しました", {
-    eventId,
-    scheduleId,
-    participantCount: Object.keys(participantsBranch || {}).length,
-  });
-  const settings = getParticipantMailSettings_();
-  const baseUrl = getWebAppBaseUrl_();
-  const questionFormBaseUrl = getQuestionFormBaseUrl_();
-  const normalizedPrincipalEmail = normalizeEmail_(
-    principal && principal.email
-  );
-  const fallbackContactEmail = coalesceStrings_(
-    settings.contactEmail,
-    normalizedPrincipalEmail
-  );
-  const senderName = buildParticipantMailSenderName_(eventRecordName);
-
-  const recipients = [];
-  let skippedMissingEmail = 0;
-  let skippedAlreadySent = 0;
-
-  Object.keys(participantsBranch || {}).forEach((participantKey) => {
-    const value = participantsBranch[participantKey];
-    if (!value || typeof value !== "object") {
-      return;
-    }
-    const email = resolveParticipantEmail_(value);
-    if (!email) {
-      skippedMissingEmail += 1;
-      return;
-    }
-    const status = String(value.mailStatus || "")
-      .trim()
-      .toLowerCase();
-    const mailSentAt = Number(value.mailSentAt || 0);
-    const mailError = String(value.mailError || "").trim();
-    if (!force && status === "sent" && !mailError && mailSentAt > 0) {
-      skippedAlreadySent += 1;
-      return;
-    }
-    recipients.push({ id: participantKey, record: value, email });
-  });
-
-  logMail_("メール送信対象の参加者を抽出しました", {
-    eventId,
-    scheduleId,
-    totalParticipants: Object.keys(participantsBranch || {}).length,
-    recipients: recipients.length,
-    skippedMissingEmail,
-    skippedAlreadySent,
-  });
-
-  if (!recipients.length) {
-    logMail_("送信対象が存在しないためメール送信を終了します", {
-      eventId,
-      scheduleId,
-      skippedMissingEmail,
-      skippedAlreadySent,
-    });
-    return {
-      summary: {
-        total: 0,
-        sent: 0,
-        failed: 0,
-        skippedMissingEmail,
-        skippedAlreadySent,
-      },
-      results: [],
-      message: "送信対象の参加者が見つかりませんでした。",
-    };
-  }
-
-  const remainingQuota = MailApp.getRemainingDailyQuota();
-  logMail_("残りのメール送信枠を確認しました", {
-    remainingQuota,
-    required: recipients.length,
-  });
-  if (remainingQuota < recipients.length) {
-    logMailError_("メール送信枠が不足しています", null, {
-      remainingQuota,
-      required: recipients.length,
-    });
-    throw new Error(
-      `本日の残り送信可能数（${remainingQuota}件）を超えるため送信できません。`
-    );
-  }
-
-  const updates = {};
-  const results = [];
-  let sentCount = 0;
-  let failedCount = 0;
-
-  recipients.forEach(({ id, record, email }) => {
-    const participantRecord = Object.assign({}, record, { participantId: id });
-    logMail_("参加者へのメール送信を試行します", {
-      participantId: id,
-      email,
-    });
-    const context = buildParticipantMailContext_(
-      eventId,
-      scheduleId,
-      participantRecord,
-      eventRecord,
-      scheduleRecord,
-      settings,
-      baseUrl,
-      questionFormBaseUrl
-    );
-    context.contactEmail = coalesceStrings_(
-      context.contactEmail,
-      fallbackContactEmail
-    );
-    context.senderName = senderName;
-    const eventNameBeforeSubject = context.eventName || "";
-    const subject = buildParticipantMailSubject_(context, settings);
-    context.subject = subject;
-    const subjectEventName = extractSubjectEventName_(subject);
-    enrichParticipantMailContext_(context, settings);
-    logMail_("参加者メール用コンテキストを検証しました", {
-      participantId: id,
-      email,
-      eventNameBeforeSubject,
-      eventNameAfterEnrich: context.eventName || "",
-      eventLabel: context.eventLabel || "",
-      eventId: context.eventId || "",
-      subject,
-      subjectEventName,
-      scheduleLabel: context.scheduleLabel || "",
-      scheduleRangeLabel: context.scheduleRangeLabel || "",
-    });
-    const htmlBody = createParticipantMailTemplateOutput_(
-      context,
-      "email"
-    ).getContent();
-    const textBody = renderParticipantMailPlainText_(context);
-    const contactEmail = String(context.contactEmail || "").trim();
-    const attemptAt = Date.now();
-    try {
-      sendParticipantMailMessage_({
-        to: email,
-        subject,
-        htmlBody,
-        textBody,
-        senderName: senderName || context.eventName || "",
-        replyTo: contactEmail,
-        fromEmail: normalizedPrincipalEmail || contactEmail || "",
-      });
-      sentCount += 1;
-      logMail_("参加者へのメール送信に成功しました", {
-        participantId: id,
-        email,
-        attemptAt,
-        subject,
-      });
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailStatus`
-      ] = "sent";
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailSentAt`
-      ] = attemptAt;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastSubject`
-      ] = subject;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastMessageId`
-      ] = "";
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailError`
-      ] = null;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailSentBy`
-      ] = normalizedPrincipalEmail || contactEmail || "";
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastAttemptAt`
-      ] = attemptAt;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastAttemptBy`
-      ] = normalizedPrincipalEmail || contactEmail || "";
-      results.push({
-        participantId: id,
-        mailStatus: "sent",
-        mailSentAt: attemptAt,
-        mailLastSubject: subject,
-        mailLastMessageId: "",
-        mailError: "",
-        mailSentBy: normalizedPrincipalEmail || contactEmail || "",
-        mailLastAttemptAt: attemptAt,
-        mailLastAttemptBy: normalizedPrincipalEmail || contactEmail || "",
-      });
-    } catch (error) {
-      failedCount += 1;
-      const message = String(
-        (error && error.message) || error || "送信に失敗しました。"
-      );
-      logMailError_("参加者へのメール送信でエラーが発生しました", error, {
-        participantId: id,
-        email,
-        attemptAt,
-        subject,
-        message,
-      });
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailStatus`
-      ] = "error";
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailError`
-      ] = message;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastSubject`
-      ] = subject;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastAttemptAt`
-      ] = attemptAt;
-      updates[
-        `questionIntake/participants/${eventId}/${scheduleId}/${id}/mailLastAttemptBy`
-      ] = normalizedPrincipalEmail || contactEmail || "";
-      results.push({
-        participantId: id,
-        mailStatus: "error",
-        mailError: message,
-        mailLastSubject: subject,
-        mailLastAttemptAt: attemptAt,
-        mailLastAttemptBy: normalizedPrincipalEmail || contactEmail || "",
-      });
-    }
-  });
-
-  if (Object.keys(updates).length) {
-    const timestamp = Date.now();
-    updates[`questionIntake/schedules/${eventId}/${scheduleId}/updatedAt`] =
-      timestamp;
-    updates[`questionIntake/events/${eventId}/updatedAt`] = timestamp;
-    patchRtdb_(updates, accessToken);
-    logMail_("メール送信結果をRealtime Databaseへ反映しました", {
-      eventId,
-      scheduleId,
-      updatedPaths: Object.keys(updates).length,
-    });
-  } else {
-    logMail_("Realtime Databaseへの更新はありませんでした", {
-      eventId,
-      scheduleId,
-    });
-  }
-
-  const summary = {
-    total: recipients.length,
-    sent: sentCount,
-    failed: failedCount,
-    skippedMissingEmail,
-    skippedAlreadySent,
-  };
-
-  const messageParts = [];
-  if (sentCount > 0) {
-    messageParts.push(`${sentCount}件のメールを送信しました。`);
-  }
-  if (failedCount > 0) {
-    messageParts.push(`${failedCount}件でエラーが発生しました。`);
-  }
-  if (!messageParts.length) {
-    messageParts.push("送信対象の参加者が見つかりませんでした。");
-  }
-
-  const logDetails = [
-    `event=${eventId}`,
-    `schedule=${scheduleId}`,
-    `sent=${sentCount}`,
-    `failed=${failedCount}`,
-    `skipped_missing_email=${skippedMissingEmail}`,
-    `skipped_sent=${skippedAlreadySent}`,
-  ].join(", ");
-  logAction_(principal, "sendParticipantMail", logDetails);
-
-  const message = messageParts.join(" ");
-  logMail_("参加者メール送信処理が完了しました", {
-    eventId,
-    scheduleId,
-    sent: sentCount,
-    failed: failedCount,
-    skippedMissingEmail,
-    skippedAlreadySent,
-    message,
-  });
-
-  return {
-    summary,
-    results,
-    message,
-  };
-}
-
-function renderQaUploadStatusResponse_(e) {
-  const payload = {
-    success: true,
-    status: "ok",
-    timestamp: toIsoJst_(new Date()),
-  };
-  return withCors_(
-    ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
-      ContentService.MimeType.JSON
-    ),
-    getRequestOrigin_(e)
-  );
-}
-
-function renderParticipantMailErrorPage_() {
-  const output = HtmlService.createHtmlOutput(
-    "<!DOCTYPE html><html lang='ja'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>リンクが無効です</title></head><body><main style=\"font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:24px;max-width:560px;margin:0 auto;\"><h1>リンクが無効です</h1><p>アクセスされたリンクは無効、または期限が切れています。</p></main></body></html>"
-  );
-  output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  return output;
-}
-
-function resolveParticipantMailForToken_(req) {
-  const rawToken = normalizeKey_(req && (req.token || req.accessToken));
-  if (!rawToken) {
-    throw new Error(
-      "メールの表示に必要なアクセスキーが見つかりませんでした。配布された最新のリンクからアクセスしてください。"
-    );
-  }
-  if (!/^[A-Za-z0-9_-]{12,128}$/.test(rawToken)) {
-    throw new Error(
-      "アクセスリンクが無効です。最新のURLからアクセスしてください。"
-    );
-  }
-  const logContext = {
-    tokenSuffix: rawToken.slice(-6),
-  };
-  logMail_("参加者メールのWeb表示リクエストを受信しました", logContext);
-
-  try {
-    let accessToken;
-    try {
-      accessToken = getFirebaseAccessToken_();
-    } catch (error) {
-      throw new Error(
-        "アクセス情報の確認に失敗しました。時間をおいて再度お試しください。"
-      );
-    }
-
-    let tokenRecord;
-    try {
-      tokenRecord = fetchRtdb_(
-        "questionIntake/tokens/" + rawToken,
-        accessToken
-      );
-    } catch (error) {
-      throw new Error(
-        "アクセス情報の確認に失敗しました。時間をおいて再度お試しください。"
-      );
-    }
-
-    if (!tokenRecord || typeof tokenRecord !== "object") {
-      throw new Error(
-        "このリンクは無効化されています。運営までお問い合わせください。"
-      );
-    }
-    if (tokenRecord.revoked) {
-      throw new Error(
-        "このリンクは無効化されています。運営までお問い合わせください。"
-      );
-    }
-    const expiresAt = Number(tokenRecord.expiresAt || 0);
-    if (expiresAt && Date.now() > expiresAt) {
-      throw new Error(
-        "このリンクの有効期限が切れています。運営までお問い合わせください。"
-      );
-    }
-
-    const eventId = normalizeEventId_(tokenRecord.eventId);
-    const scheduleId = normalizeScheduleId_(tokenRecord.scheduleId);
-    const participantId = normalizeKey_(
-      tokenRecord.participantId || tokenRecord.participantUid
-    );
-    if (!eventId || !scheduleId || !participantId) {
-      throw new Error(
-        "アクセスに必要な情報が不足しています。運営までお問い合わせください。"
-      );
-    }
-
-    logContext.eventId = eventId;
-    logContext.scheduleId = scheduleId;
-    logContext.participantId = participantId;
-
-    let participantRecord;
-    try {
-      participantRecord = fetchRtdb_(
-        `questionIntake/participants/${eventId}/${scheduleId}/${participantId}`,
-        accessToken
-      );
-    } catch (error) {
-      participantRecord = null;
-    }
-
-    // 完全正規化: 正規化された場所から情報を取得
-    let eventRecord = {};
-    let scheduleRecord = {};
-    try {
-      eventRecord =
-        fetchRtdb_(`questionIntake/events/${eventId}`, accessToken) || {};
-    } catch (ignoreEventError) {
-      eventRecord = {};
-    }
-    try {
-      scheduleRecord =
-        fetchRtdb_(
-          `questionIntake/schedules/${eventId}/${scheduleId}`,
-          accessToken
-        ) || {};
-    } catch (ignoreScheduleError) {
-      scheduleRecord = {};
-    }
-
-    if (!participantRecord || typeof participantRecord !== "object") {
-      logMail_(
-        "参加者レコードが見つからなかったため正規化された情報を利用して補完します",
-        logContext
-      );
-      participantRecord = {
-        participantId,
-        token: rawToken,
-        name: "",
-        displayName: "",
-        groupNumber: String(tokenRecord.groupNumber || "").trim(),
-      };
-    }
-
-    // 正規化された場所から情報を取得して補完
-    const participantContextRecord = Object.assign(
-      {
-        participantId,
-        token: rawToken,
-        name: String(participantRecord.name || "").trim(),
-        displayName: String(participantRecord.name || "").trim(),
-        eventName: String(eventRecord.name || "").trim(),
-        eventLabel: String(eventRecord.name || "").trim(),
-        scheduleLabel: String(scheduleRecord.label || "").trim(),
-        scheduleLocation: String(scheduleRecord.location || "").trim(),
-        scheduleDate: String(scheduleRecord.date || "").trim(),
-        scheduleTime: String(scheduleRecord.startAt || "").trim(),
-        scheduleRange: String(
-          scheduleRecord.startAt && scheduleRecord.endAt
-            ? `${scheduleRecord.startAt} - ${scheduleRecord.endAt}`
-            : scheduleRecord.startAt || scheduleRecord.endAt || ""
-        ).trim(),
-        guidance: String(tokenRecord.guidance || "").trim(),
-        groupNumber: String(
-          participantRecord.groupNumber || tokenRecord.groupNumber || ""
-        ).trim(),
-      },
-      participantRecord || {}
-    );
-    participantContextRecord.participantId = participantId;
-    participantContextRecord.token = coalesceStrings_(
-      participantContextRecord.token,
-      rawToken
-    );
-    // 完全正規化: 正規化された場所から取得した情報を使用（tokenRecordからのフォールバックは不要）
-    // scheduleTimeはscheduleStartとscheduleEndから生成
-    if (!participantContextRecord.scheduleTime) {
-      const start = String(scheduleRecord.startAt || "").trim();
-      const end = String(scheduleRecord.endAt || "").trim();
-      if (start || end) {
-        participantContextRecord.scheduleTime =
-          start && end ? `${start}〜${end}` : start || end;
-      }
-    }
-
-    const settings = getParticipantMailSettings_();
-    const baseUrl = getWebAppBaseUrl_();
-    const questionFormBaseUrl = getQuestionFormBaseUrl_();
-
-    const context = buildParticipantMailContext_(
-      eventId,
-      scheduleId,
-      participantContextRecord,
-      eventRecord,
-      scheduleRecord,
-      settings,
-      baseUrl,
-      questionFormBaseUrl
-    );
-    const subject = buildParticipantMailSubject_(context, settings);
-    context.subject = subject;
-    context.contactEmail = coalesceStrings_(
-      context.contactEmail,
-      settings.contactEmail
-    );
-    context.senderName = coalesceStrings_(
-      context.senderName,
-      buildParticipantMailSenderName_(context.eventName || "")
-    );
-    enrichParticipantMailContext_(context, settings);
-
-    const htmlOutput = createParticipantMailTemplateOutput_(context, "web");
-    const html = htmlOutput.getContent();
-    const plainText = renderParticipantMailPlainText_(context);
-
-    logMail_("参加者メールのWeb表示用HTMLを生成しました", logContext);
-
-    return {
-      subject,
-      html,
-      plainText,
-      context: {
-        eventName: context.eventName || "",
-        scheduleLabel:
-          context.scheduleLabel || context.scheduleRangeLabel || "",
-        scheduleDateLabel: context.scheduleDateLabel || "",
-        scheduleTimeRange: context.scheduleTimeRange || "",
-        participantName: context.participantName || "",
-        questionFormUrl: context.questionFormUrl || "",
-        contactLinkUrl: context.contactLinkUrl || "",
-        contactEmail: context.contactEmail || "",
-        footerNote: context.footerNote || "",
-      },
-    };
-  } catch (error) {
-    logMailError_("参加者メールのWeb表示生成に失敗しました", error, logContext);
-    throw error;
-  }
-}
-
-function renderParticipantMailPage_(e) {
-  const eventId = normalizeEventId_(e && e.parameter && e.parameter.eventId);
-  const scheduleId = normalizeKey_(e && e.parameter && e.parameter.scheduleId);
-  const participantId = normalizeKey_(
-    e && e.parameter && (e.parameter.participantId || e.parameter.uid)
-  );
-  const tokenParam = normalizeKey_(e && e.parameter && e.parameter.token);
-  if (!eventId || !scheduleId || !participantId) {
-    return renderParticipantMailErrorPage_();
-  }
-  logMail_("参加者メールプレビューページのレンダリングを開始します", {
-    eventId,
-    scheduleId,
-    participantId,
-  });
-  try {
-    const accessToken = getFirebaseAccessToken_();
-    const participant = fetchRtdb_(
-      `questionIntake/participants/${eventId}/${scheduleId}/${participantId}`,
-      accessToken
-    );
-    if (!participant || typeof participant !== "object") {
-      return renderParticipantMailErrorPage_();
-    }
-    // トークンは必須。参加者にトークンが無い場合も表示しない
-    // （ID だけで個人情報を含むメール本文を開けないようにする）
-    const storedToken = String(participant.token || "").trim();
-    const normalizedParam = String(tokenParam || "").trim();
-    if (!storedToken || !normalizedParam || normalizedParam !== storedToken) {
-      return renderParticipantMailErrorPage_();
-    }
-    const eventRecord =
-      fetchRtdb_(`questionIntake/events/${eventId}`, accessToken) || {};
-    const scheduleRecord =
-      fetchRtdb_(
-        `questionIntake/schedules/${eventId}/${scheduleId}`,
-        accessToken
-      ) || {};
-    const settings = getParticipantMailSettings_();
-    const baseUrl = getWebAppBaseUrl_();
-    const questionFormBaseUrl = getQuestionFormBaseUrl_();
-    const context = buildParticipantMailContext_(
-      eventId,
-      scheduleId,
-      Object.assign({}, participant, { participantId }),
-      eventRecord,
-      scheduleRecord,
-      settings,
-      baseUrl,
-      questionFormBaseUrl
-    );
-    const subject = buildParticipantMailSubject_(context, settings);
-    context.subject = subject;
-    context.contactEmail = coalesceStrings_(
-      context.contactEmail,
-      settings.contactEmail
-    );
-    context.senderName = coalesceStrings_(
-      context.senderName,
-      buildParticipantMailSenderName_(context.eventName || "")
-    );
-    enrichParticipantMailContext_(context, settings);
-    const output = createParticipantMailTemplateOutput_(context, "web");
-    output.setTitle(
-      `${context.eventName || "ご案内"} - ${context.scheduleLabel || ""}`
-    );
-    output.addMetaTag("viewport", "width=device-width, initial-scale=1");
-    output.addMetaTag("referrer", "no-referrer");
-    output.setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-    logMail_("参加者メールプレビューページのレンダリングが完了しました", {
-      eventId,
-      scheduleId,
-      participantId,
-    });
-    return output;
-  } catch (error) {
-    logMailError_(
-      "参加者メールプレビューページのレンダリングに失敗しました",
-      error,
-      {
-        eventId,
-        scheduleId,
-        participantId,
-      }
-    );
-    console.error("renderParticipantMailPage_ failed", error);
-    return renderParticipantMailErrorPage_();
-  }
 }
 
 // ================================
@@ -5281,13 +2918,11 @@ function processQuestionSubmissionQueue_(providedAccessToken, options) {
       // entryからは削除されているため、tokenRecordからeventId、scheduleId、participantIdを取得
       const entryEventId = ensureString(tokenRecord.eventId);
       const entryScheduleId = ensureString(tokenRecord.scheduleId);
-      const entryParticipantId = ensureString(tokenRecord.participantId);
 
       if (
         !tokenRecord ||
         !entryEventId ||
         !entryScheduleId ||
-        !entryParticipantId ||
         revoked ||
         (expiresAt && Date.now() > expiresAt)
       ) {
@@ -5919,15 +3554,6 @@ function editQuestionText(uid, newText) {
 
   patchRtdb_(updates, token);
   return { success: true, message: `UID: ${normalizedUid} question updated.` };
-}
-
-// === 参加者メールテンプレートのキャッシュを一度だけクリアする =====
-// CacheService に保存されている email-participant-shell.html / body.html の
-// キャッシュエントリを削除し、次回のメール生成時に最新テンプレートを
-// DriveやGitHubから再読込させるためのメンテナンス用関数。
-function clearParticipantMailTemplateCacheOnce() {
-  // 推奨されていた呼び出し
-  getParticipantMailTemplateMarkup_({ forceRefresh: true });
 }
 
 // === レガシーパスから新規パスへのデータ移行スクリプト =========

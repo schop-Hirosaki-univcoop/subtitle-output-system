@@ -625,7 +625,7 @@ export class EventScheduleConflictManager {
     if (tools) {
       tools.prepareContextForSelection?.();
       const needsToolSync =
-        tools.isPendingSync?.() || this.app.activePanel === "participants" || this.app.activePanel === "operator";
+        tools.isPendingSync?.() || this.app.activePanel === "operator";
       const sync = needsToolSync
         ? tools.syncEmbeddedTools?.({ reason: "conflict-follow" })
         : tools.syncOperatorContext?.({ force: true, reason: "conflict-follow" });

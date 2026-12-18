@@ -2,7 +2,7 @@
 /**
  * 埋め込み用 iframe や外部ツール DOM を初期化し、ログイン画面を排除して運用モードに整えます。
  * すでに初期化済みの場合は何もせず、SSR環境では副作用を避けます。
- * @param {{ participantsTool?: Element|null, operatorTool?: Element|null }} dom
+ * @param {{ operatorTool?: Element|null }} dom
  */
 export function prepareEmbeddedFrames(dom) {
   if (typeof document === "undefined") {
@@ -11,9 +11,6 @@ export function prepareEmbeddedFrames(dom) {
 
   const html = document.documentElement;
   if (html) {
-    if (!html.dataset.qaEmbedPrefix) {
-      html.dataset.qaEmbedPrefix = "qa-";
-    }
     if (!html.dataset.operatorEmbedPrefix) {
       html.dataset.operatorEmbedPrefix = "op-";
     }
@@ -32,7 +29,6 @@ export function prepareEmbeddedFrames(dom) {
     }
   };
 
-  ensurePrepared(dom?.participantsTool, "#qa-login-card");
   ensurePrepared(dom?.operatorTool, "#op-login-container");
 
   if (document.body) {
@@ -48,12 +44,6 @@ export function prepareEmbeddedFrames(dom) {
 export function resetEmbeddedFrames() {
   if (typeof window === "undefined") {
     return;
-  }
-
-  try {
-    window.questionAdminEmbed?.reset?.();
-  } catch (error) {
-    console.warn("Failed to reset participant tool state", error);
   }
 
   try {

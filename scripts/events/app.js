@@ -17,7 +17,7 @@ import {
   glIntakeFacultyCatalogRef
 } from "../operator/firebase.js";
 import { createApiClient } from "../operator/api-client.js";
-import { generateShortId, normalizeKey } from "../question-admin/utils.js";
+import { generateShortId, normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
@@ -52,6 +52,7 @@ import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventFirebaseManager } from "./managers/firebase-manager.js";
 import { EventScheduleConflictManager } from "./managers/schedule-conflict-manager.js";
+import { EventQuestionLinkManager } from "./managers/question-link-manager.js";
 // consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import {
@@ -135,7 +136,6 @@ export class EventAdminApp {
     this.scheduleBatchSet = new Set(); // EventStateManager に移行（後方互換性のため保持）
     this.selectionListeners = new Set(); // EventStateManager に移行（後方互換性のため保持）
     this.eventListeners = new Set(); // EventStateManager に移行（後方互換性のため保持）
-    this.participantHostInterface = null; // EventStateManager に移行（後方互換性のため保持）
     this.suppressSelectionNotifications = false; // EventStateManager に移行（後方互換性のため保持）
     this.lastSelectionSignature = ""; // EventStateManager に移行（後方互換性のため保持）
     this.lastSelectionSource = ""; // EventStateManager に移行（後方互換性のため保持）
@@ -181,6 +181,8 @@ export class EventAdminApp {
     this.firebaseManager = new EventFirebaseManager(this);
     // 日程の競合処理（ディスプレイの割り当てを正解として判定する）を初期化
     this.scheduleConflictManager = new EventScheduleConflictManager(this);
+    // 日程ごとの質問フォーム共通リンク
+    this.questionLinkManager = new EventQuestionLinkManager(this);
     // プロパティを初期同期
     this.operatorPresenceEntries = this.firebaseManager.operatorPresenceEntries;
     this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
@@ -274,7 +276,6 @@ export class EventAdminApp {
     this.scheduleBatchSet = this.stateManager.scheduleBatchSet;
     this.selectionListeners = this.stateManager.selectionListeners;
     this.eventListeners = this.stateManager.eventListeners;
-    this.participantHostInterface = this.stateManager.participantHostInterface;
     this.suppressSelectionNotifications = this.stateManager.suppressSelectionNotifications;
     this.lastSelectionSignature = this.stateManager.lastSelectionSignature;
     this.lastSelectionSource = this.stateManager.lastSelectionSource;
@@ -500,8 +501,6 @@ export class EventAdminApp {
       sideTelopPanel.setAttribute("aria-label", "右サイドテロップ操作");
     }
     if (typeof document !== "undefined") {
-      document.addEventListener("qa:participants-synced", this.tools.handleParticipantSyncEvent);
-      document.addEventListener("qa:selection-changed", this.tools.handleParticipantSelectionBroadcast);
     }
     if (typeof window !== "undefined") {
       window.addEventListener("beforeunload", this.cleanup, { once: true });
@@ -574,6 +573,12 @@ export class EventAdminApp {
     if (this.dom.glPrintButton) {
       this.dom.glPrintButton.addEventListener("click", () => {
         this.handleGlPrint();
+      });
+    }
+
+    if (this.dom.glStaffPrintButton) {
+      this.dom.glStaffPrintButton.addEventListener("click", () => {
+        this.handleGlStaffPrint();
       });
     }
 
@@ -818,6 +823,12 @@ export class EventAdminApp {
             this.showAlert(error.message || "日程の削除に失敗しました。");
           });
         }
+      });
+    }
+
+    if (this.dom.scheduleQuestionLinkButton) {
+      this.dom.scheduleQuestionLinkButton.addEventListener("click", () => {
+        void this.questionLinkManager.copySelectedScheduleLink();
       });
     }
 
@@ -1722,20 +1733,6 @@ export class EventAdminApp {
     this.stateManager.notifyEventListeners();
   }
 
-  applySelectionFromParticipant(detail = {}) {
-    // EventStateManager に委譲
-    this.stateManager.applySelectionFromParticipant(detail);
-    // EventStateManager のプロパティを app に同期
-    this.suppressSelectionNotifications = this.stateManager.suppressSelectionNotifications;
-  }
-
-  getParticipantHostInterface() {
-    // EventStateManager に委譲
-    const hostInterface = this.stateManager.getParticipantHostInterface();
-    this.participantHostInterface = hostInterface;
-    return hostInterface;
-  }
-
   selectSchedule(scheduleId) {
     const previous = this.selectedScheduleId;
     const normalized = ensureString(scheduleId);
@@ -2334,13 +2331,16 @@ export class EventAdminApp {
     const printSettings = this.readEventPrintSettingsFromForm();
     this.persistEventPrintSettings(printSettings);
 
-    if (effectiveMode === "glShift") {
+    if (effectiveMode === "glShift" || effectiveMode === "glStaff") {
       if (!this.tools?.gl) {
         logPrintWarn("GL print requested but GL tool is unavailable");
         return false;
       }
 
-      const preview = this.tools.gl.buildShiftTablePrintPreview({ printSettings });
+      const preview =
+        effectiveMode === "glStaff"
+          ? this.tools.gl.buildStaffPrintPreview({ printSettings, scheduleId: this.selectedScheduleId })
+          : this.tools.gl.buildShiftTablePrintPreview({ printSettings });
 
       if (forceReveal) {
         this.ensureEventPrintDialogVisible();
@@ -2444,6 +2444,15 @@ export class EventAdminApp {
     return this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, mode: "glShift" });
   }
 
+  handleGlStaffPrint() {
+    if (!this.eventPrintPreviewController || !this.tools?.gl) {
+      logPrintWarn("Staff print requested but preview controller is unavailable");
+      return false;
+    }
+    this.eventPrintPreviewMode = "glStaff";
+    return this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, mode: "glStaff" });
+  }
+
   updateSelectionNotes() {
     // EventUIRenderer に委譲
     this.uiRenderer.updateSelectionNotes();
@@ -2542,7 +2551,10 @@ export class EventAdminApp {
       target: normalized,
       originPanel
     });
-    if (normalized === "operator" && this.operatorMode !== OPERATOR_MODE_TELOP) {
+    // 日程の管理で「確定」したとき（テロップ操作パネルへ進む）。モードを選んでもらい、日程を確定する
+    const isScheduleConfirm =
+      normalized === "operator" && originPanel === "schedules" && Boolean(this.selectedEventId);
+    if (!isScheduleConfirm && normalized === "operator" && this.operatorMode !== OPERATOR_MODE_TELOP) {
       const fallbackTarget = this.getOperatorPanelFallbackTarget();
       this.logFlowState("テロップ操作なしモードのためテロップ操作パネルへの移動をスキップします", {
         requestedTarget: normalized,
@@ -2554,12 +2566,7 @@ export class EventAdminApp {
       normalized = fallbackTarget;
       config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
     }
-    if (
-      normalized === "participants" &&
-      originPanel === "schedules" &&
-      config.requireSchedule &&
-      this.selectedEventId
-    ) {
+    if (isScheduleConfirm) {
       const modeChoice = await this.requestOperatorModeChoice({
         schedule: this.getSelectedSchedule(),
         defaultMode: this.operatorMode,
@@ -2585,6 +2592,9 @@ export class EventAdminApp {
           force: true
         });
         this.lastScheduleCommitChanged = false;
+        // テロップ操作をしない場合は、使うツール（GL リスト・ルビ辞書など）を選んでもらう
+        this.openScheduleCompletionDialog();
+        return;
       } else {
         this.pendingNavigationTarget = normalized;
         this.navigationManager.pendingNavigationTarget = normalized;
@@ -3134,8 +3144,6 @@ export class EventAdminApp {
     this.cancelAuthResumeFallback("cleanup");
     this.clearOperatorPresenceState();
     if (typeof document !== "undefined") {
-      document.removeEventListener("qa:participants-synced", this.tools.handleParticipantSyncEvent);
-      document.removeEventListener("qa:selection-changed", this.tools.handleParticipantSelectionBroadcast);
       document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
       document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange);
       document.removeEventListener("fullscreenerror", this.handleFullscreenError);
@@ -3394,8 +3402,6 @@ export class EventAdminApp {
     this.cancelAuthResumeFallback("cleanup");
     this.clearOperatorPresenceState();
     if (typeof document !== "undefined") {
-      document.removeEventListener("qa:participants-synced", this.tools.handleParticipantSyncEvent);
-      document.removeEventListener("qa:selection-changed", this.tools.handleParticipantSelectionBroadcast);
       document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
       document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange);
       document.removeEventListener("fullscreenerror", this.handleFullscreenError);
@@ -4936,7 +4942,7 @@ export class EventAdminApp {
           if (!this.selectedScheduleId) return;
           event.preventDefault();
           // 確定ボタンと同じ挙動にするため、originPanelを明示的に設定
-          void this.handleFlowNavigation("participants", { 
+          void this.handleFlowNavigation("operator", {
             sourceButton: null,
             originPanel: "schedules"
           });

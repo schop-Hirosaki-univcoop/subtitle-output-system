@@ -10,11 +10,11 @@ import {
   update,
   serverTimestamp
 } from "../../operator/firebase.js";
-import { ensureString, logError, formatParticipantCount, collectParticipantTokens, formatDateTimeLocal } from "../helpers.js";
+import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
 import { normalizeDateInputValue } from "../schedule-calendar.js";
 import { formatScheduleRange } from "../../operator/utils.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
-import { generateShortId, normalizeKey } from "../../question-admin/utils.js";
+import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
 
 /**
  * 日時文字列から時刻部分を抽出します。
@@ -135,7 +135,6 @@ export class SchedulePanelManager {
       if (rangeText) metaParts.push(rangeText);
       const locationText = ensureString(schedule.location).trim();
       if (locationText) metaParts.push(`会場 ${locationText}`);
-      metaParts.push(`参加者 ${formatParticipantCount(schedule.participantCount)}`);
       metaEl.textContent = metaParts.join(" / ");
 
       label.append(nameEl, metaEl);
@@ -214,7 +213,6 @@ export class SchedulePanelManager {
         date,
         startAt: startValue,
         endAt: endValue,
-        participantCount: 0,
         recruitGl,
         createdAt: now,
         updatedAt: now
@@ -287,7 +285,7 @@ export class SchedulePanelManager {
 
     const confirmed = await this.app.confirm({
       title: "日程の削除",
-      description: `日程「${label}」と、紐づく参加者・専用リンクをすべて削除します。よろしいですか？`,
+      description: `日程「${label}」と、質問フォームのリンクを削除します。よろしいですか？`,
       confirmLabel: "削除する",
       cancelLabel: "キャンセル",
       tone: "danger"
@@ -306,20 +304,19 @@ export class SchedulePanelManager {
         throw new Error("日程IDが不明です。");
       }
       
-      const participantSnapshot = await get(ref(database, `questionIntake/participants/${trimmedEventId}/${trimmedScheduleId}`));
-      const participantBranch = participantSnapshot.exists() ? participantSnapshot.val() : {};
+      // 日程の質問フォーム共通リンクの token も一緒に削除する
+      const tokenSnapshot = await get(
+        ref(database, `questionIntake/scheduleTokens/${trimmedEventId}/${trimmedScheduleId}`)
+      );
       const tokens = new Set();
-      if (participantBranch && typeof participantBranch === "object") {
-        Object.values(participantBranch).forEach((entry) => {
-          const token = entry?.token;
-          if (token) tokens.add(String(token));
-        });
+      if (tokenSnapshot.exists()) {
+        tokens.add(String(tokenSnapshot.val() || ""));
       }
 
       const now = Date.now();
       const updates = {
         [`questionIntake/schedules/${trimmedEventId}/${trimmedScheduleId}`]: null,
-        [`questionIntake/participants/${trimmedEventId}/${trimmedScheduleId}`]: null,
+        [`questionIntake/scheduleTokens/${trimmedEventId}/${trimmedScheduleId}`]: null,
         [`questionIntake/events/${trimmedEventId}/updatedAt`]: now
       };
       

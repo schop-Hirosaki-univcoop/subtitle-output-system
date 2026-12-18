@@ -1,7 +1,7 @@
 // ui-renderer.js: イベント管理画面のUI描画を担当します。
 // サマリー表示、アクションパネル状態、選択ノート、チャットインジケーターなどのUI更新を管理します。
 
-import { formatParticipantCount, ensureString } from "../helpers.js";
+import { ensureString } from "../helpers.js";
 import { formatScheduleRange } from "../../operator/utils.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
@@ -48,11 +48,6 @@ export class EventUIRenderer {
       } else {
         this.app.dom.eventSummarySchedules.textContent = "—";
       }
-    }
-    if (this.app.dom.eventSummaryParticipants) {
-      this.app.dom.eventSummaryParticipants.textContent = event
-        ? formatParticipantCount(event.totalParticipants)
-        : "—";
     }
     this.app.updateStageHeader();
     this.syncOperatorModeUi();
@@ -173,6 +168,9 @@ export class EventUIRenderer {
     }
     if (this.app.dom.scheduleDeleteButton) {
       this.app.dom.scheduleDeleteButton.disabled = !selected || hasBatch;
+    }
+    if (this.app.dom.scheduleQuestionLinkButton) {
+      this.app.dom.scheduleQuestionLinkButton.disabled = !selected || hasBatch;
     }
     if (this.app.dom.scheduleBatchDeleteButton) {
       this.app.dom.scheduleBatchDeleteButton.hidden = !hasBatch;

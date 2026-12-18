@@ -25,7 +25,6 @@ export class EventStateManager {
     this.lastSelectionSignature = "";
     this.lastSelectionSource = "";
     this.forceSelectionBroadcast = true;
-    this.participantHostInterface = null;
   }
 
   /**
@@ -171,51 +170,6 @@ export class EventStateManager {
   }
 
   /**
-   * 参加者からの選択を適用します。
-   * @param {object} detail
-   */
-  applySelectionFromParticipant(detail = {}) {
-    const eventId = ensureString(detail?.eventId);
-    const scheduleId = ensureString(detail?.scheduleId);
-    const previousSuppression = this.suppressSelectionNotifications;
-    this.suppressSelectionNotifications = true;
-    this.app.logParticipantAction("参加者ツールからの選択反映リクエストを受け取りました", {
-      eventId,
-      scheduleId,
-      source: detail?.source || "participants"
-    });
-    try {
-      if (eventId || (!eventId && detail?.eventId === "")) {
-        this.app.selectEvent(eventId);
-      }
-      if (scheduleId || (!scheduleId && detail?.scheduleId === "")) {
-        this.app.selectSchedule(scheduleId);
-      }
-    } finally {
-      this.suppressSelectionNotifications = previousSuppression;
-    }
-    this.notifySelectionListeners(detail?.source || "participants");
-  }
-
-  /**
-   * 参加者ホストインターフェースを取得します。
-   * @returns {object}
-   */
-  getParticipantHostInterface() {
-    if (!this.participantHostInterface) {
-      this.app.logParticipantAction("参加者ツール用ホストインターフェースを初期化します");
-      this.participantHostInterface = {
-        getSelection: () => this.getCurrentSelectionContext(),
-        getEvents: () => this.getParticipantEventsSnapshot(),
-        subscribeSelection: (listener) => this.addSelectionListener(listener),
-        subscribeEvents: (listener) => this.addEventListener(listener),
-        setSelection: (detail) => this.applySelectionFromParticipant(detail || {})
-      };
-    }
-    return this.participantHostInterface;
-  }
-
-  /**
    * フロー状態を構築します。
    * @returns {object}
    */
@@ -290,7 +244,6 @@ export class EventStateManager {
     this.lastSelectionSource = "";
     this.selectionListeners.clear();
     this.eventListeners.clear();
-    this.participantHostInterface = null;
   }
 
   /**
@@ -299,7 +252,6 @@ export class EventStateManager {
   cleanup() {
     this.selectionListeners.clear();
     this.eventListeners.clear();
-    this.participantHostInterface = null;
   }
 }
 
