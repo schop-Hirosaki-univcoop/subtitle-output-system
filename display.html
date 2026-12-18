@@ -563,14 +563,13 @@
 
   <!-- Firebase の接続設定は scripts/shared/firebase-config.js にまとめています -->
   <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getDatabase, ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-        import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getDatabase, ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "./scripts/shared/firebase/sdk-database.js";
+        import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "./scripts/shared/firebase/sdk-auth.js";
+        import { getFirebaseApp } from "./scripts/shared/firebase/app.js";
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
-        import { FIREBASE_CONFIG } from "./scripts/shared/firebase-config.js";
         import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "./scripts/shared/display-link-logger.js";
 
-        const app = initializeApp(FIREBASE_CONFIG);
+        const app = getFirebaseApp();
         const urlSearchParams = new URL(location.href).searchParams;
         // 低負荷モード (?lowgpu=1) を有効化
         if (urlSearchParams.get('lowgpu') === '1') {

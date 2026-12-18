@@ -1,15 +1,11 @@
 // firebase.js: 質問フォーム用のFirebase接続と参照生成を司ります。
-import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getDatabase } from "../shared/firebase/sdk-database.js";
+import { getFirebaseApp } from "../shared/firebase/app.js";
 
 /**
- * Firebaseアプリを初期化し、Realtime Databaseインスタンスを返します。
- * 既に初期化済みの場合は既存アプリを再利用します。
- * @param {import("firebase/app").FirebaseOptions} config
+ * 共通の Firebase アプリの Realtime Database インスタンスを返します。
  * @returns {import("firebase/database").Database}
  */
-export function getDatabaseInstance(config) {
-  const apps = getApps();
-  const app = apps.length ? getApp() : initializeApp(config);
-  return getDatabase(app);
+export function getDatabaseInstance() {
+  return getDatabase(getFirebaseApp());
 }
