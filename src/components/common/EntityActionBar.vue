@@ -4,6 +4,8 @@
     <div class="action-panel__toolbar">
       <button class="btn btn-ghost btn-sm" type="button" :disabled="!canActOnSelected" @click="emit('edit')">編集</button>
       <button class="btn btn-ghost btn-sm" type="button" :disabled="!canActOnSelected" @click="emit('delete')">削除</button>
+      <!-- 一覧ごとの追加の操作（日程の「質問フォームのURLをコピー」など） -->
+      <slot name="toolbar" :can-act-on-selected="canActOnSelected" />
     </div>
     <span class="action-panel__meta">{{ info }}</span>
     <div class="action-panel-right">

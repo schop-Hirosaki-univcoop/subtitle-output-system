@@ -358,12 +358,8 @@ export class EventNavigationManager {
     if (this.app.dom.nextButton) {
       this.app.dom.nextButton.disabled = !signedIn || !hasEvent;
     }
-    if (this.app.dom.addScheduleButton) {
-      this.app.dom.addScheduleButton.disabled = !signedIn || !hasEvent;
-    }
-    if (this.app.dom.scheduleRefreshButton) {
-      this.app.dom.scheduleRefreshButton.disabled = !signedIn || !hasEvent;
-    }
+    // 日程の管理パネルのボタンは Vue（SchedulesPanel.vue）
+    this.app.syncSchedulesPanel();
     if (this.app.dom.scheduleNextButton) {
       this.app.dom.scheduleNextButton.disabled = !signedIn || !hasSchedule;
     }

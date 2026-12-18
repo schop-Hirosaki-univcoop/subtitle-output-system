@@ -2,6 +2,7 @@
 // サマリー表示、アクションパネル状態、選択ノート、チャットインジケーターなどのUI更新を管理します。
 
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
+import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
@@ -54,10 +55,7 @@ export class EventUIRenderer {
   updateSelectionNotes() {
     // イベントの案内は Vue（EventsPanel.vue）
     this.app.syncEventsPanel();
-    if (this.app.dom.scheduleSelectionNote) {
-      const shouldShow = Boolean(this.app.selectedEventId) && !this.app.selectedScheduleId && this.app.schedules.length > 0;
-      this.app.dom.scheduleSelectionNote.hidden = !shouldShow;
-    }
+    this.app.syncSchedulesPanel();
   }
 
   /**
@@ -72,36 +70,8 @@ export class EventUIRenderer {
    * スケジュールアクションパネルの状態を更新します。
    */
   updateScheduleActionPanelState() {
-    const selected = this.app.getSelectedSchedule();
-    const batchIds = Array.from(this.app.scheduleBatchSet);
-    const hasBatch = batchIds.length > 0;
-    const panel = this.app.dom.scheduleActionPanel;
-    if (panel) {
-      panel.hidden = false;
-      panel.classList.toggle("is-idle", !selected && !hasBatch);
-    }
-    if (this.app.dom.scheduleEditButton) {
-      this.app.dom.scheduleEditButton.disabled = !selected || hasBatch;
-    }
-    if (this.app.dom.scheduleDeleteButton) {
-      this.app.dom.scheduleDeleteButton.disabled = !selected || hasBatch;
-    }
-    if (this.app.dom.scheduleQuestionLinkButton) {
-      this.app.dom.scheduleQuestionLinkButton.disabled = !selected || hasBatch;
-    }
-    if (this.app.dom.scheduleBatchDeleteButton) {
-      this.app.dom.scheduleBatchDeleteButton.hidden = !hasBatch;
-      this.app.dom.scheduleBatchDeleteButton.disabled = !hasBatch;
-    }
-    if (this.app.dom.scheduleSelectedInfo) {
-      if (hasBatch) {
-        this.app.dom.scheduleSelectedInfo.textContent = `${batchIds.length}件を選択中`;
-      } else if (selected) {
-        this.app.dom.scheduleSelectedInfo.textContent = selected.label || selected.id;
-      } else {
-        this.app.dom.scheduleSelectedInfo.textContent = "日程を選択してください";
-      }
-    }
+    // 下の操作バーは Vue（EntityActionBar.vue）
+    this.app.syncSchedulesPanel();
   }
 
   /**
@@ -234,14 +204,12 @@ export class EventUIRenderer {
    * スケジュール選択キューを表示します。
    */
   revealScheduleSelectionCue() {
-    if (this.app.dom.scheduleSelectionNote) {
-      this.app.dom.scheduleSelectionNote.hidden = false;
-      this.app.dom.scheduleSelectionNote.classList.add("section-focus-highlight");
-      setTimeout(() => this.app.dom.scheduleSelectionNote.classList.remove("section-focus-highlight"), 600);
-    }
-    if (this.app.dom.scheduleList) {
-      this.app.dom.scheduleList.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    schedulesPanelState.selectionNote.visible = true;
+    schedulesPanelState.selectionNote.highlight = true;
+    setTimeout(() => {
+      schedulesPanelState.selectionNote.highlight = false;
+    }, 600);
+    document.getElementById("flow-schedule-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /**
