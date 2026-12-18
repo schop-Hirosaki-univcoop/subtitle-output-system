@@ -737,9 +737,7 @@ export function handleSelectAll(app, event) {
     .forEach((checkbox) => {
       checkbox.checked = isChecked;
     });
-  syncSelectAllState(app);
-  updateBatchButtonVisibility(app);
-  updateActionAvailability(app);
+  refreshActionPanel(app);
 }
 
 export function handleRowCheckboxChange(app, event) {
@@ -747,9 +745,7 @@ export function handleRowCheckboxChange(app, event) {
   if (!(target instanceof HTMLInputElement)) return;
   if (!target.classList.contains("row-checkbox")) return;
 
-  syncSelectAllState(app);
-  updateBatchButtonVisibility(app);
-  updateActionAvailability(app);
+  refreshActionPanel(app);
 }
 
 export async function handleBatchUnanswer(app) {
@@ -804,8 +800,7 @@ export async function handleBatchUnanswer(app) {
     app.dom.selectAllCheckbox.checked = false;
     app.dom.selectAllCheckbox.indeterminate = false;
   }
-  syncSelectAllState(app);
-  updateBatchButtonVisibility(app);
+  refreshActionPanel(app);
 }
 
 /** 反映を待つローディング表示を、反映が届かなくても消すまでの時間 */
@@ -1058,6 +1053,17 @@ function summarizeActionPanelDebug(debug) {
       batchUnanswerButton: debug.batchUnanswerButton
     }
   };
+}
+
+/**
+ * 操作パネル（送出・未回答に戻す・一括操作のボタンと「すべて選択」）を、今の状態に合わせて更新します。
+ * 選択やチェック、接続状態が変わったときは、個別の更新関数ではなくこれを呼びます。
+ * （updateActionAvailability がチェック数を数えて一括ボタンも更新するため、ここでは別に呼ばない）
+ * @param {object} app
+ */
+export function refreshActionPanel(app) {
+  syncSelectAllState(app);
+  updateActionAvailability(app);
 }
 
 export function updateActionAvailability(app) {
