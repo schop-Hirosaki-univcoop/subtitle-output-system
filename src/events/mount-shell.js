@@ -4,7 +4,9 @@ import FlowStepper from "../components/events/FlowStepper.vue";
 import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
+import EventsPanel from "../components/events/EventsPanel.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
+import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -23,11 +25,23 @@ export function mountEventsShell(app, doc = document) {
       app.toggleFullscreen().catch(() => app.updateFullscreenButton());
     }
   };
+  const panelActions = {
+    addEvent: () => app.openEventDialog({ mode: "create" }),
+    printEvents: () => app.handleEventPrint(),
+    refreshEvents: () => void app.refreshEvents(),
+    selectEvent: (id) => app.selectEvent(id),
+    confirmEvent: (id) => app.confirmEventFromList(id),
+    setChecked: (id, checked) => app.setEventChecked(id, checked),
+    editSelected: () => app.editSelectedEvent(),
+    deleteSelected: () => app.deleteSelectedEvent(),
+    deleteChecked: () => app.handleEventBatchDelete()
+  };
   const mounts = [
     ["events-stepper-root", FlowStepper],
     ["events-sidebar-selection-root", SidebarSelection],
     ["events-sidebar-tools-root", SidebarTools],
-    ["events-header-actions-root", HeaderActions]
+    ["events-header-actions-root", HeaderActions],
+    ["events-panel-root", EventsPanel]
   ];
   return mounts
     .map(([id, component]) => {
@@ -38,6 +52,7 @@ export function mountEventsShell(app, doc = document) {
       }
       const vueApp = createApp(component);
       vueApp.provide(EVENTS_SHELL_KEY, actions);
+      vueApp.provide(EVENTS_PANEL_KEY, panelActions);
       vueApp.mount(container);
       return vueApp;
     })

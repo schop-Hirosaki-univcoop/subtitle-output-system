@@ -1,6 +1,7 @@
 // ui-renderer.js: イベント管理画面のUI描画を担当します。
 // サマリー表示、アクションパネル状態、選択ノート、チャットインジケーターなどのUI更新を管理します。
 
+import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
@@ -51,10 +52,8 @@ export class EventUIRenderer {
    * 選択ノートを更新します。
    */
   updateSelectionNotes() {
-    if (this.app.dom.eventSelectionNote) {
-      const shouldShow = !this.app.selectedEventId && this.app.events.length > 0;
-      this.app.dom.eventSelectionNote.hidden = !shouldShow;
-    }
+    // イベントの案内は Vue（EventsPanel.vue）
+    this.app.syncEventsPanel();
     if (this.app.dom.scheduleSelectionNote) {
       const shouldShow = Boolean(this.app.selectedEventId) && !this.app.selectedScheduleId && this.app.schedules.length > 0;
       this.app.dom.scheduleSelectionNote.hidden = !shouldShow;
@@ -65,33 +64,8 @@ export class EventUIRenderer {
    * イベントアクションパネルの状態を更新します。
    */
   updateEventActionPanelState() {
-    const selected = this.app.getSelectedEvent();
-    const batchIds = Array.from(this.app.eventBatchSet);
-    const hasBatch = batchIds.length > 0;
-    const panel = this.app.dom.eventActionPanel;
-    if (panel) {
-      panel.hidden = false;
-      panel.classList.toggle("is-idle", !selected && !hasBatch);
-    }
-    if (this.app.dom.eventEditButton) {
-      this.app.dom.eventEditButton.disabled = !selected || hasBatch;
-    }
-    if (this.app.dom.eventDeleteButton) {
-      this.app.dom.eventDeleteButton.disabled = !selected || hasBatch;
-    }
-    if (this.app.dom.eventBatchDeleteButton) {
-      this.app.dom.eventBatchDeleteButton.hidden = !hasBatch;
-      this.app.dom.eventBatchDeleteButton.disabled = !hasBatch;
-    }
-    if (this.app.dom.eventSelectedInfo) {
-      if (hasBatch) {
-        this.app.dom.eventSelectedInfo.textContent = `${batchIds.length}件を選択中`;
-      } else if (selected) {
-        this.app.dom.eventSelectedInfo.textContent = selected.name || selected.id;
-      } else {
-        this.app.dom.eventSelectedInfo.textContent = "イベントを選択してください";
-      }
-    }
+    // 下の操作バーは Vue（EntityActionBar.vue）
+    this.app.syncEventsPanel();
   }
 
   /**
@@ -248,14 +222,12 @@ export class EventUIRenderer {
    * イベント選択キューを表示します。
    */
   revealEventSelectionCue() {
-    if (this.app.dom.eventSelectionNote) {
-      this.app.dom.eventSelectionNote.hidden = false;
-      this.app.dom.eventSelectionNote.classList.add("section-focus-highlight");
-      setTimeout(() => this.app.dom.eventSelectionNote.classList.remove("section-focus-highlight"), 600);
-    }
-    if (this.app.dom.eventList) {
-      this.app.dom.eventList.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    eventsPanelState.selectionNote.visible = true;
+    eventsPanelState.selectionNote.highlight = true;
+    setTimeout(() => {
+      eventsPanelState.selectionNote.highlight = false;
+    }, 600);
+    document.getElementById("flow-event-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /**

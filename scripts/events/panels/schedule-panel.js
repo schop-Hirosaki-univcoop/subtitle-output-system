@@ -366,7 +366,7 @@ export class SchedulePanelManager {
       // 失敗しても日程の削除は済んでいるので、記録して知らせるだけにする。
       const cleanedUp = await this.deleteScheduleRelatedData(trimmedEventId, trimmedScheduleId, Array.from(tokens));
       if (!cleanedUp) {
-        this.app.showAlert(`日程「${label}」を削除しました。表示用のデータや GL の割り当てなど、関連データの一部は削除できませんでした。`);
+        this.app.showAlert(`日程「${label}」を削除しました。表示用のデータや GL の割り当てなど、関連データの一部は削除できませんでした。`, { tone: "warning" });
       }
       if (reload) {
         await this.app.loadEvents();

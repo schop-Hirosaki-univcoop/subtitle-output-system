@@ -108,39 +108,8 @@
       <div id="flow-stage-panels" class="flow-panels">
         <!-- イベント一覧パネル: 運用前に対象イベントを確定させる -->
         <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel is-active" aria-labelledby="events-title" data-panel="events">
-        <div class="module-header">
-          <div class="module-heading">
-            <h2 id="events-title">イベントの管理</h2>
-            <p class="module-description">イベントを追加・編集・削除できます。イベントを選択し、次のステップへ引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> でイベントを選択, <kbd>Enter</kbd> で確定, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除</p>
-          </div>
-          <div class="module-actions">
-            <button id="flow-add-event-button" class="btn btn-primary btn-sm" type="button" disabled>イベントを追加 <kbd>A</kbd></button>
-            <button id="flow-events-print-button" class="btn btn-ghost btn-sm" type="button" disabled>印刷 <kbd>Ctrl</kbd><span class="kbd-separator">/</span><kbd>⌘</kbd><kbd>P</kbd></button>
-            <button id="flow-events-refresh-button" class="btn btn-ghost btn-sm" type="button">再読み込み <kbd>R</kbd></button>
-          </div>
-        </div>
-        <div class="module-body">
-          <div class="flow-pane flow-pane--primary">
-            <div id="flow-events-loading" class="hub-loading" role="status" aria-live="polite" hidden>
-              <span class="spinner" aria-hidden="true"></span>
-              <span id="flow-events-loading-text">イベント情報を読み込んでいます…</span>
-            </div>
-            <div id="flow-events-alert" class="hub-alert" role="alert" hidden></div>
-            <p id="flow-event-selection-note" class="flow-selection-note" hidden>進めるイベントをカードから選択してください。</p>
-            <ul id="flow-event-list" class="entity-list" aria-live="polite"></ul>
-            <p id="flow-event-empty" class="entity-empty" hidden>まだイベントが登録されていません。まずはイベントを追加してください。</p>
-          </div>
-        </div>
-        <div id="flow-event-action-panel" class="action-panel is-idle">
-          <div class="action-panel__toolbar">
-            <button id="flow-event-edit-button" class="btn btn-ghost btn-sm" type="button" disabled>編集</button>
-            <button id="flow-event-delete-button" class="btn btn-ghost btn-sm" type="button" disabled>削除</button>
-          </div>
-          <span id="flow-event-selected-info" class="action-panel__meta">イベントを選択してください</span>
-          <div class="action-panel-right">
-            <button id="flow-event-batch-delete-button" class="btn btn-danger btn-sm" type="button" hidden>選択項目を削除</button>
-          </div>
-        </div>
+        <!-- 見出し・一覧・下の操作（Vue: src/components/events/EventsPanel.vue） -->
+        <div id="events-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">
           <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events">前へ</button>
           <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules">確定</button>

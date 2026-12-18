@@ -20,6 +20,7 @@ import { createApiClient } from "../operator/api-client.js";
 import { generateShortId, normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
 import { shellState, syncShellState } from "../../src/events/shell-state.js";
+import { eventsPanelState, computeEventsPanel, ALERT_TONES } from "../../src/events/events-panel-state.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -352,8 +353,6 @@ export class EventAdminApp {
       onChange: (state) => this.applyScheduleLoadingState(state)
     });
     this.handleGlobalKeydown = this.handleGlobalKeydown.bind(this);
-    this.handleEventListKeydown = this.handleEventListKeydown.bind(this);
-    this.handleEventListFocus = this.handleEventListFocus.bind(this);
     this.cleanup = this.cleanup.bind(this);
     this.eventCountNote = "";
     this.stageNote = "";
@@ -698,15 +697,7 @@ export class EventAdminApp {
   }
 
   bindEvents() {
-    if (this.dom.addEventButton) {
-      this.dom.addEventButton.addEventListener("click", () => this.openEventDialog({ mode: "create" }));
-    }
-
-    if (this.dom.eventPrintButton) {
-      this.dom.eventPrintButton.addEventListener("click", () => {
-        this.handleEventPrint();
-      });
-    }
+    // イベントの管理パネルのボタンと一覧は Vue（EventsPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
 
     if (this.dom.glPrintButton) {
       this.dom.glPrintButton.addEventListener("click", () => {
@@ -717,25 +708,6 @@ export class EventAdminApp {
     if (this.dom.glStaffPrintButton) {
       this.dom.glStaffPrintButton.addEventListener("click", () => {
         this.handleGlStaffPrint();
-      });
-    }
-
-    if (this.dom.refreshButton) {
-      this.dom.refreshButton.addEventListener("click", async () => {
-        if (this.dom.refreshButton.disabled) {
-          return;
-        }
-        this.dom.refreshButton.disabled = true;
-        try {
-          this.beginEventsLoading("イベント情報を再読み込みしています…");
-          await this.loadEvents();
-        } catch (error) {
-          logError("Failed to refresh events", error);
-          this.showAlert(error.message || "イベントの再読み込みに失敗しました。");
-        } finally {
-          this.endEventsLoading();
-          this.dom.refreshButton.disabled = false;
-        }
       });
     }
 
@@ -878,33 +850,6 @@ export class EventAdminApp {
       this.dom.addScheduleButton.addEventListener("click", () => this.openScheduleDialog({ mode: "create" }));
     }
 
-    if (this.dom.eventEditButton) {
-      this.dom.eventEditButton.addEventListener("click", () => {
-        const selected = this.getSelectedEvent();
-        if (selected) {
-          this.openEventDialog({ mode: "edit", event: selected });
-        }
-      });
-    }
-
-    if (this.dom.eventDeleteButton) {
-      this.dom.eventDeleteButton.addEventListener("click", () => {
-        const selected = this.getSelectedEvent();
-        if (selected) {
-          void this.eventPanel.deleteEvent(selected).catch((error) => {
-            logError("Failed to delete event", error);
-            this.showAlert(error.message || "イベントの削除に失敗しました。");
-          });
-        }
-      });
-    }
-
-    if (this.dom.eventBatchDeleteButton) {
-      this.dom.eventBatchDeleteButton.addEventListener("click", () => {
-        this.handleEventBatchDelete();
-      });
-    }
-
     if (this.dom.scheduleEditButton) {
       this.dom.scheduleEditButton.addEventListener("click", () => {
         const selected = this.getSelectedSchedule();
@@ -991,11 +936,6 @@ export class EventAdminApp {
       this.dom.chatContainer.addEventListener("focusin", this.handleChatInteraction);
     }
 
-    if (this.dom.eventList) {
-      this.dom.eventList.addEventListener("keydown", this.handleEventListKeydown);
-      this.dom.eventList.addEventListener("focusin", this.handleEventListFocus);
-    }
-
     if (typeof document !== "undefined") {
       document.addEventListener("keydown", this.handleGlobalKeydown, true);
     }
@@ -1057,7 +997,7 @@ export class EventAdminApp {
       const message = timestamp
         ? `最新のバックアップを作成しました（${timestamp}）。`
         : "最新のバックアップを作成しました。";
-      this.showAlert(message);
+      this.showAlert(message, { tone: "success" });
     } catch (error) {
       logError("Failed to backup realtime database", error);
       const detail = error && typeof error === "object" && "message" in error ? error.message : "";
@@ -1091,7 +1031,7 @@ export class EventAdminApp {
       const message = timestamp
         ? `バックアップ（${timestamp}）を復元しました。`
         : "バックアップを復元しました。";
-      this.showAlert(message);
+      this.showAlert(message, { tone: "success" });
       await this.loadEvents();
     } catch (error) {
       logError("Failed to restore realtime database", error);
@@ -1146,26 +1086,22 @@ export class EventAdminApp {
 
   applyEventsLoadingState(state = this.eventsLoadingTracker.getState()) {
     const { active, message } = state;
-    if (this.dom.loading) {
-      this.dom.loading.hidden = !active;
-    }
-    if (this.dom.loadingText) {
-      this.dom.loadingText.textContent = active ? message || "" : "";
-    }
+    eventsPanelState.loading.active = Boolean(active);
+    eventsPanelState.loading.message = active ? message || "" : "";
   }
 
   clearAlert() {
-    if (this.dom.alert) {
-      this.dom.alert.hidden = true;
-      this.dom.alert.textContent = "";
-    }
+    eventsPanelState.alert.message = "";
   }
 
-  showAlert(message) {
-    if (this.dom.alert) {
-      this.dom.alert.hidden = false;
-      this.dom.alert.textContent = message;
-    }
+  /**
+   * イベントの管理パネルの上に知らせを出します。
+   * @param {string} message
+   * @param {{ tone?: "error" | "success" | "warning" }} [options] 種類。成功は緑、注意（一部だけ失敗など）は黄、エラーは赤
+   */
+  showAlert(message, { tone = "error" } = {}) {
+    eventsPanelState.alert.tone = ALERT_TONES.includes(tone) ? tone : "error";
+    eventsPanelState.alert.message = message;
   }
 
   loadPreflightContextForUser(user) {
@@ -1244,139 +1180,93 @@ export class EventAdminApp {
   }
 
   renderEvents() {
-    // EventPanelManager に委譲
-    this.eventPanel.renderEvents();
-    // app.js 固有の処理を実行
-    this.updateEventListKeyboardMetadata();
+    // 一覧は Vue（EventsPanel.vue）が描く。読み込みが済んだので、空なら「まだ登録されていません」を出してよい
+    eventsPanelState.ready = true;
+    this.syncEventsPanel();
   }
 
-  getEventListItems() {
-    const list = this.dom.eventList;
-    if (!list) return [];
-    return Array.from(list.querySelectorAll(".entity-item"));
+  /**
+   * イベントの管理パネル（Vue）の状態を、app の状態に合わせます。
+   */
+  syncEventsPanel() {
+    const next = computeEventsPanel({
+      events: this.events,
+      selectedEventId: this.selectedEventId,
+      checkedIds: this.eventBatchSet,
+      signedIn: Boolean(this.currentUser)
+    });
+    eventsPanelState.items = next.items;
+    eventsPanelState.selectedId = next.selectedId;
+    eventsPanelState.selectedLabel = next.selectedLabel;
+    eventsPanelState.checkedIds = next.checkedIds;
+    eventsPanelState.canAdd = next.canAdd;
+    eventsPanelState.canPrint = next.canPrint;
+    eventsPanelState.canRefresh = next.canRefresh;
+    eventsPanelState.selectionNote.visible = next.selectionNoteVisible;
   }
 
-  getEventListItemByEventId(eventId) {
-    const items = this.getEventListItems();
-    if (!eventId) {
-      return items[0] || null;
+  async refreshEvents() {
+    if (eventsPanelState.refreshing || !eventsPanelState.canRefresh) return;
+    eventsPanelState.refreshing = true;
+    try {
+      this.beginEventsLoading("イベント情報を再読み込みしています…");
+      await this.loadEvents();
+    } catch (error) {
+      logError("Failed to refresh events", error);
+      this.showAlert(error?.message || "イベントの再読み込みに失敗しました。");
+    } finally {
+      this.endEventsLoading();
+      eventsPanelState.refreshing = false;
     }
-    return items.find((item) => item.dataset.eventId === eventId) || null;
   }
 
-  updateEventListKeyboardMetadata(activeElement = null) {
-    const list = this.dom.eventList;
-    if (!list) return;
-    const items = this.getEventListItems();
-    if (!items.length) {
-      list.removeAttribute("aria-activedescendant");
-      return;
+  /** 一覧で Enter を押したとき：そのイベントを選んで確定し、日程へ進む */
+  confirmEventFromList(eventId) {
+    this.selectEvent(eventId);
+    const committed = this.confirmEventSelection({ reason: "event-confirm:keyboard" });
+    if (committed) {
+      void this.handleFlowNavigation("schedules");
     }
-    const target =
-      activeElement || this.getEventListItemByEventId(this.selectedEventId) || items[0] || null;
-    if (target instanceof HTMLElement && target.id) {
-      list.setAttribute("aria-activedescendant", target.id);
+  }
+
+  setEventChecked(eventId, checked) {
+    if (checked) {
+      this.eventBatchSet.add(eventId);
     } else {
-      list.removeAttribute("aria-activedescendant");
+      this.eventBatchSet.delete(eventId);
+    }
+    this.updateEventActionPanelState();
+  }
+
+  editSelectedEvent() {
+    const selected = this.getSelectedEvent();
+    if (selected) {
+      this.openEventDialog({ mode: "edit", event: selected });
     }
   }
 
-  focusEventListItem(element, { select = false } = {}) {
-    if (!(element instanceof HTMLElement)) return;
-    const eventId = ensureString(element.dataset.eventId);
-    if (select && eventId) {
-      this.selectEvent(eventId);
-      requestAnimationFrame(() => {
-        const refreshed = this.getEventListItemByEventId(eventId);
-        if (refreshed instanceof HTMLElement) {
-          refreshed.focus();
-          this.updateEventListKeyboardMetadata(refreshed);
-        }
-      });
-      return;
-    }
-    element.focus();
-    this.updateEventListKeyboardMetadata(element);
+  deleteSelectedEvent() {
+    const selected = this.getSelectedEvent();
+    if (!selected) return;
+    void this.eventPanel.deleteEvent(selected).catch((error) => {
+      logError("Failed to delete event", error);
+      this.showAlert(error?.message || "イベントの削除に失敗しました。");
+    });
   }
 
-  handleEventListFocus(event) {
-    const list = this.dom.eventList;
-    if (!list || !this.events.length) return;
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    const item = target.closest(".entity-item");
-    if (item) {
-      this.updateEventListKeyboardMetadata(item);
-      return;
-    }
-    if (target === list) {
-      const activeItem =
-        this.getEventListItemByEventId(this.selectedEventId) || this.getEventListItems()[0] || null;
-      if (activeItem) {
-        this.focusEventListItem(activeItem);
-      }
-    }
-  }
-
-  handleEventListKeydown(event) {
-    const list = this.dom.eventList;
-    if (!list || !this.events.length) return;
-    const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
-    const item = target.closest(".entity-item");
-    const isListFocused = target === list;
-    const actionableControl = target.closest(
-      "button, [role='button'], input, select, textarea, a, [data-interactive]"
-    );
-    if (actionableControl && actionableControl !== item && actionableControl !== list) {
-      return;
-    }
-    if (!item && !isListFocused) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-
-    const items = this.getEventListItems();
-    if (!items.length) return;
-
-    const currentIndex = item
-      ? items.indexOf(item)
-      : items.findIndex((el) => el.dataset.eventId === this.selectedEventId);
-    const activeIndex = currentIndex >= 0 ? currentIndex : -1;
-
-    let nextIndex = activeIndex >= 0 ? activeIndex : 0;
-    switch (event.key) {
-      case "ArrowDown":
-      case "Down":
-        nextIndex = Math.min(items.length - 1, activeIndex + 1 || 0);
-        break;
-      case "ArrowUp":
-      case "Up":
-        nextIndex = Math.max(0, activeIndex >= 0 ? activeIndex - 1 : 0);
-        break;
-      case "Home":
-        nextIndex = 0;
-        break;
-      case "End":
-        nextIndex = items.length - 1;
-        break;
-      case "Enter": {
-        const activeItem = item || items[Math.max(0, activeIndex)] || null;
-        if (!activeItem) return;
-        event.preventDefault();
-        this.focusEventListItem(activeItem, { select: true });
-        const committed = this.confirmEventSelection({ reason: "event-confirm:keyboard" });
-        if (committed) {
-          void this.handleFlowNavigation("schedules");
-        }
-        return;
-      }
-      default:
-        return;
-    }
-
-    const nextItem = items[nextIndex];
-    if (!nextItem) return;
-    event.preventDefault();
-    this.focusEventListItem(nextItem, { select: true });
+  /**
+   * 一覧の外（パネル）にフォーカスがあるときの ↑↓ で、選択を1つ動かします。
+   * @param {number} delta 1 なら下、-1 なら上
+   */
+  moveEventSelection(delta) {
+    const ids = this.events.map((event) => event.id);
+    if (!ids.length) return false;
+    const index = ids.indexOf(this.selectedEventId);
+    const nextIndex = index < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, index + delta));
+    const nextId = ids[nextIndex];
+    this.selectEvent(nextId);
+    requestAnimationFrame(() => document.getElementById(`flow-event-option-${nextId}`)?.focus());
+    return true;
   }
 
   ensureSelectedEvent(preferredId = "") {
@@ -1855,7 +1745,8 @@ export class EventAdminApp {
     this.showAlert(
       failures.length
         ? `${deletedCount}件のイベントを削除しました。次のイベントは削除できませんでした: ${failures.join("、")}`
-        : `${deletedCount}件のイベントを削除しました。`
+        : `${deletedCount}件のイベントを削除しました。`,
+      { tone: failures.length ? "warning" : "success" }
     );
   }
 
@@ -1899,7 +1790,7 @@ export class EventAdminApp {
       logError("Failed to reload schedules after batch delete", error);
     }
     if (failures.length) {
-      this.showAlert(`次の日程は削除できませんでした: ${failures.join("、")}`);
+      this.showAlert(`次の日程は削除できませんでした: ${failures.join("、")}`, { tone: "warning" });
     }
   }
 
@@ -3024,10 +2915,6 @@ export class EventAdminApp {
       this.dom.chatContainer.removeEventListener("pointerdown", this.handleChatInteraction);
       this.dom.chatContainer.removeEventListener("focusin", this.handleChatInteraction);
     }
-    if (this.dom.eventList) {
-      this.dom.eventList.removeEventListener("keydown", this.handleEventListKeydown);
-      this.dom.eventList.removeEventListener("focusin", this.handleEventListFocus);
-    }
     this.closeMobilePanel({ restoreFocus: false });
     // EventStateManager のクリーンアップ
     if (this.stateManager) {
@@ -3879,10 +3766,10 @@ export class EventAdminApp {
       const name = this.dom.eventNameInput.value;
       if (mode === "edit") {
         await this.eventPanel.updateEvent(eventId, name);
-        this.showAlert(`イベント「${name}」を更新しました。`);
+        this.showAlert(`イベント「${name}」を更新しました。`, { tone: "success" });
       } else {
         await this.eventPanel.createEvent(name);
-        this.showAlert(`イベント「${name}」を追加しました。`);
+        this.showAlert(`イベント「${name}」を追加しました。`, { tone: "success" });
       }
       this.dom.eventForm.reset();
       this.closeEventDialog();
@@ -4346,27 +4233,11 @@ export class EventAdminApp {
             return;
           }
         }
-        // イベントパネルがアクティブで、イベントリストがある場合
-        if (this.activePanel === "events" && this.dom.eventList) {
-          const items = this.getEventListItems?.() || [];
-          if (items.length > 0) {
-            event.preventDefault();
-            const currentIndex = items.findIndex((el) => el.dataset.eventId === this.selectedEventId);
-            const activeIndex = currentIndex >= 0 ? currentIndex : -1;
-            let nextIndex = activeIndex >= 0 ? activeIndex : 0;
-            
-            if (key === "ArrowDown" || key === "Down") {
-              nextIndex = Math.min(items.length - 1, activeIndex + 1 || 0);
-            } else if (key === "ArrowUp" || key === "Up") {
-              nextIndex = Math.max(0, activeIndex >= 0 ? activeIndex - 1 : 0);
-            }
-            
-            const nextItem = items[nextIndex];
-            if (nextItem) {
-              this.focusEventListItem(nextItem, { select: true });
-            }
-            return;
-          }
+        // イベントパネルがアクティブで、イベントがある場合
+        if (this.activePanel === "events" && this.events.length > 0) {
+          event.preventDefault();
+          this.moveEventSelection(key === "ArrowDown" || key === "Down" ? 1 : -1);
+          return;
         }
         // 他のパネルでも同様の操作を追加できるようにする
       }
@@ -4386,36 +4257,22 @@ export class EventAdminApp {
         case "a": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
           event.preventDefault();
-          if (this.dom.addEventButton?.disabled) return;
+          if (!eventsPanelState.canAdd) return;
           this.openEventDialog({ mode: "create" });
           return;
         }
         case "p": {
           if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
           event.preventDefault();
-          const printButton = this.dom.eventPrintButton;
-          if (printButton && printButton.disabled) return;
+          if (!eventsPanelState.canPrint) return;
           this.handleEventPrint();
           return;
         }
         case "r": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
-          const refreshButton = this.dom.refreshButton;
-          if (!refreshButton || refreshButton.disabled) return;
+          if (!eventsPanelState.canRefresh || eventsPanelState.refreshing) return;
           event.preventDefault();
-          refreshButton.disabled = true;
-          void (async () => {
-            try {
-              this.beginEventsLoading("イベント情報を再読み込みしています…");
-              await this.loadEvents();
-            } catch (error) {
-              logError("Failed to refresh events via shortcut", error);
-              this.showAlert(error?.message || "イベントの再読み込みに失敗しました。");
-            } finally {
-              this.endEventsLoading();
-              refreshButton.disabled = false;
-            }
-          })();
+          void this.refreshEvents();
           return;
         }
         case "e": {
@@ -4428,13 +4285,9 @@ export class EventAdminApp {
         }
         case "Delete": {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
-          const selected = this.getSelectedEvent();
-          if (!selected) return;
+          if (!this.getSelectedEvent()) return;
           event.preventDefault();
-          void this.eventPanel.deleteEvent(selected).catch((error) => {
-            logError("Failed to delete event via shortcut", error);
-            this.showAlert(error?.message || "イベントの削除に失敗しました。");
-          });
+          this.deleteSelectedEvent();
           return;
         }
         default:
@@ -4870,7 +4723,7 @@ export class EventAdminApp {
 
       // モーダルを閉じる
       this.closeDialog(this.dom.internalStaffRegistrationDialog);
-      this.showAlert("内部スタッフとして登録しました。");
+      this.showAlert("内部スタッフとして登録しました。", { tone: "success" });
     } catch (error) {
       logError("Failed to register internal staff", error);
       this.setFormError(errorElement, error?.message || "内部スタッフの登録に失敗しました。");

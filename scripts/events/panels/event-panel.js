@@ -121,101 +121,10 @@ export class EventPanelManager {
   }
 
   /**
-   * イベント一覧を描画する
+   * イベント一覧を描画する（Vue の EventsPanel.vue が描く。ここでは状態を合わせるだけ）
    */
   renderEvents() {
-    const list = this.dom.eventList;
-    if (!list) return;
-
-    list.innerHTML = "";
-    if (!this.events.length) {
-      list.hidden = true;
-      if (this.dom.eventEmpty) this.dom.eventEmpty.hidden = false;
-      list.removeAttribute("role");
-      list.removeAttribute("aria-label");
-      list.removeAttribute("aria-orientation");
-      list.removeAttribute("aria-activedescendant");
-      list.removeAttribute("tabindex");
-      return;
-    }
-
-    list.hidden = false;
-    if (this.dom.eventEmpty) this.dom.eventEmpty.hidden = true;
-
-    list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "イベント一覧");
-    list.setAttribute("aria-orientation", "vertical");
-    list.tabIndex = 0;
-    const fragment = document.createDocumentFragment();
-    this.events.forEach((event) => {
-      const item = document.createElement("li");
-      item.className = "entity-item";
-      item.dataset.eventId = event.id;
-      item.setAttribute("role", "option");
-      item.id = `flow-event-option-${event.id}`;
-
-      const isSelected = event.id === this.selectedEventId && this.selectedEventId;
-      if (isSelected) {
-        item.classList.add("is-selected");
-        item.setAttribute("aria-selected", "true");
-      } else {
-        item.setAttribute("aria-selected", "false");
-      }
-      item.tabIndex = 0;
-
-      const indicator = document.createElement("span");
-      indicator.className = "entity-indicator";
-      indicator.setAttribute("aria-hidden", "true");
-      const indicatorDot = document.createElement("span");
-      indicatorDot.className = "entity-indicator__dot";
-      indicator.appendChild(indicatorDot);
-
-      const label = document.createElement("div");
-      label.className = "entity-label";
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "entity-name";
-      nameEl.textContent = event.name || event.id;
-
-      const metaEl = document.createElement("span");
-      metaEl.className = "entity-meta";
-      metaEl.textContent = `日程 ${event.scheduleCount} 件`;
-
-      label.append(nameEl, metaEl);
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.className = "entity-checkbox";
-      checkbox.setAttribute("aria-label", `${event.name || event.id} を選択`);
-      checkbox.checked = this.eventBatchSet.has(event.id);
-      checkbox.addEventListener("change", (evt) => {
-        evt.stopPropagation();
-        if (checkbox.checked) {
-          this.eventBatchSet.add(event.id);
-        } else {
-          this.eventBatchSet.delete(event.id);
-        }
-        this.updateEventActionPanelState();
-      });
-
-      item.append(indicator, label, checkbox);
-
-      item.addEventListener("click", () => {
-        this.app.focusEventListItem(item, { select: true });
-      });
-      item.addEventListener("keydown", (evt) => {
-        if (evt.key === "Enter" || evt.key === " ") {
-          evt.preventDefault();
-          this.selectEvent(event.id);
-        }
-      });
-
-      fragment.appendChild(item);
-    });
-
-    list.appendChild(fragment);
-    this.app.updateEventListKeyboardMetadata();
-    this.app.updateEventActionPanelState();
+    this.app.renderEvents();
   }
 
   /**
@@ -366,7 +275,8 @@ export class EventPanelManager {
         this.app.showAlert(
           cleanedUp
             ? `イベント「${label}」を削除しました。`
-            : `イベント「${label}」を削除しました。GL の応募などの関連データの一部は削除できませんでした。`
+            : `イベント「${label}」を削除しました。GL の応募などの関連データの一部は削除できませんでした。`,
+          { tone: cleanedUp ? "success" : "warning" }
         );
       }
       return true;

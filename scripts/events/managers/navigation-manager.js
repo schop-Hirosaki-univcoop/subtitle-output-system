@@ -353,16 +353,8 @@ export class EventNavigationManager {
     const hasEvent = Boolean(this.app.selectedEventId);
     const hasSchedule = Boolean(this.app.selectedScheduleId);
 
-    if (this.app.dom.addEventButton) {
-      this.app.dom.addEventButton.disabled = !signedIn;
-    }
-    if (this.app.dom.refreshButton) {
-      this.app.dom.refreshButton.disabled = !signedIn;
-    }
-    if (this.app.dom.eventPrintButton) {
-      const hasEvents = this.app.events.length > 0;
-      this.app.dom.eventPrintButton.disabled = !signedIn || !hasEvents;
-    }
+    // イベントの管理パネルのボタンは Vue（EventsPanel.vue）
+    this.app.syncEventsPanel();
     if (this.app.dom.nextButton) {
       this.app.dom.nextButton.disabled = !signedIn || !hasEvent;
     }
