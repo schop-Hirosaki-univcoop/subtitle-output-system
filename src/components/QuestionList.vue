@@ -15,8 +15,9 @@
 
 <script setup>
 // 質問一覧。OperatorApp の state を読み取って描画し、選択状態を state.selectedRowData に書き戻します。
-// OperatorApp は Vue の外で state を書き換えるため、app.questionListRefresh（renderQuestions から呼ばれる）と
-// 定期更新の両方で state を読み直します。
+// OperatorApp は Vue の外で state を書き換えるため、次の2つをきっかけに state を読み直します。
+// - app.questionListRefresh（renderQuestions から呼ばれる）
+// - この一覧が読むプロパティへの代入（state-observer.js で検知。ログアウト時の state の作り直しも含む）
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import QuestionCard from "./QuestionCard.vue";
 import { useOperatorApp } from "../composables/useOperatorApp.js";
@@ -33,8 +34,27 @@ import {
   normalizeLiveReference,
   resolveDisplayScheduleKey,
 } from "../../scripts/operator/question-list-model.js";
+import { observeProperties } from "../../scripts/operator/state-observer.js";
 
-const REFRESH_INTERVAL_MS = 100;
+// 一覧の表示に使う OperatorApp のプロパティ。代入されたら読み直します。
+// resolveNormalScheduleKey・getCurrentScheduleKey が読むものも含めています。
+const OBSERVED_APP_KEYS = ["state", "pageContext", "operatorPresenceSessionId"];
+const OBSERVED_STATE_KEYS = [
+  "allQuestions",
+  "selectedRowData",
+  "lastDisplayedUid",
+  "renderState",
+  "displaySession",
+  "currentSubTab",
+  "currentGenre",
+  "currentSchedule",
+  "committedScheduleKey",
+  "lastNormalSchedule",
+  "activeEventId",
+  "activeScheduleId",
+  "activeScheduleLabel",
+  "scheduleMetadata"
+];
 
 const { app } = useOperatorApp();
 
@@ -49,8 +69,9 @@ const currentTab = ref("all");
 const selectedGenre = ref("");
 const selectedSchedule = ref("");
 
-let updateInterval = null;
 let refreshQueued = false;
+let stopObservingApp = null;
+let stopObservingState = null;
 
 const viewingAllGenres = computed(() => isViewingAllGenres(selectedGenre.value));
 
@@ -84,7 +105,18 @@ function syncSelection() {
   const visible = uid
     ? filteredQuestions.value.find((item) => String(item.UID) === uid)
     : null;
-  state.selectedRowData = visible ? buildSelectedRowData(visible) : null;
+  const next = visible ? buildSelectedRowData(visible) : null;
+  // 代入すると読み直しが起きるため、内容が変わったときだけ書き戻します
+  if (!isSameRowData(state.selectedRowData, next)) {
+    state.selectedRowData = next;
+  }
+}
+
+function isSameRowData(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(b);
+  return keys.length === Object.keys(a).length && keys.every((key) => a[key] === b[key]);
 }
 
 /**
@@ -141,7 +173,7 @@ function updateQuestions() {
 }
 
 /**
- * renderQuestions から呼ばれる再描画の依頼。同じタイミングの依頼は1回にまとめます。
+ * 再描画の依頼（renderQuestions とプロパティへの代入から呼ばれる）。同じタイミングの依頼は1回にまとめます。
  */
 function requestRefresh() {
   if (refreshQueued) return;
@@ -206,23 +238,34 @@ watch(
   }
 );
 
+function observeState(state) {
+  stopObservingState?.();
+  stopObservingState = observeProperties(state, OBSERVED_STATE_KEYS, requestRefresh);
+}
+
 onMounted(() => {
   const operatorApp = app.value;
   if (!operatorApp) return;
   operatorApp.questionListRefresh = requestRefresh;
+  // renderQuestions を呼ばずに state を変える経路もあるため、プロパティへの代入も検知します
+  observeState(operatorApp.state);
+  stopObservingApp = observeProperties(operatorApp, OBSERVED_APP_KEYS, (key, value) => {
+    if (key === "state") {
+      observeState(value);
+    }
+    requestRefresh();
+  });
   updateQuestions();
-  // OperatorApp が renderQuestions を呼ばずに state を変える経路もあるため、定期的にも読み直します
-  updateInterval = setInterval(updateQuestions, REFRESH_INTERVAL_MS);
   operatorApp.dom?.cardsContainer?.addEventListener("click", handleContainerClick);
   document.addEventListener("keydown", handleKeydown);
 });
 
 onUnmounted(() => {
   const operatorApp = app.value;
-  if (updateInterval) {
-    clearInterval(updateInterval);
-    updateInterval = null;
-  }
+  stopObservingApp?.();
+  stopObservingApp = null;
+  stopObservingState?.();
+  stopObservingState = null;
   if (operatorApp) {
     if (operatorApp.questionListRefresh === requestRefresh) {
       operatorApp.questionListRefresh = null;
