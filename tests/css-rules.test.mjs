@@ -22,30 +22,13 @@ for (const file of [...cssFiles, ...htmlFiles, ...vueFiles]) {
   test(`CSS のルール: ${file}`, () => {
     const text = readFileSync(new URL(file, root), "utf8");
     const css = file.endsWith(".css") ? text : extractStyleBlocks(text.replace(/<style[^>]*>/g, "<style>"));
-    const violations = checkCss(css, { tokens });
+    const violations = checkCss(css, { tokens, spacing: true });
     assert.deepEqual(
       violations.map((v) => `${file}:${v.line} ${v.prop}: ${v.value} → ${v.problem}`),
       []
     );
   });
 }
-
-// ⑦ 余白（padding・margin・gap）は役割の変数で書く。今は直している途中なので、ファイルごとの残りの数を記録し、
-// 増えたら失敗にする（直したら、この数を減らす。0 になったファイルは消す。最後は全部 0 にする）
-const SPACING_REMAINING = {
-  "style.css": 124
-};
-
-test("CSS のルール ⑦: 余白を役割の変数で書く（残りの数が増えていない）", () => {
-  const counts = {};
-  for (const file of [...cssFiles, ...htmlFiles, ...vueFiles]) {
-    const text = readFileSync(new URL(file, root), "utf8");
-    const css = file.endsWith(".css") ? text : extractStyleBlocks(text.replace(/<style[^>]*>/g, "<style>"));
-    const count = checkCss(css, { tokens, spacing: true }).filter((v) => v.problem.startsWith("余白")).length;
-    if (count) counts[file] = count;
-  }
-  assert.deepEqual(counts, SPACING_REMAINING, "直したら SPACING_REMAINING の数を減らす。新しく書く所は役割の変数で書く");
-});
 
 test("CSS のルール: HTML と Vue に style 属性を書かない（CSS のファイルに書く）", () => {
   for (const file of [...htmlFiles, ...vueFiles]) {
