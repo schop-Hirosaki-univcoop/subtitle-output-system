@@ -649,7 +649,7 @@ export async function handleDisplay(app) {
     if (previousUid) {
       previousUidItem = app.state.allQuestions.find((q) => String(q.UID || "") === previousUid);
       if (previousUidItem) {
-        previousUidIsPickup = previousUidItem.ピックアップ === true;
+        previousUidIsPickup = isPickUpQuestion(previousUidItem);
       }
     }
     
@@ -669,7 +669,7 @@ export async function handleDisplay(app) {
         );
       }
       if (prev) {
-        prevIsPickup = prev.ピックアップ === true;
+        prevIsPickup = isPickUpQuestion(prev);
       }
     }
     
@@ -759,7 +759,7 @@ export async function handleDisplay(app) {
     });
     sameEventQuestions.forEach((q) => {
       const qUid = String(q.UID);
-      const qIsPickup = q.ピックアップ === true;
+      const qIsPickup = isPickUpQuestion(q);
       const questionEventId = qIsPickup ? eventId : String(q["イベントID"] ?? "").trim() || eventId;
       const questionScheduleId = qIsPickup ? scheduleId : String(q["日程ID"] ?? "").trim() || scheduleId;
       const pathKey = getQuestionStatusPath(questionEventId, qIsPickup, questionScheduleId);
@@ -1029,7 +1029,7 @@ export async function handleBatchUnanswer(app) {
       console.warn(`[handleBatchUnanswer] Question not found for UID: ${uid}`);
       continue;
     }
-    const isPickup = item.ピックアップ === true;
+    const isPickup = isPickUpQuestion(item);
     // 各質問のイベントIDを取得
     // PUQの場合はtokenがないため、現在アクティブなeventIdを使用
     // 通常質問の場合も、item["イベントID"]が空の場合は、現在アクティブなeventIdをフォールバックとして使用
@@ -1174,7 +1174,7 @@ export async function clearNowShowing(app) {
     const updatesByPath = new Map();
     const selectingItems = app.state.allQuestions.filter((item) => item["選択中"] === true);
     selectingItems.forEach((item) => {
-      const isPickup = item.ピックアップ === true;
+      const isPickup = isPickUpQuestion(item);
       // 通常質問もPick Up Questionも、スケジュールの中に作成する
       // 通常質問の場合は、その質問のイベントIDとスケジュールIDを使用
       // PUQの場合は現在のチャンネルのeventIdとscheduleIdを使用
@@ -1212,14 +1212,14 @@ export async function clearNowShowing(app) {
         );
         if (prevItem) {
           prevUid = prevItem.UID;
-          isPickup = prevItem.ピックアップ === true;
+          isPickup = isPickUpQuestion(prevItem);
         }
       } else {
         // uidがある場合はuidから検索
         prevItem = app.state.allQuestions.find((q) => String(q.UID || "") === prevUid) || null;
         if (prevItem) {
           // prevItemが見つかった場合は、prevItemのピックアップフラグを優先
-          isPickup = prevItem.ピックアップ === true;
+          isPickup = isPickUpQuestion(prevItem);
         } else {
           // prevItemが見つからない場合、Firebaseから直接確認してpickup questionかどうかを判定
           // バックエンド側と同じ方法で判定するため、questions/pickup/{uid}の存在を確認

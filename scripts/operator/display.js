@@ -1,6 +1,7 @@
 // display.js: テロップ表示画面への状態配信やレンダリング制御を担います。
 import { info as logDisplayLinkInfo } from "../shared/display-link-logger.js";
 import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
+import { isPickUpQuestion } from "./question-list-model.js";
 
 export function handleRenderUpdate(app, snapshot) {
   const rawSnapshotData = typeof snapshot?.val === "function" ? snapshot.val() : null;
@@ -111,13 +112,13 @@ function normalizeNowShowing(now, app = null) {
     // pickupはquestions/normalには存在しないため、questions/pickupの存在確認が必要
     // ただし、通常はallQuestionsから取得可能
     if (fullQuestion) {
-      normalized.pickup = Boolean(fullQuestion["ピックアップ"]);
+      normalized.pickup = isPickUpQuestion(fullQuestion);
     }
   } else if (fullQuestion) {
     // questionsByUidにない場合でも、allQuestionsから情報を取得
     normalized.name = String(fullQuestion["ラジオネーム"] || "").trim();
     normalized.question = String(fullQuestion["質問・お悩み"] || "").trim();
-    normalized.pickup = Boolean(fullQuestion["ピックアップ"]);
+    normalized.pickup = isPickUpQuestion(fullQuestion);
     if (fullQuestion["参加者ID"]) {
       normalized.participantId = String(fullQuestion["参加者ID"] || "");
     }
