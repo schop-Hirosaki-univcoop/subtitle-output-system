@@ -270,7 +270,15 @@ export class SchedulePanelManager {
    * 日程を削除する
    * @param {Object} schedule - 削除する日程オブジェクト
    */
-  async deleteSchedule(schedule) {
+  /**
+   * 日程を削除する
+   * @param {Object} schedule
+   * @param {{ confirm?: boolean, reload?: boolean }} [options]
+   *   confirm: 削除前に確認する（一括削除では呼び出し側でまとめて確認するため false）
+   *   reload: 削除後に一覧を読み直す（一括削除では最後に1回だけ行うため false）
+   * @returns {Promise<boolean>} 削除した場合は true、確認でキャンセルされた場合は false
+   */
+  async deleteSchedule(schedule, { confirm = true, reload = true } = {}) {
     const eventId = this.app.selectedEventId;
     // イベントIDが空文字列でないことを確認（空文字列だとルートパスへの更新となり権限エラーになる）
     if (!eventId || String(eventId).trim() === "") {
@@ -283,7 +291,7 @@ export class SchedulePanelManager {
     }
     const label = schedule?.label || scheduleId;
 
-    const confirmed = await this.app.confirm({
+    const confirmed = !confirm || await this.app.confirm({
       title: "日程の削除",
       description: `日程「${label}」と、質問フォームのリンクを削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -292,7 +300,7 @@ export class SchedulePanelManager {
     });
 
     if (!confirmed) {
-      return;
+      return false;
     }
 
     try {
@@ -329,8 +337,11 @@ export class SchedulePanelManager {
       });
 
       await update(ref(database), updates);
-      await this.app.loadEvents();
-      this.app.selectSchedule("");
+      if (reload) {
+        await this.app.loadEvents();
+        this.app.selectSchedule("");
+      }
+      return true;
     } catch (error) {
       throw new Error(error?.message || "日程の削除に失敗しました。");
     } finally {
