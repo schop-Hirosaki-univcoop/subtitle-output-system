@@ -74,5 +74,5 @@ body.question-admin-page::after{
   block-size:4rem;
 }""")])
 
-# ページの左右の余白（body の padding の左右）を、ヘッダーなどの計算に使う変数と合わせる
-rule_sub("style.css", "body.op-theme{", "--page-pad-inline:max(2.5vw, 1rem);", "--page-pad-inline:1rem;")
+# ページの左右の余白（body の padding の左右）を、ヘッダーなどの計算に使う変数と合わせる（body は padding:1rem 2rem）
+rule_sub("style.css", "body.op-theme{", "--page-pad-inline:max(2.5vw, 1rem);", "--page-pad-inline:2rem; /* body の padding の左右と同じにする（ヘッダーを左の端に付けるのに使う） */")

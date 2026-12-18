@@ -125,7 +125,7 @@ html{ overflow:auto; font-size:100%; }
 .op-theme{ background:var(--bg); color:var(--text); }
 body.op-theme{
   --page-gap:1vh;
-  --page-pad-inline:1rem;
+  --page-pad-inline:2rem; /* body の padding の左右と同じにする（ヘッダーを左の端に付けるのに使う） */
   --page-padding-top:clamp(0.25rem, 1.2vh,1rem);
   min-height:100dvh;
   padding:1rem 2rem;
