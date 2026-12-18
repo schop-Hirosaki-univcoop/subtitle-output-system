@@ -1146,6 +1146,10 @@ export class EventAdminApp {
 
     const eventChanged = previousEventId !== this.selectedEventId;
     const scheduleChanged = previousScheduleId !== this.selectedScheduleId;
+    if (eventChanged) {
+      // 選択中のイベントが削除されたときなど。selectEvent と同じく、割り当ての購読を切り替える
+      this.scheduleConflictManager.syncSubscription();
+    }
     if (eventChanged || scheduleChanged) {
       this.notifySelectionListeners("host");
     }
@@ -1795,13 +1799,11 @@ export class EventAdminApp {
     if (!confirmed) {
       return;
     }
-    const selectedId = this.selectedEventId;
     this.eventBatchSet.clear();
     this.stateManager.eventBatchSet.clear();
-    if (selectedId && batchIds.includes(selectedId)) {
-      this.selectedEventId = "";
-      this.stateManager.selectedEventId = "";
-    }
+    // 選択中のイベントが削除対象でも、ここでは選択を外さない。削除後の loadEvents が、
+    // 一覧から消えたことを「選択の変更」として扱い、通知と購読の切り替えまで行うため
+    // （先に外すと、loadEvents が変更に気づかず、通知と購読の切り替えが抜けていた）
     this.updateEventActionPanelState();
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
@@ -1845,13 +1847,10 @@ export class EventAdminApp {
     if (!confirmed) {
       return;
     }
-    const selectedId = this.selectedScheduleId;
     this.scheduleBatchSet.clear();
     this.stateManager.scheduleBatchSet.clear();
-    if (selectedId && batchIds.includes(selectedId)) {
-      this.selectedScheduleId = "";
-      this.stateManager.selectedScheduleId = "";
-    }
+    // 選択中の日程が削除対象でも、ここでは選択を外さない（イベントの一括削除と同じ理由。
+    // 削除後の loadEvents が、一覧から消えたことを選択の変更として扱い、通知まで行う）
     this.updateScheduleActionPanelState();
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
