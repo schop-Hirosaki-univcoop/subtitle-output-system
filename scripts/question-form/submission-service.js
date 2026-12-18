@@ -151,16 +151,11 @@ export async function submitQuestionRecord({
     timestamp
   });
   const statusRecord = { answered: false, selecting: false, updatedAt: timestamp };
-console.log("[DEBUG] questionRecord", JSON.stringify(questionRecord, null, 2));
-console.log("[DEBUG] statusRecord", JSON.stringify(statusRecord, null, 2));
-console.log("[DEBUG] questionUid", questionUid);
 
   ensureActive(controller);
 
   const intakeRef = ref(database, `questionIntake/submissions/${token}/${questionUid}`);
   const intakePayload = { ...submission, uid: questionUid, submittedAt: timestamp };
-console.log("[DEBUG] intakePayload", JSON.stringify(intakePayload, null, 2));
-console.log("[DEBUG] intakeRef path", `questionIntake/submissions/${token}/${questionUid}`);
   let intakeCreated = false;
   let questionCreated = false;
 
