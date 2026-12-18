@@ -736,6 +736,46 @@
                         </div>
                       </div>
                     </section>
+
+                    <!-- 右サイドテロップ：日程ごとの設定なので、テロップ操作パネルの中（質問の一覧の右）に置く -->
+                    <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title">
+                      <div class="side-telop-panel__header">
+                        <div class="side-telop-panel__heading">
+                          <h2 id="side-telop-title">右サイドテロップ</h2>
+                          <p class="side-telop-panel__description">
+                            表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
+                          </p>
+                        </div>
+                      </div>
+                      <div class="side-telop-panel__body">
+                        <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。追加ボタンから追加してください。</p>
+                        <ol id="side-telop-list" class="side-telop-list"></ol>
+                      </div>
+                      <div class="side-telop-panel__actions">
+                        <div class="side-telop-panel__toolbar">
+                          <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">追加 <kbd>A</kbd></button>
+                          <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
+                          <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
+                        </div>
+                        <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
+                      </div>
+                      <form id="side-telop-form" class="side-telop-form" novalidate hidden>
+                        <label for="side-telop-text">文言 <kbd>A</kbd></label>
+                        <textarea
+                          id="side-telop-text"
+                          class="input"
+                          rows="3"
+                          placeholder="右サイドテロップに表示する文言を入力"
+                          required
+                        ></textarea>
+                        <div class="side-telop-form__actions">
+                          <div class="side-telop-form__submit">
+                            <button id="side-telop-submit" class="btn btn-primary btn-sm" type="submit">追加</button>
+                            <button id="side-telop-cancel" class="btn btn-ghost btn-sm" type="button" hidden>キャンセル</button>
+                          </div>
+                        </div>
+                      </form>
+                    </section>
                   </main>
 
                   <div id="op-edit-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-edit-dialog-title" hidden>
@@ -1084,50 +1124,6 @@
             <div class="chat-form__footer">
               <p id="flow-chat-error" class="chat-error" role="alert" hidden></p>
               <p class="chat-form__shortcut" aria-hidden="true"><kbd>/</kbd> で入力にフォーカス, <kbd>Ctrl</kbd><span class="kbd-separator">/</span><kbd>⌘</kbd><kbd>Enter</kbd> で送信, <kbd>Esc</kbd> で入力から回復, <kbd>M</kbd> でフォーカスを戻す</p>
-            </div>
-          </form>
-        </section>
-
-        <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title">
-          <div class="side-telop-panel__header">
-            <div class="side-telop-panel__heading">
-              <h2 id="side-telop-title">右サイドテロップ</h2>
-              <p class="side-telop-panel__description">
-                表示する文言をあらかじめ登録し、どれか1つを常に表示します。日程を選択すると編集できます。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
-              </p>
-            </div>
-          </div>
-          <div class="side-telop-panel__body">
-            <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。追加ボタンから追加してください。</p>
-            <ol id="side-telop-list" class="side-telop-list"></ol>
-          </div>
-          <div class="side-telop-panel__actions">
-            <div class="side-telop-panel__toolbar">
-              <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">追加 <kbd>A</kbd></button>
-              <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
-              <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
-            </div>
-            <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
-          </div>
-          <form id="side-telop-form" class="side-telop-form" novalidate hidden>
-            <label for="side-telop-text">文言 <kbd>A</kbd></label>
-            <textarea
-              id="side-telop-text"
-              class="input"
-              rows="3"
-              placeholder="右サイドテロップに表示する文言を入力"
-              required
-            ></textarea>
-            <div class="side-telop-form__actions">
-              <div class="side-telop-form__toolbar">
-                <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
-                <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
-                <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
-              </div>
-              <div class="side-telop-form__submit">
-                <button id="side-telop-submit" class="btn btn-primary btn-sm" type="submit">追加</button>
-                <button id="side-telop-cancel" class="btn btn-ghost btn-sm" type="button" hidden>キャンセル</button>
-              </div>
             </div>
           </form>
         </section>

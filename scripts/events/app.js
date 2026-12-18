@@ -4155,7 +4155,8 @@ export class EventAdminApp {
     // Option/ALT + T で右サイドテロップ操作パネルにフォーカス
     if ((event.altKey || event.metaKey) && !event.ctrlKey && !event.shiftKey && (event.key === "t" || event.key === "T")) {
       const sideTelopPanel = document.getElementById("side-telop-panel");
-      if (sideTelopPanel && !sideTelopPanel.hidden) {
+      // テロップ操作パネルの中にあるので、パネルが開いている（実際に見えている）ときだけ
+      if (sideTelopPanel && sideTelopPanel.getClientRects().length > 0) {
         event.preventDefault();
         sideTelopPanel.focus();
         return;
