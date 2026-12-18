@@ -15,6 +15,7 @@ import { normalizeDateInputValue } from "../schedule-calendar.js";
 import { formatScheduleRange } from "../../operator/utils.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
+import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
 
 /**
  * 日時文字列から時刻部分を抽出します。
@@ -337,6 +338,12 @@ export class SchedulePanelManager {
       });
 
       await update(ref(database), updates);
+      // 日程本体を消したあとで、ほかの場所に残るデータを消す。
+      // 失敗しても日程の削除は済んでいるので、記録して知らせるだけにする。
+      const cleanedUp = await this.deleteScheduleRelatedData(trimmedEventId, trimmedScheduleId, Array.from(tokens));
+      if (!cleanedUp) {
+        this.app.showAlert(`日程「${label}」を削除しました。表示用のデータや GL の割り当てなど、関連データの一部は削除できませんでした。`);
+      }
       if (reload) {
         await this.app.loadEvents();
         this.app.selectSchedule("");
@@ -346,6 +353,38 @@ export class SchedulePanelManager {
       throw new Error(error?.message || "日程の削除に失敗しました。");
     } finally {
       this.app.endScheduleLoading();
+    }
+  }
+
+  /**
+   * 日程に紐づくデータ（表示用データ・GL の割り当てと設定・質問・質問の状態）を削除する
+   * @param {string} eventId
+   * @param {string} scheduleId
+   * @param {string[]} questionTokens 日程の質問フォームのリンク（token）。この token から投稿された質問を削除する
+   * @returns {Promise<boolean>} すべて削除できた場合は true
+   */
+  async deleteScheduleRelatedData(eventId, scheduleId, questionTokens = []) {
+    try {
+      const hasTokens = questionTokens.some((token) => String(token || "").trim());
+      const [activeScheduleSnapshot, glAssignmentsSnapshot, questionsSnapshot] = await Promise.all([
+        get(ref(database, `render/events/${eventId}/activeSchedule`)),
+        get(ref(database, `glAssignments/${eventId}/${scheduleId}`)),
+        hasTokens ? get(ref(database, "questions/normal")) : Promise.resolve(null)
+      ]);
+      const activeSchedule = activeScheduleSnapshot.exists() ? activeScheduleSnapshot.val() : null;
+      const updates = buildScheduleCleanupUpdates({
+        eventId,
+        scheduleId,
+        activeSchedule,
+        glAssignments: glAssignmentsSnapshot.exists() ? glAssignmentsSnapshot.val() : null,
+        questionTokens,
+        normalQuestions: questionsSnapshot && questionsSnapshot.exists() ? questionsSnapshot.val() : null
+      });
+      await update(ref(database), updates);
+      return true;
+    } catch (error) {
+      logError("Failed to delete schedule related data", { eventId, scheduleId, error });
+      return false;
     }
   }
 

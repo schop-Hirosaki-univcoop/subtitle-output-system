@@ -70,6 +70,19 @@ export function buildEventCleanupUpdates({
     });
   }
 
+  addQuestionCleanupUpdates(updates, questionTokens, normalQuestions);
+
+  return updates;
+}
+
+/**
+ * 質問フォームのリンク（token）から投稿された質問（questions/normal）と受付記録（questionIntake/submissions）の
+ * 削除パスを updates に足します。
+ * @param {Record<string, null>} updates
+ * @param {Iterable<string>} questionTokens
+ * @param {Record<string, { token?: string }> | null} normalQuestions
+ */
+function addQuestionCleanupUpdates(updates, questionTokens, normalQuestions) {
   const tokens = new Set(Array.from(questionTokens || [], ensureKey).filter(Boolean));
   tokens.forEach((token) => {
     updates[`questionIntake/submissions/${token}`] = null;
@@ -83,6 +96,52 @@ export function buildEventCleanupUpdates({
       }
     });
   }
+}
+
+/**
+ * 日程に紐づくデータ（表示用データ・GL の割り当てと設定・質問・質問の状態）の削除パスを返します。
+ * ディスプレイがこの日程を表示中なら（activeSchedule の scheduleId が一致）、activeSchedule も消します
+ * （消さないと、削除した日程に固定されたままになり、解決できない競合ダイアログが出るため）。
+ * @param {{
+ *   eventId: string,
+ *   scheduleId: string,
+ *   activeSchedule?: { scheduleId?: string } | null,
+ *   glAssignments?: Record<string, unknown> | null,
+ *   questionTokens?: Iterable<string>,
+ *   normalQuestions?: Record<string, { token?: string }> | null
+ * }} input glAssignments はこの日程の分（glAssignments/{eventId}/{scheduleId}）
+ * @returns {Record<string, null>}
+ */
+export function buildScheduleCleanupUpdates({
+  eventId,
+  scheduleId,
+  activeSchedule = null,
+  glAssignments = null,
+  questionTokens = [],
+  normalQuestions = null
+}) {
+  const eventKey = ensureKey(eventId);
+  const scheduleKey = ensureKey(scheduleId);
+  if (!eventKey || !scheduleKey) {
+    throw new Error("イベントIDまたは日程IDが不明です。");
+  }
+  const updates = {
+    [`render/events/${eventKey}/${scheduleKey}`]: null,
+    [`questionStatus/${eventKey}/${scheduleKey}`]: null,
+    [`glIntake/events/${eventKey}/schedules/${scheduleKey}`]: null,
+    [`glIntake/events/${eventKey}/scheduleTeams/${scheduleKey}`]: null
+  };
+
+  const activeScheduleId = ensureKey(activeSchedule && typeof activeSchedule === "object" ? activeSchedule.scheduleId : "");
+  if (activeScheduleId && activeScheduleId === scheduleKey) {
+    updates[`render/events/${eventKey}/activeSchedule`] = null;
+  }
+
+  childKeys(glAssignments).forEach((glId) => {
+    updates[`glAssignments/${eventKey}/${scheduleKey}/${glId}`] = null;
+  });
+
+  addQuestionCleanupUpdates(updates, questionTokens, normalQuestions);
 
   return updates;
 }
