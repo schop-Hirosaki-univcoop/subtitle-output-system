@@ -259,7 +259,15 @@ export class EventPanelManager {
    * イベントを削除する
    * @param {Object} event - 削除するイベントオブジェクト
    */
-  async deleteEvent(event) {
+  /**
+   * イベントを削除する
+   * @param {Object} event
+   * @param {{ confirm?: boolean, reload?: boolean }} [options]
+   *   confirm: 削除前に確認する（一括削除では呼び出し側でまとめて確認するため false）
+   *   reload: 削除後に一覧を読み直して通知する（一括削除では最後に1回だけ行うため false）
+   * @returns {Promise<boolean>} 削除した場合は true、確認でキャンセルされた場合は false
+   */
+  async deleteEvent(event, { confirm = true, reload = true } = {}) {
     const eventId = event?.id;
     // イベントIDが空文字列でないことを確認（空文字列だとルートパスへの更新となり権限エラーになる）
     if (!eventId || String(eventId).trim() === "") {
@@ -267,7 +275,7 @@ export class EventPanelManager {
     }
     const trimmedEventId = String(eventId).trim();
     const label = event?.name || trimmedEventId;
-    const confirmed = await this.app.confirm({
+    const confirmed = !confirm || await this.app.confirm({
       title: "イベントの削除",
       description: `イベント「${label}」と、その日程・質問フォームのリンクをすべて削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -275,7 +283,7 @@ export class EventPanelManager {
       tone: "danger"
     });
     if (!confirmed) {
-      return;
+      return false;
     }
 
     try {
@@ -317,8 +325,11 @@ export class EventPanelManager {
       });
 
       await update(ref(database), updates);
-      await this.app.loadEvents();
-      this.app.showAlert(`イベント「${label}」を削除しました。`);
+      if (reload) {
+        await this.app.loadEvents();
+        this.app.showAlert(`イベント「${label}」を削除しました。`);
+      }
+      return true;
     } catch (error) {
       throw new Error(error?.message || "イベントの削除に失敗しました。");
     } finally {

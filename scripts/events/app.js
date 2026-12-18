@@ -1803,12 +1803,28 @@ export class EventAdminApp {
       this.stateManager.selectedEventId = "";
     }
     this.updateEventActionPanelState();
-    try {
-      await Promise.all(events.map((event) => this.eventPanel.deleteEvent(event)));
-    } catch (error) {
-      logError("Failed to delete events in batch", error);
-      this.showAlert(error.message || "イベントの削除に失敗しました。");
+    // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
+    // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
+    const failures = [];
+    for (const event of events) {
+      try {
+        await this.eventPanel.deleteEvent(event, { confirm: false, reload: false });
+      } catch (error) {
+        logError("Failed to delete event in batch", { eventId: event.id, error });
+        failures.push(event.name || event.id);
+      }
     }
+    try {
+      await this.loadEvents();
+    } catch (error) {
+      logError("Failed to reload events after batch delete", error);
+    }
+    const deletedCount = events.length - failures.length;
+    this.showAlert(
+      failures.length
+        ? `${deletedCount}件のイベントを削除しました。次のイベントは削除できませんでした: ${failures.join("、")}`
+        : `${deletedCount}件のイベントを削除しました。`
+    );
   }
 
   async handleScheduleBatchDelete() {
@@ -1837,11 +1853,25 @@ export class EventAdminApp {
       this.stateManager.selectedScheduleId = "";
     }
     this.updateScheduleActionPanelState();
+    // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
+    // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
+    const failures = [];
+    for (const schedule of schedules) {
+      try {
+        await this.schedulePanel.deleteSchedule(schedule, { confirm: false, reload: false });
+      } catch (error) {
+        logError("Failed to delete schedule in batch", { scheduleId: schedule.id, error });
+        failures.push(schedule.label || schedule.id);
+      }
+    }
     try {
-      await Promise.all(schedules.map((schedule) => this.schedulePanel.deleteSchedule(schedule)));
+      await this.loadEvents();
+      this.selectSchedule("");
     } catch (error) {
-      logError("Failed to delete schedules in batch", error);
-      this.showAlert(error.message || "日程の削除に失敗しました。");
+      logError("Failed to reload schedules after batch delete", error);
+    }
+    if (failures.length) {
+      this.showAlert(`次の日程は削除できませんでした: ${failures.join("、")}`);
     }
   }
 
