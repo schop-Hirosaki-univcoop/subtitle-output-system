@@ -1047,6 +1047,10 @@ export class GlToolManager {
     }
     const startAt = toTimestamp(this.dom.glPeriodStartInput?.value || "");
     const endAt = toTimestamp(this.dom.glPeriodEndInput?.value || "");
+    if (startAt !== null && endAt !== null && startAt > endAt) {
+      this.setStatus("募集の終了日時は、開始日時より後にしてください。", "error");
+      return;
+    }
     const faculties = normalizeFacultyList(this.config?.faculties || []);
     const { count: teamCount, error: teamError } = parseTeamCount(this.dom.glTeamCountInput?.value);
     if (teamError) {

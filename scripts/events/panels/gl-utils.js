@@ -46,17 +46,19 @@ export function toDateTimeLocalString(value) {
   return formatDateTimeLocal(date);
 }
 
+/**
+ * 日時をミリ秒の数値に変換します。受付期間は Firebase ルールで now と比べるため、数値で保存します。
+ * @param {number|string} value - ミリ秒、または datetime-local などの日時文字列
+ * @returns {number|null} 変換できないときは null（保存時に項目を消す）
+ */
 export function toTimestamp(value) {
-  if (!value) return "";
+  if (!value) return null;
   const numeric = Number(value);
   if (Number.isFinite(numeric) && numeric > 0) {
-    return new Date(numeric).toISOString();
+    return numeric;
   }
-  const date = new Date(String(value));
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return date.toISOString();
+  const time = new Date(String(value)).getTime();
+  return Number.isNaN(time) ? null : time;
 }
 
 // 班関連の関数
