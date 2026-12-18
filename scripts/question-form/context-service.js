@@ -71,29 +71,6 @@ async function fetchScheduleInfo(database, eventId, scheduleId) {
 }
 
 /**
- * 正規化された参加者情報を取得します。
- * @param {import("firebase/database").Database} database
- * @param {string} eventId
- * @param {string} scheduleId
- * @param {string} participantId
- * @returns {Promise<{ name: string } | null>}
- */
-async function fetchParticipantInfo(database, eventId, scheduleId, participantId) {
-  if (!eventId || !scheduleId || !participantId) return null;
-  try {
-    // 公開で読めるのは name だけ（参加者ノード全体は管理者のみ）。ノード全体を get すると権限エラーになる。
-    const nameRef = ref(database, `questionIntake/participants/${eventId}/${scheduleId}/${participantId}/name`);
-    const snapshot = await get(nameRef);
-    if (!snapshot.exists()) return null;
-    return { name: String(snapshot.val() || "") };
-  } catch (error) {
-    // 参加者情報の取得に失敗しても、フォーム自体は表示できるようにする
-    console.warn("Failed to fetch participant info", error);
-    return null;
-  }
-}
-
-/**
  * Firebase上のトークン情報を取得し、フォーム文脈データに整形します。
  * 正規化されたデータ構造から情報を取得します。
  * @param {import("firebase/database").Database} database
@@ -134,10 +111,9 @@ export async function fetchContextFromToken(database, token) {
   const participantId = String(tokenData.participantId || "");
 
   // 正規化された場所から情報を取得
-  const [eventInfo, scheduleInfo, participantInfo] = await Promise.all([
+  const [eventInfo, scheduleInfo] = await Promise.all([
     fetchEventInfo(database, eventId),
-    fetchScheduleInfo(database, eventId, scheduleId),
-    fetchParticipantInfo(database, eventId, scheduleId, participantId)
+    fetchScheduleInfo(database, eventId, scheduleId)
   ]);
 
   return {
@@ -150,7 +126,6 @@ export async function fetchContextFromToken(database, token) {
     scheduleStart: scheduleInfo?.startAt || "",
     scheduleEnd: scheduleInfo?.endAt || "",
     participantId,
-    participantName: participantInfo?.name || "",
     groupNumber: String(tokenData.groupNumber || ""),
     guidance: String(tokenData.guidance || "")
   };

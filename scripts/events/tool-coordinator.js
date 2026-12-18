@@ -2,7 +2,7 @@
 import { logError } from "./helpers.js";
 import { normalizeOperatorMode } from "../shared/operator-modes.js";
 import { OperatorToolManager } from "./panels/operator-panel.js";
-import { ParticipantToolManager } from "./panels/participants-panel.js";
+import { PANEL_CONFIG } from "./config.js";
 import { GlToolManager } from "./panels/gl-panel.js";
 import { GlFacultyAdminManager } from "./panels/gl-faculties-panel.js";
 import { prepareEmbeddedFrames, resetEmbeddedFrames } from "./tools/frame-utils.js";
@@ -10,12 +10,11 @@ import { prepareEmbeddedFrames, resetEmbeddedFrames } from "./tools/frame-utils.
 export class ToolCoordinator {
   constructor(app) {
     this.app = app;
-    this.participants = new ParticipantToolManager(app);
     this.operator = new OperatorToolManager(app);
     this.gl = new GlToolManager(app);
     this.glFaculties = new GlFacultyAdminManager(app);
-    this.handleParticipantSyncEvent = this.participants.handleSyncEvent;
-    this.handleParticipantSelectionBroadcast = this.participants.handleSelectionBroadcast;
+    // 日程の選択が変わったが、まだ埋め込みツールへ反映していない（ツールのパネルを開いたときに反映する）
+    this.pendingSync = false;
     this.lastOperatorContextSignature = null;
   }
 
@@ -26,7 +25,7 @@ export class ToolCoordinator {
   resetFlowState() {
     this.logFlow("埋め込みツールの状態を初期化します");
     resetEmbeddedFrames();
-    this.participants.resetFlowState();
+    this.pendingSync = false;
     this.operator.resetFlowState();
     this.gl.resetFlowState();
     this.glFaculties.resetFlowState();
@@ -36,7 +35,7 @@ export class ToolCoordinator {
 
   resetContext(options) {
     this.logFlow("埋め込みツールの共有コンテキストをリセットします", options);
-    this.participants.resetContext(options);
+    this.pendingSync = false;
     this.gl.resetContext(options);
     this.glFaculties.resetContext(options);
     this.lastOperatorContextSignature = null;
@@ -61,41 +60,41 @@ export class ToolCoordinator {
   }
 
   isPendingSync() {
-    return this.participants.isPendingSync();
+    return this.pendingSync;
   }
 
   setPendingSync(flag) {
-    const previous = this.participants.isPendingSync();
-    this.participants.setPendingSync(flag);
-    const next = this.participants.isPendingSync();
-    if (previous !== next) {
-      this.logFlow("参加者ツールの同期待機状態を更新しました", {
+    const previous = this.pendingSync;
+    this.pendingSync = Boolean(flag);
+    if (previous !== this.pendingSync) {
+      this.logFlow("埋め込みツールの同期待機状態を更新しました", {
         previous,
-        next
+        next: this.pendingSync
       });
     }
   }
 
+  /**
+   * 日程の選択が変わったときに呼びます。
+   * ツールのパネル（日程が必要なもの）を開いていれば、すぐに同期すべきなので true を返します。
+   * そうでなければ同期を保留し、パネルを開いたときに同期します。
+   */
   prepareContextForSelection() {
     const selection = this.app.getCurrentSelectionContext();
-    const pendingBefore = this.participants.isPendingSync();
-    this.logFlow("参加者ツールへのコンテキスト準備を開始します", {
-      selection,
-      pendingBefore,
-      activePanel: this.app.activePanel
-    });
-    const shouldSyncImmediately = this.participants.prepareContextForSelection();
-    const pendingAfter = this.participants.isPendingSync();
-    this.logFlow("参加者ツールのコンテキスト準備が完了しました", {
+    const hasSelection = Boolean(selection?.eventId && selection?.scheduleId);
+    const activeConfig = PANEL_CONFIG[this.app.activePanel] || PANEL_CONFIG.events;
+    const shouldSyncImmediately = hasSelection && activeConfig.stage === "tabs" && Boolean(activeConfig.requireSchedule);
+    this.pendingSync = hasSelection && !shouldSyncImmediately;
+    this.logFlow("埋め込みツールへのコンテキスト準備を行いました", {
       selection,
       shouldSyncImmediately,
-      pendingAfter
+      pendingSync: this.pendingSync,
+      activePanel: this.app.activePanel
     });
     this.syncOperatorContext({ reason: "prepare-selection" }).catch((error) =>
       logError("Failed to sync operator context", error)
     );
     if (shouldSyncImmediately) {
-      this.logFlow("選択変更に伴い埋め込みツールの即時同期を実行します", { selection });
       this.syncEmbeddedTools({ reason: "prepare-selection" }).catch((error) =>
         logError("Failed to sync tools", error)
       );
@@ -105,31 +104,11 @@ export class ToolCoordinator {
 
   async syncEmbeddedTools({ reason = "unspecified" } = {}) {
     this.prepareFrames();
-    const selection = this.app.getCurrentSelectionContext();
-    this.logFlow("埋め込みツールの同期を開始します", {
-      reason,
-      selection,
-      pendingBefore: this.participants.isPendingSync()
-    });
-    const result = await this.participants.sync();
-    const participantContext = result?.context || null;
-    this.logFlow("参加者ツールの同期が完了しました", {
-      reason,
-      selection,
-      hasContext: Boolean(participantContext)
-    });
-    if (participantContext) {
-      await this.syncOperatorContext({
-        context: participantContext,
-        force: true,
-        reason: "embedded-sync"
-      });
-    } else {
-      await this.syncOperatorContext({ reason: "embedded-sync" });
-    }
+    this.pendingSync = false;
+    await this.syncOperatorContext({ reason: "embedded-sync" });
     this.logFlow("埋め込みツールの同期を完了しました", {
       reason,
-      selection
+      selection: this.app.getCurrentSelectionContext()
     });
   }
 

@@ -382,7 +382,6 @@ const applyContext = (rawContext) => {
 
   resetFormForContext();
 
-  const targetName = normalizedContext.participantName || "ゲスト";
   const scheduleSummary = formatScheduleSummary({
     label: normalizedContext.scheduleLabel,
     date: normalizedContext.scheduleDate,
@@ -396,7 +395,8 @@ const applyContext = (rawContext) => {
   const descriptionText = buildContextDescription(normalizedContext.eventName);
 
   contextBanner.value = {
-    welcomeText: `ようこそ${targetName}さん`,
+    // 質問フォームは日程ごとの共通リンクなので、宛名は全員共通
+    welcomeText: "ようこそ、参加者の皆さん",
     descriptionText,
     scheduleText,
   };

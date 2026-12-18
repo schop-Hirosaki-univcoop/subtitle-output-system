@@ -140,6 +140,18 @@ export function getOperatorPresenceEntryRef(eventId = "", operatorId = "") {
 }
 
 /**
+ * 日程ごとの質問フォーム共通リンクの token への参照（管理者だけが読み書きできる）。
+ * scripts/shared/question-links.js を参照。
+ * @param {string} eventId
+ * @param {string} scheduleId
+ */
+export function getScheduleTokenRef(eventId = "", scheduleId = "") {
+  const eventKey = String(eventId || "").trim();
+  const scheduleKey = String(scheduleId || "").trim();
+  return eventKey && scheduleKey ? ref(database, `questionIntake/scheduleTokens/${eventKey}/${scheduleKey}`) : null;
+}
+
+/**
  * ディスプレイの割り当て（どの日程を表示するか）への参照。GAS の lockDisplaySchedule_ だけが書く。
  * 日程の競合判定の唯一の正解（scripts/shared/schedule-conflict.js を参照）。
  * @param {string} eventId

@@ -17,6 +17,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 
 | PR / ブランチ | 対象 | 内容 | 反映の前提 | 反映済み |
 | --- | --- | --- | --- | --- |
+| `feat/remove-participants-mail` | Firebase ルール・code.gs・データ移行 | メール送信と参加者リストを廃止し、質問フォームを日程ごとの共通リンクにする | ① code.gs を反映 → ② PR をマージ → ③ ルールを反映 → ④ C-5 の移行を実行。①〜④の間は、日程の管理画面の「質問フォームのURLをコピー」がルール反映前のため失敗することがある | |
 | `fix/security-hardening` | Firebase ルール・code.gs・設定 | 権限と入力の検証を強化する（詳細は手元の TODO.md の S2〜S9） | ① code.gs を反映 → ② C-4 のスクリプトプロパティとトリガーを設定 → ③ PR をマージ → ④ ルールを反映。反映後、オペレーター画面で日程を設定したとき、ディスプレイに質問が表示されることを確認する | |
 | `refactor/schedule-conflict` | code.gs | `lockDisplaySchedule_` に排他制御（`LockService`）と、比較して一致したときだけ書き換える仕組み（`expectedScheduleKey`）を追加する。旧画面とも互換性あり | **先に** GAS を反映してから PR をマージする（逆の順でも壊れないが、GAS の反映までは「他人の割り当てに切り替える」が失敗する） | |
 | `fix/participants-read-rules` | Firebase ルール | 参加者データ（`questionIntake/participants/$eventId/$scheduleId` と `$participantId`）の `".read": true` を削除し、ログインしていない人が電話番号・メールアドレス・トークンなどを読めないようにする | **先に** このブランチを `main` にマージし、GitHub Pages のデプロイ完了を確認すること（質問フォームが名前だけを読む形に変わっている必要がある） | |
@@ -105,6 +106,21 @@ B-1 の手順3で保存したルールを、同じ手順で貼り付けて公開
   - タイプ: 日付ベースのタイマー
   - 時刻: 午前3時〜4時など、誰も使っていない時間帯
 - 注意: 初回の実行では、この仕組みより前に付与された権限もいったん削除されます。users シートに載っている人は、次にページを開いたときに自動で付け直されます。作業中の画面では一時的に権限が切れるので、夜間に実行してください。
+
+### C-5. 参加者リスト廃止のデータ移行（1回だけ）
+
+`feat/remove-participants-mail` を反映するときに、1回だけ実行します。
+
+- 何をするか:
+  - 日程ごとに、質問フォームの共通リンクを用意します。
+  - 参加者ごとのリンクから投稿された既存の質問を、同じ日程の共通リンクから投稿されたことにします。
+  - 参加者ごとのリンクと、参加者の個人情報（`questionIntake/participants`）を削除します。**元に戻せません。**
+- 手順:
+  1. Apps Script エディタ上部の関数の選択欄で `migrateToScheduleQuestionLinksDryRun` を選び、**実行** します。何も書き換えずに、移行の件数を「実行ログ」に表示します。
+  2. 実行ログの `summary` を確認します（`createdScheduleTokens`: 作る共通リンクの数、`reassignedQuestions`: 付け替える質問の数、`deletedParticipantTokens`: 削除する個別リンクの数、`unresolvableReferences`: 付け替え先の日程が分からない質問の数。0 でなければ、その質問はどの日程にも属さなくなります）。
+  3. 問題なければ `migrateToScheduleQuestionLinks` を選んで **実行** します。
+  4. もう一度 `migrateToScheduleQuestionLinksDryRun` を実行し、すべての件数が 0 になっていれば完了です。
+- 不要になったもの: スプレッドシートの「メール送信ログ」のシートは、もう使われません。不要なら手作業で削除してください。
 
 ---
 

@@ -24,7 +24,8 @@ test('STAGE_INFO contains events and schedules', () => {
 test('PANEL_CONFIG contains all panel configurations', () => {
   assert('events' in PANEL_CONFIG);
   assert('schedules' in PANEL_CONFIG);
-  assert('participants' in PANEL_CONFIG);
+  // 参加者リストは廃止した
+  assert(!('participants' in PANEL_CONFIG));
   assert('gl' in PANEL_CONFIG);
   assert('gl-faculties' in PANEL_CONFIG);
   assert('operator' in PANEL_CONFIG);
@@ -33,10 +34,11 @@ test('PANEL_CONFIG contains all panel configurations', () => {
   assert('logs' in PANEL_CONFIG);
 });
 
-test('SHORTCUT_KEY_TO_PANEL maps keys 1-9 to panels', () => {
+test('SHORTCUT_KEY_TO_PANEL maps keys 1-2 and 4-9 to panels', () => {
   assert.equal(SHORTCUT_KEY_TO_PANEL[1], 'events');
   assert.equal(SHORTCUT_KEY_TO_PANEL[2], 'schedules');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[3], 'participants');
+  // 3 は参加者リストの廃止で空き番（他のキーの番号は変えない）
+  assert.equal(SHORTCUT_KEY_TO_PANEL[3], undefined);
   assert.equal(SHORTCUT_KEY_TO_PANEL[4], 'gl');
   assert.equal(SHORTCUT_KEY_TO_PANEL[5], 'gl-faculties');
   assert.equal(SHORTCUT_KEY_TO_PANEL[6], 'operator');
@@ -48,7 +50,7 @@ test('SHORTCUT_KEY_TO_PANEL maps keys 1-9 to panels', () => {
 test('PANEL_STAGE_INFO contains all panel stage info', () => {
   assert('events' in PANEL_STAGE_INFO);
   assert('schedules' in PANEL_STAGE_INFO);
-  assert('participants' in PANEL_STAGE_INFO);
+  assert(!('participants' in PANEL_STAGE_INFO));
   assert('gl' in PANEL_STAGE_INFO);
   assert('gl-faculties' in PANEL_STAGE_INFO);
   assert('operator' in PANEL_STAGE_INFO);

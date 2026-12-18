@@ -67,7 +67,7 @@
         </li>
         <li class="flow-progress__item" data-stage-indicator="tabs">
           <span class="flow-progress__step">3</span>
-          <span class="flow-progress__label">参加者 / テロップ</span>
+          <span class="flow-progress__label">テロップ / ツール</span>
         </li>
       </ol>
     </section>
@@ -122,7 +122,6 @@
           <span id="flow-event-summary-name" class="sidebar-card__name">—</span>
           <span class="sidebar-card__stats" role="presentation">
             <span class="sidebar-card__stat"><span class="sidebar-card__stat-label">日程数</span><span id="flow-event-summary-schedules" class="sidebar-card__stat-value">—</span></span>
-            <span class="sidebar-card__stat"><span class="sidebar-card__stat-label">参加者</span><span id="flow-event-summary-participants" class="sidebar-card__stat-value">—</span></span>
           </span>
         </button>
         <div id="flow-event-summary-actions" class="sidebar-card-actions" hidden>
@@ -167,7 +166,6 @@
           </div>
         </div>
         <nav class="sidebar-nav" aria-label="パネル選択">
-          <button id="flow-tab-participants" class="sidebar-nav__button" type="button" data-panel-target="participants">参加者リスト <kbd>3</kbd></button>
           <button id="flow-tab-gl" class="sidebar-nav__button" type="button" data-panel-target="gl">GLリスト <kbd>4</kbd></button>
           <button id="flow-tab-gl-faculties" class="sidebar-nav__button" type="button" data-panel-target="gl-faculties" >学部・学科設定 <kbd>5</kbd></button>
           <button id="flow-tab-operator" class="sidebar-nav__button" type="button" data-panel-target="operator">テロップ操作 <kbd>6</kbd></button>
@@ -249,6 +247,7 @@
           <div class="action-panel__toolbar">
             <button id="flow-schedule-edit-button" class="btn btn-ghost btn-sm" type="button" disabled>編集</button>
             <button id="flow-schedule-delete-button" class="btn btn-ghost btn-sm" type="button" disabled>削除</button>
+            <button id="flow-schedule-question-link-button" class="btn btn-ghost btn-sm" type="button" disabled title="この日程の参加者に配る、質問フォームの共通リンクをコピーします">質問フォームのURLをコピー</button>
           </div>
           <span id="flow-schedule-selected-info" class="action-panel__meta">日程を選択してください</span>
           <div class="action-panel-right">
@@ -257,317 +256,10 @@
         </div>
         <div class="flow-navigation">
           <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events">前へ</button>
-          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="participants">確定</button>
+          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator">確定</button>
         </div>
         </section>
 
-        <!-- 参加者ツールパネル: CSV連携や専用リンク生成を担う埋め込み -->
-        <section id="flow-panel-participants" class="flow-tool-panel flow-stage-panel" data-panel="participants" aria-labelledby="flow-panel-participants-title" hidden>
-        <h2 id="flow-panel-participants-title" class="visually-hidden">参加者リスト</h2>
-        <div id="participants-tool" class="embedded-tool" data-tool="participants">
-                <div class="embedded-tool__surface qa-embedded" data-qa-embed>
-                  <main id="qa-admin-main" class="admin-main" hidden>
-                    <div id="qa-admin-primary" class="qa-admin-primary">
-                      <div id="qa-loading-overlay" class="loading-overlay" aria-live="polite" hidden>
-                        <div class="loading-backdrop"></div>
-                        <div class="loading-panel" role="status" aria-label="読み込み中">
-                          <div class="spinner" aria-hidden="true"></div>
-                          <div class="loading-text"><span id="qa-loading-text">初期化中…</span></div>
-                          <div class="loading-sub">数秒かかる場合があります</div>
-                          <ol id="qa-loader-steps" class="loader-steps" aria-label="初期化ステップ"></ol>
-                        </div>
-                      </div>
-
-                      <section id="qa-participant-module" class="module module--primary admin-module" aria-labelledby="qa-participant-title">
-                        <div class="module-header">
-                        <div class="module-heading">
-                          <div class="module-title-row">
-                            <h2 id="qa-participant-title">参加者リストの管理</h2>
-                            <span id="qa-upload-status" class="status-pill status-pill--inline">イベントコントロールセンターで対象の日程を選択してください。</span>
-                          </div>
-                          <p class="module-description" id="qa-participant-description">
-                            <span id="qa-participant-description-main">選択したイベント・日程の参加者情報を管理できます。各参加者ごとに質問フォームの専用リンクを発行でき、「編集」から詳細や班番号を更新できます。電話番号とメールアドレスは内部で管理され、編集時のみ確認できます。同じイベント内で名前と学部学科が一致する参加者は重複候補として件数付きで表示されます。専用リンクは各行のボタンまたはURLから取得できます。</span>
-                            <span id="qa-admin-summary" class="module-description__meta" aria-live="polite"></span>
-                          </p>
-                        </div>
-                        <div class="module-actions">
-                          <button id="open-staff-print-view-button" class="btn btn-ghost btn-sm" type="button" disabled>
-                            スタッフ印刷
-                          </button>
-                          <button id="open-print-view-button" class="btn btn-ghost btn-sm" type="button" disabled>
-                            印刷
-                          </button>
-                          <button id="qa-send-mail-button" class="btn btn-primary btn-sm" type="button" disabled>
-                            参加者へ案内メール送信
-                          </button>
-                        </div>
-                      </div>
-                      <div class="module-body">
-                        <div class="qa-participant-card-switcher">
-                          <div class="qa-participant-card-tabs">
-                            <span class="qa-participant-card-tabs__label" aria-hidden="true">表示モード</span>
-                            <div id="qa-participant-tablist" class="qa-participant-card-tabs__buttons" role="tablist" aria-label="参加者ツールの表示を切り替え">
-                              <button id="qa-participant-tab-manage" class="qa-participant-card-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="qa-participant-tabpanel-manage" tabindex="0">
-                                <span class="qa-participant-card-tab__label">参加者リスト管理</span>
-                              </button>
-                              <button id="qa-participant-tab-csv" class="qa-participant-card-tab" type="button" role="tab" aria-selected="false" aria-controls="qa-participant-tabpanel-csv" tabindex="-1">
-                                <span class="qa-participant-card-tab__label">CSVの形式</span>
-                              </button>
-                            </div>
-                          </div>
-                          <div class="qa-participant-tabpanels">
-                            <section id="qa-participant-tabpanel-manage" class="qa-participant-tabpanel" role="tabpanel" aria-labelledby="qa-participant-tab-manage">
-                              <div class="qa-participant-card qa-participant-card--manage">
-                                <div class="qa-participant-card__body">
-                                  <div class="admin-controls">
-                                    <div class="admin-controls__row admin-controls__row--imports">
-                                      <button id="qa-add-participant-button" class="btn btn-primary btn-sm" type="button">参加者を追加</button>
-                                      <button id="qa-download-team-template" class="btn btn-ghost btn-sm" type="button" disabled>班番号CSVテンプレのDL</button>
-                                      <label class="btn btn-ghost file-input" for="qa-team-csv-input">
-                                        <span id="qa-team-file-label">班番号CSVをアップロード</span>
-                                        <input id="qa-team-csv-input" type="file" accept=".csv,text/csv">
-                                      </label>
-                                    </div>
-                                  </div>
-                                  <div id="qa-change-preview" class="change-preview" hidden aria-live="polite">
-                                    <div class="change-preview__header">
-                                      <span class="change-preview__title">未保存の変更があります</span>
-                                      <span id="qa-change-preview-count" class="change-preview__count"></span>
-                                    </div>
-                                    <ul id="qa-change-preview-list" class="change-preview__list" aria-label="未保存の変更一覧"></ul>
-                                    <p id="qa-change-preview-note" class="change-preview__note">「適用」で変更を確定し、「取消」で破棄できます。</p>
-                                  </div>
-                                  <div class="participant-card-shell">
-                                    <div id="qa-participant-card-list" class="participant-card-list" role="list" aria-live="polite"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </section>
-                            <section id="qa-participant-tabpanel-csv" class="qa-participant-tabpanel" role="tabpanel" aria-labelledby="qa-participant-tab-csv" hidden aria-hidden="true">
-                              <div class="qa-participant-card qa-participant-card--info">
-                                <div class="qa-participant-card__header">
-                                  <h2 id="qa-format-title">CSVの形式について</h2>
-                                  <p class="qa-participant-card__description">ヘッダー行として、1列目から順に「名前」「フリガナ」「性別」「学部学科」「携帯電話」「メールアドレス」を配置してください。アップロード時には必ずヘッダー行が必要です。テンプレボタンからダウンロードできます。ファイル名は「イベントID_日程ID_participants.csv」を使用してください。電話番号とメールアドレスは内部で保存され、編集ダイアログでのみ確認できます。</p>
-                                </div>
-                                <div class="qa-participant-card__body">
-                                  <ul>
-                                    <li>ヘッダー行が必須です。</li>
-                                    <li>同じUIDや同じ氏名・学部学科の行が複数あっても全て読み込み、一覧上で重複候補として確認できます。</li>
-                                    <li>CSVにNo.列は不要です。読み込み時に学部学科→フリガナの順で並べ替え、表示用のNo.は自動採番されます。</li>
-                                    <li>同じイベント内で名前と学部学科が一致する参加者は重複候補として件数付きで表示されます。</li>
-                                    <li>各列は空欄でもアップロードできますが、氏名は必須です。</li>
-                                    <li>保存後はフォームに即座に反映されます。</li>
-                                    <li>班番号は別途、<code>学部学科,性別,名前,班番号,uid</code>形式のCSV（ヘッダー必須）をアップロードすると一括で紐付けられます（「キャンセル」はキャンセル済み、「別日」は別日移動として扱われます）。テンプレートには現在のUIDがあらかじめ記載されます。ファイル名は「イベントID_日程ID_teams.csv」としてください。</li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </section>
-                          </div>
-                        </div>
-                      </div>
-                      <div id="qa-participant-action-panel" class="action-panel is-idle" role="region" aria-label="参加者リストの操作" aria-live="polite">
-                        <button id="qa-edit-selected-participant-button" class="btn btn-ghost btn-sm" type="button" disabled>編集</button>
-                        <button id="qa-cancel-selected-participant-button" class="btn btn-ghost btn-sm" type="button" disabled>キャンセル</button>
-                        <button id="qa-relocate-selected-participant-button" class="btn btn-ghost btn-sm" type="button" disabled>別日</button>
-                        <button id="qa-delete-selected-participant-button" class="btn btn-danger btn-sm" type="button" disabled>削除</button>
-                        <div class="action-panel-right">
-                          <span id="qa-participant-action-info" class="action-panel__meta">操作可能なボタンはありません。</span>
-                          <button id="qa-discard-button" class="btn btn-ghost btn-sm" type="button" disabled>取消</button>
-                          <button id="qa-save-button" class="btn btn-primary" type="button" disabled>適用</button>
-                          <button id="qa-clear-participants-button" class="btn btn-danger btn-sm" type="button" disabled>参加者リストを全削除</button>
-                        </div>
-                      </div>
-                      </section>
-                    </div>
-                  </main>
-
-                  <div id="qa-participant-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-participant-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <form id="qa-participant-form">
-                        <div class="modal-header">
-                          <h2 id="qa-participant-dialog-title">参加者情報を編集</h2>
-                        </div>
-                        <div class="modal-body">
-                          <div class="modal-field">
-                            <label for="qa-participant-name-input">氏名</label>
-                            <input id="qa-participant-name-input" name="participant-name" class="input" type="text" autocomplete="off" required>
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-phonetic-input">フリガナ</label>
-                            <input id="qa-participant-phonetic-input" name="participant-phonetic" class="input" type="text" autocomplete="off">
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-gender-input">性別</label>
-                            <input id="qa-participant-gender-input" name="participant-gender" class="input" type="text" autocomplete="off">
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-department-input">学部学科</label>
-                            <input id="qa-participant-department-input" name="participant-department" class="input" type="text" autocomplete="off">
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-team-input">班番号</label>
-                            <input id="qa-participant-team-input" name="participant-team" class="input" type="text" autocomplete="off" placeholder="例: A-1 / キャンセル / 別日など">
-                          </div>
-                          <div id="qa-participant-relocation-summary" class="modal-field" hidden>
-                            <div class="modal-label">別日への移動情報</div>
-                            <p id="qa-participant-relocation-summary-text" class="modal-helper"></p>
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-phone-input">携帯電話</label>
-                            <input id="qa-participant-phone-input" name="participant-phone" class="input" type="tel" autocomplete="tel">
-                          </div>
-                          <div class="modal-field">
-                            <label for="qa-participant-email-input">メールアドレス</label>
-                            <input id="qa-participant-email-input" name="participant-email" class="input" type="email" autocomplete="email">
-                          </div>
-                          <div class="modal-field">
-                            <span class="modal-label">案内メール</span>
-                            <label class="chk">
-                              <input id="qa-participant-mail-sent-input" name="participant-mail-sent" type="checkbox">
-                              <span>案内メールを送信済として扱う</span>
-                            </label>
-                            <p class="modal-helper">手動で切り替えた場合は参加者カードのメール送信状況に反映されます。</p>
-                          </div>
-                          <p id="qa-participant-error" class="form-error" role="alert" hidden></p>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
-                          <button type="submit" class="btn btn-primary">保存</button>
-                        </div>
-                      </form>
-                  </div>
-                </div>
-
-                  <div id="qa-add-participant-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-add-participant-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <div class="modal-header">
-                        <h2 id="qa-add-participant-dialog-title">参加者を追加</h2>
-                      </div>
-                      <div class="modal-body">
-                        <div class="qa-participant-card-tabs">
-                          <div id="qa-add-participant-tablist" class="qa-participant-card-tabs__buttons" role="tablist" aria-label="追加方法を選択">
-                            <button id="qa-add-participant-tab-manual" class="qa-participant-card-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="qa-add-participant-tabpanel-manual" tabindex="0">
-                              <span class="qa-participant-card-tab__label">手動追加</span>
-                            </button>
-                            <button id="qa-add-participant-tab-csv" class="qa-participant-card-tab" type="button" role="tab" aria-selected="false" aria-controls="qa-add-participant-tabpanel-csv" tabindex="-1">
-                              <span class="qa-participant-card-tab__label">CSVインポート</span>
-                            </button>
-                          </div>
-                        </div>
-                        <div class="qa-participant-tabpanels">
-                          <section id="qa-add-participant-tabpanel-manual" class="qa-participant-tabpanel" role="tabpanel" aria-labelledby="qa-add-participant-tab-manual">
-                            <form id="qa-add-participant-form">
-                              <div class="modal-field">
-                                <label for="qa-add-participant-name-input">氏名 <span class="field-tag field-tag--required">必須</span></label>
-                                <input id="qa-add-participant-name-input" name="add-participant-name" class="input" type="text" autocomplete="off" required>
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-phonetic-input">フリガナ</label>
-                                <input id="qa-add-participant-phonetic-input" name="add-participant-phonetic" class="input" type="text" autocomplete="off">
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-gender-input">性別</label>
-                                <input id="qa-add-participant-gender-input" name="add-participant-gender" class="input" type="text" autocomplete="off">
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-department-input">学部学科</label>
-                                <input id="qa-add-participant-department-input" name="add-participant-department" class="input" type="text" autocomplete="off">
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-team-input">班番号</label>
-                                <input id="qa-add-participant-team-input" name="add-participant-team" class="input" type="text" autocomplete="off" placeholder="例: A-1 / キャンセル / 別日など">
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-phone-input">携帯電話</label>
-                                <input id="qa-add-participant-phone-input" name="add-participant-phone" class="input" type="tel" autocomplete="tel">
-                              </div>
-                              <div class="modal-field">
-                                <label for="qa-add-participant-email-input">メールアドレス</label>
-                                <input id="qa-add-participant-email-input" name="add-participant-email" class="input" type="email" autocomplete="email">
-                              </div>
-                              <p id="qa-add-participant-error" class="form-error" role="alert" hidden></p>
-                            </form>
-                          </section>
-                          <section id="qa-add-participant-tabpanel-csv" class="qa-participant-tabpanel" role="tabpanel" aria-labelledby="qa-add-participant-tab-csv" hidden aria-hidden="true">
-                            <form id="qa-add-participant-csv-form">
-                              <div class="modal-field">
-                                <label for="qa-add-participant-csv-input" class="file-input">
-                                  <span id="qa-add-participant-file-label">参加者CSVをアップロード</span>
-                                  <input id="qa-add-participant-csv-input" type="file" accept=".csv,text/csv">
-                                </label>
-                                <p class="modal-helper">ファイル名は「イベントID_日程ID_participants.csv」を使用してください。</p>
-                              </div>
-                              <div class="modal-field">
-                                <span class="modal-label">インポート方法</span>
-                                <div class="radio-group">
-                                  <label class="radio-label">
-                                    <input type="radio" name="qa-add-participant-csv-mode" value="append" checked>
-                                    <span>追記（既存の参加者に追加）</span>
-                                  </label>
-                                  <label class="radio-label">
-                                    <input type="radio" name="qa-add-participant-csv-mode" value="replace">
-                                    <span>置き換え（既存の参加者を削除して置き換え）</span>
-                                  </label>
-                                </div>
-                                <p class="modal-helper">追記を選択した場合、既存の参加者情報は保持され、CSVの参加者が追加されます。置き換えを選択した場合、既存の参加者情報は削除され、CSVの参加者のみが残ります。</p>
-                              </div>
-                              <div class="modal-field">
-                                <button id="qa-add-participant-download-template" class="btn btn-ghost btn-sm" type="button">参加者CSVテンプレのDL</button>
-                              </div>
-                              <p id="qa-add-participant-csv-error" class="form-error" role="alert" hidden></p>
-                            </form>
-                          </section>
-                        </div>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
-                        <button id="qa-add-participant-submit-button" type="button" class="btn btn-primary">追加</button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div id="qa-relocation-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-relocation-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <form id="qa-relocation-form">
-                        <div class="modal-header">
-                          <h2 id="qa-relocation-dialog-title">別日への移動先を確認</h2>
-                        </div>
-                        <div class="modal-body">
-                          <p id="qa-relocation-description" class="modal-helper">CSVで「別日」と入力された参加者、または「別日」ボタンから設定した参加者の移動先を選択してください。</p>
-                          <ul id="qa-relocation-list" class="relocation-list" aria-live="polite"></ul>
-                          <p id="qa-relocation-error" class="form-error" role="alert" hidden></p>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
-                          <button type="submit" class="btn btn-primary">設定を適用</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-
-
-                  <div id="qa-confirm-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="qa-confirm-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <div class="modal-header">
-                        <h2 id="qa-confirm-dialog-title">確認</h2>
-                      </div>
-                      <div class="modal-body">
-                        <p id="qa-confirm-dialog-message"></p>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" id="qa-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                        <button type="button" class="btn btn-danger" id="qa-confirm-accept-button">実行</button>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-        </section>
         <!-- GL管理パネル: 応募設定と班割りの整理を行う -->
         <section
           id="flow-panel-gl"
@@ -735,6 +427,7 @@
                               <option value="staff">運営待機</option>
                             </select>
                             <button id="gl-print-button" class="btn btn-secondary btn-sm" type="button">印刷</button>
+                            <button id="gl-staff-print-button" class="btn btn-secondary btn-sm" type="button" title="日程の管理で選択した日程の、班と運営待機のスタッフを印刷します">スタッフ印刷</button>
                           </div>
                         </div>
                         <div class="gl-card-body">
@@ -1796,9 +1489,8 @@
         <h2 id="flow-schedule-completion-title">日程が確定されました</h2>
       </div>
       <div class="modal-body">
-        <p class="modal-helper">以下のツールにアクセスできます。キーボードショートカット（<kbd>3</kbd>〜<kbd>9</kbd>）も使用できます。</p>
+        <p class="modal-helper">以下のツールにアクセスできます。キーボードショートカット（<kbd>4</kbd>〜<kbd>9</kbd>）も使用できます。</p>
         <nav class="modal-nav" aria-label="ツール選択">
-          <button id="flow-completion-participants" class="btn btn-primary btn-sm" type="button" data-panel-target="participants">参加者リスト <kbd>3</kbd></button>
           <button id="flow-completion-gl" class="btn btn-primary btn-sm" type="button" data-panel-target="gl">GLリスト <kbd>4</kbd></button>
           <button id="flow-completion-gl-faculties" class="btn btn-primary btn-sm" type="button" data-panel-target="gl-faculties">学部・学科設定 <kbd>5</kbd></button>
           <button id="flow-completion-operator" class="btn btn-primary btn-sm" type="button" data-panel-target="operator">テロップ操作 <kbd>6</kbd></button>

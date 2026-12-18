@@ -13,7 +13,7 @@ import {
   decodeCsvBytes,
   parseCsv,
   parseDateTimeLocal
-} from '../scripts/question-admin/utils.js';
+} from '../scripts/shared/admin-utils.js';
 
 test('sleep returns a promise that resolves after delay', async () => {
   const start = Date.now();

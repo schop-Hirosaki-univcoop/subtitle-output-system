@@ -788,3 +788,93 @@ export function buildAcademicPathText(application) {
   return parts.join(" / ");
 }
 
+
+// ---------------------------------------------------------------------------
+// スタッフ印刷（以前は参加者リストの画面にあったもの。参加者リストの廃止に伴い GL リストへ移した）
+// ---------------------------------------------------------------------------
+
+export const GL_STAFF_PRINT_LABEL = "運営待機";
+
+const staffSortCollator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
+
+function compareNullableStrings(a, b) {
+  const aText = ensureString(a);
+  const bText = ensureString(b);
+  if (aText && bText) return staffSortCollator.compare(aText, bText);
+  if (aText && !bText) return -1;
+  if (!aText && bText) return 1;
+  return 0;
+}
+
+function resolveStaffGradeSortKey(grade) {
+  const raw = ensureString(grade);
+  if (!raw) {
+    return { priority: 1, letter: "", number: Number.POSITIVE_INFINITY, text: "" };
+  }
+  const normalized = raw.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0));
+  const letterMatch = normalized.match(/^[A-Za-z]+/);
+  const numberMatch = normalized.match(/(\d+)/);
+  return {
+    priority: 0,
+    letter: (letterMatch ? letterMatch[0] : "").toLowerCase(),
+    number: numberMatch ? parseInt(numberMatch[1], 10) : Number.POSITIVE_INFINITY,
+    text: normalized
+  };
+}
+
+function compareStaffEntries(a, b) {
+  const facultyDiff = compareNullableStrings(a.faculty, b.faculty);
+  if (facultyDiff) return facultyDiff;
+  const departmentDiff = compareNullableStrings(a.department, b.department);
+  if (departmentDiff) return departmentDiff;
+  const gradeA = resolveStaffGradeSortKey(a.grade);
+  const gradeB = resolveStaffGradeSortKey(b.grade);
+  if (gradeA.priority !== gradeB.priority) return gradeA.priority - gradeB.priority;
+  const letterDiff = staffSortCollator.compare(gradeA.letter, gradeB.letter);
+  if (letterDiff) return letterDiff;
+  if (gradeA.number !== gradeB.number) return gradeA.number - gradeB.number;
+  const gradeTextDiff = staffSortCollator.compare(gradeA.text, gradeB.text);
+  if (gradeTextDiff) return gradeTextDiff;
+  const nameDiff = compareNullableStrings(a.name, b.name);
+  if (nameDiff) return nameDiff;
+  return compareNullableStrings(a.phonetic, b.phonetic);
+}
+
+/**
+ * スタッフ印刷用に、班に入っている人と運営待機の人を学部ごとにまとめます。
+ * @param {Array<{ id: string, assignment: { status?: string, teamId?: string } | null,
+ *   name?: string, phonetic?: string, faculty?: string, department?: string, grade?: string, sourceType?: string }>} candidates
+ * @returns {Array<{ faculty: string, members: Array<object> }>}
+ */
+export function buildStaffPrintGroups(candidates) {
+  const entries = [];
+  (Array.isArray(candidates) ? candidates : []).forEach((candidate) => {
+    const status = ensureString(candidate?.assignment?.status);
+    if (status !== "team" && status !== "staff") {
+      return;
+    }
+    const id = ensureString(candidate.id);
+    entries.push({
+      id,
+      assignment: status === "staff" ? GL_STAFF_PRINT_LABEL : ensureString(candidate.assignment.teamId),
+      name: ensureString(candidate.name) || id,
+      phonetic: ensureString(candidate.phonetic),
+      faculty: ensureString(candidate.faculty),
+      department: ensureString(candidate.department),
+      grade: ensureString(candidate.grade),
+      sourceType: candidate.sourceType === "internal" ? "internal" : "external"
+    });
+  });
+  entries.sort(compareStaffEntries);
+  const groups = [];
+  let current = null;
+  entries.forEach((entry) => {
+    const facultyLabel = entry.faculty || "学部未設定";
+    if (!current || current.faculty !== facultyLabel) {
+      current = { faculty: facultyLabel, members: [] };
+      groups.push(current);
+    }
+    current.members.push(entry);
+  });
+  return groups;
+}

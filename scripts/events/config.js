@@ -16,7 +16,6 @@ export const STAGE_INFO = {
 export const PANEL_CONFIG = {
   events: { stage: "events", requireEvent: false, requireSchedule: false },
   schedules: { stage: "schedules", requireEvent: true, requireSchedule: false },
-  participants: { stage: "tabs", requireEvent: true, requireSchedule: true },
   gl: { stage: "tabs", requireEvent: true, requireSchedule: false },
   "gl-faculties": { stage: "tabs", requireEvent: false, requireSchedule: false },
   operator: { stage: "tabs", requireEvent: true, requireSchedule: true },
@@ -32,7 +31,6 @@ export const PANEL_CONFIG = {
 export const SHORTCUT_KEY_TO_PANEL = {
   1: "events",
   2: "schedules",
-  3: "participants",
   4: "gl",
   5: "gl-faculties",
   6: "operator",
@@ -44,11 +42,6 @@ export const SHORTCUT_KEY_TO_PANEL = {
 export const PANEL_STAGE_INFO = {
   events: STAGE_INFO.events,
   schedules: STAGE_INFO.schedules,
-  participants: {
-    title: "参加者リストの管理",
-    description:
-      "選択したイベント・日程の参加者情報を管理できます。各参加者ごとに質問フォームの専用リンクを発行でき、「編集」から詳細や班番号を更新できます。電話番号とメールアドレスは内部で管理され、編集時のみ確認できます。同じイベント内で名前と学部学科が一致する参加者は重複候補として件数付きで表示されます。専用リンクは各行のボタンまたはURLから取得できます。"
-  },
   gl: {
     title: "GLリストの管理",
     description:
