@@ -31,7 +31,7 @@ import {
  */
 
 const UNAVAILABLE_MESSAGES = {
-  "missing-link": "このフォームは専用URLからアクセスしてください。",
+  "missing-link": "このフォームには、運営から案内されたリンクからアクセスしてください。",
   "invalid-link": "募集が終了したか、URLが無効です。運営までお問い合わせください。",
   "unknown-event": "イベント情報を特定できませんでした。運営までお問い合わせください。",
   "not-started": "まだ募集開始前です。募集開始までお待ちください。",

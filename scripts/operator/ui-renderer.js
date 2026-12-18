@@ -282,17 +282,4 @@ export class UIRenderer {
     }
     this.renderChannelBanner();
   }
-
-  /**
-   * フッターに表示する著作権表記を現在の年に合わせて更新します。
-   */
-  updateCopyrightYear() {
-    if (!this.app.dom.copyrightYear) return;
-    const currentYear = new Date().getFullYear();
-    if (currentYear <= 2025) {
-      this.app.dom.copyrightYear.textContent = "2025";
-    } else {
-      this.app.dom.copyrightYear.textContent = `2025 - ${currentYear}`;
-    }
-  }
 }

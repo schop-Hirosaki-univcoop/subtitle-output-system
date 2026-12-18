@@ -109,8 +109,10 @@ class TelopFooter extends HTMLElement {
     this.dataset.initialized = "true";
 
     const highlight = this.getAttribute("highlight") || "23schop Maruo Kyohei";
-    const yearAttr = this.getAttribute("year");
-    const year = yearAttr ? Number(yearAttr) : new Date().getFullYear();
+    // year は公開を始めた年。今年と違えば「始めた年 - 今年」と出す（どのページも同じ表記にする）
+    const currentYear = new Date().getFullYear();
+    const startYear = Number(this.getAttribute("year")) || currentYear;
+    const year = startYear < currentYear ? `${startYear} - ${currentYear}` : String(startYear);
 
     const footer = document.createElement("footer");
     footer.className = "site-footer";

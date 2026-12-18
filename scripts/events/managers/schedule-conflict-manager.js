@@ -510,7 +510,7 @@ export class EventScheduleConflictManager {
       {
         value: CHOICE_SUPPORT,
         title: "テロップ操作なしで続ける",
-        description: "テロップは操作せず、参加者リストなどの補助作業だけを行います。"
+        description: "テロップは操作せず、GL リストなどの補助ツールだけを利用します。"
       }
     ];
     const radioName = this.app.scheduleConflictRadioName;

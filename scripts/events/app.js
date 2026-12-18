@@ -2808,7 +2808,7 @@ export class EventAdminApp {
           value: OPERATOR_MODE_SUPPORT,
           title: "テロップ操作なしモードで進行する",
           description: scheduleLabel
-            ? `日程「${scheduleLabel}」はテロップ操作パネルで扱わず、参加者リストなどのみ利用します。`
+            ? `日程「${scheduleLabel}」はテロップ操作パネルで扱わず、GL リストなどの補助ツールだけを利用します。`
             : "テロップ操作を行わず、補助ツールのみ利用します。"
         }
       ];

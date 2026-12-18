@@ -1044,7 +1044,6 @@ export class OperatorApp {
     this.attachRenderMonitor();
     this.applyInitialDictionaryState();
     this.applyInitialLogsState();
-    this.uiRenderer.updateCopyrightYear();
     this.probeDisplayAssetAvailability().catch(() => {});
     onAuthStateChanged(auth, (user) => {
       if (this.authFlow === "prompting") {

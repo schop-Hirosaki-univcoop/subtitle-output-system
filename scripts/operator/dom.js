@@ -177,7 +177,6 @@ export function queryDom() {
     loadingOverlay: resolve("loading-overlay"),
     loadingText: resolve("loading-text"),
     loaderSteps: resolve("loader-steps"),
-    copyrightYear: resolve("copyright-year"),
     confirmDialog: resolve("confirm-dialog"),
     confirmTitle: resolve("confirm-dialog-title"),
     confirmMessage: resolve("confirm-dialog-message"),

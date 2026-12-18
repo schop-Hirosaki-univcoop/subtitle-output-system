@@ -266,7 +266,7 @@
         <!-- 参加可能な日程 -->
         <fieldset v-if="schedules.length > 0" id="gl-shift-fieldset" class="form-field" aria-describedby="gl-shift-hint">
           <legend class="field-header">参加可能な日程（複数選択可）</legend>
-          <p id="gl-shift-hint" class="field-hint">参加できる日程にチェックを入れてください。日付と時間はすべての選択肢に表示されます。</p>
+          <p id="gl-shift-hint" class="field-hint">参加できる日程にすべてチェックを入れてください。</p>
           <div id="gl-shift-list" class="gl-shift-checkboxes">
             <label v-for="schedule in availableSchedules" :key="schedule.id" class="gl-shift-option">
               <input
@@ -291,6 +291,7 @@
 
         <!-- 個人情報の取扱いについて同意 -->
         <FormField
+          label="個人情報の取扱い"
           field-id="gl-privacy-consent"
           :required="true"
           :error="fieldErrors['privacy-consent']"
