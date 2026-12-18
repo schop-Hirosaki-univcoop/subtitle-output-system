@@ -241,7 +241,7 @@ export async function handleEditSubmit(app) {
     const editPayload = { question: newText, updatedAt: Date.now() };
     console.log("[原稿修正] 更新用JSON:", JSON.stringify({ [`${branch}/${app.pendingEditUid}`]: editPayload }, null, 2));
     await update(ref(database, `${branch}/${app.pendingEditUid}`), editPayload);
-    app.api.fireAndForgetApi({ action: "editQuestion", uid: app.pendingEditUid, text: newText });
+    // 以前は GAS の editQuestion も呼んでいたが、同じ内容を書き直すだけで、Pick Up Question では必ず失敗していたため呼ばない
     app.api.logAction("EDIT", `UID: ${app.pendingEditUid}`);
     app.toast("質問を更新しました。", "success");
     closeEditDialog(app);
