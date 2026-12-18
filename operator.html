@@ -629,12 +629,31 @@
                   </div>
 
                   <main id="op-main-container" class="layout-grid" hidden>
+                    <!-- 質問の一覧：縦に長く使う（操作は右の列にまとめる） -->
                     <section class="module module--primary" id="op-questions-panel" aria-labelledby="op-questions-title">
                       <div class="module-header">
                         <div class="module-heading">
                           <h1 id="op-questions-title">テロップ操作パネル</h1>
                           <p class="module-description">質問を選択・送出できます。</p>
                         </div>
+                        <!-- 全選択は一覧に対する操作なので、一覧の側に置く -->
+                        <div class="module-actions">
+                          <label class="chk">
+                            <input id="op-select-all-checkbox" type="checkbox">
+                            全選択
+                          </label>
+                        </div>
+                      </div>
+                      <div class="module-body" id="op-questions-content">
+                        <div class="cards-scroll">
+                          <div id="op-questions-cards" class="cards-list" aria-live="polite"></div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <!-- 右の列：送出の操作（上）と右サイドテロップ（下） -->
+                    <div class="op-side-column">
+                      <section id="op-controls-panel" class="module module--secondary op-controls-panel" aria-label="送出の操作">
                         <div class="status-bar" role="group" aria-label="送出状況">
                           <div class="render-indicator" title="OnAir 状態">
                             <span id="op-render-lamp" class="lamp" aria-hidden="true"></span>
@@ -649,9 +668,7 @@
                             <div id="op-render-updated" class="text-meta">—</div>
                           </div>
                         </div>
-                      </div>
-                      <div class="module-body" id="op-questions-content">
-                        <div class="cards-sticky">
+                        <div class="op-controls-panel__filters">
                           <div class="tab-group tab-group--genre">
                             <span class="tab-group__label">ジャンル</span>
                             <div id="op-genre-tab-buttons" class="genre-tabs" role="tablist" aria-label="ジャンル">
@@ -682,69 +699,60 @@
                               <button id="op-export-csv-unanswered" class="btn btn-ghost btn-sm" type="button">未回答CSV</button>
                               <button id="op-export-csv-answered" class="btn btn-ghost btn-sm" type="button">回答済CSV</button>
                             </div>
-                            <div class="toolbar-right">
-                              <label class="chk">
-                                <input id="op-select-all-checkbox" type="checkbox">
-                                全選択
-                              </label>
+                          </div>
+                        </div>
+                        <div id="op-action-panel" class="action-panel" hidden>
+                          <button id="op-btn-display" class="btn btn-primary" data-mode="single" disabled>送出</button>
+                          <button id="op-btn-clear" class="btn btn-danger" data-mode="any">送出クリア</button>
+                          <button id="op-btn-unanswer" class="btn" data-mode="single" disabled>未回答へ戻す</button>
+                          <button id="op-btn-edit" class="btn" data-mode="single" disabled>原稿修正</button>
+                          <span id="op-selected-info">行を選択してください</span>
+                          <div class="action-panel-right">
+                            <button id="op-btn-batch-unanswer" class="btn btn-ghost" data-mode="multi">選択項目を未回答へ戻す</button>
+                          </div>
+                        </div>
+                      </section>
+
+                      <!-- 右サイドテロップ：日程ごとの設定なので、テロップ操作パネルの中（右の列の下）に置く -->
+                      <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title">
+                        <div class="side-telop-panel__header">
+                          <div class="side-telop-panel__heading">
+                            <h2 id="side-telop-title">右サイドテロップ</h2>
+                            <p class="side-telop-panel__description">
+                              表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
+                            </p>
+                          </div>
+                        </div>
+                        <div class="side-telop-panel__body">
+                          <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。追加ボタンから追加してください。</p>
+                          <ol id="side-telop-list" class="side-telop-list"></ol>
+                        </div>
+                        <div class="side-telop-panel__actions">
+                          <div class="side-telop-panel__toolbar">
+                            <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">追加 <kbd>A</kbd></button>
+                            <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
+                            <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
+                          </div>
+                          <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
+                        </div>
+                        <form id="side-telop-form" class="side-telop-form" novalidate hidden>
+                          <label for="side-telop-text">文言 <kbd>A</kbd></label>
+                          <textarea
+                            id="side-telop-text"
+                            class="input"
+                            rows="3"
+                            placeholder="右サイドテロップに表示する文言を入力"
+                            required
+                          ></textarea>
+                          <div class="side-telop-form__actions">
+                            <div class="side-telop-form__submit">
+                              <button id="side-telop-submit" class="btn btn-primary btn-sm" type="submit">追加</button>
+                              <button id="side-telop-cancel" class="btn btn-ghost btn-sm" type="button" hidden>キャンセル</button>
                             </div>
                           </div>
-                        </div>
-                        <div class="cards-scroll">
-                          <div id="op-questions-cards" class="cards-list" aria-live="polite"></div>
-                        </div>
-                      </div>
-                      <div id="op-action-panel" class="action-panel" hidden>
-                        <button id="op-btn-display" class="btn btn-primary" data-mode="single" disabled>送出</button>
-                        <button id="op-btn-clear" class="btn btn-danger" data-mode="any">送出クリア</button>
-                        <button id="op-btn-unanswer" class="btn" data-mode="single" disabled>未回答へ戻す</button>
-                        <button id="op-btn-edit" class="btn" data-mode="single" disabled>原稿修正</button>
-                        <span id="op-selected-info">行を選択してください</span>
-                        <div class="action-panel-right">
-                          <button id="op-btn-batch-unanswer" class="btn btn-ghost" data-mode="multi">選択項目を未回答へ戻す</button>
-                        </div>
-                      </div>
-                    </section>
-
-                    <!-- 右サイドテロップ：日程ごとの設定なので、テロップ操作パネルの中（質問の一覧の右）に置く -->
-                    <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title">
-                      <div class="side-telop-panel__header">
-                        <div class="side-telop-panel__heading">
-                          <h2 id="side-telop-title">右サイドテロップ</h2>
-                          <p class="side-telop-panel__description">
-                            表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
-                          </p>
-                        </div>
-                      </div>
-                      <div class="side-telop-panel__body">
-                        <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。追加ボタンから追加してください。</p>
-                        <ol id="side-telop-list" class="side-telop-list"></ol>
-                      </div>
-                      <div class="side-telop-panel__actions">
-                        <div class="side-telop-panel__toolbar">
-                          <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">追加 <kbd>A</kbd></button>
-                          <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
-                          <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
-                        </div>
-                        <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
-                      </div>
-                      <form id="side-telop-form" class="side-telop-form" novalidate hidden>
-                        <label for="side-telop-text">文言 <kbd>A</kbd></label>
-                        <textarea
-                          id="side-telop-text"
-                          class="input"
-                          rows="3"
-                          placeholder="右サイドテロップに表示する文言を入力"
-                          required
-                        ></textarea>
-                        <div class="side-telop-form__actions">
-                          <div class="side-telop-form__submit">
-                            <button id="side-telop-submit" class="btn btn-primary btn-sm" type="submit">追加</button>
-                            <button id="side-telop-cancel" class="btn btn-ghost btn-sm" type="button" hidden>キャンセル</button>
-                          </div>
-                        </div>
-                      </form>
-                    </section>
+                        </form>
+                      </section>
+                    </div>
                   </main>
 
                   <div id="op-edit-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-edit-dialog-title" hidden>

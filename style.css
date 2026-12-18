@@ -5111,10 +5111,10 @@ body.sidebar-overlay-open{
   margin-top:1rem;
 }
 
-/* テロップ操作パネル：質問の一覧と、その右に右サイドテロップ（狭い画面では縦に並べる） */
+/* テロップ操作パネル：左に質問の一覧（縦に長く）、右の列に送出の操作と右サイドテロップ（狭い画面では縦に並べる） */
 .operator-embedded #op-main-container{
   display:grid;
-  grid-template-columns:minmax(0, 1fr) clamp(16rem, 22vw, 32rem);
+  grid-template-columns:minmax(0, 1fr) clamp(16rem, 32vw, 32rem);
   gap:var(--space-item);
   align-items:stretch;
   flex:1 1 auto;
@@ -5126,6 +5126,55 @@ body.sidebar-overlay-open{
   }
 }
 .operator-embedded #op-main-container[hidden]{ display:none; }
+
+.op-side-column{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+  min-width:0;
+  min-height:0;
+}
+@media (max-width: 64em){
+  /* 縦に並べるときは、操作を一覧より上に出す */
+  .op-side-column{ order:-1; }
+}
+.op-controls-panel{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  flex:0 0 auto;
+}
+.op-controls-panel .status-bar{
+  flex:0 0 auto;
+  min-width:0;
+}
+.op-controls-panel__filters{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+/* 右の列は狭いので、送出などのボタンは2つずつ並べ、選択の表示は1行を使う */
+.operator-embedded .op-controls-panel #op-action-panel{
+  padding:0;
+  border-radius:0;
+  background:none;
+  border:0;
+  box-shadow:none;
+  backdrop-filter:none;
+  gap:var(--space-related);
+}
+.operator-embedded .op-controls-panel #op-action-panel .btn{
+  flex:1 1 40%;
+  min-width:0;
+}
+.operator-embedded .op-controls-panel #op-action-panel #op-selected-info{
+  flex-basis:100%;
+  margin-left:0;
+}
+.operator-embedded .op-controls-panel #op-action-panel .action-panel-right{
+  flex-basis:100%;
+  margin-left:0;
+}
 
 #op-questions-panel{
   padding: 1rem 2rem;
