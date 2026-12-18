@@ -567,7 +567,9 @@
         import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "./scripts/shared/firebase/sdk-auth.js";
         import { getFirebaseApp } from "./scripts/shared/firebase/app.js";
         import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "./scripts/shared/channel-paths.js";
+        import { selectRubyEntries, renderRubyHtml } from "./scripts/shared/ruby-dictionary.js";
         import {
+          DICTIONARY_PATH,
           isUsableKey,
           displaySessionPath,
           displayPresencePath,
@@ -1594,105 +1596,12 @@
         // 連続更新の競合防止用トークン
         let updateToken = 0;
     
-        function normalizeDictionarySnapshot(value){
-          const list = Array.isArray(value)
-            ? value
-            : value && typeof value === 'object'
-              ? Object.values(value)
-              : [];
-          return list
-            .map(item => {
-              const term = String(item?.term ?? '').trim();
-              const ruby = String(item?.ruby ?? '').trim();
-              const enabledValue = item?.enabled;
-              let enabled = true;
-              if (typeof enabledValue === 'boolean') {
-                enabled = enabledValue;
-              } else if (typeof enabledValue === 'string') {
-                enabled = enabledValue.trim().toLowerCase() !== 'false';
-              } else if (typeof enabledValue === 'number') {
-                enabled = enabledValue !== 0;
-              }
-              return { term, ruby, enabled };
-            })
-            .filter(entry => entry.enabled && entry.term && entry.ruby)
-            .map(({ term, ruby }) => ({ term, ruby }));
-        }
-
+        // ルビの付け方はオペレーター画面のプレビューと同じ（scripts/shared/ruby-dictionary.js）
         let dictionary = [];
-        const dictRef = ref(database, 'dictionary');
-        onValue(dictRef, snap => { dictionary = normalizeDictionarySnapshot(snap.val()); });
-        
-        // テキストにルビを適用する関数
+        onValue(ref(database, DICTIONARY_PATH), snap => { dictionary = selectRubyEntries(snap.val()); });
+
         function applyRuby(text) {
-            if (!text) return '';
-            const base = document.createElement('div');
-            base.textContent = String(text);
-            const entries = Array.isArray(dictionary) ? dictionary : [];
-            if (!entries.length) {
-              return base.innerHTML;
-            }
-
-            entries.sort((a, b) => b.term.length - a.term.length);
-            const patternSource = entries.map(entry => escapeRegExp(entry.term)).join('|');
-            if (!patternSource) {
-              return base.innerHTML;
-            }
-            const entryMap = new Map();
-            entries.forEach(entry => {
-              if (!entryMap.has(entry.term)) entryMap.set(entry.term, entry);
-            });
-
-            const walker = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
-            const textNodes = [];
-            while (walker.nextNode()) {
-              textNodes.push(walker.currentNode);
-            }
-
-            for (const node of textNodes) {
-              const value = node.nodeValue;
-              if (!value) continue;
-              const regex = new RegExp(patternSource, 'g');
-              let match;
-              let lastIndex = 0;
-              const frag = document.createDocumentFragment();
-              while ((match = regex.exec(value)) !== null) {
-                const { index } = match;
-                if (index > lastIndex) {
-                  frag.appendChild(document.createTextNode(value.slice(lastIndex, index)));
-                }
-                const matchedText = match[0];
-                const entry = entryMap.get(matchedText);
-                if (entry) {
-                  const rubyEl = document.createElement('ruby');
-                  rubyEl.appendChild(document.createTextNode(matchedText));
-                  const rtEl = document.createElement('rt');
-                  rtEl.textContent = entry.ruby;
-                  rubyEl.appendChild(rtEl);
-                  frag.appendChild(rubyEl);
-                } else {
-                  frag.appendChild(document.createTextNode(matchedText));
-                }
-                lastIndex = index + matchedText.length;
-              }
-              if (lastIndex === 0) continue; // 置換なし
-              if (lastIndex < value.length) {
-                frag.appendChild(document.createTextNode(value.slice(lastIndex)));
-              }
-              node.replaceWith(frag);
-            }
-
-            return base.innerHTML;
-        }
-        
-        function escapeHtml(s){
-          return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-                          .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
-        }        
-
-        // 正規表現用の特殊文字をエスケープするヘルパー関数
-        function escapeRegExp(string) {
-            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return renderRubyHtml(text, dictionary);
         }
 
         function setSideTelop(el, bodyEl, text){
