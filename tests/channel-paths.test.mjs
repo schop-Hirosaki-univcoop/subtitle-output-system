@@ -108,10 +108,10 @@ test('isLegacyChannel always returns false', () => {
 });
 
 test('getQuestionStatusPath builds question status paths', () => {
-  // 通常質問（isPickup = false）
-  assert.equal(getQuestionStatusPath('event-1'), 'questionStatus/event-1');
-  assert.equal(getQuestionStatusPath('event-1', false), 'questionStatus/event-1');
-  assert.equal(getQuestionStatusPath('event-1', false, 'schedule-1'), 'questionStatus/event-1');
+  // 通常質問（isPickup = false）も、Pick Up Question と同じく日程の中に置く
+  assert.equal(getQuestionStatusPath('event-1'), 'questionStatus/event-1/__default_schedule__');
+  assert.equal(getQuestionStatusPath('event-1', false), 'questionStatus/event-1/__default_schedule__');
+  assert.equal(getQuestionStatusPath('event-1', false, 'schedule-1'), 'questionStatus/event-1/schedule-1');
   
   // Pick Up Question（isPickup = true）
   assert.equal(getQuestionStatusPath('event-1', true, 'schedule-1'), 'questionStatus/event-1/schedule-1');
