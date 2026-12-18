@@ -1822,29 +1822,15 @@ export class OperatorApp {
               
               // assignmentが存在するセッションを優先的に代表として使用
               const sessionAssignment = data.assignment && typeof data.assignment === "object" ? data.assignment : null;
-              const sessionEventId = String(data.eventId || "").trim();
-              const sessionScheduleId = String(data.scheduleId || "").trim();
               const hasAssignment = !!sessionAssignment;
-              const hasEventAndSchedule = !!sessionEventId && !!sessionScheduleId;
               
               // まだ代表セッションが選ばれていない場合、または現在の代表セッションにassignmentがなく、このセッションにassignmentがある場合
               if (!representativeSession || (!representativeAssignment && hasAssignment)) {
                 representativeSession = data;
+                // 割り当ては、GAS が日程の固定（承認）のときに書いた assignment だけ。
+                // ディスプレイ自身の URL の日程（eventId・scheduleId）を割り当てとみなすと、
+                // 承認されていないのに「固定済み」と出て、承認し直せなかった（B18）
                 representativeAssignment = sessionAssignment;
-                
-                // assignmentが存在しないが、eventIdとscheduleIdがある場合は、それらからassignmentを構築
-                if (!representativeAssignment && hasEventAndSchedule) {
-                  const scheduleLabel = String(data.scheduleLabel || "").trim() || sessionScheduleId;
-                  const normalizedScheduleId = normalizeScheduleId(sessionScheduleId);
-                  representativeAssignment = {
-                    eventId: sessionEventId,
-                    scheduleId: normalizedScheduleId,
-                    scheduleLabel: scheduleLabel,
-                    scheduleKey: buildScheduleKey(sessionEventId, normalizedScheduleId),
-                    canonicalScheduleId: normalizedScheduleId,
-                    canonicalScheduleKey: buildScheduleKey(sessionEventId, normalizedScheduleId)
-                  };
-                }
               }
             }
           });
