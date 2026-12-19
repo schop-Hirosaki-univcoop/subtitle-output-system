@@ -2,7 +2,7 @@
 // 読み込み・保存は src/events/faculties-panel.js が行い、ここに中身を入れます。
 import { reactive, inject } from "vue";
 import { ensureString } from "../../scripts/shared/text.js";
-import { formatDateTimeLocal } from "../../scripts/events/helpers.js";
+import { formatDateTimeLocal } from "../lib/datetime-local.js";
 
 export const FACULTIES_KEY = Symbol("faculties-actions");
 

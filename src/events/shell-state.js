@@ -5,7 +5,7 @@ import { reactive, computed } from "vue";
 import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
 import { selectionState, selectedEvent, selectedSchedule, canActivatePanelNow } from "./selection-state.js";
 import { authState } from "./auth-state.js";
-import { shortcutKeyForPanel } from "../../scripts/events/config.js";
+import { shortcutKeyForPanel } from "./panel-config.js";
 import { ensureString } from "../../scripts/shared/text.js";
 
 

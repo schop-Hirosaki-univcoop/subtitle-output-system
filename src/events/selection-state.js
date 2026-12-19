@@ -3,7 +3,7 @@
 // ほかの表示（外枠・イベントと日程のパネル）は、ここから computed で求める（shell-state.js・events-panel-state.js・schedules-panel-state.js）。
 // 中の配列とオブジェクトは見張らない（shallowReactive）。書き換えるときは、いつも新しい配列・Set を入れる。
 import { shallowReactive, computed } from "vue";
-import { PANEL_CONFIG } from "../../scripts/events/config.js";
+import { PANEL_CONFIG } from "./panel-config.js";
 import { ensureString } from "../../scripts/shared/text.js";
 import { authState } from "./auth-state.js";
 

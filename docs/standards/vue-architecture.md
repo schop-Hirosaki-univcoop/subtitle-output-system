@@ -2,7 +2,7 @@
 
 ディスプレイ（`display.html`）以外の画面は、全部 Vue で作ります（2026-12-19 決定）。この文書は、その置き場所と書き方の決まりです。CSS の書き方は [CSS のルール](./css-rules.md)、大きさと色は [デザインの基準](./design-tokens.md)、ボタンや呼び方は [画面の決まり](./ui-conventions.md) に従います。
 
-今は移している途中です。events の画面とテロップ操作には、まだ HTML の骨組み・`scripts/events`・`scripts/operator` が残っています。新しく作るものと、移すものは、この決まりに合わせます。
+今は移している途中です。events の画面は Vue のアプリ（`EventsApp.vue`）になりました（`scripts/events` はなくした）。テロップ操作には、まだ `scripts/operator` が残っています。新しく作るものと、移すものは、この決まりに合わせます。
 
 ## 対象
 
@@ -18,13 +18,14 @@
 | --- | --- | --- | --- |
 | `src/components/` | 部品（`.vue`）。見た目と、押したときに操作を呼ぶこと | 使う | 部品の中だけ |
 | `src/<画面>/…-state.js` | 画面の状態（`reactive` のモジュール）と、状態から表示を決める関数 | `reactive` だけ | 使わない |
+| `src/<画面>/<領域>.js` | その領域の操作と見張り（例 `src/events/flow.js`・`gl-panel.js`）。購読などは `init…()` で始め、止める関数を返す | `watch`・`computed` | フォーカス・スクロール・大きさを読むときだけ |
 | `src/composables/` | 部品から使う、状態と操作のひとまとまり（`use…`） | 使う | 使わない |
 | `src/services/` | Firebase と GAS の読み書き・購読 | 使わない | 使わない |
 | `src/lib/` | Vue にも DOM にも Firebase にも依存しない関数（パス、日付、文字列など）。ディスプレイからも読む | 使わない | 使わない |
 | `src/main-*.js` | 画面ごとの入口（`createApp` とマウント） | 使う | マウント先だけ |
 | `scripts/display/` | ディスプレイ（Vue にしない） | 使わない | 使う |
 
-`scripts/events`・`scripts/operator`・`scripts/shared`・`scripts/question-form`・`scripts/gl-form` は、移し終えたらなくします。
+`scripts/operator`・`scripts/shared`・`scripts/question-form`・`scripts/gl-form` は、移し終えたらなくします（`scripts/events` はなくした）。
 
 ## 状態
 
@@ -36,7 +37,8 @@
 ## 部品と操作のつなぎ方
 
 - 部品に渡す操作は、状態のモジュールに置いた `use…Actions()` で受け取ります（中身は `inject`。部品が `inject(KEY)` を直接呼ばない）。
-- 操作を渡すのは、画面の入口（今は `src/events/mount.js`・`src/operator/mount.js`）です。移し終えたら、画面の一番上の部品（`App.vue`）が `provide` します。
+- 操作を渡すのは、画面の一番上の部品です（events の画面は `EventsApp.vue`）。テロップ操作は、まだ入口（`src/operator/mount.js`）が渡します。
+- 画面の流れや購読を始めるのも、画面の一番上の部品です（`src/events/<領域>.js` の `init…` を呼び、外すときに止める）。
 
 ## パネルの切り替え
 

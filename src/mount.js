@@ -1,5 +1,5 @@
 // mount.js: Vue の部品を、ページの決まった場所にマウントする共通の手順です。
-// 画面ごとのマウントは src/events/mount.js と src/operator/mount.js にまとめる（どの部品をどこに置き、どの操作を渡すか）。
+// テロップ操作のマウントは src/operator/mount.js にまとめる（どの部品をどこに置き、どの操作を渡すか）。events の画面は EventsApp.vue の中に部品を置く。
 import { createApp } from "vue";
 import ConfirmDialogContent from "./components/ConfirmDialogContent.vue";
 import { CONFIRM_DIALOG_KEY } from "./shared/confirm-dialog-state.js";

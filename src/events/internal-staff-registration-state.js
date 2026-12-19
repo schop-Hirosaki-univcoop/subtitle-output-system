@@ -7,7 +7,7 @@ import { ensureString } from "../../scripts/shared/text.js";
 
 export const INTERNAL_STAFF_REGISTRATION_KEY = Symbol("internal-staff-registration-actions");
 
-/** 内部スタッフの登録のダイアログの操作（submit）。src/events/mount.js が渡す */
+/** 内部スタッフの登録のダイアログの操作（submit）。EventsApp.vue が渡す */
 export function useInternalStaffRegistrationActions() {
   return inject(INTERNAL_STAFF_REGISTRATION_KEY);
 }

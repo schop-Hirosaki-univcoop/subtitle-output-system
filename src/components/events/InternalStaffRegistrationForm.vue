@@ -1,5 +1,5 @@
 <!-- InternalStaffRegistrationForm.vue: 初めてログインした人の「内部スタッフ登録」のダイアログの中身
-     （#flow-internal-staff-registration-dialog の .modal-panel にマウントする）。開くのと保存は EventAdminApp が行う -->
+     （AppDialogs.vue の #flow-internal-staff-registration-dialog の中に置く）。開くのと保存は src/events/internal-staff-registration.js -->
 <template>
   <div class="modal-header">
     <h2 id="flow-internal-staff-registration-dialog-title">内部スタッフ登録</h2>

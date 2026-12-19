@@ -1,5 +1,6 @@
 <!-- EventsApp.vue: events の画面（operator.html）の全体。テロップ操作も、この中のパネルに入る。
-  移している途中なので、まだ一部の中身は別の Vue のアプリがマウントする（src/events/mount.js）。中に直接置いた部品の操作は、ここで provide する。
+  部品に渡す操作をここで provide し、画面の流れ（ログイン・読み込み・選ぶ・確定して進む）と見張りを始める。
+  テロップ操作（scripts/operator）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする（第3段で、この中に入れる）。
   docs/standards/vue-architecture.md -->
 <template>
   <AppHeader />
@@ -14,57 +15,108 @@ import EventsWorkspace from "./layout/EventsWorkspace.vue";
 import AppDialogs from "./layout/AppDialogs.vue";
 import AppFooter from "./layout/AppFooter.vue";
 import { onBeforeUnmount, onMounted, provide } from "vue";
-import { actionsFor, provideActions } from "../../events/app-actions.js";
 import { useHostPresence } from "../../composables/useHostPresence.js";
 import { EVENTS_SHELL_KEY } from "../../events/shell-actions.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
-import { INTERNAL_STAFF_REGISTRATION_KEY } from "../../events/internal-staff-registration-state.js";
-import { submitInternalStaffRegistration, initInternalStaffRegistration } from "../../events/internal-staff-registration.js";
 import { SCHEDULES_PANEL_KEY } from "../../events/schedules-panel-state.js";
 import { SCHEDULE_DIALOG_KEY } from "../../events/schedule-dialog-state.js";
 import { GL_CONFIG_KEY } from "../../events/gl-config-state.js";
 import { GL_APPLICATIONS_KEY } from "../../events/gl-applications-state.js";
 import { GL_INTERNAL_STAFF_KEY } from "../../events/gl-internal-staff-state.js";
-import { glConfigActions, glApplicationsActions, glInternalStaffActions } from "../../events/gl-panel.js";
 import { FACULTIES_KEY } from "../../events/faculties-state.js";
-import { facultiesActions, initFacultiesPanel } from "../../events/faculties-panel.js";
 import { CHAT_KEY } from "../../events/chat-state.js";
+import { INTERNAL_STAFF_REGISTRATION_KEY } from "../../events/internal-staff-registration-state.js";
+import * as flow from "../../events/flow.js";
+import { initKeyboard } from "../../events/keyboard.js";
+import { initScheduleConflict } from "../../events/schedule-conflict.js";
+import { eventsApi } from "../../services/gas-api.js";
+import { confirmDialog } from "../../events/confirm.js";
+import { openDialog } from "../../events/dialog-state.js";
+import { glConfigActions, glApplicationsActions, glInternalStaffActions, initGlPanel } from "../../events/gl-panel.js";
+import { facultiesActions, initFacultiesPanel } from "../../events/faculties-panel.js";
 import { chatActions, initChat } from "../../events/chat.js";
-import { initFullscreen } from "../../events/fullscreen.js";
-import { initPrint } from "../../events/print.js";
+import { submitInternalStaffRegistration, initInternalStaffRegistration } from "../../events/internal-staff-registration.js";
+import { backupDatabase, restoreDatabase, copyDisplayUrl, openKeyboardHelp } from "../../events/header-actions.js";
+import { copySelectedScheduleQuestionLink } from "../../events/question-link-actions.js";
+import { toggleFullscreen, initFullscreen } from "../../events/fullscreen.js";
+import { printEvents, printGlShift, printGlStaff, initPrint } from "../../events/print.js";
 import { initLayout } from "../../events/layout.js";
 import { initOperatorEmbed } from "../../events/operator-embed.js";
 
-// 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
-useHostPresence();
-
-// 中に直接置いた部品に渡す操作（中身は src/events/mount.js が入れる）
-for (const key of [EVENTS_SHELL_KEY, EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY, GL_APPLICATIONS_KEY]) {
-  provide(key, actionsFor(key));
-}
-// GL リストの操作（印刷は今の動きにあるので、応募一覧の印刷だけ src/events/mount.js が足す）
-provideActions(GL_APPLICATIONS_KEY, glApplicationsActions);
+// --- 部品に渡す操作 ---
+provide(EVENTS_SHELL_KEY, {
+  showPanel: flow.showPanel,
+  copyDisplayUrl: () => void copyDisplayUrl(),
+  gotoTelopSchedule: flow.navigateToTelopSchedule,
+  backup: () => void backupDatabase(),
+  restore: () => void restoreDatabase(flow.loadEvents),
+  toggleFullscreen: () => void toggleFullscreen().catch(() => {}),
+  openKeyboardHelp
+});
+provide(EVENTS_PANEL_KEY, {
+  addEvent: () => flow.openEventDialog({ mode: "create" }),
+  printEvents,
+  refreshEvents: () => void flow.refreshEvents(),
+  selectEvent: flow.selectOnlyEvent,
+  confirmEvent: flow.confirmEventFromList,
+  toggleSelected: flow.toggleEventSelected,
+  editSelected: flow.editSelectedEvent,
+  deleteSelected: flow.deleteSelectedEvent,
+  deleteSelection: () => void flow.deleteSelectedEvents(),
+  submitEventDialog: () => void flow.submitEventDialog(),
+  closeEventDialog: flow.closeEventDialog
+});
+provide(SCHEDULES_PANEL_KEY, {
+  addSchedule: () => flow.openScheduleDialog({ mode: "create" }),
+  refreshSchedules: () => void flow.refreshSchedules(),
+  selectSchedule: flow.selectOnlySchedule,
+  confirmSchedule: flow.confirmScheduleFromList,
+  toggleSelected: flow.toggleScheduleSelected,
+  editSelected: flow.editSelectedSchedule,
+  deleteSelected: flow.deleteSelectedSchedule,
+  deleteSelection: () => void flow.deleteSelectedSchedules(),
+  copyQuestionLink: () => void copySelectedScheduleQuestionLink()
+});
+provide(SCHEDULE_DIALOG_KEY, { submit: () => void flow.submitScheduleDialog(), close: flow.closeScheduleDialog });
+provide(GL_APPLICATIONS_KEY, { ...glApplicationsActions, print: printGlShift, printStaff: printGlStaff });
 provide(GL_CONFIG_KEY, glConfigActions);
 provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
 provide(FACULTIES_KEY, facultiesActions);
 provide(CHAT_KEY, chatActions);
 provide(INTERNAL_STAFF_REGISTRATION_KEY, { submit: () => void submitInternalStaffRegistration() });
 
-// 学部・学科設定（ログインしたら共通の一覧を購読する）
-onBeforeUnmount(initFacultiesPanel());
-// オペレーターチャット（管理者の確認が済んだら購読する）
-onBeforeUnmount(initChat());
-// 内部スタッフの登録のダイアログの学部の一覧
-onBeforeUnmount(initInternalStaffRegistration());
+// --- 見張り（止める関数は、外すときに呼ぶ） ---
+const stops = [];
+const keep = (stop) => stops.push(stop);
+
+// 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
+useHostPresence();
+// 日程の競合（ディスプレイの割り当ての購読と判定）
+keep(
+  initScheduleConflict({
+    api: eventsApi,
+    openDialog,
+    showPanel: flow.showPanel,
+    setCommittedSchedule: (scheduleId) => flow.setCommittedSchedule(scheduleId),
+    followSchedule: flow.followDisplaySchedule
+  })
+);
+// GL リスト（開いているときだけ読み込む）・学部・学科設定・チャット・内部スタッフの登録の学部の一覧
+keep(initGlPanel({ confirm: confirmDialog }));
+keep(initFacultiesPanel());
+keep(initChat());
+keep(initInternalStaffRegistration());
 // 埋め込みのテロップ操作に、選んでいるものを渡す
-onBeforeUnmount(initOperatorEmbed());
-// フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
-onBeforeUnmount(initFullscreen());
-// 印刷のプレビュー（描いたあとで、プレビューの要素を使う）。
-// レイアウト（モバイルのパネル・チャットの高さ）も、描いたあとで要素の大きさを見張る
-let stopAfterMount = [];
+keep(initOperatorEmbed());
+// フルスクリーンのボタンの状態・キー操作
+keep(initFullscreen());
+keep(initKeyboard());
+// ログイン・読み込み（ログイン画面からの引き継ぎ）
+keep(flow.initEventsFlow());
+// 印刷のプレビューとレイアウトは、描いたあとで要素を使う
 onMounted(() => {
-  stopAfterMount = [initPrint(), initLayout()];
+  keep(initPrint());
+  keep(initLayout());
 });
-onBeforeUnmount(() => stopAfterMount.forEach((stop) => stop()));
+onBeforeUnmount(() => stops.forEach((stop) => stop()));
 </script>

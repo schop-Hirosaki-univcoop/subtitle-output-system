@@ -1,4 +1,4 @@
-// event-dialog-state.js: イベントの追加・編集のダイアログ（EventDialog.vue）の状態です。保存は EventAdminApp の submitEventDialog。
+// event-dialog-state.js: イベントの追加・編集のダイアログ（EventDialog.vue）の状態です。保存は src/events/flow.js の submitEventDialog。
 import { reactive } from "vue";
 
 export const eventDialogState = reactive({

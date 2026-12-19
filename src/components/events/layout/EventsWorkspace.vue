@@ -1,4 +1,4 @@
-<!-- EventsWorkspace.vue: events の画面の本体（ステップ表示・サイドバー・パネル・チャット）と、モバイルのパネルの背景。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。開いているパネルとフローのボタンは、選んでいるもの（selection-state.js）から決める。中のマウント先は動かない要素なので、描き直してもその中身を消さない -->
+<!-- EventsWorkspace.vue: events の画面の本体（ステップ表示・サイドバー・パネル・チャット）と、モバイルのパネルの背景。テロップ操作の中身は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする。開いているパネルとフローのボタンは、選んでいるもの（selection-state.js）から決める。中のマウント先は動かない要素なので、描き直してもその中身を消さない -->
 <template>
   <!-- メインステージ: 左の進行ガイドと右のパネル群で業務フローを構成 -->
   <main id="events-main" class="flow-main">
@@ -66,13 +66,13 @@
         <SidebarTools />
       </aside>
       <!-- 右ペイン: 各種管理モジュールの本体 -->
-      <div id="flow-stage-panels" class="flow-panels">
+      <div id="flow-stage-panels" class="flow-panels" tabindex="0" role="region" aria-label="メインパネル">
         <!-- イベント一覧パネル: 運用前に対象イベントを確定させる -->
         <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel" aria-labelledby="events-title" data-panel="events" :hidden="activePanel !== 'events'">
         <EventsPanel />
         <div class="flow-navigation">
-          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'events', next: false })">前へ</button>
-          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules" :disabled="!canUseFlowButton({ target: 'schedules', from: 'events', next: true })">確定</button>
+          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'events', next: false })" @click="goToPanel('events', 'events')">前へ</button>
+          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules" :disabled="!canUseFlowButton({ target: 'schedules', from: 'events', next: true })" @click="goToPanel('schedules', 'events')">確定</button>
         </div>
         </section>
 
@@ -80,8 +80,8 @@
         <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules" :hidden="activePanel !== 'schedules'">
         <SchedulesPanel />
         <div class="flow-navigation">
-          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'schedules', next: false })">前へ</button>
-          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator" :disabled="!canUseFlowButton({ target: 'operator', from: 'schedules', next: true })">確定</button>
+          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'schedules', next: false })" @click="goToPanel('events', 'schedules')">前へ</button>
+          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator" :disabled="!canUseFlowButton({ target: 'operator', from: 'schedules', next: true })" @click="goToPanel('operator', 'schedules')">確定</button>
         </div>
         </section>
 
@@ -160,7 +160,7 @@
                       <!-- 帯：送出の状況・ジャンル・質問種別・CSV 出力（Vue: TelopBand.vue） -->
                       <div id="op-telop-band-root" class="vue-contents"></div>
                       <!-- 右サイドテロップ：日程ごとの設定。本番中はほとんど触らないので、表示中の文言の1行にたたんでおく -->
-                      <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title" tabindex="-1">
+                      <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title" tabindex="0" role="region" aria-label="右サイドテロップ操作">
                         <!-- Vue: SideTelopPanel.vue -->
                         <div id="side-telop-root" class="vue-contents"></div>
                       </section>
@@ -291,5 +291,6 @@ import { layoutState, mobilePanelAttrs, mobileChatBadge } from "../../../events/
 import { toggleMobilePanel, closeMobilePanel } from "../../../events/layout.js";
 import { chatUnreadCount, handleChatInteraction } from "../../../events/chat.js";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
+import { goToPanel } from "../../../events/flow.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

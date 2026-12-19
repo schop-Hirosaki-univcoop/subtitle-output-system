@@ -36,7 +36,7 @@ export const schedulesPanelState = reactive({
   get committedLabel() {
     return schedulesPanelView.value.committedLabel;
   },
-  /** 「日程を選んでください」の案内。highlight は選ぶよう促したとき（ui-renderer.js）に少しの間だけ光らせる */
+  /** 「日程を選んでください」の案内。highlight は選ぶよう促したとき（flow.js）に少しの間だけ光らせる */
   selectionNote: {
     get visible() {
       return schedulesPanelView.value.selectionNoteVisible;

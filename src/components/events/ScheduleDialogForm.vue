@@ -1,5 +1,5 @@
 <!-- ScheduleDialogForm.vue: 「日程を追加・編集」のダイアログの中身（AppDialogs.vue の #flow-schedule-dialog の中に置く）。
-     開閉は EventAdminApp の openScheduleDialog・closeDialog、保存は handleScheduleFormSubmit が行う -->
+     開くのと保存は src/events/flow.js の openScheduleDialog・submitScheduleDialog -->
 <template>
   <form id="flow-schedule-form" @submit.prevent="actions.submit()">
     <div class="modal-header">

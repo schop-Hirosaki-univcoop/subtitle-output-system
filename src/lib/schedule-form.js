@@ -1,7 +1,7 @@
 // schedule-form.js: 日程のダイアログの入力を確かめて、保存する値にします（Vue にも Firebase にも依存しない）。
 import { ensureString } from "../../scripts/shared/text.js";
 import { normalizeKey } from "../../scripts/shared/admin-utils.js";
-import { formatDateTimeLocal } from "../../scripts/events/helpers.js";
+import { formatDateTimeLocal } from "./datetime-local.js";
 import { normalizeDateInputValue } from "../events/schedule-dialog-state.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
