@@ -1,5 +1,5 @@
 // gl-config-state.js: GL リストのパネル（GlPanel.vue）の「表示モードのタブ」と「募集設定」の状態です。
-// GlToolManager が読み込んだ設定を入れ、Vue が描きます。入力の確かめと班の数の知らせは、ここの関数で行う（Vue も DOM も使わない）。
+// src/events/gl-panel.js が読み込んだ設定を入れ、Vue が描きます。入力の確かめと班の数の知らせは、ここの関数で行う（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
 import {
   MAX_TEAM_COUNT,
