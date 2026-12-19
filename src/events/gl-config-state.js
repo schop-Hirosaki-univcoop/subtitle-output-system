@@ -36,7 +36,7 @@ export function configFormFromConfig(config) {
   if (!config || typeof config !== "object") return form;
   form.startAt = toDateTimeLocalString(config.startAt);
   form.endAt = toDateTimeLocalString(config.endAt);
-  const teamCount = deriveTeamCountFromConfig(config.defaultTeams || []);
+  const teamCount = deriveTeamCountFromConfig(config.defaultTeams || config.teams || []);
   form.teamCount = teamCount > 0 ? String(teamCount) : "";
   const scheduleTeams = config.scheduleTeams && typeof config.scheduleTeams === "object" ? config.scheduleTeams : {};
   Object.entries(scheduleTeams).forEach(([scheduleId, entry]) => {

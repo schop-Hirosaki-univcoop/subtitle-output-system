@@ -117,6 +117,13 @@ export const glScheduleAssignmentsPath = (eventId, scheduleId) =>
 export const glAssignmentPath = (eventId, scheduleId, glId) =>
   `${glScheduleAssignmentsPath(eventId, scheduleId)}/${requireKey(glId, "glId")}`;
 
+/**
+ * 旧形式の割り当て（glAssignments/{eventId}/{glId} に直接 status などを置いた形）の1項目。
+ * ルールでは glAssignments/{eventId}/{x} を丸ごと書けない（書き込み権限は1つ下の場所にある）ため、項目ごとに消します。
+ */
+export const glLegacyAssignmentFieldPath = (eventId, glId, field) =>
+  `${glAssignmentsPath(eventId)}/${requireKey(glId, "glId")}/${requireKey(field, "field")}`;
+
 // --- 表示（render）と在席（presence） ---
 
 export const DISPLAY_PRESENCE_PATH = "render/displayPresence";

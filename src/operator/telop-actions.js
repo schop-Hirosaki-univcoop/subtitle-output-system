@@ -159,9 +159,9 @@ async function resolvePreviousQuestion(nowShowing) {
   if (found) return found;
   const uid = String(nowShowing?.uid ?? "").trim();
   if (!uid) return null;
-  let isPickup = false;
+  let isPickup = nowShowing?.pickup === true;
   try {
-    isPickup = await pickupQuestionExists(uid);
+    isPickup = isPickup || (await pickupQuestionExists(uid));
   } catch (error) {
     console.warn(`[clearNowShowing] Failed to check pickup question for UID: ${uid}`, error);
   }

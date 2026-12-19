@@ -56,6 +56,8 @@ export function buildSeedDatabase(now = Date.now()) {
   const token = (scheduleId) => ({
     eventId: "evt_local",
     scheduleId,
+    participantId: "",
+    groupNumber: "",
     createdAt: now,
     updatedAt: now
   });
@@ -122,22 +124,8 @@ export function buildSeedDatabase(now = Date.now()) {
         evt_local: {
           eventId: "evt_local",
           slug: "evt_local",
-          faculties: [
-            {
-              faculty: "確認用学部",
-              fallbackLabel: "学科",
-              departmentLabel: "学科",
-              unitTree: {
-                label: "学科",
-                placeholder: "学科を選択してください",
-                allowCustom: true,
-                options: [
-                  { label: "確認用学科A", value: "確認用学科A" },
-                  { label: "確認用学科B", value: "確認用学科B" }
-                ]
-              }
-            }
-          ],
+          faculties: [{ faculty: "確認用学部", departments: ["確認用学科A", "確認用学科B"] }],
+          teams: ["1", "2"],
           defaultTeams: ["1", "2"],
           schedules: {
             sch_day1: { id: "sch_day1", label: "1日目", date: localDate(today) },

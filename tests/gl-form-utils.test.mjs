@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, formatShiftRange, formatScheduleOption, parseSchedules } from '../src/lib/gl-form-utils.js';
+import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, createUnitTreeFromArray, parseUnitOption, parseUnitLevel, formatShiftRange, formatScheduleOption, parseFaculties, parseSchedules } from '../src/lib/gl-form-utils.js';
 import { ensureString } from "../src/lib/text.js";
 
 test('CUSTOM_OPTION_VALUE is defined', () => {
@@ -67,6 +67,88 @@ test('formatPeriod returns empty string when both are null', () => {
   assert.equal(formatPeriod(undefined, undefined), '');
 });
 
+test('createUnitTreeFromArray creates unit tree from array', () => {
+  const result = createUnitTreeFromArray(['学科1', '学科2', '学科3'], '学科');
+  assert.equal(result.label, '学科');
+  assert.equal(result.placeholder, '学科を選択してください');
+  assert.equal(result.allowCustom, true);
+  assert.equal(result.options.length, 3);
+  assert.equal(result.options[0].value, '学科1');
+  assert.equal(result.options[0].label, '学科1');
+});
+
+test('createUnitTreeFromArray returns null for empty array', () => {
+  assert.equal(createUnitTreeFromArray([], '学科'), null);
+  assert.equal(createUnitTreeFromArray(['', '  ', '\t'], '学科'), null);
+});
+
+test('createUnitTreeFromArray returns null for non-array', () => {
+  assert.equal(createUnitTreeFromArray(null, '学科'), null);
+  assert.equal(createUnitTreeFromArray({}, '学科'), null);
+});
+
+test('parseUnitOption parses string value', () => {
+  const result = parseUnitOption('学科名', 'fallback');
+  assert.equal(result.value, '学科名');
+  assert.equal(result.label, '学科名');
+  assert.equal(result.children, null);
+});
+
+test('parseUnitOption parses number value', () => {
+  const result = parseUnitOption(123, 'fallback');
+  assert.equal(result.value, '123');
+  assert.equal(result.label, '123');
+});
+
+test('parseUnitOption parses object with value and label', () => {
+  const result = parseUnitOption({ value: 'val1', label: 'Label1' }, 'fallback');
+  assert.equal(result.value, 'val1');
+  assert.equal(result.label, 'Label1');
+});
+
+test('parseUnitOption uses fallback value when needed', () => {
+  const result = parseUnitOption({ label: 'Label Only' }, 'fallback-value');
+  assert.equal(result.value, 'fallback-value');
+  assert.equal(result.label, 'Label Only');
+});
+
+test('parseUnitOption returns null for empty values', () => {
+  assert.equal(parseUnitOption('', 'fallback'), null);
+  assert.equal(parseUnitOption(null, 'fallback'), null);
+  // 空のオブジェクトでも fallbackValue が提供されていれば、それを使用してオブジェクトを返す
+  const result = parseUnitOption({}, 'fallback');
+  assert.notEqual(result, null);
+  assert.equal(result.value, 'fallback');
+  assert.equal(result.label, 'fallback');
+});
+
+test('parseUnitLevel parses array of options', () => {
+  const result = parseUnitLevel(['学科1', '学科2'], '学科');
+  assert.equal(result.label, '学科');
+  assert.equal(result.placeholder, '学科を選択してください');
+  assert.equal(result.allowCustom, true);
+  assert.equal(result.options.length, 2);
+});
+
+test('parseUnitLevel parses object with options', () => {
+  const result = parseUnitLevel({
+    label: '所属',
+    placeholder: '選択してください',
+    allowCustom: false,
+    options: ['A', 'B']
+  }, 'fallback');
+  assert.equal(result.label, '所属');
+  assert.equal(result.placeholder, '選択してください');
+  assert.equal(result.allowCustom, false);
+  assert.equal(result.options.length, 2);
+});
+
+test('parseUnitLevel returns null for invalid input', () => {
+  assert.equal(parseUnitLevel(null, 'fallback'), null);
+  assert.equal(parseUnitLevel('', 'fallback'), null);
+  assert.equal(parseUnitLevel([], 'fallback'), null);
+});
+
 test('formatShiftRange formats range with start and end on same day', () => {
   const startAt = new Date('2025-01-15T10:00:00+09:00').getTime();
   const endAt = new Date('2025-01-15T12:30:00+09:00').getTime();
@@ -130,6 +212,43 @@ test('formatScheduleOption falls back to id when label and range are missing', (
   };
   const result = formatScheduleOption(schedule);
   assert.equal(result, 'sch1');
+});
+
+test('parseFaculties parses array of faculty strings', () => {
+  const result = parseFaculties(['学部1', '学部2']);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].faculty, '学部1');
+  assert.equal(result[1].faculty, '学部2');
+});
+
+test('parseFaculties parses array of faculty objects', () => {
+  const result = parseFaculties([
+    { faculty: '学部1', units: ['学科1', '学科2'] },
+    { faculty: '学部2', departments: ['学科3'] }
+  ]);
+  assert.equal(result.length, 2);
+  assert.equal(result[0].faculty, '学部1');
+  assert.equal(result[1].faculty, '学部2');
+});
+
+test('parseFaculties parses object with faculty entries', () => {
+  const result = parseFaculties({
+    f1: '学部1',
+    f2: { faculty: '学部2', units: ['学科1'] }
+  });
+  assert(result.length >= 1);
+});
+
+test('parseFaculties filters out invalid entries', () => {
+  const result = parseFaculties(['', null, '  ', 'valid']);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].faculty, 'valid');
+});
+
+test('parseFaculties returns empty array for invalid input', () => {
+  assert.deepEqual(parseFaculties(null), []);
+  assert.deepEqual(parseFaculties(''), []);
+  assert.deepEqual(parseFaculties([]), []);
 });
 
 test('parseSchedules parses array of schedules', () => {

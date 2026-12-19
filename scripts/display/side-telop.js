@@ -91,16 +91,24 @@ export function resolveActiveRightPreset(presets, defaultText) {
 
 /**
  * 表示する文字を決めます。payload に値があればそれを、空や未指定なら既定の文字（fallback）を使います。
- * payload のキーは sideTelopLeft/sideTelopRight。
+ * payload のキーは sideTelopLeft/sideTelopRight（古い形の sideLeft/sideRight も読む）。
  * @param {Record<string, unknown>} payload
  * @param {{ left: string, right: string }} fallback
  * @returns {{ left: string, right: string }}
  */
 export function resolveSideTelops(payload = {}, fallback) {
-  const pick = (key, fallbackText) => trim(payload[key]) || fallbackText;
+  const pick = (primaryKey, legacyKey, fallbackText) => {
+    const has = (key) => Object.prototype.hasOwnProperty.call(payload, key);
+    if (!has(primaryKey) && !has(legacyKey)) {
+      return fallbackText;
+    }
+    const raw = has(primaryKey) ? payload[primaryKey] : payload[legacyKey];
+    const normalized = typeof raw === "undefined" ? "" : String(raw ?? "").trim();
+    return normalized || fallbackText;
+  };
   return {
-    left: pick("sideTelopLeft", fallback.left),
-    right: pick("sideTelopRight", fallback.right)
+    left: pick("sideTelopLeft", "sideLeft", fallback.left),
+    right: pick("sideTelopRight", "sideRight", fallback.right)
   };
 }
 

@@ -13,6 +13,7 @@ import {
   questionStatusSchedulePath,
   questionStatusEntryPath,
   glAssignmentPath,
+  glLegacyAssignmentFieldPath,
   renderSchedulePath,
   activeSchedulePath,
   displaySessionPath,
@@ -43,6 +44,7 @@ test("パス: 各区切りを前後の空白を除いて組み立てる", () => 
   assert.equal(normalQuestionPath("q1"), "questions/normal/q1");
   assert.equal(pickupQuestionPath("p1"), "questions/pickup/p1");
   assert.equal(glAssignmentPath("ev", "s1", "g1"), "glAssignments/ev/s1/g1");
+  assert.equal(glLegacyAssignmentFieldPath("ev", "g1", "status"), "glAssignments/ev/g1/status");
   assert.equal(activeSchedulePath("ev"), "render/events/ev/activeSchedule");
   assert.equal(displaySessionPath("ev", "u1"), "render/events/ev/sessions/u1");
   assert.equal(operatorPresenceEntryPath("ev", "sess"), "operatorPresence/ev/sess");

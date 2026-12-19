@@ -14,17 +14,17 @@ export function isPickupLabel(name, pickupFlag) {
 }
 
 /**
- * テロップに出す内容を、質問のレコードから決めます（nowShowing には uid だけが入っている）。
+ * テロップに出す内容を決めます。nowShowing に直接入っている値（古いデータ）を優先し、無い項目は質問のレコードから補います。
  * 通常の質問のレコードがあればそれを、無ければ Pick Up Question のレコードを使います。
  * @param {{ data: Record<string, unknown> | null, normal: Record<string, unknown> | null, pickup: Record<string, unknown> | null }} source
  * @returns {{ uid: string, name: string, question: string, genre: string, pickup: boolean, noLabel: boolean, hasQuestion: boolean }}
  */
 export function resolveTelopContent({ data, normal, pickup }) {
   const record = normal && typeof normal === "object" ? normal : pickup && typeof pickup === "object" ? pickup : null;
-  const name = trim(record?.name);
-  const question = trim(record?.question);
-  const genre = trim(record?.genre);
-  const isPickup = record?.type === "pickup" || (!normal && Boolean(pickup));
+  const name = trim(data?.name) || trim(record?.name);
+  const question = trim(data?.question) || trim(record?.question);
+  const genre = trim(data?.genre) || trim(record?.genre);
+  const isPickup = data?.pickup === true || record?.type === "pickup" || (!normal && Boolean(pickup));
   return {
     uid: trim(data?.uid),
     name,

@@ -8,6 +8,7 @@ import {
   glSlugIndexPath,
   glApplicationPath,
   glAssignmentPath,
+  glLegacyAssignmentFieldPath,
   questionStatusEventPath,
   questionStatusSchedulePath,
   renderEventChildPath,
@@ -168,6 +169,8 @@ export function buildScheduleCleanupUpdates({
 }
 
 // 旧形式の割り当て（glAssignments/{eventId}/{glId} の直下）に置かれていた項目
+const LEGACY_ASSIGNMENT_FIELDS = ["status", "teamId", "updatedAt", "updatedByUid", "updatedByName", "schedules"];
+
 /**
  * 内部スタッフ（GL の応募）1件と、その割り当ての削除パスを返します。
  * 割り当ては normalizeAssignmentSnapshot（gl-utils.js）の結果の1件で、
@@ -176,7 +179,7 @@ export function buildScheduleCleanupUpdates({
  * @param {{
  *   eventId: string,
  *   applicationId: string,
- *   assignmentEntry?: { schedules?: Map<string, unknown> } | null
+ *   assignmentEntry?: { fallback?: unknown, schedules?: Map<string, unknown> } | null
  * }} input
  * @returns {Record<string, null>}
  */
@@ -197,5 +200,11 @@ export function buildGlApplicationCleanupUpdates({ eventId, applicationId, assig
   scheduleKeys.forEach((scheduleKey) => {
     updates[glAssignmentPath(eventKey, scheduleKey, applicationKey)] = null;
   });
+  if (assignmentEntry?.fallback) {
+    // 旧形式では、日程ごとの割り当ても glAssignments/{eventId}/{glId}/{scheduleId} に置かれていた
+    new Set([...LEGACY_ASSIGNMENT_FIELDS, ...scheduleKeys]).forEach((field) => {
+      updates[glLegacyAssignmentFieldPath(eventKey, applicationKey, field)] = null;
+    });
+  }
   return updates;
 }
