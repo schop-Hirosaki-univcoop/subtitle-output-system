@@ -338,6 +338,332 @@ function cleanupFlatQuestionStatus_(options) {
   return summary;
 }
 
+// === 古い形のデータを、今の形に変える（1回だけ） ====================
+// #1〜#700 の作り直しで形が変わったデータを、今の画面が書く形にそろえ、どこからも使わない名残を消す。
+// C-5（参加者リスト廃止の移行）と C-6（古い質問の状態の削除）のあとに、Apps Script エディタから
+// migrateLegacyDataDryRun → migrateLegacyData の順に実行する（docs/manual-deploy-checklist.md の C-7）。
+// 何度実行しても同じ結果になる（2回目以降は変更なし）。変え方は、今の画面（GL 応募フォームなど）が古い形を読むときと同じ。
+function migrateLegacyDataDryRun() {
+  return migrateLegacyData_({ dryRun: true });
+}
+
+function migrateLegacyData() {
+  return migrateLegacyData_({ dryRun: false });
+}
+
+function migrateLegacyData_(options) {
+  const dryRun = !options || options.dryRun !== false;
+  const token = getFirebaseAccessToken_();
+  const data = {};
+  ["glIntake", "glAssignments", "render", "questionIntake/schedules", "questionIntake/tokens", "questionIntake/submissionErrors", "questions", "screens/approved"].forEach((path) => {
+    data[path] = fetchRtdb_(path, token);
+  });
+  const plan = planLegacyDataMigration_(data);
+  if (!dryRun && Object.keys(plan.updates).length) {
+    patchRtdb_(plan.updates, token);
+  }
+  const summary = Object.assign({ dryRun }, plan.summary);
+  console.log(JSON.stringify({ summary }, null, 2));
+  return summary;
+}
+
+const isPlainObject_ = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const legacyString_ = (value) => (value === null || value === undefined ? "" : String(value).trim());
+const listOf_ = (value) => (Array.isArray(value) ? value : isPlainObject_(value) ? Object.values(value) : []);
+const sameJson_ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// --- 学部（src/lib/gl-form-utils.js の parseFaculties・parseUnitLevel・parseUnitOption と同じ読み方） ---
+function legacyUnitOption_(raw, fallbackValue) {
+  if (typeof raw === "string" || typeof raw === "number") {
+    const value = legacyString_(raw);
+    return value ? { label: value, value } : null;
+  }
+  if (!isPlainObject_(raw)) return null;
+  const pick = (...values) => values.find((v) => v !== null && v !== undefined);
+  const value = legacyString_(pick(raw.value, raw.id, raw.code, fallbackValue, raw.label, raw.name, ""));
+  const label = legacyString_(pick(raw.label, raw.name, value));
+  if (!value && !label) return null;
+  const option = { label: label || value, value: value || label };
+  const childSource = pick(raw.children, raw.next, raw.units, null);
+  const children = childSource ? legacyUnitLevel_(childSource, legacyString_(pick(raw.childLabel, raw.nextLabel, "")) || undefined) : null;
+  if (children) option.children = children;
+  return option;
+}
+
+function legacyUnitLevel_(raw, fallbackLabel) {
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    const options = raw.map((item, index) => legacyUnitOption_(item, String(index))).filter(Boolean);
+    if (!options.length) return null;
+    const label = legacyString_(fallbackLabel) || "所属";
+    return { label, placeholder: `${label}を選択してください`, allowCustom: true, options };
+  }
+  if (!isPlainObject_(raw)) return null;
+  const pick = (...values) => values.find((v) => v !== null && v !== undefined);
+  const label = legacyString_(pick(raw.label, raw.name, raw.title, raw.type, fallbackLabel)) || "学科";
+  const placeholder = legacyString_(pick(raw.placeholder, raw.hint, "")) || `${label}を選択してください`;
+  const source = pick(raw.options, raw.values, raw.items, raw.list, raw.departments, raw.choices, null);
+  let options = [];
+  if (Array.isArray(source)) options = source.map((item, index) => legacyUnitOption_(item, String(index))).filter(Boolean);
+  else if (isPlainObject_(source)) options = Object.keys(source).map((key) => legacyUnitOption_(source[key], key)).filter(Boolean);
+  if (!options.length && Array.isArray(raw.children)) {
+    options = raw.children.map((item, index) => legacyUnitOption_(item, String(index))).filter(Boolean);
+  }
+  if (!options.length) return null;
+  return { label, placeholder, allowCustom: raw.allowCustom !== false, options };
+}
+
+/** 学部の一覧を、今の形（faculty・fallbackLabel・departmentLabel・unitTree）にする。名前の無いものは、画面も読まないので除く */
+function normalizeLegacyFaculties_(raw) {
+  return listOf_(raw)
+    .map((entry) => {
+      if (typeof entry === "string" || typeof entry === "number") {
+        const faculty = legacyString_(entry);
+        return faculty ? { faculty, fallbackLabel: "学科", departmentLabel: "学科" } : null;
+      }
+      if (!isPlainObject_(entry)) return null;
+      const faculty = legacyString_(entry.faculty !== undefined ? entry.faculty : entry.name);
+      if (!faculty) return null;
+      const unitLabel = legacyString_(entry.departmentLabel !== undefined ? entry.departmentLabel : entry.unitLabel);
+      const source = [entry.units, entry.unitTree, entry.hierarchy].find((v) => v !== null && v !== undefined);
+      let unitTree = legacyUnitLevel_(source, unitLabel || "学科");
+      if (!unitTree && Array.isArray(entry.departments)) {
+        const values = entry.departments.map(legacyString_).filter(Boolean);
+        const label = unitLabel || "学科";
+        if (values.length) {
+          unitTree = { label, placeholder: `${label}を選択してください`, allowCustom: true, options: values.map((v) => ({ label: v, value: v })) };
+        }
+      }
+      const fallbackLabel = legacyString_(entry.fallbackLabel) || unitLabel || (unitTree && unitTree.label) || "学科";
+      const result = { faculty, fallbackLabel, departmentLabel: unitLabel || fallbackLabel };
+      if (unitTree) result.unitTree = unitTree;
+      return result;
+    })
+    .filter(Boolean);
+}
+
+// --- GL の班（src/lib/gl-utils.js の sanitizeTeamList と同じ） ---
+function legacyTeamList_(source) {
+  const list = Array.isArray(source) ? source : isPlainObject_(source) && Array.isArray(source.teams) ? source.teams : [];
+  return list
+    .map(legacyString_)
+    .filter((team, index, array) => Boolean(team) && array.indexOf(team) === index)
+    .slice(0, 50);
+}
+
+// --- GL の割り当て（src/lib/gl-utils.js の normalizeAssignmentEntry と同じ） ---
+function legacyAssignmentEntry_(raw) {
+  if (!isPlainObject_(raw)) return null;
+  const status = legacyString_(raw.status);
+  const teamId = legacyString_(raw.teamId);
+  if (!status && !teamId) return null;
+  const entry = { status: status || "team", teamId, updatedAt: Number(raw.updatedAt) || 0 };
+  if (legacyString_(raw.updatedByUid)) entry.updatedByUid = legacyString_(raw.updatedByUid);
+  if (legacyString_(raw.updatedByName)) entry.updatedByName = legacyString_(raw.updatedByName);
+  return entry;
+}
+
+/**
+ * 古い形のデータを今の形に変える書き込み（updates）と、件数（summary）を作ります（RTDB に触らない）。
+ * @param {Record<string, any>} data 読んだデータ（キーは読んだ場所）
+ */
+function planLegacyDataMigration_(data) {
+  const updates = {};
+  const summary = {
+    convertedFaculties: 0,
+    convertedGlConfigs: 0,
+    convertedGlAssignments: 0,
+    convertedNowShowing: 0,
+    clearedNowShowing: 0,
+    removedRotationAssignments: 0,
+    removedScheduleFields: 0,
+    removedTokenFields: 0,
+    removedSubmissionErrors: 0,
+    removedStudentIds: 0,
+    removedOldApprovals: 0
+  };
+  const glIntake = data.glIntake || {};
+  const intakeSchedules = data["questionIntake/schedules"] || {};
+
+  // 1. 学部の一覧（共通の一覧と、イベントごとの GL の設定）
+  const catalog = glIntake.facultyCatalog;
+  if (isPlainObject_(catalog) && catalog.faculties !== undefined) {
+    const next = normalizeLegacyFaculties_(catalog.faculties);
+    if (!sameJson_(next, catalog.faculties)) {
+      updates["glIntake/facultyCatalog/faculties"] = next;
+      summary.convertedFaculties += 1;
+    }
+  }
+
+  // 2. GL の募集設定
+  Object.keys(glIntake.events || {}).forEach((eventId) => {
+    const config = glIntake.events[eventId];
+    if (!isPlainObject_(config)) return;
+    const base = `glIntake/events/${eventId}`;
+    let changed = false;
+    if (config.faculties !== undefined) {
+      const next = normalizeLegacyFaculties_(config.faculties);
+      if (!sameJson_(next, config.faculties)) {
+        updates[`${base}/faculties`] = next;
+        summary.convertedFaculties += 1;
+      }
+    }
+    // 班：teams（古い名前）は defaultTeams に寄せる
+    if (config.teams !== undefined) {
+      if (config.defaultTeams === undefined) updates[`${base}/defaultTeams`] = legacyTeamList_(config.teams);
+      updates[`${base}/teams`] = null;
+      changed = true;
+    }
+    // 日程ごとの班：配列だけの古い形は { teams, teamCount } にする
+    Object.keys(isPlainObject_(config.scheduleTeams) ? config.scheduleTeams : {}).forEach((scheduleId) => {
+      const value = config.scheduleTeams[scheduleId];
+      if (isPlainObject_(value) && (value.teams !== undefined || value.teamCount !== undefined)) return;
+      const teams = legacyTeamList_(value);
+      updates[`${base}/scheduleTeams/${scheduleId}`] = teams.length ? { teams, teamCount: teams.length } : null;
+      changed = true;
+    });
+    // 日程：scheduleSummary・scheduleOptions（古い名前）は schedules に寄せる。日程に置いていた班は消す
+    let schedules = config.schedules;
+    ["scheduleSummary", "scheduleOptions"].forEach((key) => {
+      if (config[key] === undefined) return;
+      if (!schedules || !listOf_(schedules).length) schedules = config[key];
+      updates[`${base}/${key}`] = null;
+      changed = true;
+    });
+    if (schedules !== undefined) {
+      const map = {};
+      (Array.isArray(schedules) ? schedules.map((s) => [s && s.id, s]) : Object.keys(schedules || {}).map((k) => [k, schedules[k]])).forEach(([key, schedule]) => {
+        const id = legacyString_((schedule && schedule.id) || key);
+        if (!id) return;
+        map[id] = { id, label: legacyString_((schedule && (schedule.label || schedule.date)) || id), date: legacyString_(schedule && schedule.date) };
+      });
+      if (!sameJson_(map, config.schedules)) {
+        updates[`${base}/schedules`] = map;
+        changed = true;
+      }
+    }
+    if (changed) summary.convertedGlConfigs += 1;
+  });
+
+  // 3. GL の割り当て：glAssignments/{eventId}/{glId} に直接置いた古い形を、日程ごと（{eventId}/{scheduleId}/{glId}）にする。
+  //    日程の無い割り当ては、日程ごとのものが無いすべての日程に入れる（今の画面が読むときと同じ）
+  Object.keys(data.glAssignments || {}).forEach((eventId) => {
+    const branch = data.glAssignments[eventId];
+    if (!isPlainObject_(branch)) return;
+    Object.keys(branch).forEach((glId) => {
+      const node = branch[glId];
+      const fallback = legacyAssignmentEntry_(node);
+      if (!fallback) return;
+      const explicit = {};
+      const scheduleSource = isPlainObject_(node.schedules) ? node.schedules : {};
+      Object.keys(node).concat(Object.keys(scheduleSource)).forEach((key) => {
+        const entry = legacyAssignmentEntry_(Object.prototype.hasOwnProperty.call(scheduleSource, key) ? scheduleSource[key] : node[key]);
+        if (entry && key !== "schedules") explicit[key] = entry;
+      });
+      const scheduleIds = new Set(Object.keys(intakeSchedules[eventId] || {}).concat(Object.keys(explicit)));
+      scheduleIds.forEach((scheduleId) => {
+        const current = isPlainObject_(branch[scheduleId]) && !legacyAssignmentEntry_(branch[scheduleId]) ? branch[scheduleId][glId] : null;
+        if (current) return; // 日程ごとの今の形が先にあれば、そちらを使う
+        updates[`glAssignments/${eventId}/${scheduleId}/${glId}`] = explicit[scheduleId] || fallback;
+      });
+      updates[`glAssignments/${eventId}/${glId}`] = null;
+      summary.convertedGlAssignments += 1;
+    });
+  });
+
+  // 4. 表示：nowShowing は uid だけにする（名前・質問文は質問から引く）。uid の無い古い形は、名前と質問文から質問を探す
+  const questions = data.questions || {};
+  const findQuestionUid = (now) => {
+    for (const kind of ["normal", "pickup"]) {
+      const branch = questions[kind] || {};
+      const uid = Object.keys(branch).find((key) => {
+        const q = branch[key] || {};
+        return legacyString_(q.name) === legacyString_(now.name) && legacyString_(q.question) === legacyString_(now.question);
+      });
+      if (uid) return uid;
+    }
+    return "";
+  };
+  const renderEvents = (data.render && data.render.events) || {};
+  Object.keys(renderEvents).forEach((eventId) => {
+    const branch = renderEvents[eventId];
+    if (!isPlainObject_(branch)) return;
+    if (branch.rotationAssignments !== undefined) {
+      updates[`render/events/${eventId}/rotationAssignments`] = null;
+      summary.removedRotationAssignments += 1;
+    }
+    Object.keys(branch).forEach((scheduleId) => {
+      if (["activeSchedule", "sessions", "rotationAssignments"].includes(scheduleId)) return;
+      const node = branch[scheduleId];
+      const now = isPlainObject_(node) ? node.nowShowing : null;
+      if (!isPlainObject_(now)) return;
+      const base = `render/events/${eventId}/${scheduleId}`;
+      const right = legacyString_(now.sideTelopRight !== undefined ? now.sideTelopRight : now.sideRight);
+      if (right && !(isPlainObject_(node.sideTelops) && node.sideTelops.right)) {
+        updates[`${base}/sideTelops/right`] = { items: [right], activeIndex: 0 };
+      }
+      const uid = legacyString_(now.uid) || findQuestionUid(now);
+      if (!uid) {
+        updates[`${base}/nowShowing`] = null;
+        summary.clearedNowShowing += 1;
+      } else if (!sameJson_(now, { uid })) {
+        updates[`${base}/nowShowing`] = { uid };
+        summary.convertedNowShowing += 1;
+      }
+    });
+  });
+
+  // 5. 日程：今は書かない参加者数・班を消す
+  Object.keys(intakeSchedules).forEach((eventId) => {
+    Object.keys(intakeSchedules[eventId] || {}).forEach((scheduleId) => {
+      const schedule = intakeSchedules[eventId][scheduleId];
+      if (!isPlainObject_(schedule)) return;
+      ["participantCount", "glTeamCount", "teams"].forEach((field) => {
+        if (schedule[field] === undefined) return;
+        updates[`questionIntake/schedules/${eventId}/${scheduleId}/${field}`] = null;
+        summary.removedScheduleFields += 1;
+      });
+    });
+  });
+
+  // 6. 質問フォームのリンク：参加者ごとのリンクの名残（空の participantId・groupNumber・participantUid）を消す（C-5 のあと）
+  const tokens = data["questionIntake/tokens"] || {};
+  Object.keys(tokens).forEach((token) => {
+    const record = tokens[token];
+    if (!isPlainObject_(record) || legacyString_(record.participantId)) return;
+    ["participantId", "groupNumber", "participantUid"].forEach((field) => {
+      if (record[field] === undefined) return;
+      updates[`questionIntake/tokens/${token}/${field}`] = null;
+      summary.removedTokenFields += 1;
+    });
+  });
+
+  // 7. そのほかの名残：送信エラーの記録・応募の学籍番号（#767）・古い形のディスプレイの承認（#835）
+  if (data["questionIntake/submissionErrors"] !== null && data["questionIntake/submissionErrors"] !== undefined) {
+    updates["questionIntake/submissionErrors"] = null;
+    summary.removedSubmissionErrors += 1;
+  }
+  const applications = glIntake.applications || {};
+  Object.keys(applications).forEach((eventId) => {
+    Object.keys(applications[eventId] || {}).forEach((applicationId) => {
+      const application = applications[eventId][applicationId];
+      if (isPlainObject_(application) && application.studentId !== undefined) {
+        updates[`glIntake/applications/${eventId}/${applicationId}/studentId`] = null;
+        summary.removedStudentIds += 1;
+      }
+    });
+  });
+  const approved = data["screens/approved"] || {};
+  Object.keys(approved).forEach((key) => {
+    if (approved[key] === true) {
+      updates[`screens/approved/${key}`] = null;
+      summary.removedOldApprovals += 1;
+    }
+  });
+
+  return { updates, summary };
+}
+
 function generateQuestionToken_() {
   // 32文字の [0-9a-f]（GAS の token 形式 /^[A-Za-z0-9_-]{12,128}$/ を満たす）
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "").slice(0, 32);
