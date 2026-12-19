@@ -1,4 +1,4 @@
-// operator-embed.js: events の画面に埋め込んだテロップ操作（scripts/operator。window.operatorEmbed）とつなぎます。
+// operator-embed.js: events の画面に埋め込んだテロップ操作（src/operator/telop.js。window.operatorEmbed）とつなぎます。
 // - 選んでいるものから文脈を作る（src/lib/operator-context.js）。テロップ操作は、これを見張って state に入れる
 // - ルビ辞書・操作ログのパネルを開いた・閉じたことを渡す（開いたときに読み込む）
 // - ログインしたら、先に読み込んでおく（テロップ操作のパネルを開いたときに待たないように）
@@ -15,8 +15,7 @@ let loading = null;
 /** 埋め込みのテロップ操作を読み込み、使えるようになるまで待つ */
 async function ensureOperatorEmbed() {
   if (!loading) {
-    document.documentElement.dataset.operatorEmbedPrefix = "op-";
-    loading = import("../../scripts/operator/index.js")
+    loading = import("../operator/telop.js")
       .then(() => window.operatorEmbed?.waitUntilReady?.())
       .catch((error) => {
         loading = null;
@@ -49,7 +48,7 @@ export const operatorContext = computed(() =>
 /** ルビ辞書・操作ログのパネルを開いているか（開いたときに読み込む） */
 async function applyToolPanels(panel) {
   const state = { dictionary: panel === "dictionary", logs: panel === "logs" };
-  if (!window.operatorEmbed?.app && !state.dictionary && !state.logs) return;
+  if (!window.operatorEmbed && !state.dictionary && !state.logs) return;
   const embed = await ensureOperatorEmbed();
   embed?.setToolPanelsActive?.(state);
 }

@@ -1,6 +1,6 @@
 <!-- EventsApp.vue: events の画面（operator.html）の全体。テロップ操作も、この中のパネルに入る。
   部品に渡す操作をここで provide し、画面の流れ（ログイン・読み込み・選ぶ・確定して進む）と見張りを始める。
-  テロップ操作（scripts/operator）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする（第3段で、この中に入れる）。
+  テロップ操作（src/operator）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする（第3段で、この中に入れる）。
   docs/standards/vue-architecture.md -->
 <template>
   <AppHeader />

@@ -1,6 +1,6 @@
 // operator-state.js: テロップ操作の状態です（Vue の shallowReactive。中の Map・配列は見張らないので、書き換えるときはいつも入れ替える）。
 // 質問・イベント・日程のデータは questionSources に置き、一覧に使う形（scheduleMetadata など）は computed で求める。
-// ログアウトしたら resetOperatorState で初めに戻す。読み書きは、まだ scripts/operator が行う（移し終えたら、領域ごとの状態に分ける）。
+// ログアウトしたら resetOperatorState で初めに戻す。読み書きするのは src/operator のそれぞれの動き（telop-context.js・display-monitor.js など）。
 import { shallowReactive, computed } from "vue";
 import {
   buildEventsById,
@@ -50,7 +50,7 @@ export function createInitialState() {
 
 /**
  * 購読で届いたデータ（そのまま）。質問の一覧に使う形は、下の computed で求める。
- * 書くのは、購読の結果を受け取る所だけ（scripts/operator/app.js・auth-manager.js・context-manager.js）
+ * 書くのは、購読の結果を受け取る所だけ（question-streams.js・telop-context.js・pickup.js）
  */
 export const questionSources = shallowReactive({
   /** 選んでいるイベントの質問（通常）と Pick Up（src/services/event-question-source.js） */
