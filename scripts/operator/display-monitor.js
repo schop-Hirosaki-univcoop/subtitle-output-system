@@ -3,7 +3,7 @@
 // - 選んでいるイベントのセッション（render/events/{eventId}/sessions）の購読
 // - 在席（render/displayPresence）の購読と、古い在席の片付け（30秒ごと）
 // 結果は app.state（displayAsset・displaySession・displaySessions・isDisplaySessionActive・channelAssignment）に入れる。
-// バナーと送出の操作は、その代入を見て描き直る（view-refresh.js）。答えの出し方は display-status.js。
+// バナーと送出の操作は、src/operator/telop-view.js が状態から求める。答えの出し方は display-status.js。
 import { database, ref, onValue, remove, displayPresenceRootRef, getDisplayPresenceEntryRef } from "../shared/firebase/client.js";
 import { displaySessionsPath } from "../shared/rtdb-paths.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";

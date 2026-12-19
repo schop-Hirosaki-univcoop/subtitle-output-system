@@ -1,14 +1,8 @@
 // channel-presence-state.js: オペレーター画面のバナーの「オペレーターの選択状況」（ChannelPresenceList.vue）の状態です。
-// 在席の購読は scripts/operator が行い、scripts/operator/ui-renderer.js の renderChannelPresenceList がここに中身を入れます。
+// まとめ方は下の関数で決め、src/operator/telop-view.js が状態から computed で求める。
 // 日程ごとのまとめ方は下の関数で決める（Vue も DOM も使わない）。
-import { reactive } from "vue";
 import { readPresenceEntry } from "../../scripts/shared/presence-keys.js";
 import { ensureString } from "../../scripts/shared/text.js";
-
-export const channelPresenceState = reactive({
-  /** @type {Array<{key:string, label:string, active:boolean, members:Array<{key:string, name:string, isSelf:boolean}>}>} */
-  groups: []
-});
 
 /**
  * 在席を、日程ごとにまとめて日程の名前の順に並べます。

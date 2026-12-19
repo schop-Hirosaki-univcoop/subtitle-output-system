@@ -1,8 +1,4 @@
 // ui-renderer.js: UI描画を担当します。
-import { auth } from "../shared/firebase/client.js";
-import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
-import { channelBannerState, computeChannelBanner } from "../../src/operator/channel-banner-state.js";
-import { isDisplayAssetMissing } from "./display-status.js";
 
 /**
  * UI描画クラス
@@ -13,57 +9,7 @@ export class UIRenderer {
     this.app = app;
   }
 
-  /**
-   * チャンネルバナーを描画します。
-   * ディスプレイの状態、割り当て情報、ロックボタンの状態を更新します。
-   */
-  renderChannelBanner() {
-    const eventId = (this.app.state?.activeEventId || "");
-    const shown = Boolean(eventId && this.app.isAuthorized);
-    if (!shown) {
-      channelBannerState.shown = false;
-      return;
-    }
-    // 選んでいるイベントの割り当てだけを出す（イベントを選ぶ前の古い割り当てや、別のイベントの割り当ては出さない）
-    const rawAssignment = this.app.state?.channelAssignment || this.app.channelManager.getDisplayAssignment();
-    const assignment =
-      rawAssignment && String(rawAssignment.eventId || "").trim() === eventId && rawAssignment.eventId ? rawAssignment : null;
-    const displayActive = this.app.displayMonitor.isOnline();
-    const { eventId: activeEventId, scheduleId } = this.app.channelManager.getActiveChannel();
-    Object.assign(
-      channelBannerState,
-      computeChannelBanner({
-        shown,
-        assetMissing: isDisplayAssetMissing(this.app.state.displayAsset),
-        renderOnline: this.app.state.renderChannelOnline !== false,
-        displaySessionActive: !!this.app.state.isDisplaySessionActive,
-        displayActive,
-        hasAssignment: Boolean(assignment),
-        channelAligned: !this.app.channelManager.hasChannelMismatch(),
-        assignmentSummary: assignment ? this.app.channelManager.describeChannelAssignment() : "",
-        canLock:
-          displayActive &&
-          !!String(activeEventId || "").trim() &&
-          !!String(scheduleId || "").trim() &&
-          !this.app.state.isChannelLocking
-      })
-    );
-    this.renderChannelPresenceList();
-  }
 
-  /**
-   * このイベントで、誰がどの日程を開いているかの一覧を新しくします（描くのは ChannelPresenceList.vue）。
-   */
-  renderChannelPresenceList() {
-    const presence = this.app.state?.operatorPresenceByUser;
-    channelPresenceState.groups = buildChannelPresenceGroups({
-      presence: presence instanceof Map ? presence : null,
-      eventId: this.app.state?.activeEventId,
-      selfUid: this.app.operatorIdentity?.uid || auth.currentUser?.uid,
-      currentKey: this.app.channelManager.getCurrentScheduleKey(),
-      resolveLabel: (key, label, scheduleId) => this.app.channelManager.resolveScheduleLabel(key, label, scheduleId)
-    });
-  }
 
   /**
    * レンダリングチャンネルの到達状況を更新し、UIへ反映します。

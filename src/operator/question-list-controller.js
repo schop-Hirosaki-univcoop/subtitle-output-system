@@ -2,7 +2,7 @@
 // OperatorApp は Vue の外で state を書き換えるため、次の2つをきっかけに state を読み直します。
 // - app.questionListRefresh（questions.js の renderQuestions から呼ばれる）
 // - 一覧が読む状態の変化（src/operator/operator-state.js を見張る。ログアウトで初めに戻したときも含む）
-// 選んだ質問は state.selectedRowData に書き戻し、操作のバー（refreshActionPanel）を新しくします。
+// 選んだ質問は state.selectedRowData に書き戻します（操作のバーは src/operator/telop-view.js が状態から求める）。
 import { nextTick, markRaw, watch } from "vue";
 import {
   buildSelectedRowData,
@@ -72,7 +72,7 @@ export function settleLoadingUids(questions, uids, states) {
  */
 export function createQuestionListController(
   app,
-  { resolveNormalScheduleKey, loading, refreshActionPanel = () => {}, state = questionListState, doc = globalThis.document ?? null }
+  { resolveNormalScheduleKey, loading, state = questionListState, doc = globalThis.document ?? null }
 ) {
   let refreshQueued = false;
   let stopWatching = null;
@@ -122,7 +122,6 @@ export function createQuestionListController(
     takeFlash();
     keepVisibleChecks(state);
     syncSelection();
-    refreshActionPanel();
   }
 
   /** 読み直しの依頼。同じタイミングの依頼は1回にまとめる */
@@ -139,7 +138,6 @@ export function createQuestionListController(
     if (!app.state) return;
     state.selectedUid = "";
     app.state.selectedRowData = null;
-    refreshActionPanel();
   }
 
   /** カードを押したとき。選んでいるカードをもう一度押すと選択を外す */
@@ -153,13 +151,11 @@ export function createQuestionListController(
     }
     state.selectedUid = uid;
     app.state.selectedRowData = buildSelectedRowData(question);
-    refreshActionPanel();
   }
 
   /** カードのチェックを付け外ししたとき */
   function check(uid, checked) {
     setChecked(uid, checked, state);
-    refreshActionPanel();
   }
 
   // 一覧の余白を押したら選択を外す

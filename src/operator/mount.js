@@ -76,8 +76,6 @@ function mountQuestionList(app, doc) {
   const controller = createQuestionListController(app, {
     resolveNormalScheduleKey,
     loading: { uids: loadingUids, states: loadingUidStates },
-    // 選択・チェックが変わったら操作のバーを描き直す（チェックは Vue の Set で、代入の見張りでは気づけないため）
-    refreshActionPanel: () => Questions.refreshActionPanel(app)
   });
   const vueApp = mountAt(doc, container.id, QuestionList, [
     [QUESTION_LIST_KEY, { select: (uid) => controller.select(uid), check: (uid, checked) => controller.check(uid, checked) }]

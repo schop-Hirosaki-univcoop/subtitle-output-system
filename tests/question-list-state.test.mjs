@@ -35,22 +35,17 @@ const freshState = () =>
   });
 
 function fakeApp(state = {}) {
-  let panelRefreshes = 0;
   const app = {
     state: { allQuestions: [], currentSubTab: "all", currentGenre: "", selectedRowData: null, lastDisplayedUid: null, ...state },
-    dom: {},
-    refreshActionPanel: () => {
-      panelRefreshes += 1;
-    }
+    dom: {}
   };
-  return { app, panelRefreshes: () => panelRefreshes };
+  return { app };
 }
 
 const controllerFor = (app, state) =>
   createQuestionListController(app, {
     resolveNormalScheduleKey: () => "ev::s1",
     loading: { uids: new Set(), states: new Map() },
-    refreshActionPanel: () => app.refreshActionPanel(),
     state,
     doc: null
   });
@@ -67,12 +62,11 @@ test("質問の一覧：カードに渡す値。ジャンルは「すべて」�
 
 test("質問の一覧：OperatorApp の state を読み、日程とタブで絞り込んで新しい順に並べる", () => {
   const state = freshState();
-  const { app, panelRefreshes } = fakeApp({
+  const { app } = fakeApp({
     allQuestions: [question("q1"), question("q2"), question("q3", { __scheduleKey: "ev::s2" })]
   });
   controllerFor(app, state).refresh();
   assert.deepEqual(visibleQuestions(state).map((item) => item.UID), ["q2", "q1"]);
-  assert.equal(panelRefreshes(), 1);
 });
 
 test("質問の一覧：カードを押すと選び、もう一度押すと外す。selectedRowData に書き戻す", () => {
@@ -121,7 +115,7 @@ test("質問の一覧：未回答に戻す操作が反映されたら、読み�
 
 test("質問の一覧：チェックの付け外しと全選択。全選択の形（すべて・一部）", () => {
   const state = freshState();
-  const { app, panelRefreshes } = fakeApp({ allQuestions: [question("q1"), question("q2")] });
+  const { app } = fakeApp({ allQuestions: [question("q1"), question("q2")] });
   const controller = controllerFor(app, state);
   controller.refresh();
   controller.check("q1", true);
@@ -133,7 +127,6 @@ test("質問の一覧：チェックの付け外しと全選択。全選択の�
   assert.deepEqual([...state.checkedUids], ["q1"]);
   setAllChecked(false, state);
   assert.deepEqual(selectAllStateOf(state), { checked: false, indeterminate: false });
-  assert.ok(panelRefreshes() >= 2);
 });
 
 test("質問の一覧：絞り込みで見えなくなった質問のチェックは外れる", () => {
