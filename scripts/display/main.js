@@ -2,6 +2,7 @@
 // - セッション・在席・表示状態の報告: display-session.js
 // - 質問のテロップ: 何を出すか now-showing.js、どう出すか telop-view.js
 // - 左右のテロップの文字: side-telop.js、ルビ: ../shared/ruby-dictionary.js
+// - 縁取りのフィルターの大きさ: filter-scale.js
 // 画面での確認は、ローカルの確認環境（npm run dev:local。docs/local-emulator.md）で行えます。
 import { ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "../shared/firebase/sdk-database.js";
 import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "../shared/firebase/sdk-auth.js";
@@ -18,6 +19,7 @@ import {
 import { createDisplaySessionController, resolveChannelFromSession } from "./display-session.js";
 import { createNowShowingWatcher } from "./now-showing.js";
 import { createTelopView } from "./telop-view.js";
+import { watchFilterScale } from "./filter-scale.js";
 import {
   DICTIONARY_PATH,
   isUsableKey,
@@ -27,6 +29,9 @@ import {
   pickupQuestionPath
 } from "../shared/rtdb-paths.js";
 import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
+
+// 縁取りのフィルターを、画面の幅に合わせる（1920×1080 での値を掛け直す）
+watchFilterScale(document);
 
 const app = getFirebaseApp();
 const urlSearchParams = new URL(location.href).searchParams;
