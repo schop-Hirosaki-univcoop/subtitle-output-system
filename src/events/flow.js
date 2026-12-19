@@ -10,7 +10,7 @@ import { isPermissionError } from "../lib/auth-session.js";
 import { resolveScheduleFormValues } from "../lib/schedule-form.js";
 import { findAssignedSchedule, findScheduleByIdOrAlias } from "../lib/presence-entries.js";
 import { startEventsAuthSession, ensureEventsAdmin, signOutQuietly } from "../services/events-auth.js";
-import { eventsApi } from "../services/gas-api.js";
+import { gasApi } from "../services/gas-api.js";
 import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../services/events-data.js";
 import { createSchedule, updateSchedule, deleteSchedule } from "../services/schedules-data.js";
 import { authState, markSessionReady } from "./auth-state.js";
@@ -681,7 +681,7 @@ async function handleSignedIn(user) {
   promptFullscreenOnLogin();
   eventsLoading.begin("権限を確認しています…");
   try {
-    await ensureEventsAdmin(eventsApi, user);
+    await ensureEventsAdmin(gasApi, user);
     markSessionReady();
     eventsLoading.updateMessage("イベント情報を読み込んでいます…");
     await loadEvents();

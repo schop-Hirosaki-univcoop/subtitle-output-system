@@ -1,5 +1,5 @@
 // auth-preflight.js: 認証プリフライト結果の共有とキャッシュ操作をまとめるモジュールです。
-import { createApiClient } from "../operator/api-client.js";
+import { createApiClient } from "../../src/services/gas-api.js";
 import {
   auth as sharedAuth,
   onAuthStateChanged as sharedOnAuthStateChanged
