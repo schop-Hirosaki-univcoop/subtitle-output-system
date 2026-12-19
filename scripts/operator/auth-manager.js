@@ -245,18 +245,9 @@ export class AuthManager {
     const userChanged = !wasAuthorized || !previousUid || previousUid !== nextUid;
     this.app.isAuthorized = true;
     if (userChanged) {
-      this.app.stopOperatorPresenceHeartbeat();
-      this.app.operatorPresenceSyncQueued = false;
-      this.app.operatorPresenceEntryKey = "";
-      this.app.operatorPresenceEntryRef = null;
-      this.app.operatorPresenceLastSignature = "";
-      this.app.operatorPresenceSessionId = this.app.generatePresenceSessionId();
-      this.app.operatorPresencePrimedEventId = "";
-      this.app.operatorPresencePrimePromise = null;
-      this.app.operatorPresencePrimeTargetEventId = "";
-      await this.app.purgeOperatorPresenceSessionsForUser(nextUid, {
-        excludeSessionId: String(this.app.operatorPresenceSessionId || "")
-      });
+      const presence = this.app.presenceManager;
+      presence.resetSession();
+      await presence.purgeOperatorPresenceSessionsForUser(nextUid, { excludeSessionId: presence.sessionId });
       if (this.app.state) {
         this.app.state.operatorPresenceEventId = "";
         this.app.state.operatorPresenceByUser = new Map();
@@ -293,8 +284,8 @@ export class AuthManager {
     const activeEventId = String(
       this.app.state?.activeEventId || (contextConfirmed ? context.eventId : "") || ""
     ).trim();
-    if (this.app.operatorPresencePrimedEventId && this.app.operatorPresencePrimedEventId !== activeEventId) {
-      this.app.operatorPresencePrimedEventId = "";
+    if (this.app.presenceManager.primedEventId && this.app.presenceManager.primedEventId !== activeEventId) {
+      this.app.presenceManager.primedEventId = "";
     }
     this.app.primeOperatorPresenceSession(activeEventId).finally(() => this.app.syncOperatorPresence());
   }
@@ -308,7 +299,7 @@ export class AuthManager {
     }
     const ensureString = (value) => String(value ?? "").trim();
     const previousUid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");
-    const sessionId = ensureString(this.app.operatorPresenceSessionId);
+    const sessionId = ensureString(this.app.presenceManager.sessionId);
     if (previousUid) {
       this.app.purgeOperatorPresenceSessionsForUser(previousUid, { excludeSessionId: sessionId });
     }

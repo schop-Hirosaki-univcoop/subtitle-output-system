@@ -400,23 +400,6 @@ export class OperatorApp {
     this.confirmDialogState = createConfirmDialogState();
     this.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.pendingExternalContext = null;
-    this.operatorPresenceEntryKey = "";
-    this.operatorPresenceEntryRef = null;
-    this.operatorPresenceDisconnect = null;
-    this.operatorPresenceHeartbeat = null;
-    this.presenceSubscribedEventId = "";
-    this.operatorPresenceUnsubscribe = null;
-    this.operatorPresenceLastSignature = "";
-    this.operatorPresenceSessionId = this.presenceManager.generatePresenceSessionId();
-    this.operatorPresenceSyncQueued = false;
-    this.operatorPresencePrimePromise = null;
-    this.operatorPresencePrimedEventId = "";
-    this.operatorPresencePrimeRequestId = 0;
-    this.operatorPresencePrimeTargetEventId = "";
-    this.operatorPresencePurgePromise = null;
-    this.operatorPresencePurgeUid = "";
-    this.operatorPresencePurgeExclude = "";
-    this.operatorPresencePurgeRequestId = 0;
     this.preflightContext = null;
 
     this.toast = showToast;
@@ -439,14 +422,6 @@ export class OperatorApp {
     }
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
-  }
-
-  /**
-   * オペレーターpresence用のセッションIDを生成します。
-   * @returns {string}
-   */
-  generatePresenceSessionId() {
-    return this.presenceManager.generatePresenceSessionId();
   }
 
   /**
@@ -1004,11 +979,7 @@ export class OperatorApp {
       clearTimeout(this.logsUpdateTimer);
       this.logsUpdateTimer = null;
     }
-    if (this.operatorPresenceUnsubscribe) {
-      this.operatorPresenceUnsubscribe();
-      this.operatorPresenceUnsubscribe = null;
-    }
-    this.presenceSubscribedEventId = "";
+    this.presenceManager.stopSubscription();
     this.state.operatorPresenceEventId = "";
     this.state.operatorPresenceByUser = new Map();
     this.state.operatorPresenceSelf = null;

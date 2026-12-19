@@ -13,7 +13,7 @@ import { observeProperties } from "../../scripts/operator/state-observer.js";
 import { questionListState, visibleQuestions, setChecked, keepVisibleChecks } from "./question-list-state.js";
 
 // 一覧に使う OperatorApp のプロパティ。代入されたら読み直す（resolveNormalScheduleKey・getCurrentScheduleKey が読むものも含む）
-const OBSERVED_APP_KEYS = ["state", "pageContext", "operatorPresenceSessionId"];
+const OBSERVED_APP_KEYS = ["state", "pageContext"];
 const OBSERVED_STATE_KEYS = [
   "allQuestions",
   "selectedRowData",
