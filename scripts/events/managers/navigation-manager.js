@@ -24,7 +24,6 @@ export class EventNavigationManager {
     this.stageHistory = new Set(["events"]);
     this.activePanel = "events";
     this.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
     this.pendingNavigationClearTimer = 0;
   }
 
@@ -396,7 +395,6 @@ export class EventNavigationManager {
     this.pendingNavigationClearTimer = timerHost.setTimeout(() => {
       this.pendingNavigationClearTimer = 0;
       this.pendingNavigationTarget = "";
-      this.pendingNavigationMeta = null;
     }, this.getPendingNavigationClearDelayMs());
   }
 
@@ -433,7 +431,6 @@ export class EventNavigationManager {
     this.stageHistory = new Set(["events"]);
     this.activePanel = "events";
     this.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
     this.clearPendingNavigationTimer();
   }
 }

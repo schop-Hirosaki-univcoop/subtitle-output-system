@@ -849,13 +849,11 @@ export class EventFirebaseManager {
     }
 
     this.hostPresenceSessionId = sessionId;
-    this.app.hostPresenceSessionId = sessionId;
     this.persistHostPresenceSessionId(uid, eventId, sessionId);
     const nextKey = `${eventId}/${sessionId}`;
     if (this.hostPresenceEntryKey && this.hostPresenceEntryKey !== nextKey) {
       this.clearHostPresence();
       this.hostPresenceSessionId = sessionId;
-      this.app.hostPresenceSessionId = sessionId;
     }
 
     if (reusedSessionId) {
@@ -907,8 +905,6 @@ export class EventFirebaseManager {
     const entryRef = getOperatorPresenceEntryRef(eventId, sessionId);
     this.hostPresenceEntryKey = nextKey;
     this.hostPresenceEntryRef = entryRef;
-    this.app.hostPresenceEntryKey = nextKey;
-    this.app.hostPresenceEntryRef = entryRef;
 
     const payload = {
       sessionId,
@@ -945,7 +941,6 @@ export class EventFirebaseManager {
       }
       const disconnectHandle = onDisconnect(entryRef);
       this.hostPresenceDisconnect = disconnectHandle;
-      this.app.hostPresenceDisconnect = disconnectHandle;
       disconnectHandle.remove().catch(() => {});
     } catch (error) {
       console.debug("Failed to register host presence cleanup:", error);

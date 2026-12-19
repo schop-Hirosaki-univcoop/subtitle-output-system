@@ -64,7 +64,6 @@ export class EventStateManager {
    */
   notifySelectionListeners(source = "host") {
     if (this.suppressSelectionNotifications) {
-      this.app.logParticipantAction("選択通知は抑制設定のため送信しません", { source });
       return;
     }
     const detail = { ...this.getCurrentSelectionContext(), source };
@@ -81,13 +80,11 @@ export class EventStateManager {
       signature === this.lastSelectionSignature &&
       source === this.lastSelectionSource
     ) {
-      this.app.logParticipantAction("前回と同じ内容のため選択通知を省略しました", detail);
       return;
     }
     this.lastSelectionSignature = signature;
     this.lastSelectionSource = source;
     this.forceSelectionBroadcast = false;
-    this.app.logParticipantAction("選択内容をリスナーに通知します", detail);
     this.selectionListeners.forEach((listener) => {
       try {
         listener(detail);
@@ -132,13 +129,13 @@ export class EventStateManager {
       ? this.app.derivePresenceScheduleKey(
           ensureString(event?.id || ""),
           { scheduleId: committedScheduleId, scheduleLabel: committedScheduleLabel },
-          ensureString(this.app.hostPresenceSessionId)
+          ensureString(this.app.firebaseManager?.hostPresenceSessionId)
         )
       : "";
     const scheduleKey = this.app.derivePresenceScheduleKey(
       ensureString(event?.id || ""),
       { scheduleId, scheduleLabel },
-      ensureString(this.app.hostPresenceSessionId)
+      ensureString(this.app.firebaseManager?.hostPresenceSessionId)
     );
     return {
       eventId: event?.id || "",
