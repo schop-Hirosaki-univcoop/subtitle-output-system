@@ -18,7 +18,7 @@ import {
 } from "../operator/firebase.js";
 import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
-import { formatScheduleRange } from "../operator/utils.js";
+import { formatScheduleRange } from "../shared/schedule-range.js";
 import { shellState, syncShellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
