@@ -1,5 +1,5 @@
 // internal-staff-registration-state.js: 初めてログインした人の「内部スタッフ登録」のダイアログ（InternalStaffRegistrationForm.vue）の状態です。
-// 開くのと保存は EventAdminApp（showInternalStaffRegistrationModal・submitInternalStaffRegistration）が行います。
+// 開くのと保存は src/events/internal-staff-registration.js が行います。
 // 入力の確かめと保存する形づくりは下の関数で行い、学部の下の所属は academic-path.js、項目の確かめは GL リストの内部スタッフと同じ関数を使う。
 import { reactive, inject } from "vue";
 import { emptyInternalStaffForm, validateInternalStaffForm } from "./gl-internal-staff-state.js";

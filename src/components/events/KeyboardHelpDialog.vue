@@ -1,6 +1,6 @@
-<!-- KeyboardHelpDialog.vue: キーボード操作の一覧（? かヘッダーの「キーボード操作」で開く）。開閉は EventAdminApp の openDialog・closeDialog -->
+<!-- KeyboardHelpDialog.vue: キーボード操作の一覧（? かヘッダーの「キーボード操作」で開く）。開閉は dialog-state.js（managed） -->
 <template>
-  <BaseDialog id="keyboard-help-dialog" managed labelledby="keyboard-help-dialog-title" ref="dialog" panel-class="kbd-help">
+  <BaseDialog id="keyboard-help-dialog" managed labelledby="keyboard-help-dialog-title" panel-class="kbd-help" @dismiss="close">
     <div class="modal-header">
       <h2 id="keyboard-help-dialog-title">キーボード操作</h2>
     </div>
@@ -46,24 +46,19 @@
       </section>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-ghost" data-dialog-dismiss="true" data-autofocus>閉じる <kbd>N</kbd></button>
+      <button type="button" class="btn btn-ghost" data-autofocus @click="close">閉じる <kbd>N</kbd></button>
     </div>
   </BaseDialog>
 </template>
 
 <script setup>
 import BaseDialog from "../BaseDialog.vue";
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { shellState } from '../../events/shell-state.js';
-import { useShellActions } from '../../events/shell-actions.js';
+import { closeDialog } from '../../events/dialog-state.js';
 import { keyboardHelpSections, panelShortcutRows, splitAlternatives } from '../../events/keyboard-shortcuts.js';
 
-const actions = useShellActions();
-const dialog = ref(null);
 const panelRows = panelShortcutRows();
 const sections = computed(() => keyboardHelpSections(shellState.activePanel));
-
-onMounted(() => {
-  if (dialog.value) actions.registerKeyboardHelp(dialog.value.$el);
-});
+const close = () => closeDialog('keyboard-help-dialog');
 </script>

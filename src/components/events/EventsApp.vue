@@ -16,7 +16,10 @@ import AppFooter from "./layout/AppFooter.vue";
 import { onBeforeUnmount, onMounted, provide } from "vue";
 import { actionsFor, provideActions } from "../../events/app-actions.js";
 import { useHostPresence } from "../../composables/useHostPresence.js";
+import { EVENTS_SHELL_KEY } from "../../events/shell-actions.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
+import { INTERNAL_STAFF_REGISTRATION_KEY } from "../../events/internal-staff-registration-state.js";
+import { submitInternalStaffRegistration, initInternalStaffRegistration } from "../../events/internal-staff-registration.js";
 import { SCHEDULES_PANEL_KEY } from "../../events/schedules-panel-state.js";
 import { SCHEDULE_DIALOG_KEY } from "../../events/schedule-dialog-state.js";
 import { GL_CONFIG_KEY } from "../../events/gl-config-state.js";
@@ -35,7 +38,7 @@ import { initLayout } from "../../events/layout.js";
 useHostPresence();
 
 // 中に直接置いた部品に渡す操作（中身は src/events/mount.js が入れる）
-for (const key of [EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY, GL_APPLICATIONS_KEY]) {
+for (const key of [EVENTS_SHELL_KEY, EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY, GL_APPLICATIONS_KEY]) {
   provide(key, actionsFor(key));
 }
 // GL リストの操作（印刷は今の動きにあるので、応募一覧の印刷だけ src/events/mount.js が足す）
@@ -44,11 +47,14 @@ provide(GL_CONFIG_KEY, glConfigActions);
 provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
 provide(FACULTIES_KEY, facultiesActions);
 provide(CHAT_KEY, chatActions);
+provide(INTERNAL_STAFF_REGISTRATION_KEY, { submit: () => void submitInternalStaffRegistration() });
 
 // 学部・学科設定（ログインしたら共通の一覧を購読する）
 onBeforeUnmount(initFacultiesPanel());
 // オペレーターチャット（管理者の確認が済んだら購読する）
 onBeforeUnmount(initChat());
+// 内部スタッフの登録のダイアログの学部の一覧
+onBeforeUnmount(initInternalStaffRegistration());
 // フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
 onBeforeUnmount(initFullscreen());
 // 印刷のプレビュー（描いたあとで、プレビューの要素を使う）。

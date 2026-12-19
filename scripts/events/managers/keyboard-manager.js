@@ -10,6 +10,8 @@
 //   6. 開いているパネルのキー（イベント・日程の A・R・E・Delete・Enter など）
 import { authState } from "../../../src/events/auth-state.js";
 import { printEvents } from "../../../src/events/print.js";
+import { CONFIRM_DIALOG_ID, resolveConfirm } from "../../../src/events/confirm.js";
+import { openKeyboardHelp } from "../../../src/events/header-actions.js";
 import { logoutFromEvents } from "../../../src/composables/useEventsAuth.js";
 import { SHORTCUT_KEY_TO_PANEL } from "../config.js";
 import { logError } from "../helpers.js";
@@ -69,7 +71,7 @@ export class EventKeyboardManager {
     if (event.key === "Escape") {
       if (app.activeDialog) {
         event.preventDefault();
-        if (app.activeDialog === dom.confirmDialog) app.resolveConfirm(false);
+        if (app.activeDialog?.id === CONFIRM_DIALOG_ID) resolveConfirm(false);
         return true;
       }
       return this.handleChatInputEscape(event);
@@ -78,8 +80,8 @@ export class EventKeyboardManager {
     if (app.activeDialog && isLetterKey(event, "n") && isPlainKey(event)) {
       if (isEditableElement(document.activeElement)) return true;
       event.preventDefault();
-      if (app.activeDialog === dom.confirmDialog) {
-        app.resolveConfirm(false);
+      if (app.activeDialog?.id === CONFIRM_DIALOG_ID) {
+        resolveConfirm(false);
       } else {
         app.closeDialog(app.activeDialog);
       }
@@ -119,7 +121,7 @@ export class EventKeyboardManager {
     // ? でキーボード操作の一覧
     if (!inField && noCommandModifier(event) && event.key === "?") {
       event.preventDefault();
-      app.openKeyboardHelp();
+      openKeyboardHelp();
       return true;
     }
     // 番号キーでパネルを開く（config.js の SHORTCUT_KEY_TO_PANEL。ステップ表示とツールの一覧で押せるものだけ）

@@ -10,7 +10,7 @@ if (typeof window !== "undefined") {
   window.eventAdminApp = app;
 }
 
-// 画面の部品は Vue で描く。app が DOM のボタンを集めたあと（コンストラクタのあと）にマウントする
+// 画面の部品は EventsApp.vue の中にある。まだ app が受け持つ操作を、部品に渡す
 mountEventsUi(app);
 
 // Firebase連携やDOMバインドをまとめて起動し、運用モードへ遷移させます。

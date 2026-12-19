@@ -1,46 +1,109 @@
 // app.js: イベント管理フローの中核ロジックを担い、Firebaseとの同期と画面遷移制御をまとめます。
 // イベント・日程の読み書きは src/services/events-data.js・schedules-data.js にあります。
-import { queryDom } from "./dom.js";
 import {
-  database,
-  ref,
+  queryDom
+} from "./dom.js";
+import {
   set,
   push,
   auth,
-  onAuthStateChanged,
-  serverTimestamp,
-  onValue,
-  get,
-  getGlApplicationsRef,
-  getGlEventConfigRef,
-  glIntakeFacultyCatalogRef
+  get
 } from "../shared/firebase/client.js";
-import { createApiClient } from "../operator/api-client.js";
-import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
-import { promptFullscreenOnLogin } from "../../src/events/fullscreen.js";
-import { markSessionReady } from "../../src/events/auth-state.js";
-import { initGlPanel } from "../../src/events/gl-panel.js";
-import { initScheduleConflict, claimForNavigation, resetConflict } from "../../src/events/schedule-conflict.js";
-import { operatorPresenceEntries } from "../../src/events/presence-state.js";
-import { findAssignedSchedule, findScheduleByIdOrAlias } from "../../src/lib/presence-entries.js";
-import { createSchedule, updateSchedule, deleteSchedule } from "../../src/services/schedules-data.js";
-import { resolveScheduleFormValues } from "../../src/lib/schedule-form.js";
-import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../../src/services/events-data.js";
-import { eventDialogState, prepareEventDialog } from "../../src/events/event-dialog-state.js";
-import { dialogState, openDialog as openDialogState, closeDialog as closeDialogState } from "../../src/events/dialog-state.js";
-import { selectionState, selectedEvent, selectedSchedule } from "../../src/events/selection-state.js";
-import { eventsPanelState } from "../../src/events/events-panel-state.js";
-import { schedulesPanelState } from "../../src/events/schedules-panel-state.js";
-import { showFlowAlert, clearFlowAlert } from "../../src/events/flow-alert.js";
-import { authState } from "../../src/events/auth-state.js";
-import { startEventsAuthSession, ensureEventsAdmin, signOutQuietly } from "../../src/services/events-auth.js";
-import { fetchIsRegisteredInternalStaff } from "../../src/services/internal-staff.js";
-import { isPermissionError } from "../../src/lib/auth-session.js";
-import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
-import { LoadingTracker } from "./loading-tracker.js";
-import { logError } from "./helpers.js";
-import { ensureString } from "../shared/text.js";
-import { normalizeFacultyList } from "../../src/lib/gl-faculty-utils.js";
+import {
+  isScheduleSelectionCommitted
+} from "../../src/events/shell-state.js";
+import {
+  promptFullscreenOnLogin
+} from "../../src/events/fullscreen.js";
+import {
+  confirmDialog
+} from "../../src/events/confirm.js";
+import {
+  promptInternalStaffRegistration
+} from "../../src/events/internal-staff-registration.js";
+import {
+  eventsApi
+} from "../../src/services/gas-api.js";
+import {
+  markSessionReady
+} from "../../src/events/auth-state.js";
+import {
+  initGlPanel
+} from "../../src/events/gl-panel.js";
+import {
+  initScheduleConflict,
+  claimForNavigation,
+  resetConflict
+} from "../../src/events/schedule-conflict.js";
+import {
+  operatorPresenceEntries
+} from "../../src/events/presence-state.js";
+import {
+  findAssignedSchedule,
+  findScheduleByIdOrAlias
+} from "../../src/lib/presence-entries.js";
+import {
+  createSchedule,
+  updateSchedule,
+  deleteSchedule
+} from "../../src/services/schedules-data.js";
+import {
+  resolveScheduleFormValues
+} from "../../src/lib/schedule-form.js";
+import {
+  fetchEventList,
+  createEvent,
+  renameEvent,
+  deleteEvent
+} from "../../src/services/events-data.js";
+import {
+  eventDialogState,
+  prepareEventDialog
+} from "../../src/events/event-dialog-state.js";
+import {
+  dialogState,
+  openDialog as openDialogState,
+  closeDialog as closeDialogState
+} from "../../src/events/dialog-state.js";
+import {
+  selectionState,
+  selectedEvent,
+  selectedSchedule
+} from "../../src/events/selection-state.js";
+import {
+  eventsPanelState
+} from "../../src/events/events-panel-state.js";
+import {
+  schedulesPanelState
+} from "../../src/events/schedules-panel-state.js";
+import {
+  showFlowAlert,
+  clearFlowAlert
+} from "../../src/events/flow-alert.js";
+import {
+  authState
+} from "../../src/events/auth-state.js";
+import {
+  startEventsAuthSession,
+  ensureEventsAdmin,
+  signOutQuietly
+} from "../../src/services/events-auth.js";
+import {
+  isPermissionError
+} from "../../src/lib/auth-session.js";
+import {
+  selectionIds,
+  toggleSelection
+} from "../../src/events/list-selection.js";
+import {
+  LoadingTracker
+} from "./loading-tracker.js";
+import {
+  logError
+} from "./helpers.js";
+import {
+  ensureString
+} from "../shared/text.js";
 import {
   scheduleDialogState,
   prepareScheduleDialog,
@@ -49,22 +112,30 @@ import {
   formatDateKey
 } from "../../src/events/schedule-dialog-state.js";
 import {
-  internalStaffRegistrationState,
-  prepareInternalStaffRegistration,
-  buildInternalStaffRegistration
-} from "../../src/events/internal-staff-registration-state.js";
-import { displayKeyPath } from "../shared/rtdb-paths.js";
-import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../shared/display-key.js";
-import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
-import { goToLogin } from "../shared/routes.js";
-import { PANEL_CONFIG } from "./config.js";
-import { ToolCoordinator } from "./tool-coordinator.js";
-import { EventStateManager } from "./managers/state-manager.js";
-import { EventNavigationManager } from "./managers/navigation-manager.js";
-import { EventUIRenderer } from "./managers/ui-renderer.js";
-import { EventKeyboardManager } from "./managers/keyboard-manager.js";
-import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
-import { GAS_ACTIONS } from "../shared/gas-actions.js";
+  goToLogin
+} from "../shared/routes.js";
+import {
+  PANEL_CONFIG
+} from "./config.js";
+import {
+  ToolCoordinator
+} from "./tool-coordinator.js";
+import {
+  EventStateManager
+} from "./managers/state-manager.js";
+import {
+  EventNavigationManager
+} from "./managers/navigation-manager.js";
+import {
+  EventUIRenderer
+} from "./managers/ui-renderer.js";
+import {
+  EventKeyboardManager
+} from "./managers/keyboard-manager.js";
+import {
+  appendAuthDebugLog,
+  replayAuthDebugLog
+} from "../shared/auth-debug-log.js";
 
 function extractTimePart(value) {
   const text = ensureString(value).trim();
@@ -189,14 +260,12 @@ export class EventAdminApp {
 
   constructor() {
     this.dom = queryDom();
-    this.api = createApiClient(auth, onAuthStateChanged);
+    this.api = eventsApi;
     this.auth = auth; // Firebase auth サービスをインスタンスにアタッチ（後方互換性のため保持）
     this.scheduleLocationHistory = new Set();
     this.lastScheduleLocation = "";
     this.lastScheduleStartTime = "";
     this.lastScheduleEndTime = "";
-    this.confirmResolver = null;
-    this.confirmDialogState = createConfirmDialogState();
     this.redirectingToIndex = false;
     this.eventsLoadingTracker = new LoadingTracker({
       onChange: (state) => this.applyEventsLoadingState(state)
@@ -220,10 +289,6 @@ export class EventAdminApp {
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
-    this.backupInFlight = false;
-    this.restoreInFlight = false;
-    this.displayUrlCopyTimer = 0;
-    this.internalStaffRegistrationCatalogUnsubscribe = null;
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
     // 日程の競合（ディスプレイの割り当ての購読と判定。src/events/schedule-conflict.js）
     this.stopScheduleConflict = initScheduleConflict({
@@ -234,10 +299,8 @@ export class EventAdminApp {
       followSchedule: (schedule) => this.followDisplaySchedule(schedule)
     });
     // GL リスト（開いているときだけ読み込んで描く。src/events/gl-panel.js）
-    this.stopGlPanel = initGlPanel({ confirm: (options) => this.confirm(options) });
+    this.stopGlPanel = initGlPanel({ confirm: confirmDialog });
     
-    // 内部スタッフ登録モーダル用の学部カタログを初期化
-    this.initInternalStaffRegistrationCatalog();
     
     appendAuthDebugLog("events:app-constructed", {
       hasCurrentUser: Boolean(this.currentUser)
@@ -297,7 +360,6 @@ export class EventAdminApp {
     this.applyScheduleLoadingState();
     this.renderEvents();
     this.renderScheduleList();
-    this.applyBackupRestoreState();
   }
 
   bindEvents() {
@@ -319,10 +381,6 @@ export class EventAdminApp {
       });
     });
 
-    this.bindDialogDismiss(this.dom.confirmDialog);
-    this.bindDialogDismiss(this.dom.scheduleConflictDialog);
-    // 内部スタッフ登録モーダルは必須登録のため、バックドロップクリックで閉じない
-    // this.bindDialogDismiss(this.dom.internalStaffRegistrationDialog);
     
 
     // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は src/events/mount.js から呼ぶ
@@ -383,85 +441,9 @@ export class EventAdminApp {
     }
   }
 
-  applyBackupRestoreState() {
-    shellState.header.backupBusy = Boolean(this.backupInFlight);
-    shellState.header.restoreBusy = Boolean(this.restoreInFlight);
-  }
 
-  formatBackupTimestamp(value) {
-    if (!value) {
-      return "";
-    }
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return String(value);
-    }
-    try {
-      return date.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
-    } catch (error) {
-      console.warn("Failed to format backup timestamp", error);
-      return date.toISOString();
-    }
-  }
 
-  async handleBackupClick() {
-    if (this.backupInFlight || this.restoreInFlight) {
-      return;
-    }
-    this.backupInFlight = true;
-    this.applyBackupRestoreState();
-    try {
-      const result = await this.api.apiPost({ action: GAS_ACTIONS.BACKUP_REALTIME_DATABASE });
-      const timestamp = this.formatBackupTimestamp(result?.timestamp);
-      const message = timestamp
-        ? `最新のバックアップを作成しました（${timestamp}）。`
-        : "最新のバックアップを作成しました。";
-      this.showAlert(message, { tone: "success" });
-    } catch (error) {
-      logError("Failed to backup realtime database", error);
-      const detail = error && typeof error === "object" && "message" in error ? error.message : "";
-      const fallback = "バックアップに失敗しました。時間をおいて再度お試しください。";
-      this.showAlert(detail ? `バックアップに失敗しました: ${detail}` : fallback);
-    } finally {
-      this.backupInFlight = false;
-      this.applyBackupRestoreState();
-    }
-  }
 
-  async handleRestoreClick() {
-    if (this.backupInFlight || this.restoreInFlight) {
-      return;
-    }
-    const confirmed = await this.confirm({
-      title: "バックアップを復元",
-      description: "最新のバックアップでRealtime Databaseを上書きします。現在のデータは失われますがよろしいですか？",
-      confirmLabel: "復元する",
-      cancelLabel: "キャンセル",
-      tone: "danger"
-    });
-    if (!confirmed) {
-      return;
-    }
-    this.restoreInFlight = true;
-    this.applyBackupRestoreState();
-    try {
-      const result = await this.api.apiPost({ action: GAS_ACTIONS.RESTORE_REALTIME_DATABASE });
-      const timestamp = this.formatBackupTimestamp(result?.timestamp);
-      const message = timestamp
-        ? `バックアップ（${timestamp}）を復元しました。`
-        : "バックアップを復元しました。";
-      this.showAlert(message, { tone: "success" });
-      await this.loadEvents();
-    } catch (error) {
-      logError("Failed to restore realtime database", error);
-      const detail = error && typeof error === "object" && "message" in error ? error.message : "";
-      const fallback = "復元に失敗しました。時間をおいて再度お試しください。";
-      this.showAlert(detail ? `復元に失敗しました: ${detail}` : fallback);
-    } finally {
-      this.restoreInFlight = false;
-      this.applyBackupRestoreState();
-    }
-  }
 
 
   showLoggedOutState() {
@@ -687,7 +669,7 @@ export class EventAdminApp {
     }
     
     // イベント選択確定後に内部スタッフ登録チェック
-    this.promptInternalStaffRegistration(eventId);
+    promptInternalStaffRegistration(eventId);
     
     return true;
   }
@@ -719,102 +701,9 @@ export class EventAdminApp {
   }
 
 
-  /**
-   * イベントのディスプレイの合言葉を返します。まだ無ければ作って保存します（オペレーターだけが読み書きできる）。
-   * @returns {Promise<string>}
-   */
-  async ensureDisplayKey(eventId) {
-    const keyRef = ref(database, displayKeyPath(eventId));
-    const snapshot = await get(keyRef);
-    const current = snapshot.exists() ? snapshot.val() : "";
-    if (isDisplayKey(current)) {
-      return current;
-    }
-    const created = generateDisplayKey();
-    await set(keyRef, created);
-    return created;
-  }
 
-  /** ディスプレイの URL（イベントと合言葉）。OBS のブラウザソースに貼る */
-  async getDisplayUrlForEvent(eventId) {
-    const normalized = ensureString(eventId);
-    if (!normalized) {
-      return "";
-    }
-    const key = await this.ensureDisplayKey(normalized);
-    return buildDisplayUrl(new URL("display.html", window.location.href).toString(), normalized, key);
-  }
 
-  async handleDisplayUrlCopy() {
-    if (this.displayUrlCopying) {
-      return;
-    }
-    const eventId = this.selectedEventId;
-    if (!eventId) {
-      this.announceDisplayUrlCopy(false);
-      return;
-    }
-    this.displayUrlCopying = true;
-    let url = "";
-    try {
-      url = await this.getDisplayUrlForEvent(eventId);
-    } catch (error) {
-      logError("Failed to prepare display URL", error);
-    }
-    if (!url) {
-      this.displayUrlCopying = false;
-      this.announceDisplayUrlCopy(false);
-      return;
-    }
-    let success = false;
-    try {
-      if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(url);
-        success = true;
-      }
-    } catch (error) {
-      console.warn("navigator.clipboard.writeText failed", error);
-    }
-    if (!success) {
-      try {
-        const textarea = document.createElement("textarea");
-        textarea.value = url;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "absolute";
-        textarea.style.left = "-9999px";
-        document.body.appendChild(textarea);
-        textarea.select();
-        success = document.execCommand("copy");
-        document.body.removeChild(textarea);
-      } catch (error) {
-        console.warn("Fallback clipboard copy failed", error);
-        success = false;
-      }
-    }
-    this.announceDisplayUrlCopy(success, url);
-    this.displayUrlCopying = false;
-  }
 
-  /**
-   * 表示URLのコピーの結果を、サイドバーのボタン（Vue）に出します。3.2秒で元に戻します。
-   */
-  announceDisplayUrlCopy(success, url = "") {
-    if (this.displayUrlCopyTimer) {
-      clearTimeout(this.displayUrlCopyTimer);
-      this.displayUrlCopyTimer = 0;
-    }
-    shellState.copyResult = success ? "success" : "error";
-    shellState.copyResultMessage = success
-      ? "ディスプレイURLをコピーしました。"
-      : url
-        ? `コピーに失敗しました。URL: ${url}`
-        : "コピーに失敗しました。";
-    this.displayUrlCopyTimer = window.setTimeout(() => {
-      shellState.copyResult = "idle";
-      shellState.copyResultMessage = "";
-      this.displayUrlCopyTimer = 0;
-    }, 3200);
-  }
 
 
   navigateToTelopSchedule() {
@@ -951,7 +840,7 @@ export class EventAdminApp {
    */
   async deleteScheduleWithConfirm(schedule) {
     const label = schedule?.label || schedule?.id;
-    const confirmed = await this.confirm({
+    const confirmed = await confirmDialog({
       title: "日程の削除",
       description: `日程「${label}」と、質問フォームのリンクを削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -1018,7 +907,7 @@ export class EventAdminApp {
     if (!events.length) {
       return;
     }
-    const confirmed = await this.confirm({
+    const confirmed = await confirmDialog({
       title: "選択したイベントを削除",
       description: `${events.length}件のイベントを削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -1069,7 +958,7 @@ export class EventAdminApp {
     if (!schedules.length) {
       return;
     }
-    const confirmed = await this.confirm({
+    const confirmed = await confirmDialog({
       title: "選択した日程を削除",
       description: `${schedules.length}件の日程を削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -1232,10 +1121,6 @@ export class EventAdminApp {
 
   cleanup() {
     // 内部スタッフ登録モーダル用のカタログ購読をクリーンアップ
-    if (this.internalStaffRegistrationCatalogUnsubscribe) {
-      this.internalStaffRegistrationCatalogUnsubscribe();
-      this.internalStaffRegistrationCatalogUnsubscribe = null;
-    }
     this.stopAuthSession?.();
     this.stopAuthSession = null;
     this.clearOperatorPresenceState();
@@ -1433,7 +1318,7 @@ export class EventAdminApp {
    */
   async deleteEventWithConfirm(event) {
     const label = event?.name || event?.id;
-    const confirmed = await this.confirm({
+    const confirmed = await confirmDialog({
       title: "イベントの削除",
       description: `イベント「${label}」と、その日程・質問フォームのリンクをすべて削除します。よろしいですか？`,
       confirmLabel: "削除する",
@@ -1457,34 +1342,8 @@ export class EventAdminApp {
   }
 
 
-  /** キーボード操作の一覧のダイアログを受け取ります（KeyboardHelpDialog.vue がマウントしたとき）。 */
-  registerKeyboardHelp(element) {
-    this.keyboardHelpDialog = element || null;
-    this.bindDialogDismiss(element);
-  }
 
-  /** キーボード操作の一覧を開きます（? かヘッダーのボタン）。 */
-  openKeyboardHelp() {
-    if (this.keyboardHelpDialog) {
-      this.openDialog(this.keyboardHelpDialog);
-    }
-  }
 
-  bindDialogDismiss(element) {
-    if (!element) return;
-    element.addEventListener("click", (event) => {
-      if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
-        event.preventDefault();
-        if (element === this.dom.confirmDialog) {
-          this.resolveConfirm(false);
-        } else if (element === this.dom.scheduleConflictDialog) {
-          return;
-        } else {
-          this.closeDialog(element);
-        }
-      }
-    });
-  }
 
   /**
    * ダイアログを開きます（出し入れとフォーカスは BaseDialog.vue の managed が、src/events/dialog-state.js を見て行う）。
@@ -1512,145 +1371,11 @@ export class EventAdminApp {
     }
   }
 
-  async confirm({
-    title = "確認",
-    description = "",
-    confirmLabel = "実行する",
-    cancelLabel = "キャンセル",
-    tone = "danger"
-  } = {}) {
-    if (!this.dom.confirmDialog) {
-      return window.confirm(description || title);
-    }
 
-    // 前の確認が開いたままなら、キャンセルとして終わらせてから新しい確認を出す
-    if (this.confirmResolver) {
-      this.resolveConfirm(false);
-    }
 
-    // 中身は ConfirmDialogContent.vue が描く
-    applyConfirmOptions(this.confirmDialogState, { title, description, confirmLabel, cancelLabel, tone });
 
-    this.openDialog(this.dom.confirmDialog);
 
-    return await new Promise((resolve) => {
-      this.confirmResolver = resolve;
-    });
-  }
 
-  resolveConfirm(result) {
-    const resolver = this.confirmResolver;
-    this.confirmResolver = null;
-    if (this.dom.confirmDialog) {
-      this.closeDialog(this.dom.confirmDialog);
-    }
-    if (typeof resolver === "function") {
-      resolver(result);
-    }
-  }
 
-  setFormError(element, message = "") {
-    if (!element) return;
-    if (message) {
-      element.hidden = false;
-      element.textContent = message;
-    } else {
-      element.hidden = true;
-      element.textContent = "";
-    }
-  }
 
-  /**
-   * 内部スタッフ登録のダイアログを開きます（初めてログインした人。中身は InternalStaffRegistrationForm.vue）。
-   * @param {import("firebase/auth").User} user
-   * @param {string[]} eventIds 登録できるイベント
-   */
-  /**
-   * ログインしている人が、確定したイベントの内部スタッフに登録されていなければ、登録のダイアログを開きます。
-   * 読めなくても、イベントの確定はそのまま続ける。
-   * @param {string} eventId
-   */
-  promptInternalStaffRegistration(eventId) {
-    const user = this.currentUser;
-    const email = ensureString(user?.email).trim();
-    if (!user || !email || !ensureString(eventId).trim()) {
-      return;
-    }
-    fetchIsRegisteredInternalStaff(eventId, email)
-      .then((registered) => {
-        if (!registered && this.currentUser === user) {
-          return this.showInternalStaffRegistrationModal(user, [eventId]);
-        }
-      })
-      .catch((error) => console.warn("内部スタッフの登録を確かめられませんでした", error));
-  }
-
-  async showInternalStaffRegistrationModal(user, eventIds = []) {
-    const dialog = this.dom.internalStaffRegistrationDialog;
-    if (!dialog) {
-      return;
-    }
-    const events = await Promise.all(
-      eventIds.map(async (eventId) => ({ id: eventId, name: await this.resolveRegistrationEventName(eventId) }))
-    );
-    prepareInternalStaffRegistration({ events, user });
-    this.openDialog(dialog);
-  }
-
-  /** 登録できるイベントの名前。イベントの一覧に無ければ GL の設定から読み、読めなければイベントの ID にする。 */
-  async resolveRegistrationEventName(eventId) {
-    const found = this.events.find((event) => ensureString(event.id) === eventId);
-    if (found) {
-      return ensureString(found.name) || eventId;
-    }
-    try {
-      const glEvent = (await get(getGlEventConfigRef(eventId))).val();
-      if (glEvent && typeof glEvent === "object" && glEvent.name) {
-        return ensureString(glEvent.name);
-      }
-    } catch {
-      // 読む権限が無いこともある。そのときはイベントの ID を出す
-    }
-    return eventId;
-  }
-
-  /** 内部スタッフ登録のダイアログの「登録する」（InternalStaffRegistrationForm.vue から）。 */
-  async submitInternalStaffRegistration() {
-    const state = internalStaffRegistrationState;
-    if (state.busy) {
-      return;
-    }
-    const result = buildInternalStaffRegistration(state);
-    if (result.error) {
-      state.error = result.error;
-      document.getElementById(`flow-internal-staff-${result.focus}`)?.focus();
-      return;
-    }
-    state.busy = true;
-    state.error = "";
-    try {
-      await set(push(getGlApplicationsRef(result.eventId)), {
-        ...result.data,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-      this.closeDialog(this.dom.internalStaffRegistrationDialog);
-      this.showAlert("内部スタッフとして登録しました。", { tone: "success" });
-    } catch (error) {
-      logError("Failed to register internal staff", error);
-      state.error = error?.message || "内部スタッフの登録に失敗しました。";
-    } finally {
-      state.busy = false;
-    }
-  }
-
-  /** 内部スタッフ登録のダイアログの学部の一覧を、学部・学科のカタログに合わせます。 */
-  initInternalStaffRegistrationCatalog() {
-    if (this.internalStaffRegistrationCatalogUnsubscribe) {
-      this.internalStaffRegistrationCatalogUnsubscribe();
-    }
-    this.internalStaffRegistrationCatalogUnsubscribe = onValue(glIntakeFacultyCatalogRef, (snapshot) => {
-      internalStaffRegistrationState.faculties = normalizeFacultyList(snapshot.val() || {});
-    });
-  }
 }
