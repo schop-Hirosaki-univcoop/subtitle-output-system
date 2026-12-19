@@ -536,33 +536,7 @@
         </section>
         <!-- 操作ログ: 問題切り分け時に参照するトレースビュー -->
         <section id="op-logs-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="logs" aria-labelledby="op-logs-title" hidden>
-              <div class="module-header">
-                <div class="module-heading">
-                  <h2 id="op-logs-title">操作ログ</h2>
-                  <p class="module-description">直近の操作履歴を確認し、異常を素早く検知できます。</p>
-                </div>
-                <div class="module-actions">
-                  <button id="op-logs-refresh-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
-                </div>
-              </div>
-              <div class="module-body logs-body">
-                <div id="op-logs-loading-overlay" class="loading-overlay" aria-live="polite" hidden>
-                  <div class="loading-backdrop"></div>
-                  <div class="loading-panel" role="status" aria-label="読み込み中">
-                    <div class="spinner" aria-hidden="true"></div>
-                    <div class="loading-text"><span id="op-logs-loading-text">操作ログパネルを初期化しています…</span></div>
-                    <div class="loading-sub">数秒かかる場合があります</div>
-                    <ol id="op-logs-loader-steps" class="loader-steps" aria-label="操作ログの初期化ステップ"></ol>
-                  </div>
-                </div>
-                <div id="op-logs-toolbar" class="logs-toolbar">
-                  <input id="op-log-search" class="input" placeholder="操作した人・操作・内容で検索">
-                  <label class="chk"><input type="checkbox" id="op-log-autoscroll" checked> 自動スクロール</label>
-                </div>
-            <div id="op-logs-stream-view">
-              <div id="op-log-stream" class="log-stream"></div>
-            </div>
-          </div>
+          <!-- Vue: LogsPanel.vue -->
         </section>
       </div>
       <aside id="events-chat" class="events-chat" aria-label="オペレーターチャット">

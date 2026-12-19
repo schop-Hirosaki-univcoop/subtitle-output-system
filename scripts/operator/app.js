@@ -68,16 +68,14 @@ import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 
 /**
  * オペレーター画面の初期状態を生成します。
- * @param {boolean} autoScroll - ログの自動スクロールを有効にするか
  * @returns {object} 初期状態オブジェクト
  */
-function createInitialState(autoScroll = true) {
+function createInitialState() {
   return {
     questionsByUid: new Map(),
     // 購読している質問の状態（questionStatus/{eventId}）。読み方は question-list-model.js の selectQuestionStatus
     questionStatusEvent: null,
     allQuestions: [],
-    allLogs: [],
     currentSubTab: "all",
     currentGenre: "",
     currentSchedule: "",
@@ -100,7 +98,6 @@ function createInitialState(autoScroll = true) {
     tokensByToken: new Map(),
     selectedRowData: null,
     lastDisplayedUid: null,
-    autoScrollLogs: autoScroll,
     renderState: null,
     displaySession: null,
     displaySessions: [], // 複数display.htmlの同時表示に対応
@@ -130,8 +127,6 @@ function createInitialState(autoScroll = true) {
 const DOM_EVENT_BINDINGS = [
   { element: "loginButton", type: "click", handler: "login", guard: (app) => !app.isEmbedded },
   { element: "dictionaryToggle", type: "click", handler: "toggleDictionaryDrawer" },
-  { element: "logsToggle", type: "click", handler: "toggleLogsDrawer" },
-  { element: "logsRefreshButton", type: "click", handler: "fetchLogs" },
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "addTermForm", type: "submit", handler: "addTerm" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
@@ -150,16 +145,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "cardsContainer", type: "change", handler: "handleRowCheckboxChange" },
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
-  { element: "logSearch", type: "input", handler: (app) => app.scheduleRenderLogs() },
-  {
-    element: "logAutoscroll",
-    type: "change",
-    handler: (app, event) => {
-      if (event?.target instanceof HTMLInputElement) {
-        app.state.autoScrollLogs = event.target.checked;
-      }
-    }
-  }
 ];
 
 
@@ -248,8 +233,6 @@ const MODULE_METHOD_GROUPS = [
       "fetchLogs",
       "renderLogs",
       "scheduleRenderLogs",
-      "applyLogFilters",
-      "renderLogsStream",
       "applyInitialLogsState",
       "toggleLogsDrawer",
       "startLogsUpdateMonitor"
@@ -369,8 +352,7 @@ export class OperatorApp {
    */
   constructor() {
     this.dom = queryDom();
-    const autoScroll = this.dom.logAutoscroll ? this.dom.logAutoscroll.checked : true;
-    this.state = createInitialState(autoScroll);
+    this.state = createInitialState();
     this.api = createApiClient(auth, onAuthStateChanged);
     
     // 認証管理の初期化
@@ -457,8 +439,6 @@ export class OperatorApp {
     this.preferredDictionaryOpen = false;
     this.preferredLogsOpen = false;
     this.logsLoaded = false;
-    this.logsLoaderSetup = false;
-    this.logsLoaderCurrentStep = 0;
     this.logsLoaderCompleted = false;
     this.logsLoaderHasData = false;
     this.logsLoaderMonitorReady = false;
@@ -1152,8 +1132,7 @@ export class OperatorApp {
     this.state.operatorPresenceSelf = null;
     this.state.channelAssignment = null;
     this.state.isChannelLocking = false;
-    const autoScroll = this.dom.logAutoscroll ? this.dom.logAutoscroll.checked : true;
-    this.state = createInitialState(autoScroll);
+    this.state = createInitialState();
     this.resetPageContextSelection();
     this.applyContextToState();
     // 帯の絞り込みと全選択を、初めの状態に戻す
@@ -1165,7 +1144,7 @@ export class OperatorApp {
       this.dom.scheduleTimeRange.hidden = true;
     }
     this.refreshActionPanel();
-    if (this.dom.logStream) this.dom.logStream.innerHTML = "";
+    Logs.clearLogs();
     this.renderChannelBanner();
     this.eventsBranch = {};
     this.schedulesBranch = {};
