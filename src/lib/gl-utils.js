@@ -1,7 +1,7 @@
 // gl-utils.js: GLツール用のユーティリティ関数
 // gl-panel.js から分離（フェーズ2 段階1）
 
-import { formatDateTimeLocal } from "../../scripts/events/helpers.js";
+import { formatDateTimeLocal } from "./datetime-local.js";
 import { ensureString } from "../../scripts/shared/text.js";
 import { normalizeFacultyList } from "./gl-faculty-utils.js";
 

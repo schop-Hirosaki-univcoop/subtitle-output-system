@@ -439,7 +439,7 @@ export const glInternalStaffActions = {
 };
 
 /**
- * 見張りを始めます（EventAdminApp が1回だけ呼ぶ）。止める関数を返す。
+ * 見張りを始めます（EventsApp.vue が1回だけ呼ぶ）。止める関数を返す。
  * @param {{ confirm: (options: object) => Promise<boolean> }} options
  */
 export function initGlPanel(options) {

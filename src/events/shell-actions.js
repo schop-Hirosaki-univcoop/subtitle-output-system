@@ -1,4 +1,4 @@
-// shell-actions.js: 外枠の Vue の部品から EventAdminApp を動かすための窓口です（provide / inject で渡す）。
+// shell-actions.js: 外枠（ヘッダー・ステップ表示・サイドバー）の部品に渡す操作の窓口です（EventsApp.vue が provide する）。
 import { inject } from "vue";
 
 export const EVENTS_SHELL_KEY = Symbol("eventsShell");

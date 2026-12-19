@@ -1,7 +1,7 @@
 // keyboard-shortcuts.js: 管理画面のキーボード操作の一覧（? で開く KeyboardHelpDialog.vue）の中身です。
 // 各パネルの説明に並べていた操作の文章を、ここ1か所にまとめる。キーの処理そのものは、それぞれの画面の JS にある。
 // keys は「同じ働きの押し方」の並び。1つの押し方は、同時に押すキーの並び（"Ctrl/⌘" は、どちらか一方）。
-import { SHORTCUT_KEY_TO_PANEL } from "../../scripts/events/config.js";
+import { SHORTCUT_KEY_TO_PANEL } from "./panel-config.js";
 import { STEPS, EVENT_TOOLS, SHARED_TOOLS } from "./shell-state.js";
 
 /** パネルの名前（番号キーの一覧に使う） */

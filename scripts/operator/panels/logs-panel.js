@@ -158,7 +158,7 @@ export function clearLogs() {
 
 /**
  * 操作ログのパネルが開いた・閉じたとき（events の画面のパネルの切り替えから）。
- * パネルの出し入れは events の navigation-manager が行う。ここでは、開いたときにログを取る
+ * パネルの出し入れは events の画面（selection-state.js の開いているパネル）が決める。ここでは、開いたときにログを取る
  * （まだ取っていなければ全部、閉じている間に更新があればその分だけ）。
  * @param {boolean} active
  */

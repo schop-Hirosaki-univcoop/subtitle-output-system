@@ -1,4 +1,4 @@
-// config.js: イベント管理機能で利用する構成値と制御フラグを定義します。
+// panel-config.js: events の画面のパネル（開くのに要るもの・進み具合）と、番号キーの割り当てです。
 export const PANEL_CONFIG = {
   events: { stage: "events", requireEvent: false, requireSchedule: false },
   schedules: { stage: "schedules", requireEvent: true, requireSchedule: false },
@@ -30,12 +30,3 @@ export function shortcutKeyForPanel(panelId) {
   const match = Object.entries(SHORTCUT_KEY_TO_PANEL).find(([, id]) => id === panelId);
   return match ? match[0] : "";
 }
-
-export const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])"
-].join(", ");

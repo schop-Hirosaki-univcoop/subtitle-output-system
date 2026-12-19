@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LoadingTracker } from '../scripts/events/loading-tracker.js';
+import { LoadingTracker } from '../src/lib/loading-tracker.js';
 
 test('LoadingTracker initializes with default state', () => {
   const tracker = new LoadingTracker();

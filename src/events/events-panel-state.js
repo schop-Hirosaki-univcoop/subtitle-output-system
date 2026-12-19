@@ -43,7 +43,7 @@ export const eventsPanelState = reactive({
     return eventsPanelView.value.canRefresh;
   },
   refreshing: false,
-  /** 「イベントを選んでください」の案内。highlight は選ぶよう促したとき（ui-renderer.js）に少しの間だけ光らせる */
+  /** 「イベントを選んでください」の案内。highlight は選ぶよう促したとき（flow.js）に少しの間だけ光らせる */
   selectionNote: {
     get visible() {
       return eventsPanelView.value.selectionNoteVisible;

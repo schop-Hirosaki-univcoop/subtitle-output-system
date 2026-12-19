@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   PANEL_CONFIG,
-  SHORTCUT_KEY_TO_PANEL,
-  FOCUSABLE_SELECTOR
-} from '../scripts/events/config.js';
+  SHORTCUT_KEY_TO_PANEL
+} from '../src/events/panel-config.js';
 
 test('PANEL_CONFIG contains all panel configurations', () => {
   assert('events' in PANEL_CONFIG);
@@ -33,9 +32,3 @@ test('SHORTCUT_KEY_TO_PANEL は画面に並ぶ順に 1〜8 を割り当てる', 
   });
 });
 
-test('FOCUSABLE_SELECTOR is defined', () => {
-  assert(typeof FOCUSABLE_SELECTOR === 'string');
-  assert(FOCUSABLE_SELECTOR.includes('a[href]'));
-  assert(FOCUSABLE_SELECTOR.includes('button'));
-  assert(FOCUSABLE_SELECTOR.includes('input'));
-});

@@ -2,7 +2,7 @@
   - 開いているかは hidden で表す。events の画面のダイアログは managed を付け、src/events/dialog-state.js の開いているダイアログを見る
     （開いたら [data-autofocus] か最初の入力にフォーカスを入れ、閉じたら開く前の場所に戻す）。
     ほかは :hidden で渡す。テロップ操作の今の動き（scripts/operator）が開け閉めするものは、はじめの hidden だけを渡す
-  - 背景を押すと dismiss を出す（今の動きは data-dialog-dismiss を見て閉じる）。persistent なら背景では閉じない
+  - 背景を押すと dismiss を出す（テロップ操作の今の動きは data-dialog-dismiss を見て閉じる）。persistent なら背景では閉じない
   - variant：fullscreen（画面いっぱい）・inline（パネルの中に重ねる） -->
 <template>
   <div

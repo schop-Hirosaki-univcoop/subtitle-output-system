@@ -285,7 +285,7 @@ export function resetConflict() {
 }
 
 /**
- * 見張りを始めます（EventAdminApp が1回だけ呼ぶ。今の動きを移し終えたら EventsApp.vue から）。
+ * 見張りを始めます（EventsApp.vue が1回だけ呼ぶ）。
  * @param {{
  *   api: { apiPost: (payload: object) => Promise<any> },
  *   openDialog: (id: string) => void,

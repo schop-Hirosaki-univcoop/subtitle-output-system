@@ -1,4 +1,4 @@
-// keyboard-manager.js: events の画面（operator.html 全体）のキー操作を受け持ちます。
+// keyboard.js: events の画面（operator.html 全体）のキー操作です。
 // 一覧は src/events/keyboard-shortcuts.js（? で開く「キーボード操作」）。キーを足したり変えたりしたら、あちらも直す。
 //
 // 判定は上から順に行い、どれかが処理したら終わる。
@@ -8,18 +8,31 @@
 //   4. どこでも使えるキー（?・番号キー・Alt+T・L・F・/）
 //   5. フォーカスのある場所のキー（右サイドテロップ・チャット・パネルの一覧の上下）
 //   6. 開いているパネルのキー（イベント・日程の A・R・E・Delete・Enter など）
-import { authState } from "../../../src/events/auth-state.js";
-import { printEvents } from "../../../src/events/print.js";
-import { CONFIRM_DIALOG_ID, resolveConfirm } from "../../../src/events/confirm.js";
-import { openKeyboardHelp } from "../../../src/events/header-actions.js";
-import { logoutFromEvents } from "../../../src/composables/useEventsAuth.js";
-import { SHORTCUT_KEY_TO_PANEL } from "../config.js";
-import { logError } from "../helpers.js";
-import { shellState } from "../../../src/events/shell-state.js";
-import { eventsPanelState } from "../../../src/events/events-panel-state.js";
-import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
-import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../../shared/key-utils.js";
-import { isFullscreenActive, isFullscreenPromptOpen, chooseFullscreen, chooseNormal, toggleFullscreen } from "../../../src/events/fullscreen.js";
+import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../../scripts/shared/key-utils.js";
+import { authState } from "./auth-state.js";
+import { logoutFromEvents } from "../composables/useEventsAuth.js";
+import { SHORTCUT_KEY_TO_PANEL } from "./panel-config.js";
+import { shellState } from "./shell-state.js";
+import { selectionState, selectedEvent, selectedSchedule } from "./selection-state.js";
+import { eventsPanelState } from "./events-panel-state.js";
+import { schedulesPanelState } from "./schedules-panel-state.js";
+import { dialogState, closeDialog } from "./dialog-state.js";
+import { CONFIRM_DIALOG_ID, resolveConfirm } from "./confirm.js";
+import { openKeyboardHelp } from "./header-actions.js";
+import { printEvents } from "./print.js";
+import { isFullscreenActive, isFullscreenPromptOpen, chooseFullscreen, chooseNormal, toggleFullscreen } from "./fullscreen.js";
+import {
+  showPanel,
+  goToPanel,
+  refreshEvents,
+  refreshSchedules,
+  openEventDialog,
+  openScheduleDialog,
+  deleteSelectedEvent,
+  deleteSelectedSchedule,
+  moveEventSelection,
+  moveScheduleSelection
+} from "./flow.js";
 
 /** 要素そのものか、その中にフォーカスがあるか */
 function contains(element, active) {
@@ -31,18 +44,15 @@ function noCommandModifier(event) {
   return !event.altKey && !event.ctrlKey && !event.metaKey;
 }
 
-export class EventKeyboardManager {
-  /** @param {import('../app.js').EventAdminApp} app */
-  constructor(app) {
-    this.app = app;
-    this.handle = this.handle.bind(this);
-  }
+const byId = (id) => document.getElementById(id);
+const activeDialogId = () => dialogState.activeId;
 
+export class EventsKeyboard {
   /** document の keydown（捕捉の段階）で呼ばれます。 */
   handle(event) {
     if (this.handleDialogKeys(event)) return;
     if (this.handleFocusReturnKeys(event)) return;
-    if (this.app.activeDialog || event.defaultPrevented) return;
+    if (activeDialogId() || event.defaultPrevented) return;
     const inField = isEditableElement(event.target);
     if (this.handleGlobalKeys(event, inField)) return;
     if (this.handleFocusedAreaKeys(event, inField)) return;
@@ -52,10 +62,8 @@ export class EventKeyboardManager {
   // --- 1. ダイアログ --------------------------------------------------------
 
   handleDialogKeys(event) {
-    const app = this.app;
-    const { dom } = app;
-    // 表示モードの確認：F でフルスクリーンで続ける、N で通常表示のまま
-    if (isFullscreenPromptOpen(app.activeDialog?.id) && !isEditableElement(event.target) && isPlainKey(event)) {
+            // 表示モードの確認：F でフルスクリーンで続ける、N で通常表示のまま
+    if (isFullscreenPromptOpen(activeDialogId()) && !isEditableElement(event.target) && isPlainKey(event)) {
       if (isLetterKey(event, "f")) {
         event.preventDefault();
         void chooseFullscreen();
@@ -69,21 +77,21 @@ export class EventKeyboardManager {
     }
     // Esc はいつでも有効（フルスクリーンの解除にも使う）。ダイアログが開いていれば、確認だけはキャンセルにする
     if (event.key === "Escape") {
-      if (app.activeDialog) {
+      if (activeDialogId()) {
         event.preventDefault();
-        if (app.activeDialog?.id === CONFIRM_DIALOG_ID) resolveConfirm(false);
+        if (activeDialogId() === CONFIRM_DIALOG_ID) resolveConfirm(false);
         return true;
       }
       return this.handleChatInputEscape(event);
     }
     // N でダイアログを閉じる（入力欄にいるときは文字の入力）
-    if (app.activeDialog && isLetterKey(event, "n") && isPlainKey(event)) {
+    if (activeDialogId() && isLetterKey(event, "n") && isPlainKey(event)) {
       if (isEditableElement(document.activeElement)) return true;
       event.preventDefault();
-      if (app.activeDialog?.id === CONFIRM_DIALOG_ID) {
+      if (activeDialogId() === CONFIRM_DIALOG_ID) {
         resolveConfirm(false);
       } else {
-        app.closeDialog(app.activeDialog);
+        closeDialog();
       }
       return true;
     }
@@ -94,31 +102,28 @@ export class EventKeyboardManager {
 
   /** チャットの入力欄で Esc → チャットの本体へ（フルスクリーンのときは Esc を解除に使うので何もしない） */
   handleChatInputEscape(event) {
-    const { dom } = this.app;
-    if (isFullscreenActive() || !contains(dom.chatInput, document.activeElement)) return true;
+        if (isFullscreenActive() || !contains(byId("flow-chat-input"), document.activeElement)) return true;
     event.preventDefault();
-    dom.chatScroll?.focus();
+    byId("flow-chat-scroll")?.focus();
     return true;
   }
 
   /** M でチャットの本体・右サイドテロップからパネルへ戻る */
   handleFocusReturnKeys(event) {
     if (!isLetterKey(event, "m") || !isPlainKey(event)) return false;
-    const { dom } = this.app;
-    const active = document.activeElement;
-    const fromChat = dom.chatScroll && active === dom.chatScroll;
+        const active = document.activeElement;
+    const fromChat = Boolean(byId("flow-chat-scroll")) && active === byId("flow-chat-scroll");
     const fromSideTelop = contains(document.getElementById("side-telop-panel"), active);
     if (!fromChat && !fromSideTelop) return false;
     event.preventDefault();
-    dom.flowStagePanels?.focus();
+    byId("flow-stage-panels")?.focus();
     return true;
   }
 
   // --- 4. どこでも使えるキー ----------------------------------------------------
 
   handleGlobalKeys(event, inField) {
-    const app = this.app;
-    // ? でキーボード操作の一覧
+        // ? でキーボード操作の一覧
     if (!inField && noCommandModifier(event) && event.key === "?") {
       event.preventDefault();
       openKeyboardHelp();
@@ -131,7 +136,7 @@ export class EventKeyboardManager {
         const targets = [...shellState.steps, ...shellState.eventTools, ...shellState.sharedTools];
         if (targets.find((item) => (item.panel || item.id) === panelId)?.enabled) {
           event.preventDefault();
-          app.navigationManager.showPanel(panelId);
+          showPanel(panelId);
           return true;
         }
       }
@@ -161,7 +166,7 @@ export class EventKeyboardManager {
     // F でフルスクリーンの切り替え
     if (isLetterKey(event, "f") && shellState.header.fullscreenSupported) {
       event.preventDefault();
-      toggleFullscreen().catch((error) => logError("Failed to toggle fullscreen", error));
+      toggleFullscreen().catch((error) => console.error("Failed to toggle fullscreen", error));
       return true;
     }
     return event.key === "/" && this.focusChatInput(event);
@@ -169,7 +174,7 @@ export class EventKeyboardManager {
 
   /** / でチャットの入力欄へ */
   focusChatInput(event) {
-    const chatInput = this.app.dom.chatInput;
+    const chatInput = byId("flow-chat-input");
     if (!chatInput || chatInput.disabled) return false;
     event.preventDefault();
     chatInput.focus();
@@ -180,8 +185,7 @@ export class EventKeyboardManager {
 
   handleFocusedAreaKeys(event, inField) {
     if (inField || !noCommandModifier(event)) return false;
-    const { dom } = this.app;
-    const active = document.activeElement;
+        const active = document.activeElement;
     const sideTelopPanel = document.getElementById("side-telop-panel");
     if (contains(sideTelopPanel, active)) {
       return !sideTelopPanel.hidden && this.handleSideTelopKeys(event);
@@ -189,13 +193,14 @@ export class EventKeyboardManager {
     const direction = verticalArrowDirection(event);
     if (!direction) return false;
     // チャットの本体：上下でスクロール
-    if (dom.chatScroll && active === dom.chatScroll) {
+    const chatScroll = byId("flow-chat-scroll");
+    if (chatScroll && active === chatScroll) {
       event.preventDefault();
-      dom.chatScroll.scrollBy({ top: direction * 100, behavior: "smooth" });
+      chatScroll.scrollBy({ top: direction * 100, behavior: "smooth" });
       return true;
     }
     // パネル：上下で一覧の選択を動かす
-    if (contains(dom.flowStagePanels, active)) {
+    if (contains(byId("flow-stage-panels"), active)) {
       return this.moveListSelection(event, direction);
     }
     return false;
@@ -223,15 +228,14 @@ export class EventKeyboardManager {
   }
 
   moveListSelection(event, direction) {
-    const app = this.app;
-    if (app.activePanel === "schedules" && schedulesPanelState.items.length > 0) {
+        if (selectionState.activePanel === "schedules" && schedulesPanelState.items.length > 0) {
       event.preventDefault();
-      app.moveScheduleSelection(direction);
+      moveScheduleSelection(direction);
       return true;
     }
-    if (app.activePanel === "events" && app.events.length > 0) {
+    if (selectionState.activePanel === "events" && selectionState.events.length > 0) {
       event.preventDefault();
-      app.moveEventSelection(direction);
+      moveEventSelection(direction);
       return true;
     }
     return false;
@@ -242,19 +246,18 @@ export class EventKeyboardManager {
   handlePanelKeys(event, inField) {
     // 入力欄にいるときは、Ctrl・⌘ つきのキーだけ
     if (inField && !(event.ctrlKey || event.metaKey)) return;
-    if (this.app.activePanel === "events") {
+    if (selectionState.activePanel === "events") {
       this.handleEventsPanelKeys(event);
-    } else if (this.app.activePanel === "schedules") {
+    } else if (selectionState.activePanel === "schedules") {
       this.handleSchedulesPanelKeys(event);
     }
   }
 
   handleEventsPanelKeys(event) {
-    const app = this.app;
-    const plain = noCommandModifier(event);
+        const plain = noCommandModifier(event);
     if (isLetterKey(event, "a") && plain) {
       event.preventDefault();
-      if (eventsPanelState.canAdd) app.openEventDialog({ mode: "create" });
+      if (eventsPanelState.canAdd) openEventDialog({ mode: "create" });
       return;
     }
     if (isLetterKey(event, "p") && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
@@ -265,49 +268,56 @@ export class EventKeyboardManager {
     if (isLetterKey(event, "r") && plain) {
       if (!eventsPanelState.canRefresh || eventsPanelState.refreshing) return;
       event.preventDefault();
-      void app.refreshEvents();
+      void refreshEvents();
       return;
     }
-    const selected = app.getSelectedEvent();
+    const selected = selectedEvent.value;
     if (!selected || !plain) return;
     if (isLetterKey(event, "e")) {
       event.preventDefault();
-      app.openEventDialog({ mode: "edit", event: selected });
+      openEventDialog({ mode: "edit", event: selected });
     } else if (event.key === "Delete") {
       event.preventDefault();
-      app.deleteSelectedEvent();
+      deleteSelectedEvent();
     }
   }
 
   handleSchedulesPanelKeys(event) {
-    const app = this.app;
-    const plain = noCommandModifier(event);
+        const plain = noCommandModifier(event);
     if (!plain) return;
     if (isLetterKey(event, "a")) {
       event.preventDefault();
-      if (schedulesPanelState.canAdd) app.openScheduleDialog({ mode: "create" });
+      if (schedulesPanelState.canAdd) openScheduleDialog({ mode: "create" });
       return;
     }
     if (isLetterKey(event, "r")) {
       if (!schedulesPanelState.canRefresh || schedulesPanelState.refreshing) return;
       event.preventDefault();
-      void app.refreshSchedules();
+      void refreshSchedules();
       return;
     }
-    const selected = app.getSelectedSchedule();
+    const selected = selectedSchedule.value;
     if (!selected) return;
     if (isLetterKey(event, "e")) {
       event.preventDefault();
-      app.openScheduleDialog({ mode: "edit", schedule: selected });
+      openScheduleDialog({ mode: "edit", schedule: selected });
     } else if (event.key === "Delete") {
       event.preventDefault();
-      app.deleteSelectedSchedule();
+      deleteSelectedSchedule();
     } else if (event.key === "Enter" && !event.shiftKey) {
       // 2件以上を選んでいるときは、どれで進むのか分からないので進まない
-      if (!app.selectedScheduleId || app.scheduleBatchSet.size > 0) return;
+      if (!selectionState.selectedScheduleId || selectionState.scheduleBatch.size > 0) return;
       event.preventDefault();
       // 「確定」のボタンと同じ動きにする
-      void app.handleFlowNavigation("operator", { sourceButton: null, originPanel: "schedules" });
+      void goToPanel("operator", "schedules");
     }
   }
+}
+
+/** document の keydown（捕捉の段階）で見張り始めます（EventsApp.vue が1回だけ呼ぶ）。止める関数を返す */
+export function initKeyboard() {
+  const keyboard = new EventsKeyboard();
+  const handle = (event) => keyboard.handle(event);
+  document.addEventListener("keydown", handle, true);
+  return () => document.removeEventListener("keydown", handle, true);
 }
