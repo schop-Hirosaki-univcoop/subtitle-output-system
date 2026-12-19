@@ -70,7 +70,7 @@ export class ToolCoordinator {
    * そうでなければ同期を保留し、パネルを開いたときに同期します。
    */
   prepareContextForSelection() {
-    const selection = this.app.getCurrentSelectionContext();
+    const selection = this.app.stateManager.getCurrentSelectionContext();
     const hasSelection = Boolean(selection?.eventId && selection?.scheduleId);
     const activeConfig = PANEL_CONFIG[this.app.activePanel] || PANEL_CONFIG.events;
     const shouldSyncImmediately = hasSelection && activeConfig.stage === "tabs" && Boolean(activeConfig.requireSchedule);
@@ -118,7 +118,7 @@ export class ToolCoordinator {
   }
 
   async syncOperatorContext({ context: overrideContext = null, force = false, reason = "unspecified" } = {}) {
-    const selectionContext = this.app?.getCurrentSelectionContext?.() || {};
+    const selectionContext = this.app?.stateManager?.getCurrentSelectionContext() || {};
     const baseContext = overrideContext && typeof overrideContext === "object"
       ? { ...overrideContext }
       : { ...selectionContext };

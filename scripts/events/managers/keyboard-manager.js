@@ -130,7 +130,7 @@ export class EventKeyboardManager {
         const targets = [...shellState.steps, ...shellState.eventTools, ...shellState.sharedTools];
         if (targets.find((item) => (item.panel || item.id) === panelId)?.enabled) {
           event.preventDefault();
-          app.showPanel(panelId);
+          app.navigationManager.showPanel(panelId);
           return true;
         }
       }

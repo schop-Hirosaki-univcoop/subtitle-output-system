@@ -111,7 +111,7 @@ export class SchedulePanelManager {
     }
 
     const now = Date.now();
-    this.app.beginScheduleLoading("日程を保存しています…");
+    this.app.scheduleLoadingTracker.begin("日程を保存しています…");
     try {
       // 日程の追加とイベントの更新日時を1回の書き込みにする（片方だけ書かれた状態を残さない）
       await update(ref(database), {
@@ -131,7 +131,7 @@ export class SchedulePanelManager {
       await this.app.loadEvents();
       this.app.selectSchedule(scheduleId);
     } finally {
-      this.app.endScheduleLoading();
+      this.app.scheduleLoadingTracker.end();
     }
     return scheduleId;
   }
@@ -152,7 +152,7 @@ export class SchedulePanelManager {
 
     const { label, location, date, startValue, endValue, recruitGl } = this.resolveScheduleFormValues(payload);
     const now = Date.now();
-    this.app.beginScheduleLoading("日程を更新しています…");
+    this.app.scheduleLoadingTracker.begin("日程を更新しています…");
     try {
       const schedulePath = questionIntakeSchedulePath(eventId, scheduleId);
       await update(ref(database), {
@@ -169,7 +169,7 @@ export class SchedulePanelManager {
       await this.app.loadEvents();
       this.app.selectSchedule(scheduleId);
     } finally {
-      this.app.endScheduleLoading();
+      this.app.scheduleLoadingTracker.end();
     }
   }
 
@@ -211,7 +211,7 @@ export class SchedulePanelManager {
     }
 
     try {
-      this.app.beginScheduleLoading(`日程「${label}」を削除しています…`);
+      this.app.scheduleLoadingTracker.begin(`日程「${label}」を削除しています…`);
       
       // スケジュールIDが空文字列でないことを確認（空文字列だとルートパスへの更新となり権限エラーになる）
       const trimmedScheduleId = String(scheduleId || "").trim();
@@ -258,7 +258,7 @@ export class SchedulePanelManager {
     } catch (error) {
       throw new Error(error?.message || "日程の削除に失敗しました。");
     } finally {
-      this.app.endScheduleLoading();
+      this.app.scheduleLoadingTracker.end();
     }
   }
 
@@ -299,7 +299,7 @@ export class SchedulePanelManager {
    * app.js に委譲（段階的移行のため）
    */
   updateScheduleActionPanelState() {
-    this.app.updateScheduleActionPanelState();
+    this.app.uiRenderer.updateScheduleActionPanelState();
   }
 
   /**
