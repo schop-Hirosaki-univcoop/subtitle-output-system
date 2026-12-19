@@ -1,29 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { coalesceTrimmed } from '../scripts/question-form/string-utils.js';
+import { coalesceTrimmed } from '../src/lib/question-form-text.js';
 import { ensureString } from '../scripts/shared/text.js';
 import {
   formatScheduleSummary,
   parseDateTimeValue
-} from '../scripts/question-form/schedule-format.js';
+} from '../src/lib/schedule-format.js';
 import {
   buildContextDescription,
   DEFAULT_CONTEXT_DESCRIPTION,
   CONTEXT_DESCRIPTION_SUFFIX
-} from '../scripts/question-form/context-data.js';
+} from '../src/lib/question-form-context.js';
 import {
   sanitizeSubmissionPayload,
   collectClientMetadata,
   generateQuestionUid,
   buildQuestionRecord
-} from '../scripts/question-form/submission-utils.js';
+} from '../src/lib/question-submission.js';
 import {
   buildSubmissionPayload,
   createSubmissionController,
   ensureControllerActive,
   isSubmissionAbortError
-} from '../scripts/question-form/submission-service.js';
+} from '../src/services/question-submission.js';
 
 test('ensureString normalizes arbitrary values', () => {
   assert.equal(ensureString(null), '');

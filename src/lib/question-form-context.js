@@ -1,6 +1,6 @@
-// context-data.js: 質問フォームのリンクから読んだ情報（イベント・日程）を、フォームで使う形にそろえ、
+// question-form-context.js: 質問フォームのリンクから読んだ情報（イベント・日程）を、フォームで使う形にそろえ、
 // 画面の上に出す説明文を作ります（Firebase を使わない）。
-import { ensureString } from "../shared/text.js";
+import { ensureString } from "../../scripts/shared/text.js";
 
 /**
  * リンクから読んだ情報を、空白を除いた文字列だけの形にします。オブジェクトでなければ null。

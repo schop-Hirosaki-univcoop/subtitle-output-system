@@ -312,8 +312,8 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { createGlFormApi } from '../../scripts/gl-form/gl-form-api.js';
-import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, parseUnitLevel, resolveLastEventDate } from '../../scripts/gl-form/gl-form-utils.js';
+import { createGlFormApi } from '../services/gl-form-api.js';
+import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, parseUnitLevel, resolveLastEventDate } from '../lib/gl-form-utils.js';
 import { ensureString } from "../../scripts/shared/text.js";
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
@@ -328,7 +328,7 @@ import { useFormGuard } from '../composables/useFormGuard.js';
 import { useFormState } from '../composables/useFormState.js';
 import { useFormValidation } from '../composables/useFormValidation.js';
 
-// データベースとのやり取り（scripts/gl-form/gl-form-api.js）
+// データベースとのやり取り（src/services/gl-form-api.js）
 const api = createGlFormApi();
 
 // 定数

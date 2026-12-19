@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { loadGlFormContext, submitGlApplication } from "../scripts/gl-form/gl-form-service.js";
+import { loadGlFormContext, submitGlApplication } from "../src/services/gl-form.js";
 
 const HOUR = 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 0, 10, 3, 0, 0);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { submitQuestionRecord } from "../scripts/question-form/submission-service.js";
+import { submitQuestionRecord } from "../src/services/question-submission.js";
 
 function createOps({ fail = false } = {}) {
   const calls = [];

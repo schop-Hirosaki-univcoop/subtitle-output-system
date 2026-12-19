@@ -161,26 +161,26 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-import { createQuestionFormApi } from "../../scripts/question-form/question-form-api.js";
-import { extractToken } from "../../scripts/question-form/context-service.js";
+import { createQuestionFormApi } from "../services/question-form-api.js";
+import { extractToken } from "../services/question-form-context.js";
 import {
   GENRE_OPTIONS,
   MAX_RADIO_NAME_LENGTH,
   MAX_QUESTION_LENGTH,
-} from "../../scripts/question-form/constants.js";
+} from "../lib/question-form-constants.js";
 import {
   countGraphemes,
   normalizeMultiline,
   sanitizeRadioName,
   truncateGraphemes,
-} from "../../scripts/question-form/string-utils.js";
-import { formatScheduleSummary } from "../../scripts/question-form/schedule-format.js";
-import { buildContextDescription } from "../../scripts/question-form/context-data.js";
+} from "../lib/question-form-text.js";
+import { formatScheduleSummary } from "../lib/schedule-format.js";
+import { buildContextDescription } from "../lib/question-form-context.js";
 import {
   createSubmissionController,
   isSubmissionAbortError,
   buildSubmissionPayload,
-} from "../../scripts/question-form/submission-service.js";
+} from "../services/question-submission.js";
 import IntakeFormLayout from "./IntakeFormLayout.vue";
 import ContextGuard from "./ContextGuard.vue";
 import ContextBanner from "./ContextBanner.vue";
@@ -215,7 +215,7 @@ class FormValidationError extends Error {
   }
 }
 
-// データベースとのやり取り（scripts/question-form/question-form-api.js）
+// データベースとのやり取り（src/services/question-form-api.js）
 const api = createQuestionFormApi();
 
 // フォーム状態

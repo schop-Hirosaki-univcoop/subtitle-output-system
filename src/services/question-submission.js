@@ -1,7 +1,7 @@
-// submission-service.js: 質問送信フローの非UIロジックを集約し、アプリ本体から切り離します。
-import { FORM_VERSION } from "./constants.js";
-import { questionIntakeSubmissionPath, normalQuestionPath } from "../shared/rtdb-paths.js";
-import { sanitizeSubmissionPayload, collectClientMetadata, generateQuestionUid, buildQuestionRecord } from "./submission-utils.js";
+// question-submission.js: 質問送信フローの非UIロジックを集約し、アプリ本体から切り離します。
+import { FORM_VERSION } from "../lib/question-form-constants.js";
+import { questionIntakeSubmissionPath, normalQuestionPath } from "../../scripts/shared/rtdb-paths.js";
+import { sanitizeSubmissionPayload, collectClientMetadata, generateQuestionUid, buildQuestionRecord } from "../lib/question-submission.js";
 
 /**
  * AbortError 相当の例外インスタンスを生成します。

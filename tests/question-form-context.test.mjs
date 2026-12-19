@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// context-service.js は Firebase 依存があるため、extractToken 関数だけをテスト
+// src/services/question-form-context.js は Firebase 依存があるため、extractToken 関数だけをテスト
 // extractToken は window.location.search に依存しているが、デフォルト引数として受け取れるのでモック可能
 
 // モジュールを動的にインポートする前に、window をモック
@@ -15,12 +15,12 @@ globalThis.window = {
 // 動的インポートを使用してモジュールを読み込む
 let extractToken;
 try {
-  const module = await import('../scripts/question-form/context-service.js');
+  const module = await import('../src/services/question-form-context.js');
   extractToken = module.extractToken;
 } catch (error) {
   // Firebase 依存でエラーになる可能性があるため、関数を直接テストできない
   // 代わりに、関数のロジックを再現してテストする
-  console.warn('Could not import context-service.js directly due to Firebase dependency');
+  console.warn('Could not import question-form-context.js directly due to Firebase dependency');
 }
 
 // window を復元

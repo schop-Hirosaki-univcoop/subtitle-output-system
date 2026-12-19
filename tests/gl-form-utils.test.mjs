@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, createUnitTreeFromArray, parseUnitOption, parseUnitLevel, formatShiftRange, formatScheduleOption, parseFaculties, parseSchedules } from '../scripts/gl-form/gl-form-utils.js';
+import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, createUnitTreeFromArray, parseUnitOption, parseUnitLevel, formatShiftRange, formatScheduleOption, parseFaculties, parseSchedules } from '../src/lib/gl-form-utils.js';
 import { ensureString } from "../scripts/shared/text.js";
 
 test('CUSTOM_OPTION_VALUE is defined', () => {
@@ -286,7 +286,7 @@ test('parseSchedules returns empty array for invalid input', () => {
   assert.deepEqual(parseSchedules([]), []);
 });
 
-import { resolveLastEventDate, formatJapaneseDate } from "../scripts/gl-form/gl-form-utils.js";
+import { resolveLastEventDate, formatJapaneseDate } from "../src/lib/gl-form-utils.js";
 
 test("resolveLastEventDate: いちばん遅い日程の日付（終わり・始まり・日付の順に見る）", () => {
   const schedules = [

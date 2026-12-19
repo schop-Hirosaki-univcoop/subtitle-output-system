@@ -7,7 +7,7 @@ import {
   MAX_RADIO_NAME_LENGTH,
   MAX_QUESTION_LENGTH,
   FORM_VERSION
-} from '../scripts/question-form/constants.js';
+} from '../src/lib/question-form-constants.js';
 
 test('GENRE_OPTIONS is defined', () => {
   assert.deepEqual(GENRE_OPTIONS, ['学び', '活動', '暮らし', '食・スポット', '移動・季節', 'その他']);
