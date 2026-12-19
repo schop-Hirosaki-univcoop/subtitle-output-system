@@ -12,7 +12,7 @@ import { logError, formatDateTimeLocal } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
 import { normalizeDateInputValue } from "../../../src/events/schedule-dialog-state.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
-import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
+import { buildScheduleCleanupUpdates } from "../../../src/lib/event-cleanup.js";
 import {
   questionIntakeEventPath,
   questionIntakeSchedulePath,

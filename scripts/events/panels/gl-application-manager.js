@@ -13,7 +13,7 @@ import {
 } from "../../shared/firebase/client.js";
 import { ensureString } from "../../shared/text.js";
 import { glApplicationsPath, glApplicationPath } from "../../shared/rtdb-paths.js";
-import { buildGlApplicationCleanupUpdates } from "./event-cleanup.js";
+import { buildGlApplicationCleanupUpdates } from "../../../src/lib/event-cleanup.js";
 import { normalizeApplications } from "./gl-utils.js";
 
 /**

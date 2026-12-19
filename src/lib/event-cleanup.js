@@ -19,8 +19,8 @@ import {
   displayApprovalsPath,
   questionIntakeSubmissionsPath,
   normalQuestionPath
-} from "../../shared/rtdb-paths.js";
-import { ensureString } from "../../shared/text.js";
+} from "../../scripts/shared/rtdb-paths.js";
+import { ensureString } from "../../scripts/shared/text.js";
 
 const childKeys = (branch) =>
   branch && typeof branch === "object" ? Object.keys(branch).map(ensureString).filter(Boolean) : [];
