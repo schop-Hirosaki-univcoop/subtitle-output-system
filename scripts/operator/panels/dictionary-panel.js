@@ -1,7 +1,6 @@
 // dictionary-panel.js: ルビ辞書管理パネルのロードと検索、編集操作をまとめたモジュールです。
 import { database, dictionaryRef, onValue, ref, set, update, get } from "../firebase.js";
 import { DICTIONARY_STATE_KEY } from "../constants.js";
-import { escapeHtml } from "../utils.js";
 import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
 import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";
 import {
@@ -10,28 +9,11 @@ import {
   dictionaryCountText,
   dictionarySelectionSummary
 } from "../../../src/operator/tool-lists-state.js";
+import { dictionaryState, DICTIONARY_LOADER_STEPS } from "../../../src/operator/dictionary-state.js";
 
-const DICTIONARY_LOADER_STEPS = [
-  { label: "初期化", message: "辞書パネルを初期化しています…" },
-  { label: "データ取得", message: "辞書データを取得しています…" },
-  { label: "更新待機", message: "リアルタイム更新を待機しています…" },
-  { label: "描画", message: "辞書一覧を描画しています…" },
-  { label: "完了", message: "準備が整いました！" }
-];
-
-function ensureDictionaryLoader(app) {
-  if (!app) {
-    return;
-  }
-  if (typeof app.dictionaryLoaderCurrentStep !== "number") {
-    app.dictionaryLoaderCurrentStep = 0;
-  }
-  if (!app.dictionaryLoaderSetup && app.dom.dictionaryLoaderSteps) {
-    app.dom.dictionaryLoaderSteps.innerHTML = DICTIONARY_LOADER_STEPS.map(
-      ({ label }, index) => `<li data-step="${index}">${escapeHtml(label)}</li>`
-    ).join("");
-    app.dictionaryLoaderSetup = true;
-  }
+/** ダイアログの入力欄などに、描かれたあとで移ります（要素は Vue が描くので、そのときに探す）。 */
+function focusById(id) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
 }
 
 function isDictionaryPanelVisible(app) {
@@ -39,16 +21,12 @@ function isDictionaryPanelVisible(app) {
   return !!(panel && !panel.hasAttribute("hidden"));
 }
 
-function showDictionaryLoader(app) {
-  if (app?.dom?.dictionaryLoadingOverlay) {
-    app.dom.dictionaryLoadingOverlay.removeAttribute("hidden");
-  }
+function showDictionaryLoader() {
+  dictionaryState.loader.visible = true;
 }
 
-function hideDictionaryLoader(app) {
-  if (app?.dom?.dictionaryLoadingOverlay) {
-    app.dom.dictionaryLoadingOverlay.setAttribute("hidden", "");
-  }
+function hideDictionaryLoader() {
+  dictionaryState.loader.visible = false;
 }
 
 function maybeShowDictionaryLoader(app) {
@@ -56,7 +34,7 @@ function maybeShowDictionaryLoader(app) {
     return;
   }
   if (isDictionaryPanelVisible(app)) {
-    showDictionaryLoader(app);
+    showDictionaryLoader();
   }
 }
 
@@ -64,26 +42,12 @@ function setDictionaryLoaderStep(app, stepIndex, { force = false } = {}) {
   if (!app) {
     return;
   }
-  ensureDictionaryLoader(app);
   const steps = DICTIONARY_LOADER_STEPS;
   const normalized = Math.max(0, Math.min(stepIndex, steps.length - 1));
-  const current = typeof app.dictionaryLoaderCurrentStep === "number" ? app.dictionaryLoaderCurrentStep : 0;
-  if (!force && normalized < current) {
+  if (!force && normalized < dictionaryState.loader.step) {
     return;
   }
-  app.dictionaryLoaderCurrentStep = normalized;
-  const { message } = steps[normalized] || steps[0];
-  if (app.dom.dictionaryLoadingText) {
-    app.dom.dictionaryLoadingText.textContent = message;
-  }
-  const list = app.dom.dictionaryLoaderSteps;
-  if (list) {
-    const items = list.querySelectorAll("li");
-    items.forEach((item, index) => {
-      item.classList.toggle("current", index === normalized);
-      item.classList.toggle("done", index < normalized);
-    });
-  }
+  dictionaryState.loader.step = normalized;
   app.dictionaryLoaderCompleted = normalized >= steps.length - 1;
   if (!app.dictionaryLoaderCompleted) {
     maybeShowDictionaryLoader(app);
@@ -96,18 +60,16 @@ function completeDictionaryLoader(app) {
   }
   setDictionaryLoaderStep(app, DICTIONARY_LOADER_STEPS.length - 1, { force: true });
   app.dictionaryLoaderCompleted = true;
-  hideDictionaryLoader(app);
+  hideDictionaryLoader();
 }
 
 export function resetDictionaryLoader(app) {
   if (!app) {
     return;
   }
-  app.dictionaryLoaderSetup = app.dictionaryLoaderSetup && !!app.dom.dictionaryLoaderSteps;
   app.dictionaryLoaderCompleted = false;
-  ensureDictionaryLoader(app);
   setDictionaryLoaderStep(app, 0, { force: true });
-  hideDictionaryLoader(app);
+  hideDictionaryLoader();
 }
 
 function generateDictionaryUid() {
@@ -161,224 +123,59 @@ async function revertDictionarySnapshot(app, previousEntries) {
   }
 }
 
-function ensureDictionaryConfirm(app) {
-  if (!app || app.dictionaryConfirmSetup) {
+/** 削除の確認のダイアログの答え（DictionaryDialogs.vue のボタン・Esc・N から）。 */
+export function answerDictionaryConfirm(app, accepted) {
+  if (!dictionaryState.confirm.open) {
     return;
   }
-  const dialog = app.dom.dictionaryConfirmDialog;
-  if (!dialog) {
-    return;
-  }
-  const cancelTargets = new Set();
-  if (app.dom.dictionaryConfirmCancelButton) {
-    cancelTargets.add(app.dom.dictionaryConfirmCancelButton);
-  }
-  dialog.querySelectorAll("[data-dialog-dismiss]").forEach((element) => {
-    if (element instanceof HTMLElement) {
-      cancelTargets.add(element);
-    }
-  });
-  const handleCancel = (event) => {
-    event.preventDefault();
-    finishDictionaryConfirm(app, false);
-  };
-  cancelTargets.forEach((element) => {
-    element.addEventListener("click", handleCancel);
-  });
-  if (app.dom.dictionaryConfirmAcceptButton) {
-    app.dom.dictionaryConfirmAcceptButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      finishDictionaryConfirm(app, true);
-    });
-  }
-  dialog.addEventListener("keydown", (event) => {
-    // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-    const activeElement = document.activeElement;
-    const isInputFocused = activeElement && (
-      activeElement.tagName === "INPUT" ||
-      activeElement.tagName === "TEXTAREA" ||
-      activeElement.isContentEditable
-    );
-    
-    // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-    if (event.key === "Escape") {
-      event.preventDefault();
-      finishDictionaryConfirm(app, false);
-      return;
-    }
-    
-    // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-    if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      return;
-    }
-    
-    // N でダイアログを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      event.preventDefault();
-      finishDictionaryConfirm(app, false);
-    }
-  });
-  app.dictionaryConfirmSetup = true;
-}
-
-function openDictionaryConfirm(app) {
-  const dialog = app.dom.dictionaryConfirmDialog;
-  if (!dialog) {
-    return;
-  }
-  const state = app.dictionaryConfirmState || (app.dictionaryConfirmState = { resolver: null, lastFocused: null });
-  state.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  dialog.removeAttribute("hidden");
-  const focusTarget = app.dom.dictionaryConfirmAcceptButton || dialog.querySelector("button");
-  if (focusTarget instanceof HTMLElement) {
-    requestAnimationFrame(() => focusTarget.focus());
-  }
-}
-
-function finishDictionaryConfirm(app, result) {
-  const dialog = app.dom.dictionaryConfirmDialog;
-  if (!dialog) {
-    return;
-  }
-  if (!dialog.hasAttribute("hidden")) {
-    dialog.setAttribute("hidden", "");
-  }
-  const state = app.dictionaryConfirmState || (app.dictionaryConfirmState = { resolver: null, lastFocused: null });
-  const resolver = state.resolver;
-  state.resolver = null;
-  const toFocus = state.lastFocused;
-  state.lastFocused = null;
+  dictionaryState.confirm.open = false;
+  const resolver = app.dictionaryConfirmResolver;
+  app.dictionaryConfirmResolver = null;
+  const toFocus = app.dictionaryConfirmLastFocused;
+  app.dictionaryConfirmLastFocused = null;
   if (toFocus && typeof toFocus.focus === "function") {
     requestAnimationFrame(() => toFocus.focus());
   }
   if (typeof resolver === "function") {
-    resolver(result);
+    resolver(Boolean(accepted));
   }
 }
 
 async function confirmDictionaryAction(app, { title = "確認", description = "", confirmLabel = "削除する", cancelLabel = "キャンセル" } = {}) {
-  ensureDictionaryConfirm(app);
-  const dialog = app.dom.dictionaryConfirmDialog;
-  if (!dialog) {
-    if (typeof app.confirmAction === "function") {
-      return await app.confirmAction({ title, description, confirmLabel, cancelLabel, tone: "danger" });
-    }
-    return false;
+  if (dictionaryState.confirm.open) {
+    answerDictionaryConfirm(app, false);
   }
-  const state = app.dictionaryConfirmState || (app.dictionaryConfirmState = { resolver: null, lastFocused: null });
-  if (state.resolver) {
-    finishDictionaryConfirm(app, false);
-  }
-  if (app.dom.dictionaryConfirmTitle) {
-    app.dom.dictionaryConfirmTitle.textContent = title || "確認";
-  }
-  if (app.dom.dictionaryConfirmMessage) {
-    app.dom.dictionaryConfirmMessage.textContent = description || "";
-  }
-  if (app.dom.dictionaryConfirmAcceptButton) {
-    app.dom.dictionaryConfirmAcceptButton.textContent = confirmLabel || "削除する";
-  }
-  if (app.dom.dictionaryConfirmCancelButton) {
-    app.dom.dictionaryConfirmCancelButton.textContent = cancelLabel || "キャンセル";
-  }
-  openDictionaryConfirm(app);
+  app.dictionaryConfirmLastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  dictionaryState.confirm = {
+    open: true,
+    title: title || "確認",
+    message: description || "",
+    confirmLabel: confirmLabel || "削除する",
+    cancelLabel: cancelLabel || "キャンセル"
+  };
+  focusById("op-dictionary-confirm-accept-button");
   return await new Promise((resolve) => {
-    state.resolver = resolve;
+    app.dictionaryConfirmResolver = resolve;
   });
 }
 
 function getDictionaryEditState(app) {
   if (!app.dictionaryEditState) {
-    app.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", submitting: false, lastFocused: null };
+    app.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", lastFocused: null };
   }
   return app.dictionaryEditState;
 }
 
-function ensureDictionaryEditDialog(app) {
-  if (!app || app.dictionaryEditSetup) {
+export function closeDictionaryEditDialog(app, options = {}) {
+  if (!dictionaryState.edit.open) {
     return;
-  }
-  const dialog = app.dom.dictionaryEditDialog;
-  if (!dialog) {
-    return;
-  }
-  dialog.querySelectorAll("[data-dialog-dismiss]").forEach((element) => {
-    if (element instanceof HTMLElement) {
-      element.addEventListener("click", (event) => {
-        event.preventDefault();
-        closeDictionaryEditDialog(app);
-      });
-    }
-  });
-  dialog.addEventListener("keydown", (event) => {
-    // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-    const activeElement = document.activeElement;
-    const isInputFocused = activeElement && (
-      activeElement.tagName === "INPUT" ||
-      activeElement.tagName === "TEXTAREA" ||
-      activeElement.isContentEditable
-    );
-    
-    // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeDictionaryEditDialog(app);
-      return;
-    }
-    
-    // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-    if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      return;
-    }
-    
-    // N でダイアログを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      event.preventDefault();
-      closeDictionaryEditDialog(app);
-    }
-  });
-  app.dictionaryEditSetup = true;
-}
-
-export function closeDictionaryEditDialog(app, eventOrOptions) {
-  let restoreFocus = true;
-  if (eventOrOptions instanceof Event) {
-    eventOrOptions.preventDefault?.();
-  } else if (eventOrOptions && typeof eventOrOptions === "object") {
-    if (eventOrOptions.restoreFocus === false) {
-      restoreFocus = false;
-    }
-  }
-  const dialog = app.dom.dictionaryEditDialog;
-  if (!dialog) {
-    return;
-  }
-  if (!dialog.hasAttribute("hidden")) {
-    dialog.setAttribute("hidden", "");
   }
   const state = getDictionaryEditState(app);
   state.uid = "";
   state.originalTerm = "";
   state.originalRuby = "";
-  state.submitting = false;
-  const form = app.dom.dictionaryEditForm;
-  if (form instanceof HTMLFormElement) {
-    form.reset();
-  } else {
-    if (app.dom.dictionaryEditTermInput) {
-      app.dom.dictionaryEditTermInput.value = "";
-    }
-    if (app.dom.dictionaryEditRubyInput) {
-      app.dom.dictionaryEditRubyInput.value = "";
-    }
-  }
-  if (app.dom.dictionaryEditSaveButton) {
-    app.dom.dictionaryEditSaveButton.disabled = false;
-  }
-  if (app.dom.dictionaryEditCancelButton) {
-    app.dom.dictionaryEditCancelButton.disabled = false;
-  }
-  const toFocus = restoreFocus ? state.lastFocused : null;
+  dictionaryState.edit = { open: false, term: "", ruby: "", submitting: false };
+  const toFocus = options?.restoreFocus === false ? null : state.lastFocused;
   state.lastFocused = null;
   if (toFocus && typeof toFocus.focus === "function") {
     requestAnimationFrame(() => toFocus.focus());
@@ -393,73 +190,41 @@ export function handleDictionaryEdit(app, uid) {
   if (!entry) {
     return;
   }
-  ensureDictionaryEditDialog(app);
-  const dialog = app.dom.dictionaryEditDialog;
-  const termInput = app.dom.dictionaryEditTermInput;
-  const rubyInput = app.dom.dictionaryEditRubyInput;
-  if (!dialog || !(termInput instanceof HTMLInputElement) || !(rubyInput instanceof HTMLInputElement)) {
-    return;
-  }
   const state = getDictionaryEditState(app);
   state.uid = entry.uid;
   state.originalTerm = entry.term;
   state.originalRuby = entry.ruby;
-  state.submitting = false;
   state.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  termInput.value = entry.term;
-  rubyInput.value = entry.ruby;
-  if (app.dom.dictionaryEditSaveButton) {
-    app.dom.dictionaryEditSaveButton.disabled = false;
-  }
-  if (app.dom.dictionaryEditCancelButton) {
-    app.dom.dictionaryEditCancelButton.disabled = false;
-  }
-  dialog.removeAttribute("hidden");
-  requestAnimationFrame(() => termInput.focus());
+  dictionaryState.edit = { open: true, term: entry.term, ruby: entry.ruby, submitting: false };
+  focusById("op-dictionary-edit-term");
 }
 
-export async function handleDictionaryEditSubmit(app, event) {
-  event?.preventDefault?.();
-  ensureDictionaryEditDialog(app);
+export async function handleDictionaryEditSubmit(app) {
   const state = getDictionaryEditState(app);
   if (!state.uid) {
     closeDictionaryEditDialog(app);
     return;
   }
-  const termInput = app.dom.dictionaryEditTermInput;
-  const rubyInput = app.dom.dictionaryEditRubyInput;
-  if (!(termInput instanceof HTMLInputElement) || !(rubyInput instanceof HTMLInputElement)) {
-    closeDictionaryEditDialog(app);
-    return;
-  }
-  const saveButton = app.dom.dictionaryEditSaveButton;
-  const cancelButton = app.dom.dictionaryEditCancelButton;
-  const term = termInput.value.trim();
-  const ruby = rubyInput.value.trim();
+  const term = dictionaryState.edit.term.trim();
+  const ruby = dictionaryState.edit.ruby.trim();
   if (!term) {
     app.toast("単語を入力してください。", "error");
-    termInput.focus();
+    focusById("op-dictionary-edit-term");
     return;
   }
   if (!ruby) {
     app.toast("ルビを入力してください。", "error");
-    rubyInput.focus();
+    focusById("op-dictionary-edit-ruby");
     return;
   }
   if (term === state.originalTerm && ruby === state.originalRuby) {
     closeDictionaryEditDialog(app);
     return;
   }
-  if (state.submitting) {
+  if (dictionaryState.edit.submitting) {
     return;
   }
-  state.submitting = true;
-  if (saveButton) {
-    saveButton.disabled = true;
-  }
-  if (cancelButton) {
-    cancelButton.disabled = true;
-  }
+  dictionaryState.edit.submitting = true;
   let previousEntries = null;
   let appliedRealtime = false;
   const targetUid = state.uid;
@@ -503,13 +268,7 @@ export async function handleDictionaryEditSubmit(app, event) {
     console.error("辞書のリアルタイム更新に失敗しました", error);
     app.toast("更新失敗: " + (error?.message || "不明なエラー"), "error");
   } finally {
-    state.submitting = false;
-    if (saveButton) {
-      saveButton.disabled = false;
-    }
-    if (cancelButton) {
-      cancelButton.disabled = false;
-    }
+    dictionaryState.edit.submitting = false;
   }
 }
 
@@ -845,11 +604,11 @@ export function toggleDictionaryDrawer(app, force, persist = true) {
     app.preferredDictionaryOpen = nextOpen;
   }
   if (!nextOpen) {
-    hideDictionaryLoader(app);
+    hideDictionaryLoader();
   } else if (!app.dictionaryLoaded) {
     maybeShowDictionaryLoader(app);
   } else {
-    hideDictionaryLoader(app);
+    hideDictionaryLoader();
   }
   if (nextOpen && app.isAuthorized && !app.dictionaryLoaded) {
     fetchDictionary(app).catch((error) => console.error("辞書の読み込みに失敗しました", error));
@@ -860,45 +619,23 @@ export function toggleDictionaryDrawer(app, force, persist = true) {
  * 「語句を追加」のダイアログを開きます（パネルの追加は、見出しのボタンからダイアログで行う。ほかのパネルと同じ）。
  */
 export function openDictionaryAddDialog(app, event) {
-  const dialog = app.dom.dictionaryAddDialog;
-  if (!dialog) return;
-  if (!app.dictionaryAddDialogSetup) {
-    // 背景・キャンセルを押す／Esc で閉じる
-    dialog.addEventListener("click", (clickEvent) => {
-      const target = clickEvent.target instanceof HTMLElement ? clickEvent.target : null;
-      if (target?.dataset.dialogDismiss) {
-        clickEvent.preventDefault();
-        closeDictionaryAddDialog(app);
-      }
-    });
-    dialog.addEventListener("keydown", (keyEvent) => {
-      if (keyEvent.key === "Escape") {
-        keyEvent.preventDefault();
-        closeDictionaryAddDialog(app);
-      }
-    });
-    app.dictionaryAddDialogSetup = true;
-  }
   const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
   app.dictionaryAddLastFocused = trigger instanceof HTMLElement ? trigger : null;
-  dialog.hidden = false;
-  app.dom.newTermInput?.focus();
+  dictionaryState.add = { open: true, term: "", ruby: "" };
+  focusById("op-new-term");
 }
 
 export function closeDictionaryAddDialog(app) {
-  const dialog = app.dom.dictionaryAddDialog;
-  if (!dialog || dialog.hidden) return;
-  dialog.hidden = true;
-  app.dom.addTermForm?.reset();
+  if (!dictionaryState.add.open) return;
+  dictionaryState.add = { open: false, term: "", ruby: "" };
   const lastFocused = app.dictionaryAddLastFocused;
   app.dictionaryAddLastFocused = null;
   if (lastFocused instanceof HTMLElement) lastFocused.focus();
 }
 
-export async function addTerm(app, event) {
-  event.preventDefault();
-  const term = app.dom.newTermInput?.value.trim();
-  const ruby = app.dom.newRubyInput?.value.trim();
+export async function addTerm(app) {
+  const term = dictionaryState.add.term.trim();
+  const ruby = dictionaryState.add.ruby.trim();
   if (!term || !ruby) return;
 
   const entries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
@@ -918,8 +655,6 @@ export async function addTerm(app, event) {
     await update(ref(database), {
       [dictionaryEntryPath(uid)]: { ...nextEntry, updatedAt: now }
     });
-    if (app.dom.newTermInput) app.dom.newTermInput.value = "";
-    if (app.dom.newRubyInput) app.dom.newRubyInput.value = "";
     closeDictionaryAddDialog(app);
     const result = await app.api.apiPost({ action: "addTerm", term, ruby, uid });
     if (!result?.success) {

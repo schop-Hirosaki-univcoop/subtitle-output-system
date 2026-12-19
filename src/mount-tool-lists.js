@@ -4,7 +4,9 @@ import DictionaryList from "./components/operator/DictionaryList.vue";
 import DictionaryActionBar from "./components/operator/DictionaryActionBar.vue";
 import PickupList from "./components/operator/PickupList.vue";
 import PickupActionBar from "./components/operator/PickupActionBar.vue";
+import DictionaryDialogs from "./components/operator/DictionaryDialogs.vue";
 import { TOOL_LISTS_KEY } from "./operator/tool-lists-state.js";
+import { DICTIONARY_DIALOGS_KEY } from "./operator/dictionary-state.js";
 
 /**
  * @param {import('../scripts/operator/app.js').OperatorApp} app
@@ -28,11 +30,19 @@ export function mountToolLists(app, doc = document) {
       remove: (id) => app.handlePickupActionDelete(id)
     }
   };
+  const dictionaryDialogs = {
+    submitAdd: () => void app.addTerm(),
+    closeAdd: () => app.closeDictionaryAddDialog(),
+    submitEdit: () => void app.handleDictionaryEditSubmit(),
+    closeEdit: () => app.closeDictionaryEditDialog(),
+    answerConfirm: (accepted) => app.answerDictionaryConfirm(accepted)
+  };
   const mounts = [
     ["op-dictionary-list-root", DictionaryList],
     ["op-dictionary-action-root", DictionaryActionBar],
     ["op-pickup-list-root", PickupList],
-    ["op-pickup-action-root", PickupActionBar]
+    ["op-pickup-action-root", PickupActionBar],
+    ["op-dictionary-dialogs-root", DictionaryDialogs]
   ];
   return mounts
     .map(([id, component]) => {
@@ -43,6 +53,7 @@ export function mountToolLists(app, doc = document) {
       }
       const vueApp = createApp(component);
       vueApp.provide(TOOL_LISTS_KEY, actions);
+      vueApp.provide(DICTIONARY_DIALOGS_KEY, dictionaryDialogs);
       vueApp.mount(container);
       return vueApp;
     })
