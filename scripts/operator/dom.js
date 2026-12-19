@@ -43,7 +43,6 @@ export function queryDom() {
     loginButton: resolve("login-button"),
     loginContainer: resolve("login-container"),
     mainContainer: resolve("main-container"),
-    userInfo: resolve("user-info"),
     dictionaryToggle: resolve("dictionary-toggle"),
     dictionaryPanel: resolve("dictionary-panel"),
     pickupPanel: resolve("pickup-panel"),

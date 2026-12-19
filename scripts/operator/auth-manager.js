@@ -320,22 +320,6 @@ export class AuthManager {
       this.app.renderChannelBanner();
       this.app.evaluateScheduleConflict();
     }
-    if (this.app.dom.userInfo) {
-      this.app.dom.userInfo.innerHTML = "";
-      const label = document.createElement("span");
-      label.className = "user-label";
-      const safeDisplayName = String(user.displayName || "").trim();
-      const safeEmail = String(user.email || "").trim();
-      label.textContent = safeDisplayName && safeEmail ? `${safeDisplayName} (${safeEmail})` : safeDisplayName || safeEmail || "";
-      const logoutButton = document.createElement("button");
-      logoutButton.id = "logout-button";
-      logoutButton.type = "button";
-      logoutButton.textContent = "ログアウト";
-      logoutButton.className = "btn btn-ghost btn-sm";
-      logoutButton.addEventListener("click", () => this.logout());
-      this.app.dom.userInfo.append(label, logoutButton);
-      this.app.dom.userInfo.hidden = false;
-    }
     if (this.app.pendingExternalContext) {
       const pendingContext = this.app.pendingExternalContext;
       this.app.pendingExternalContext = null;
@@ -388,10 +372,6 @@ export class AuthManager {
       this.app.dom.mainContainer.style.display = "none";
     }
     telopControlsState.shown = false;
-    if (this.app.dom.userInfo) {
-      this.app.dom.userInfo.hidden = true;
-      this.app.dom.userInfo.innerHTML = "";
-    }
     if (typeof window !== "undefined" && !this.app.isEmbedded) {
       this.app.redirectingToIndex = true;
       goToLogin();
