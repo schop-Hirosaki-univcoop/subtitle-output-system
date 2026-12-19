@@ -1,5 +1,5 @@
 // chat-state.js: オペレーターチャット（ChatPanel.vue）の状態です。
-// 送受信・既読は scripts/events/panels/chat-panel.js（EventChat）が行い、ここに中身を入れます。
+// 送受信・既読は src/events/chat.js が行い、ここに中身を入れます。
 // 日付の見出しの入れ方・接続の表示・引用の抜き出し・送信できるか・未読の数は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
 
@@ -112,6 +112,54 @@ export function countLabel(count) {
   return count > 99 ? "99+" : String(count);
 }
 
+
+const REPLY_PAYLOAD_LIMIT = 300;
+
+/**
+ * データベースから届いたメッセージ1件を、画面で使う形にします。空白だけのメッセージは null（出さない）。引用は形を確かめる。
+ * @param {string} id
+ * @param {unknown} value
+ */
+export function normalizeChatMessage(id, value) {
+  if (!value || typeof value !== "object") return null;
+  const text = typeof value.message === "string" ? value.message.trim() : "";
+  if (!text) return null;
+  let replyTo = null;
+  if (value.replyTo && typeof value.replyTo === "object") {
+    const replyId = typeof value.replyTo.id === "string" ? value.replyTo.id.trim() : "";
+    const author = typeof value.replyTo.author === "string" ? value.replyTo.author.trim() : "";
+    const message = typeof value.replyTo.message === "string" ? value.replyTo.message.trim().slice(0, REPLY_PAYLOAD_LIMIT) : "";
+    if (replyId && message) replyTo = { id: replyId, author, message };
+  }
+  return {
+    id,
+    uid: typeof value.uid === "string" ? value.uid : "",
+    displayName: typeof value.displayName === "string" ? value.displayName : "",
+    email: typeof value.email === "string" ? value.email : "",
+    message: text,
+    timestamp: typeof value.timestamp === "number" ? value.timestamp : 0,
+    replyTo
+  };
+}
+
+/** 届いたメッセージ全体を、古い順（同じ時刻なら ID 順）の一覧にします */
+export function normalizeChatMessages(raw) {
+  return Object.entries(raw && typeof raw === "object" ? raw : {})
+    .map(([id, value]) => normalizeChatMessage(id, value))
+    .filter(Boolean)
+    .sort((a, b) => (a.timestamp === b.timestamp ? a.id.localeCompare(b.id) : a.timestamp - b.timestamp));
+}
+
+/**
+ * 引用するメッセージ（送るときの replyTo の形）。引用できなければ null
+ * @param {{ id?: string, message?: string, displayName?: string, email?: string } | null} message
+ */
+export function buildReplyTarget(message) {
+  if (!message?.id) return null;
+  const text = typeof message.message === "string" ? message.message.trim().slice(0, REPLY_PAYLOAD_LIMIT) : "";
+  if (!text) return null;
+  return { id: message.id, author: message.displayName || message.email || "不明なユーザー", message: text };
+}
 export const chatState = reactive({
   /** 接続の状態：disabled・connecting・online・error */
   status: "disabled",

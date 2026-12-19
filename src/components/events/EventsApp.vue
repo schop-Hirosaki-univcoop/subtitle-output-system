@@ -25,6 +25,8 @@ import { GL_INTERNAL_STAFF_KEY } from "../../events/gl-internal-staff-state.js";
 import { glConfigActions, glApplicationsActions, glInternalStaffActions } from "../../events/gl-panel.js";
 import { FACULTIES_KEY } from "../../events/faculties-state.js";
 import { facultiesActions, initFacultiesPanel } from "../../events/faculties-panel.js";
+import { CHAT_KEY } from "../../events/chat-state.js";
+import { chatActions, initChat } from "../../events/chat.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -38,7 +40,10 @@ provideActions(GL_APPLICATIONS_KEY, glApplicationsActions);
 provide(GL_CONFIG_KEY, glConfigActions);
 provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
 provide(FACULTIES_KEY, facultiesActions);
+provide(CHAT_KEY, chatActions);
 
 // 学部・学科設定（ログインしたら共通の一覧を購読する）
 onBeforeUnmount(initFacultiesPanel());
+// オペレーターチャット（管理者の確認が済んだら購読する）
+onBeforeUnmount(initChat());
 </script>

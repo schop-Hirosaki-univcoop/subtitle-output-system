@@ -257,7 +257,7 @@
           </svg>
         </button>
         <section id="flow-chat-panel" class="chat-panel" aria-labelledby="flow-chat-title">
-          <!-- Vue: ChatPanel.vue -->
+          <ChatPanel />
         </section>
       </aside>
     </div>
@@ -277,6 +277,7 @@ import EventsPanel from "../EventsPanel.vue";
 import SchedulesPanel from "../SchedulesPanel.vue";
 import GlPanel from "../GlPanel.vue";
 import FacultiesPanel from "../FacultiesPanel.vue";
+import ChatPanel from "../ChatPanel.vue";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

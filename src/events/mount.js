@@ -5,7 +5,6 @@ import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
-import ChatPanel from "../components/events/ChatPanel.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
@@ -14,7 +13,6 @@ import { copySelectedScheduleQuestionLink } from "./question-link-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
-import { CHAT_KEY } from "./chat-state.js";
 import { SCHEDULE_DIALOG_KEY } from "./schedule-dialog-state.js";
 import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-state.js";
 
@@ -89,7 +87,6 @@ export function mountEventsUi(app, doc = document) {
     [EVENTS_SHELL_KEY, actions],
     [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
   ]);
-  vueApps.push(mountChat(app, doc));
   vueApps.push(
     mountConfirmDialog(doc, {
       idPrefix: "flow",
@@ -101,15 +98,3 @@ export function mountEventsUi(app, doc = document) {
   return vueApps.filter(Boolean);
 }
 
-/**
- * オペレーターチャットの中身を、<section id="flow-chat-panel"> の中にマウントします（枠は events 画面が高さの見張りに使うので残す）。
- * キー操作（/・M・↑↓）が使う入力欄とスクロールの要素を、マウントのあとで app.dom に入れ直す。
- */
-function mountChat(app, doc) {
-  const vueApp = mountAt(doc, "flow-chat-panel", ChatPanel, [[CHAT_KEY, app.chat.actions]]);
-  if (vueApp && app.dom) {
-    app.dom.chatScroll = doc.getElementById("flow-chat-scroll");
-    app.dom.chatInput = doc.getElementById("flow-chat-input");
-  }
-  return vueApp;
-}
