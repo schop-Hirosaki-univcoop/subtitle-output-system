@@ -783,4 +783,12 @@ onMounted(async () => {
   font-size:0.875rem;
   color:rgba(230,242,255,.9);
 }
+/* タッチの画面では、選択肢を指で押しやすい枠にする（行のどこを押しても選べる） */
+@media (pointer: coarse){
+  .gl-shift-option{
+    padding:var(--padding-touch);
+    border:var(--border-width) solid var(--color-border);
+    border-radius:var(--radius-touch);
+  }
+}
 </style>

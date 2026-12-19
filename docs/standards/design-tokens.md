@@ -27,6 +27,7 @@
 | `--padding-control` | 0.5rem 1rem | ボタン・入力欄、カードの中の小さな行（キーと値の行など） |
 | `--padding-surface` | 1rem 2rem | カード・パネル・ダイアログ |
 | `--padding-page` | 2rem 4rem | 画面全体の外枠（ログインのカード・全体を覆う読み込み中など） |
+| `--padding-touch` | 1rem 2rem | 指で押す入力欄・ボタン・選択肢（参加者向けフォームを、タッチの画面 `@media (pointer: coarse)` で開いたとき。高さ 44px 以上） |
 
 間（`--space-*`）は、きょうだいの要素の間に使います（親の `gap` に書く）。使い分けは [CSS のルール ⑦](./css-rules.md)。
 
@@ -41,6 +42,7 @@
 | `--radius-control` | 0.25rem | `--padding-control` の要素（ボタン・入力欄） |
 | `--radius-surface` | 0.5rem | `--padding-surface` の要素（カード・パネル・ダイアログ） |
 | `--radius-page` | 1rem | `--padding-page` の要素 |
+| `--radius-touch` | 0.5rem | `--padding-touch` の要素 |
 | `--radius-pill` | 64rem | 丸い形（バッジ・タグ。両端が半円になる） |
 | `--shadow-float` | `0 0.5rem 1rem` | 浮いた部品（メニューなど） |
 | `--shadow-dialog` | `0 1rem 2rem` | ダイアログ |

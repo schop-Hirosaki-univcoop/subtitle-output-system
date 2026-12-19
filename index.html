@@ -74,6 +74,25 @@
     .guide-card strong {
       color: var(--accent);
     }
+
+    /* 狭い画面（スマホ）：外枠はカードと同じ大きさにし、二重に取らない。フッターは本文の後ろに置く（固定すると本文に重なる） */
+    @media (max-width: 32em) {
+      .access-guide-main {
+        padding: 0;
+      }
+      .guide-card {
+        padding: var(--padding-surface);
+        border-radius: var(--radius-surface);
+      }
+      body.op-theme.access-guide-page .site-footer {
+        position: static;
+        transform: none;
+        margin: var(--space-section) auto;
+      }
+      body.op-theme.access-guide-page::after {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body class="op-theme flow-page access-guide-page">
