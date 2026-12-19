@@ -29,7 +29,7 @@ import { INTERNAL_STAFF_REGISTRATION_KEY } from "../../events/internal-staff-reg
 import * as flow from "../../events/flow.js";
 import { initKeyboard } from "../../events/keyboard.js";
 import { initScheduleConflict } from "../../events/schedule-conflict.js";
-import { eventsApi } from "../../services/gas-api.js";
+import { gasApi } from "../../services/gas-api.js";
 import { confirmDialog } from "../../events/confirm.js";
 import { openDialog } from "../../events/dialog-state.js";
 import { glConfigActions, glApplicationsActions, glInternalStaffActions, initGlPanel } from "../../events/gl-panel.js";
@@ -94,7 +94,7 @@ useHostPresence();
 // 日程の競合（ディスプレイの割り当ての購読と判定）
 keep(
   initScheduleConflict({
-    api: eventsApi,
+    api: gasApi,
     openDialog,
     showPanel: flow.showPanel,
     setCommittedSchedule: (scheduleId) => flow.setCommittedSchedule(scheduleId),

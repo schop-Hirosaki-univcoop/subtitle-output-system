@@ -20,7 +20,7 @@ import {
   PICKUP_QUESTIONS_PATH
 } from "../shared/rtdb-paths.js";
 import { queryDom } from "./dom.js";
-import { createApiClient } from "./api-client.js";
+import { gasApi } from "../../src/services/gas-api.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DisplayMonitor } from "./display-monitor.js";
@@ -117,7 +117,8 @@ export class OperatorApp {
    */
   constructor() {
     this.dom = queryDom();
-    this.api = createApiClient(auth, onAuthStateChanged);
+    // GAS の窓口（events の画面と同じもの）
+    this.api = gasApi;
     
     // 認証管理の初期化
     this.authManager = new AuthManager(this);

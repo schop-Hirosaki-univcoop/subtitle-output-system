@@ -1,7 +1,7 @@
 // header-actions.js: ヘッダーとサイドバーの操作です（バックアップ・復元・表示URLのコピー・キーボード操作の一覧）。
 import { ensureString } from "../../scripts/shared/text.js";
 import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
-import { eventsApi } from "../services/gas-api.js";
+import { gasApi } from "../services/gas-api.js";
 import { getDisplayUrlForEvent } from "../services/display-key.js";
 import { shellState } from "./shell-state.js";
 import { selectionState } from "./selection-state.js";
@@ -32,7 +32,7 @@ export async function backupDatabase() {
   if (busy()) return;
   shellState.header.backupBusy = true;
   try {
-    const timestamp = formatBackupTimestamp((await eventsApi.apiPost({ action: GAS_ACTIONS.BACKUP_REALTIME_DATABASE }))?.timestamp);
+    const timestamp = formatBackupTimestamp((await gasApi.apiPost({ action: GAS_ACTIONS.BACKUP_REALTIME_DATABASE }))?.timestamp);
     showFlowAlert(timestamp ? `最新のバックアップを作成しました（${timestamp}）。` : "最新のバックアップを作成しました。", "success");
   } catch (error) {
     console.error("バックアップできませんでした", error);
@@ -59,7 +59,7 @@ export async function restoreDatabase(reloadEvents) {
   if (!confirmed) return;
   shellState.header.restoreBusy = true;
   try {
-    const timestamp = formatBackupTimestamp((await eventsApi.apiPost({ action: GAS_ACTIONS.RESTORE_REALTIME_DATABASE }))?.timestamp);
+    const timestamp = formatBackupTimestamp((await gasApi.apiPost({ action: GAS_ACTIONS.RESTORE_REALTIME_DATABASE }))?.timestamp);
     showFlowAlert(timestamp ? `バックアップ（${timestamp}）を復元しました。` : "バックアップを復元しました。", "success");
     await reloadEvents();
   } catch (error) {
