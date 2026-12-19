@@ -15,8 +15,8 @@ import {
   describeChannelAssignment,
   hasChannelMismatch
 } from "../lib/operator-channel.js";
-import { isDisplayAssetMissing } from "../../scripts/operator/display-status.js";
-import { formatOperatorName } from "../../scripts/operator/utils.js";
+import { isDisplayAssetMissing } from "../lib/display-status.js";
+import { formatOperatorName } from "../lib/operator-format.js";
 
 /** チャンネルの関数に渡すもの（読むたびに状態を見張る） */
 const view = () => ({ state: operatorState, pageContext: operatorSession.pageContext });

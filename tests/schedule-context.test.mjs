@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { resolveScheduleContext, scheduleContextChanged } from "../scripts/operator/schedule-context.js";
+import { resolveScheduleContext, scheduleContextChanged } from "../src/lib/schedule-context.js";
 
 const metadataMap = new Map([
   ["e1::s1", { eventId: "e1", scheduleId: "s1", eventName: "説明会", label: "1日目", startAt: "2027-01-05T10:00", endAt: "2027-01-05T12:00" }]

@@ -1,6 +1,6 @@
-// utils.js: オペレーター画面の補助関数（エスケープ・ルビ・相対時刻・名前・ジャンル・ログ）です。
-import { GENRE_OPTIONS } from "./constants.js";
-import { renderRubyHtml as renderSharedRubyHtml } from "../shared/ruby-dictionary.js";
+// operator-format.js: オペレーター画面の補助関数（エスケープ・ルビ・相対時刻・名前・ジャンル・ログ）です。
+import { GENRE_OPTIONS } from "./operator-constants.js";
+import { renderRubyHtml as renderSharedRubyHtml } from "../../scripts/shared/ruby-dictionary.js";
 
 /**
  * HTML特殊文字をエスケープしてXSSを防止します。

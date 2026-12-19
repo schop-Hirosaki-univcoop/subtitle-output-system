@@ -11,7 +11,7 @@ import {
   resolveGenreLabel,
   parseLogTimestamp,
   getLogLevel
-} from '../scripts/operator/utils.js';
+} from '../src/lib/operator-format.js';
 import { formatScheduleRange } from '../scripts/shared/schedule-range.js';
 
 test('escapeHtml escapes HTML special characters', () => {

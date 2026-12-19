@@ -1,8 +1,8 @@
 // operator-questions.js: テロップ操作の質問の一覧を、届いたデータ（質問・リンク・質問の状態・イベントと日程）から作る関数です。
 // Vue にも DOM にも Firebase にも依存しない。
 import { normalizeScheduleId, buildScheduleKey } from "../../scripts/shared/channel-paths.js";
-import { resolveGenreLabel } from "../../scripts/operator/utils.js";
-import { selectQuestionStatus } from "../../scripts/operator/question-list-model.js";
+import { resolveGenreLabel } from "./operator-format.js";
+import { selectQuestionStatus } from "./question-list-model.js";
 
 /** イベントの一覧（questionIntake/events）を、ID からイベントを引ける Map にする */
 export function buildEventsById(eventsBranch) {

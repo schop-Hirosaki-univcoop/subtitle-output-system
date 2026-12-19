@@ -1,7 +1,7 @@
 // pickup-state.js: Pick Up Question のパネルの、読み込み中の表示・知らせ・ジャンルの絞り込み・ダイアログ（追加・編集・削除の確認）の状態です。
 // 一覧・選択・読み込み中の表示は src/operator/pickup.js の pickupView（購読のデータから求める）。動きも pickup.js。
 import { reactive, inject } from "vue";
-import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../../scripts/operator/constants.js";
+import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../lib/operator-constants.js";
 
 export const PICKUP_KEY = Symbol("pickup-actions");
 

@@ -13,7 +13,7 @@ import {
   isDisplayPresenceStale,
   hasDisplayConnection,
   DISPLAY_PRESENCE_STALE_THRESHOLD_MS
-} from "../scripts/operator/display-status.js";
+} from "../src/lib/display-status.js";
 
 test("display.html の確かめ：結果を1つの状態にし、無いと分かったときだけ「無い」とする", () => {
   assert.equal(displayAssetStatusFrom(true), DISPLAY_ASSET.AVAILABLE);

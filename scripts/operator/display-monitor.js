@@ -19,7 +19,7 @@ import {
   liveDisplaySessions,
   normalizeDisplayPresence,
   hasDisplayConnection
-} from "./display-status.js";
+} from "../../src/lib/display-status.js";
 import * as Questions from "./questions.js";
 
 /** 古い在席を片付け、つながっているかを確かめ直す間隔 */

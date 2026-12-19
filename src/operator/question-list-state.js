@@ -1,13 +1,13 @@
 // question-list-state.js: テロップ操作パネルの質問の一覧（QuestionList.vue）の状態です。
 // OperatorApp の state から中身を入れるのは question-list-controller.js、カードに渡す形を作るのは下の関数（Vue も DOM も使わない）。
 import { reactive, markRaw, inject } from "vue";
-import { formatOperatorName, resolveGenreLabel } from "../../scripts/operator/utils.js";
+import { formatOperatorName, resolveGenreLabel } from "../lib/operator-format.js";
 import {
   filterQuestionList,
   isPickUpQuestion,
   isViewingAllGenres,
   normalizeLiveReference
-} from "../../scripts/operator/question-list-model.js";
+} from "../lib/question-list-model.js";
 
 export const QUESTION_LIST_KEY = Symbol("question-list-actions");
 

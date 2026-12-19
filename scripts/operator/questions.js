@@ -1,12 +1,12 @@
 // questions.js: 質問キューの操作と選択ロジックを管理します。
-import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "./constants.js";
+import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "../../src/lib/operator-constants.js";
 import { database, ref, update, get, getNowShowingRef, serverTimestamp } from "../shared/firebase/client.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
-import { formatOperatorName, resolveGenreLabel } from "./utils.js";
-import { isDisplayAssetMissing } from "./display-status.js";
-import { resolveScheduleContext, scheduleContextChanged } from "./schedule-context.js";
+import { formatOperatorName, resolveGenreLabel } from "../../src/lib/operator-format.js";
+import { isDisplayAssetMissing } from "../../src/lib/display-status.js";
+import { resolveScheduleContext, scheduleContextChanged } from "../../src/lib/schedule-context.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { confirmDialog } from "../../src/events/confirm.js";
 import {
@@ -19,7 +19,7 @@ import {
   belongsToChannelEvent,
   findQuestionForNowShowing,
   addQuestionStatusUpdates
-} from "./question-list-model.js";
+} from "../../src/lib/question-list-model.js";
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
 

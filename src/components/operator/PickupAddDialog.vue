@@ -28,7 +28,7 @@
 <script setup>
 import BaseDialog from "../BaseDialog.vue";
 import { pickupState as state, usePickupActions } from '../../operator/pickup-state.js';
-import { GENRE_OPTIONS } from '../../../scripts/operator/constants.js';
+import { GENRE_OPTIONS } from '../../lib/operator-constants.js';
 import { closeOnDialogKey as onKeydown } from '../../operator/dialog-keys.js';
 
 const actions = usePickupActions();
