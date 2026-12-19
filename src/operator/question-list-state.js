@@ -23,7 +23,9 @@ export const questionListState = reactive({
   /** 送出した直後に1回だけ光らせる質問の UID */
   flashUid: "",
   /** 未回答に戻す操作の反映を待っている質問の UID */
-  loadingUids: markRaw(new Set())
+  loadingUids: markRaw(new Set()),
+  /** チェックした質問の UID（まとめて未回答に戻す・全選択に使う。見えている質問だけ） */
+  checkedUids: markRaw(new Set())
 });
 
 /** 絞り込んだあとの質問 */
@@ -50,7 +52,36 @@ export function buildQuestionCards(questions, genreFilter = "") {
   }));
 }
 
-/** @returns {{ select: (uid: string) => void }} */
+/** チェックを付け外しします（Set は入れ替えて Vue に伝える） */
+export function setChecked(uid, checked, state = questionListState) {
+  const next = new Set(state.checkedUids);
+  if (checked) next.add(uid);
+  else next.delete(uid);
+  state.checkedUids = markRaw(next);
+}
+
+/** 見えている質問すべてのチェックを付け外しします（全選択） */
+export function setAllChecked(checked, state = questionListState) {
+  state.checkedUids = markRaw(checked ? new Set(visibleQuestions(state).map((item) => String(item.UID))) : new Set());
+}
+
+/** 見えなくなった質問のチェックを外します（絞り込みを変えたとき） */
+export function keepVisibleChecks(state = questionListState) {
+  const visible = new Set(visibleQuestions(state).map((item) => String(item.UID)));
+  const next = new Set([...state.checkedUids].filter((uid) => visible.has(uid)));
+  if (next.size !== state.checkedUids.size) {
+    state.checkedUids = markRaw(next);
+  }
+}
+
+/** 全選択のチェックの形（すべて・一部） */
+export function selectAllStateOf(state = questionListState) {
+  const total = visibleQuestions(state).length;
+  const checked = state.checkedUids.size;
+  return { checked: total > 0 && checked === total, indeterminate: checked > 0 && checked < total };
+}
+
+/** @returns {{ select: (uid: string) => void, check: (uid: string, checked: boolean) => void }} */
 export function useQuestionListActions() {
   return inject(QUESTION_LIST_KEY);
 }

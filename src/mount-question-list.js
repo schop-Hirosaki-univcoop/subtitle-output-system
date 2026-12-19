@@ -21,7 +21,10 @@ export function mountQuestionList(operatorApp, container) {
     loading: { uids: loadingUids, states: loadingUidStates }
   });
   const vueApp = createApp(QuestionList);
-  vueApp.provide(QUESTION_LIST_KEY, { select: (uid) => controller.select(uid) });
+  vueApp.provide(QUESTION_LIST_KEY, {
+    select: (uid) => controller.select(uid),
+    check: (uid, checked) => controller.check(uid, checked)
+  });
   vueApp.mount(container);
   controller.start();
   return vueApp;

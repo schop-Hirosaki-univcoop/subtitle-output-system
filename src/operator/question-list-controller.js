@@ -10,7 +10,7 @@ import {
   resolveDisplayScheduleKey
 } from "../../scripts/operator/question-list-model.js";
 import { observeProperties } from "../../scripts/operator/state-observer.js";
-import { questionListState, visibleQuestions } from "./question-list-state.js";
+import { questionListState, visibleQuestions, setChecked, keepVisibleChecks } from "./question-list-state.js";
 
 // 一覧に使う OperatorApp のプロパティ。代入されたら読み直す（resolveNormalScheduleKey・getCurrentScheduleKey が読むものも含む）
 const OBSERVED_APP_KEYS = ["state", "pageContext", "operatorPresenceSessionId"];
@@ -122,6 +122,7 @@ export function createQuestionListController(
     state.live = normalizeLiveReference(appState.renderState?.nowShowing || appState.displaySession?.nowShowing || null);
     state.loadingUids = markRaw(settleLoadingUids(state.questions, loading.uids, loading.states));
     takeFlash();
+    keepVisibleChecks(state);
     syncSelection();
     app.refreshActionPanel?.();
   }
@@ -154,6 +155,12 @@ export function createQuestionListController(
     }
     state.selectedUid = uid;
     app.state.selectedRowData = buildSelectedRowData(question);
+    app.refreshActionPanel?.();
+  }
+
+  /** カードのチェックを付け外ししたとき */
+  function check(uid, checked) {
+    setChecked(uid, checked, state);
     app.refreshActionPanel?.();
   }
 
@@ -205,5 +212,5 @@ export function createQuestionListController(
     doc?.removeEventListener("keydown", handleKeydown);
   }
 
-  return { start, stop, refresh, requestRefresh, select, clearSelection };
+  return { start, stop, refresh, requestRefresh, select, clearSelection, check };
 }
