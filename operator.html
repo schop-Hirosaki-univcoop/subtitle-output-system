@@ -281,80 +281,10 @@
                 </div>
               </div>
               <div class="module-body dictionary-body">
-                <div id="op-dictionary-loading-overlay" class="loading-overlay" aria-live="polite" hidden>
-                  <div class="loading-backdrop"></div>
-                  <div class="loading-panel" role="status" aria-label="読み込み中">
-                    <div class="spinner" aria-hidden="true"></div>
-                    <div class="loading-text"><span id="op-dictionary-loading-text">辞書パネルを初期化しています…</span></div>
-                    <div class="loading-sub">数秒かかる場合があります</div>
-                    <ol id="op-dictionary-loader-steps" class="loader-steps" aria-label="辞書の初期化ステップ"></ol>
-                  </div>
-                </div>
                 <!-- 全選択・語数・語句の一覧は Vue（DictionaryList.vue） -->
                 <div id="op-dictionary-list-root" class="vue-contents"></div>
-                <div id="op-dictionary-confirm-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-confirm-dialog-title" hidden>
-                  <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                  <div class="modal-panel">
-                    <div class="modal-header">
-                      <h2 id="op-dictionary-confirm-dialog-title">確認</h2>
-                    </div>
-                    <div class="modal-body">
-                      <p id="op-dictionary-confirm-dialog-message"></p>
-                    </div>
-                    <div class="modal-footer">
-                      <button type="button" class="btn btn-ghost" id="op-dictionary-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                      <button type="button" class="btn btn-danger" id="op-dictionary-confirm-accept-button">削除する</button>
-                    </div>
-                  </div>
-                </div>
-                <div id="op-dictionary-add-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-add-dialog-title" hidden>
-                  <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                  <div class="modal-panel">
-                    <div class="modal-header">
-                      <h2 id="op-dictionary-add-dialog-title">語句を追加</h2>
-                    </div>
-                    <form id="op-add-term-form" class="modal-form">
-                      <div class="modal-body">
-                        <div class="modal-field">
-                          <label for="op-new-term">単語</label>
-                          <input id="op-new-term" class="input" type="text" required data-autofocus>
-                        </div>
-                        <div class="modal-field">
-                          <label for="op-new-ruby">ルビ</label>
-                          <input id="op-new-ruby" class="input" type="text" required>
-                        </div>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" id="op-dictionary-add-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                        <button type="submit" class="btn btn-primary">追加</button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-                <div id="op-dictionary-edit-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-edit-dialog-title" hidden>
-                  <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                  <div class="modal-panel">
-                    <div class="modal-header">
-                      <h2 id="op-dictionary-edit-dialog-title">語句を編集</h2>
-                    </div>
-                    <form id="op-dictionary-edit-form" class="modal-form">
-                      <div class="modal-body">
-                        <div class="modal-field">
-                          <label for="op-dictionary-edit-term">単語</label>
-                          <input id="op-dictionary-edit-term" class="input" type="text" required data-autofocus>
-                        </div>
-                        <div class="modal-field">
-                          <label for="op-dictionary-edit-ruby">ルビ</label>
-                          <input id="op-dictionary-edit-ruby" class="input" type="text" required>
-                        </div>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" id="op-dictionary-edit-cancel-button">キャンセル</button>
-                        <button type="submit" class="btn btn-primary" id="op-dictionary-edit-save-button">更新</button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
+                <!-- 読み込み中の表示と、追加・編集・削除の確認のダイアログは Vue（DictionaryDialogs.vue） -->
+                <div id="op-dictionary-dialogs-root" class="vue-contents"></div>
               </div>
               <!-- 一覧の下の操作は Vue（DictionaryActionBar.vue） -->
               <div id="op-dictionary-action-root" class="vue-contents"></div>

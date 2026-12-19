@@ -128,10 +128,7 @@ const DOM_EVENT_BINDINGS = [
   { element: "loginButton", type: "click", handler: "login", guard: (app) => !app.isEmbedded },
   { element: "dictionaryToggle", type: "click", handler: "toggleDictionaryDrawer" },
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
-  { element: "addTermForm", type: "submit", handler: "addTerm" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
-  { element: "dictionaryEditCancelButton", type: "click", handler: "closeDictionaryEditDialog" },
-  { element: "dictionaryEditForm", type: "submit", handler: "handleDictionaryEditSubmit" },
   { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
   { element: "pickupForm", type: "submit", handler: "handlePickupFormSubmit" },
   { element: "pickupTabs", type: "click", handler: "handlePickupFilterClick" },
@@ -182,6 +179,7 @@ const MODULE_METHOD_GROUPS = [
       "handleDictionaryBatchDelete",
       "handleDictionaryEditSubmit",
       "closeDictionaryEditDialog",
+      "answerDictionaryConfirm",
       "startDictionaryListener",
       "stopDictionaryListener"
     ]
@@ -410,12 +408,9 @@ export class OperatorApp {
     this.dictionaryEntries = [];
     this.dictionarySelectedId = "";
     this.dictionaryBatchSelection = new Set();
-    this.dictionaryConfirmState = { resolver: null, lastFocused: null };
-    this.dictionaryConfirmSetup = false;
-    this.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", submitting: false, lastFocused: null };
-    this.dictionaryEditSetup = false;
-    this.dictionaryLoaderSetup = false;
-    this.dictionaryLoaderCurrentStep = 0;
+    this.dictionaryConfirmResolver = null;
+    this.dictionaryConfirmLastFocused = null;
+    this.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", lastFocused: null };
     this.dictionaryLoaderCompleted = false;
     this.pickupEntries = [];
     this.pickupLoaded = false;
@@ -1166,7 +1161,6 @@ export class OperatorApp {
         // Ignore pickup reset issues while clearing operator state.
       }
     }
-    this.dictionaryLoaderCurrentStep = 0;
     this.dictionaryLoaderCompleted = false;
     this.pickupLoaderCurrentStep = 0;
     this.pickupLoaderCompleted = false;
