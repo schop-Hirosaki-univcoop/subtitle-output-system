@@ -50,10 +50,10 @@ test("resolveActiveRightPreset: 選択位置を範囲に収め、無ければ既
   assert.equal(resolveActiveRightPreset(null, "既定"), "既定");
 });
 
-test("resolveSideTelops: 値が空・未指定なら既定の文字。古いキーも読む", () => {
+test("resolveSideTelops: 値が空・未指定なら既定の文字", () => {
   const fallback = { left: "左", right: "右" };
   assert.deepEqual(resolveSideTelops({}, fallback), fallback);
-  assert.deepEqual(resolveSideTelops({ sideTelopLeft: " L ", sideRight: "R" }, fallback), { left: "L", right: "R" });
+  assert.deepEqual(resolveSideTelops({ sideTelopLeft: " L ", sideTelopRight: "R" }, fallback), { left: "L", right: "R" });
   assert.deepEqual(resolveSideTelops({ sideTelopLeft: "", sideTelopRight: undefined }, fallback), fallback);
 });
 

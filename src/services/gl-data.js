@@ -81,7 +81,6 @@ export async function saveGlConfig(eventId, { slug, startAt, endAt, faculties, t
       startAt: Number.isFinite(startAt) ? startAt : null,
       endAt: Number.isFinite(endAt) ? endAt : null,
       faculties,
-      teams,
       defaultTeams: teams,
       scheduleTeams: scheduleTeams && typeof scheduleTeams === "object" ? scheduleTeams : {},
       schedules: buildScheduleConfigMap(sanitizeScheduleEntries(schedules)),

@@ -29,7 +29,7 @@ export function isViewingAllGenres(genre) {
 /**
  * 質問レコードから、操作パネルが参照する選択中の質問の情報を作ります。
  * @param {Record<string, unknown>} question
- * @returns {{ uid: string, name: unknown, question: unknown, isAnswered: boolean, participantId: string, genre: string, isPickup: boolean }}
+ * @returns {{ uid: string, name: unknown, question: unknown, isAnswered: boolean, genre: string, isPickup: boolean }}
  */
 export function buildSelectedRowData(question) {
   return {
@@ -37,7 +37,6 @@ export function buildSelectedRowData(question) {
     name: question["ラジオネーム"],
     question: question["質問・お悩み"],
     isAnswered: !!question["回答済"],
-    participantId: String(question["参加者ID"] ?? "").trim(),
     genre: String(question["ジャンル"] ?? "").trim() || "その他",
     isPickup: isPickUpQuestion(question)
   };
@@ -85,46 +84,22 @@ export function filterQuestionList(questions, { subTab = "all", genre = "", sche
 }
 
 /**
- * 表示中のテロップ（nowShowing）から、照合に使う値を取り出します。
+ * 表示中のテロップ（nowShowing）から、照合に使う値（質問の uid）を取り出します。
  * @param {Record<string, unknown> | null | undefined} live
- * @returns {{ uid: string, participantId: string, question: string, name: string }}
+ * @returns {{ uid: string }}
  */
 export function normalizeLiveReference(live) {
-  return {
-    uid: live && typeof live.uid !== "undefined" ? String(live.uid || "") : "",
-    participantId: String(live?.participantId || "").trim(),
-    question: String(live?.question ?? ""),
-    name: String(live?.name ?? "")
-  };
+  return { uid: ensureString(live?.uid) };
 }
 
 /**
- * 質問が表示中のテロップと一致するかを判定します。
- * uid があれば uid で照合し、無い場合は参加者ID＋質問文、またはラジオネーム＋質問文で照合します。
+ * 質問が表示中のテロップの質問か（uid で照合する）。
  * @param {Record<string, unknown>} question
- * @param {{ uid: string, participantId: string, question: string, name: string }} liveRef
+ * @param {{ uid: string }} liveRef
  * @returns {boolean}
  */
 export function isLiveQuestion(question, liveRef) {
-  if (!liveRef) return false;
-  const uid = String(question.UID || "");
-  if (liveRef.uid && liveRef.uid.trim()) {
-    return liveRef.uid === uid;
-  }
-  const questionText = String(question["質問・お悩み"] ?? "").trim();
-  const participantId = String(question["参加者ID"] ?? "").trim();
-  const radioName = String(question["ラジオネーム"] ?? "").trim();
-  if (liveRef.participantId && participantId && liveRef.question) {
-    if (liveRef.participantId === participantId && liveRef.question === questionText) {
-      return true;
-    }
-  }
-  if (liveRef.name && radioName && liveRef.question) {
-    if (liveRef.name === radioName && liveRef.question === questionText) {
-      return true;
-    }
-  }
-  return false;
+  return Boolean(liveRef?.uid) && liveRef.uid === String(question.UID || "");
 }
 
 
@@ -160,27 +135,14 @@ export function belongsToChannelEvent(question, channel) {
 
 /**
  * 表示中（nowShowing）が指している質問を一覧から探します。
- * uid を持たない古いデータは、ラジオネームと質問文で探します。
  * @param {Array<Record<string, unknown>>} questions
- * @param {{ uid?: string, name?: string, question?: string } | null} nowShowing
+ * @param {{ uid?: string } | null} nowShowing
  * @returns {Record<string, unknown> | null}
  */
 export function findQuestionForNowShowing(questions, nowShowing) {
-  if (!nowShowing || typeof nowShowing !== "object" || !Array.isArray(questions)) {
-    return null;
-  }
-  const uid = ensureString(nowShowing.uid);
-  if (uid) {
-    return questions.find((item) => ensureString(item?.UID) === uid) || null;
-  }
-  if (nowShowing.name && nowShowing.question) {
-    return (
-      questions.find(
-        (item) => item?.["ラジオネーム"] === nowShowing.name && item?.["質問・お悩み"] === nowShowing.question
-      ) || null
-    );
-  }
-  return null;
+  const uid = ensureString(nowShowing?.uid);
+  if (!uid || !Array.isArray(questions)) return null;
+  return questions.find((item) => ensureString(item?.UID) === uid) || null;
 }
 
 /**

@@ -105,13 +105,9 @@
 
 **書き込み権限:** GAS（`lockDisplaySchedule`）が書く。画面からは、管理者が消すことだけができる
 
-#### render/events/{eventId}/rotationAssignments
-
-以前の日程のローテーション（廃止）の名残。GAS がイベントを消すときに一緒に消すだけで、画面は使わない。
-
 #### render/events/{eventId}/{scheduleId}
 
-スケジュールごとのレンダリング状態。
+スケジュールごとのレンダリング状態。子は `state`・`sideTelops`・`nowShowing` だけ（ほかはルールで書けない）。
 
 **読み取り権限:** 全員（true）
 
@@ -133,17 +129,7 @@
 - `phase` (string, 必須): 表示フェーズ。`visible`, `hidden`, `showing`, `hiding`, `error`のいずれか
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ）
 - `nowShowing` (object, 任意): 現在表示中の情報
-  - `uid` (string, 必須): 質問の UID（空文字列の場合はクリア状態）
-
-**注意:** 完全正規化により、以下のフィールドは削除されました:
-
-- `name` → `questions/normal/{uid}/name` または `questions/pickup/{uid}/name` から取得
-- `question` → `questions/normal/{uid}/question` または `questions/pickup/{uid}/question` から取得
-- `participantId` → `questions/normal/{uid}` から `token` を取得し、`questionIntake/tokens/{token}/participantId` から取得
-- `genre` → `questions/normal/{uid}/genre` または `questions/pickup/{uid}/genre` から取得
-- `pickup` → `questions/pickup/{uid}` の存在で判定
-
-表示時は`app.state.questionsByUid`（メモリキャッシュ）から取得します。既存データとの互換性のため、`name`や`question`が直接含まれている場合はフォールバック処理で対応します。
+  - `uid` (string, 必須): 質問の UID（ほかの項目はルールで書けない）
 
 ##### render/events/{eventId}/{scheduleId}/sideTelops
 
@@ -177,18 +163,9 @@
 
 **データ構造:**
 
-- `uid` (string, 必須): 質問の UID（空文字列の場合はクリア状態）
+- `uid` (string, 必須): 質問の UID（ほかの項目はルールで書けない）
 
-**注意:** 完全正規化により、以下のフィールドは削除されました:
-
-- `name` → `questions/normal/{uid}/name` または `questions/pickup/{uid}/name` から取得
-- `question` → `questions/normal/{uid}/question` または `questions/pickup/{uid}/question` から取得
-- `participantId` → `questions/normal/{uid}` から `token` を取得し、`questionIntake/tokens/{token}/participantId` から取得
-- `genre` → `questions/normal/{uid}/genre` または `questions/pickup/{uid}/genre` から取得
-- `pickup` → `questions/pickup/{uid}` の存在で判定
-- `sideTelopRight` → `render/events/{eventId}/{scheduleId}/sideTelops/right` から取得
-
-表示時は`questions/normal/{uid}`または`questions/pickup/{uid}`から情報を取得します。既存データとの互換性のため、`name`や`question`が直接含まれている場合はフォールバック処理で対応します。
+名前・質問文・ジャンル・Pick Up かは、`questions/normal/{uid}` か `questions/pickup/{uid}` から引きます。右サイドテロップは `sideTelops/right` にあります。
 
 ### render/displayPresence
 
@@ -329,8 +306,6 @@ GL（グループリーダー）の受付情報を管理。
                 - `label` (string, 必須): ラベル
                 - `value` (string, 必須): 値
                 - `children` (object, 任意): さらに深い階層の子オプション
-- `teams` (array, 任意): チーム情報の配列
-  - `$teamIndex` (string): チーム名
 - `defaultTeams` (array, 任意): デフォルトチーム情報の配列
   - `$teamIndex` (string): チーム名
 - `schedules` (array, 任意): スケジュール情報の配列
@@ -338,15 +313,11 @@ GL（グループリーダー）の受付情報を管理。
     - `id` (string, 必須): スケジュール ID
     - `label` (string, 任意): スケジュールラベル
     - `date` (string, 任意): 日付
-    - `glTeamCount` (number, 任意): GL チーム数
-    - `teams` (array, 任意): チーム情報の配列
-      - `$teamIndex` (string): チーム名
 - `scheduleTeams` (object, 任意): スケジュールごとのチーム情報
   - `$scheduleId` (object): 各スケジュール
     - `teamCount` (number, 任意): チーム数
     - `teams` (array, 任意): チーム情報の配列
       - `$teamIndex` (string): チーム名
-    - `$teamIndex` (string, 任意): 数値形式のチームインデックス（`^[0-9]+$`にマッチ）
 - `guidance` (string, 任意): ガイダンステキスト
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
 - `createdAt` (number, 任意): 作成時刻（タイムスタンプ、または`now`）
@@ -511,7 +482,7 @@ GL の割り当て情報を管理。
 - `type` (string, 必須): タイプ（'normal'である必要がある）
 - `questionLength` (number, 任意): 質問の長さ（実際のコードでは 0 より大きい場合のみ設定される）
 
-**注意:** token から取得可能な情報（eventId, scheduleId, participantId, eventName, scheduleLabel, scheduleLocation, scheduleDate, scheduleStart, scheduleEnd, participantName, guidance, group）は重複のため含まれていません。
+**注意:** token から取得可能な情報（eventId, scheduleId, eventName, scheduleLabel, scheduleLocation, scheduleDate, scheduleStart, scheduleEnd, guidance）は重複のため含まれていません。
 
 ### questions/pickup/{uid}
 
@@ -634,12 +605,9 @@ GL の割り当て情報を管理。
 - `date` (string, 任意): 日付
 - `startAt` (string, 任意): 開始時刻
 - `endAt` (string, 任意): 終了時刻
-- `participantCount` (number, 任意): 参加者数
 - `createdAt` (number, 任意): 作成時刻（タイムスタンプ、または`now`）
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
-- `glTeamCount` (number, 任意): GL チーム数
-- `teams` (array, 任意): チーム情報の配列
-  - `$teamIndex` (string): チーム名
+- `recruitGl` (boolean, 任意): GL を募集する日程か
 
 ### questionIntake/scheduleTokens/{eventId}/{scheduleId}
 
@@ -649,7 +617,7 @@ GL の割り当て情報を管理。
 
 ### questionIntake/tokens/{token}
 
-トークン情報。日程ごとの共通リンクの token は `participantId`・`groupNumber` を空にする。
+質問フォームの、日程ごとの共通リンクの token。
 
 **読み取り権限:** 全員（true）
 
@@ -659,9 +627,6 @@ GL の割り当て情報を管理。
 
 - `eventId` (string, 必須): イベント ID（正規化された場所: `questionIntake/events/{eventId}/name` からイベント名を取得可能）
 - `scheduleId` (string, 必須): スケジュール ID（正規化された場所: `questionIntake/schedules/{eventId}/{scheduleId}/label` からスケジュールラベルを取得可能）
-- `participantId` (string, 必須): 以前の参加者ごとのリンクの名残。共通リンクでは空
-- `participantUid` (string, 任意): 参加者のユーザー ID（participantId と同じ値）
-- `groupNumber` (string, 必須): グループ番号
 - `guidance` (string, 任意): ガイダンス
 - `expiresAt` (number, 任意): 有効期限（タイムスタンプ）。存在しない場合はプロパティ自体が設定されない（`undefined` は許可されない）
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
@@ -707,17 +672,7 @@ GL の割り当て情報を管理。
 - `referrer` (string, 任意): リファラー
 - `origin` (string, 任意): オリジン
 
-**注意:** token から取得可能な情報（eventId, scheduleId, participantId, eventName, scheduleLabel, scheduleLocation, scheduleDate, scheduleStart, scheduleEnd, participantName, guidance, groupNumber）は重複のため含まれていません。
-
-### questionIntake/submissionErrors
-
-提出エラー情報。
-
-**読み取り権限:** 管理者のみ
-
-**書き込み権限:** 管理者のみ
-
-**データ構造:** 任意（ルールで制限なし）
+**注意:** token から取得可能な情報（eventId, scheduleId, eventName, scheduleLabel, scheduleLocation, scheduleDate, scheduleStart, scheduleEnd, guidance）は重複のため含まれていません。
 
 ---
 

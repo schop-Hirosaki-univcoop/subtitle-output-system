@@ -109,7 +109,6 @@ export async function fetchContextFromToken(database, token) {
   // 正規化されたIDを取得
   const eventId = String(tokenData.eventId || "");
   const scheduleId = String(tokenData.scheduleId || "");
-  const participantId = String(tokenData.participantId || "");
 
   // 正規化された場所から情報を取得
   const [eventInfo, scheduleInfo] = await Promise.all([
@@ -126,8 +125,6 @@ export async function fetchContextFromToken(database, token) {
     scheduleLocation: scheduleInfo?.location || "",
     scheduleStart: scheduleInfo?.startAt || "",
     scheduleEnd: scheduleInfo?.endAt || "",
-    participantId,
-    groupNumber: String(tokenData.groupNumber || ""),
     guidance: String(tokenData.guidance || "")
   };
 }
