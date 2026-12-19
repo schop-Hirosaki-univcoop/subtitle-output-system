@@ -7,7 +7,6 @@ import {
   set,
   push,
   auth,
-  signOut,
   onAuthStateChanged,
   serverTimestamp,
   onValue,
@@ -22,7 +21,11 @@ import { formatScheduleRange } from "../shared/schedule-range.js";
 import { shellState, syncShellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
-import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
+import { showFlowAlert, clearFlowAlert } from "../../src/events/flow-alert.js";
+import { authState } from "../../src/events/auth-state.js";
+import { startEventsAuthSession, ensureEventsAdmin, signOutQuietly } from "../../src/services/events-auth.js";
+import { fetchIsRegisteredInternalStaff } from "../../src/services/internal-staff.js";
+import { isPermissionError } from "../../src/lib/auth-session.js";
 import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import { logError } from "./helpers.js";
@@ -50,7 +53,6 @@ import { ToolCoordinator } from "./tool-coordinator.js";
 import { EventChat } from "./panels/chat-panel.js";
 import { EventPanelManager } from "./panels/event-panel.js";
 import { SchedulePanelManager } from "./panels/schedule-panel.js";
-import { EventAuthManager } from "./managers/auth-manager.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
@@ -62,7 +64,6 @@ import { EventChatReadManager } from "./managers/chat-read-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
 import { EventPrintManager } from "./managers/print-manager.js";
 import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
-// consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
@@ -76,7 +77,7 @@ function extractTimePart(value) {
 }
 
 export class EventAdminApp {
-  // 画面遷移（stage・パネル）の正本は EventNavigationManager、ログイン状態の正本は EventAuthManager に置く。
+  // 画面遷移（stage・パネル）の正本は EventNavigationManager、ログイン状態の正本は src/events/auth-state.js に置く。
   // app は getter / setter で同じ値を読み書きする（書き写しはしない）。
   get stage() {
     return this.navigationManager.stage;
@@ -107,12 +108,9 @@ export class EventAdminApp {
     return isScheduleSelectionCommitted(this.hostCommittedScheduleId, this.selectedScheduleId);
   }
 
+  /** ログインしている人（src/events/auth-state.js。書き換えるのは src/services/events-auth.js だけ） */
   get currentUser() {
-    return this.authManager.currentUser;
-  }
-
-  set currentUser(value) {
-    this.authManager.currentUser = value;
+    return authState.user;
   }
 
   // 選択状態とリスナーの正本は EventStateManager に1つだけ置く。
@@ -190,8 +188,10 @@ export class EventAdminApp {
     this.eventCountNote = "";
     this.stageNote = "";
     this.chat = new EventChat(this);
-    // 認証管理を初期化
-    this.authManager = new EventAuthManager(this);
+    // ログインの見張りを止める関数（init で始める）
+    this.stopAuthSession = null;
+    // チャットの購読を始めた利用者（startChatForUser）
+    this.chatStartedForUser = null;
     // 状態管理を初期化
     this.stateManager = new EventStateManager(this);
     // 画面遷移制御を初期化
@@ -239,10 +239,6 @@ export class EventAdminApp {
     appendAuthDebugLog("events:init", {
       hasCurrentUser: Boolean(auth?.currentUser)
     });
-    if (auth && auth.currentUser) {
-      this.currentUser = auth.currentUser;
-      this.updateUserLabel();
-    }
     this.bindEvents();
     this.print.setup();
     this.applyEventsLoadingState();
@@ -259,7 +255,15 @@ export class EventAdminApp {
     this.chat.init();
     this.uiRenderer.refreshChatIndicators();
     this.layout.observe();
-    this.authManager.observeAuthState();
+    this.stopAuthSession = startEventsAuthSession({
+      onSignedIn: (user) => this.handleSignedIn(user),
+      onSignedOut: (options) => this.handleSignedOut(options),
+      onGiveUp: () => this.showLoggedOutState(),
+      onError: (error) => {
+        logError("Failed to handle event admin auth state", error);
+        this.showAlert(error?.message || "初期化に失敗しました。時間をおいて再度お試しください。");
+      }
+    });
     this.layout.syncPanelAccessibility();
     // flow-stage-panelsをフォーカス可能にする
     if (this.dom.flowStagePanels) {
@@ -318,14 +322,6 @@ export class EventAdminApp {
     // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
     this.fullscreen.bind();
 
-    if (this.dom.logoutButton) {
-      this.dom.logoutButton.addEventListener("click", () => {
-        this.handleLogoutClick().catch((error) => {
-          logError("Failed to handle logout", error);
-        });
-      });
-    }
-
     (this.dom.panelButtons || []).forEach((button) => {
       button.addEventListener("click", () => {
         const target = button.dataset.panelTarget || "";
@@ -379,32 +375,87 @@ export class EventAdminApp {
     }
   }
 
-  async handleLogoutClick() {
-    if (this.dom.logoutButton) {
-      this.dom.logoutButton.disabled = true;
+  /**
+   * ログインしていない（src/services/events-auth.js から呼ばれる）。
+   * @param {{ wasSignedIn: boolean }} options wasSignedIn：このページでログインしていた（ログアウトした）。ログイン画面へ戻す
+   */
+  handleSignedOut({ wasSignedIn }) {
+    this.chatStartedForUser = null;
+    this.chat.handleAuthChange(null);
+    this.chatReads.startListener(null);
+    this.fullscreen.promptShown = false;
+    this.syncShellView();
+    this.firebaseManager.clearHostPresence();
+    this.events = [];
+    this.renderEvents();
+    this.stateManager.notifyEventListeners();
+    this.stateManager.notifySelectionListeners("host");
+    this.clearAlert();
+    if (wasSignedIn) {
+      appendAuthDebugLog("events:handle-auth-state:signed-out");
+      this.showLoggedOutState();
     }
+  }
+
+  /**
+   * ログインしている（src/services/events-auth.js から呼ばれる）。管理者かを確かめ、イベントを読み込む。
+   * 管理者でなければ知らせてログアウトする。
+   * @param {import("firebase/auth").User} user
+   */
+  async handleSignedIn(user) {
+    this.syncShellView();
+    this.showLoggedInState();
+    this.clearAlert();
+    this.fullscreen.promptOnLogin();
     try {
-      await signOut(auth);
+      this.eventsLoadingTracker.begin("権限を確認しています…");
+      await ensureEventsAdmin(this.api, user);
+      this.startChatForUser(user);
+      this.eventsLoadingTracker.updateMessage("イベント情報を読み込んでいます…");
+      await this.loadEvents();
+      this.uiRenderer.updateEventSummary();
+      this.uiRenderer.updateScheduleSummary();
+      this.navigationManager.updateStageHeader();
+      this.uiRenderer.updateSelectionNotes();
+      this.tools.preloadOperatorGlobals();
     } catch (error) {
-      logError("Sign-out failed", error);
-      this.showAlert("ログアウトに失敗しました。時間をおいて再度お試しください。");
-      if (this.dom.logoutButton) {
-        this.dom.logoutButton.disabled = false;
+      logError("Event admin initialization failed", error);
+      if (isPermissionError(error)) {
+        this.showAlert((error instanceof Error && error.message) || "アクセス権限がありません。管理者に確認してください。");
+        await signOutQuietly();
+        return;
       }
+      this.showAlert(
+        (error instanceof Error && error.message) || "イベント情報の読み込みに失敗しました。時間をおいて再度お試しください。"
+      );
+      // 権限の確認が一時的に失敗しただけなら、以前のログインで管理者になっていれば読める
+      this.startChatForUser(user);
+    } finally {
+      this.eventsLoadingTracker.end();
+      this.clearLoadingIndicators();
+      this.firebaseManager.syncHostPresence("auth-refresh");
     }
+  }
+
+  /**
+   * ログインしている人のチャットとその既読の購読を始めます。
+   * チャットはオペレーター（admins）だけが読めるため、管理者の確認（ensureAdmin）が済んでから呼ぶ。
+   * 先に購読すると、初めてログインした人は権限エラーのまま読めない（B17）。
+   * 同じ人で2回呼んでも、購読は1つだけ。途中で別の人に変わっていたら何もしない。
+   * @param {import("firebase/auth").User} user
+   */
+  startChatForUser(user) {
+    if (!user || this.currentUser !== user || this.chatStartedForUser === user) {
+      return;
+    }
+    this.chatStartedForUser = user;
+    this.chat.handleAuthChange(user);
+    this.chatReads.startListener(user);
   }
 
   applyBackupRestoreState() {
     shellState.header.backupBusy = Boolean(this.backupInFlight);
     shellState.header.restoreBusy = Boolean(this.restoreInFlight);
-  }
-
-  /**
-   * 「復元」（DB 全体の上書き）を出すかを決めます。GAS の ensureAdmin が SUPER_ADMIN_EMAILS に載っているかを返す。
-   * @param {boolean} value
-   */
-  setSuperAdmin(value) {
-    shellState.header.canRestore = value === true;
   }
 
   formatBackupTimestamp(value) {
@@ -490,7 +541,7 @@ export class EventAdminApp {
     appendAuthDebugLog("events:redirect:login");
     this.resetFlowState();
     this.eventsLoadingTracker.end();
-    this.updateUserLabel();
+    this.syncShellView();
     if (typeof window !== "undefined") {
       this.redirectingToIndex = true;
       goToLogin();
@@ -516,7 +567,7 @@ export class EventAdminApp {
   }
 
   clearAlert() {
-    flowAlertState.message = "";
+    clearFlowAlert();
   }
 
   /**
@@ -525,8 +576,7 @@ export class EventAdminApp {
    * @param {{ tone?: "error" | "success" | "warning" }} [options] 種類。成功は緑、注意（一部だけ失敗など）は黄、エラーは赤
    */
   showAlert(message, { tone = "error" } = {}) {
-    flowAlertState.tone = ALERT_TONES.includes(tone) ? tone : "error";
-    flowAlertState.message = message;
+    showFlowAlert(message, tone);
   }
 
 
@@ -754,12 +804,7 @@ export class EventAdminApp {
     this.firebaseManager.syncHostPresence(reason);
     
     // イベント選択確定後に内部スタッフ登録チェック
-    const user = this.currentUser;
-    if (user && this.authManager) {
-      this.authManager.checkInternalStaffRegistration(user, eventId).catch((error) => {
-        console.warn("Failed to check internal staff registration:", error);
-      });
-    }
+    this.promptInternalStaffRegistration(eventId);
     
     return true;
   }
@@ -1336,11 +1381,8 @@ export class EventAdminApp {
       this.internalStaffRegistrationCatalogUnsubscribe();
       this.internalStaffRegistrationCatalogUnsubscribe = null;
     }
-    // EventAuthManager のクリーンアップ
-    if (this.authManager) {
-      this.authManager.cleanup();
-    }
-    this.authManager.cancelAuthResumeFallback("cleanup");
+    this.stopAuthSession?.();
+    this.stopAuthSession = null;
     this.clearOperatorPresenceState();
     this.fullscreen.unbind();
     if (typeof document !== "undefined") {
@@ -1495,34 +1537,6 @@ export class EventAdminApp {
       this.eventCountNote = "";
     }
     this.uiRenderer.applyMetaNote();
-  }
-
-  updateUserLabel() {
-    // ログインの状態でツールの押せる・押せないが変わる
-    this.syncShellView();
-    const label = this.dom.userLabel;
-    if (!label) {
-      return;
-    }
-    const user = this.currentUser;
-    if (!user) {
-      label.textContent = "";
-      label.hidden = true;
-      label.removeAttribute("aria-label");
-      return;
-    }
-    const displayName = String(user.displayName || "").trim();
-    const email = String(user.email || "").trim();
-    const text = displayName && email ? `${displayName} (${email})` : displayName || email;
-    if (text) {
-      label.textContent = text;
-      label.hidden = false;
-      label.setAttribute("aria-label", `ログイン中: ${text}`);
-    } else {
-      label.textContent = "";
-      label.hidden = true;
-      label.removeAttribute("aria-label");
-    }
   }
 
   updateDocumentTitle() {
@@ -1711,6 +1725,26 @@ export class EventAdminApp {
    * @param {import("firebase/auth").User} user
    * @param {string[]} eventIds 登録できるイベント
    */
+  /**
+   * ログインしている人が、確定したイベントの内部スタッフに登録されていなければ、登録のダイアログを開きます。
+   * 読めなくても、イベントの確定はそのまま続ける。
+   * @param {string} eventId
+   */
+  promptInternalStaffRegistration(eventId) {
+    const user = this.currentUser;
+    const email = ensureString(user?.email).trim();
+    if (!user || !email || !ensureString(eventId).trim()) {
+      return;
+    }
+    fetchIsRegisteredInternalStaff(eventId, email)
+      .then((registered) => {
+        if (!registered && this.currentUser === user) {
+          return this.showInternalStaffRegistrationModal(user, [eventId]);
+        }
+      })
+      .catch((error) => console.warn("内部スタッフの登録を確かめられませんでした", error));
+  }
+
   async showInternalStaffRegistrationModal(user, eventIds = []) {
     const dialog = this.dom.internalStaffRegistrationDialog;
     if (!dialog) {

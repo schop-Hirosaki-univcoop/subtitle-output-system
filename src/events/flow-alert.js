@@ -6,3 +6,17 @@ import { reactive } from "vue";
 export const ALERT_TONES = ["error", "success", "warning"];
 
 export const flowAlertState = reactive({ message: "", tone: "error" });
+
+/**
+ * 知らせを出します（開いているパネルで見える）。
+ * @param {string} message
+ * @param {"error" | "success" | "warning"} [tone] 成功は緑、注意（一部だけ失敗など）は黄、エラーは赤
+ */
+export function showFlowAlert(message, tone = "error") {
+  flowAlertState.tone = ALERT_TONES.includes(tone) ? tone : "error";
+  flowAlertState.message = message;
+}
+
+export function clearFlowAlert() {
+  flowAlertState.message = "";
+}

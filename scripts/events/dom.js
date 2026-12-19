@@ -37,8 +37,6 @@ export function queryDom() {
     fullscreenPromptEnterButton: document.getElementById("flow-fullscreen-enter-button"),
     fullscreenPromptStayButton: document.getElementById("flow-fullscreen-stay-button"),
     metaNote: document.getElementById("events-meta"),
-    logoutButton: document.getElementById("flow-logout-button"),
-    userLabel: document.getElementById("flow-user-label"),
     scheduleNextButton: document.querySelector('[data-panel="schedules"] [data-flow-nav-target="operator"]'),
     eventDialog: document.getElementById("flow-event-dialog"),
     eventForm: document.getElementById("flow-event-form"),
