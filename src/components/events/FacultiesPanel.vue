@@ -99,3 +99,92 @@ function onFallbackInput(faculty, event) {
   if (!event.target.value) event.target.value = faculty.fallback;
 }
 </script>
+
+<style scoped>
+.gl-config-meta{
+  margin:0;
+  font-size:0.75rem;
+  color:rgba(200, 220, 245, .65);
+}
+#gl-faculty-admin-content:not([hidden]){
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+.gl-faculty-builder{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  border:0.0625rem solid rgba(130, 170, 210, .18);
+  background:rgba(12, 26, 44, .55);
+  box-shadow:0 1rem 2rem rgba(5, 12, 24, .35);
+}
+.gl-faculty-builder-header{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  gap:var(--space-item);
+  justify-content:space-between;
+}
+.gl-faculty-builder-note{
+  margin:0;
+  flex:1 1 16rem;
+  font-size:0.75rem;
+  color:rgba(200, 225, 255, .68);
+}
+.gl-faculty-empty{
+  margin:0;
+  font-size:0.75rem;
+  color:rgba(195, 220, 250, .75);
+  border:0.0625rem dashed rgba(135, 170, 215, .38);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  background:rgba(10, 24, 42, .55);
+}
+.gl-faculty-list{
+  display:grid;
+  gap:var(--space-item);
+}
+.gl-faculty-card{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  border:0.0625rem solid rgba(120, 160, 210, .25);
+  border-radius:var(--radius-surface);
+  padding:var(--padding-surface);
+  background:rgba(8, 20, 36, .78);
+  box-shadow:0 0.5rem 2rem rgba(4, 10, 24, .45);
+}
+.gl-faculty-card-header{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:var(--space-item);
+}
+.gl-faculty-card-title{
+  flex:1 1 16rem;
+}
+.gl-faculty-card-actions{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+}
+.gl-faculty-field{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.gl-faculty-hint{
+  margin:0;
+  font-size:0.75rem;
+  color:rgba(190, 215, 245, .6);
+}
+.gl-faculty-level-root{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+</style>

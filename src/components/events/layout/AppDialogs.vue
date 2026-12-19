@@ -84,3 +84,39 @@ const scheduleDialogActions = useScheduleDialogActions();
 provide(CONFIRM_DIALOG_KEY, confirmDialogBinding);
 import BaseDialog from "../../BaseDialog.vue";
 </script>
+
+<style scoped>
+.flow-consensus-toast{
+  position:fixed;
+  inset:auto auto 15% 50%;
+  transform:translateX(-50%);
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  max-width:min(90vw, 32rem);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  background:rgba(9,16,28,.9);
+  border:0.0625rem solid rgba(30,200,255,.45);
+  box-shadow:0 1rem 4rem rgba(0,0,0,.45);
+  color:var(--txt);
+  font-size:0.875rem;
+  font-weight:600;
+  letter-spacing:0.0078125em;
+  text-align:center;
+  pointer-events:none;
+  /* hidden を付け外しするだけで、現れる・消える動きが付く（消えるときは、動きが終わってから display:none になる） */
+  transition:opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete;
+  z-index:1200;
+}
+.flow-consensus-toast[hidden]{
+  opacity:0;
+  transform:translateX(-50%) scale(.97);
+}
+@starting-style  {
+  .flow-consensus-toast{
+      opacity:0;
+      transform:translateX(-50%) scale(.97);
+    }
+}
+</style>

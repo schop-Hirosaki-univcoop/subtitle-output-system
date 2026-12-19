@@ -6,3 +6,8 @@
 <script setup>
 import { flowAlertState as state } from '../../events/flow-alert.js';
 </script>
+
+<style scoped>
+.hub-alert--success{ --alert-color:var(--color-success); }
+.hub-alert--warning{ --alert-color:var(--color-warn); }
+</style>

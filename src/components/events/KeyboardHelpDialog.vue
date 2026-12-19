@@ -62,3 +62,51 @@ const panelRows = panelShortcutRows();
 const sections = computed(() => keyboardHelpSections(shellState.activePanel));
 const close = () => closeDialog('keyboard-help-dialog');
 </script>
+
+<style scoped>
+.kbd-help__body{
+  overflow:auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr));
+  align-items:start;
+  gap:var(--space-item);
+}
+.kbd-help__section{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:0.0625rem solid var(--color-border);
+  background:var(--color-surface);
+}
+.kbd-help__section.is-current{
+  border-color:var(--color-standby);
+}
+.kbd-help__title{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  margin:0;
+  font-size:0.875rem;
+  font-weight:700;
+  color:var(--color-text);
+}
+.kbd-help__list{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  margin:0;
+}
+.kbd-help__list--panels{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+}
+.kbd-help__row{
+  display:flex;
+  align-items:baseline;
+  gap:var(--space-related);
+  font-size:0.75rem;
+}
+</style>

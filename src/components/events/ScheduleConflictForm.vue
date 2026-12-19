@@ -69,3 +69,49 @@ import { submitConflict } from "../../events/schedule-conflict.js";
 const description = computed(() => conflictDescription(state));
 const choices = computed(() => conflictChoices(state));
 </script>
+
+<style scoped>
+#flow-schedule-conflict-options{
+  margin:0;
+  padding:0;
+  border:0;
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+.conflict-option{
+  list-style:none;
+  padding:var(--padding-control);
+  border:0.0625rem solid rgba(63,86,124,.55);
+  border-radius:var(--radius-control);
+  background:rgba(18,26,44,.65);
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  cursor:pointer;
+  transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.conflict-option:hover,
+.conflict-option:focus-within{
+  border-color:rgba(93,208,255,.6);
+  box-shadow:0 0 0 0.125rem rgba(93,208,255,.18);
+}
+.conflict-option__header{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  align-items:center;
+}
+.conflict-option__title{
+  font-weight:600;
+}
+.conflict-option__members{
+  font-size:0.75rem;
+  color:var(--muted);
+}
+#flow-schedule-conflict-description{
+  color:var(--muted);
+}
+#flow-schedule-conflict-error{
+}
+</style>

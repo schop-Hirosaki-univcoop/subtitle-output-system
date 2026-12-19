@@ -77,3 +77,9 @@ import { schedulesPanelState as state, useSchedulesPanelActions } from '../../ev
 
 const actions = useSchedulesPanelActions();
 </script>
+
+<style scoped>
+.flow-selection-note--status{
+  color:var(--muted);
+}
+</style>

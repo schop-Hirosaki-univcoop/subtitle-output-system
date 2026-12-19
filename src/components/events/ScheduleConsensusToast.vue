@@ -11,3 +11,16 @@
 <script setup>
 import { consensusToastState as state, consensusToastTitle } from "../../events/consensus-toast-state.js";
 </script>
+
+<style scoped>
+.flow-consensus-toast__range{
+  font-size:0.75rem;
+  font-weight:400;
+  color:var(--muted);
+}
+.flow-consensus-toast__byline{
+  font-size:0.75rem;
+  font-weight:400;
+  color:var(--muted);
+}
+</style>
