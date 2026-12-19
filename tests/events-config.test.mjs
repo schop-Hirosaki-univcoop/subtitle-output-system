@@ -2,15 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  STAGE_SEQUENCE,
   PANEL_CONFIG,
   SHORTCUT_KEY_TO_PANEL,
   FOCUSABLE_SELECTOR
 } from '../scripts/events/config.js';
-
-test('STAGE_SEQUENCE is defined', () => {
-  assert.deepEqual(STAGE_SEQUENCE, ['events', 'schedules', 'tabs']);
-});
 
 test('PANEL_CONFIG contains all panel configurations', () => {
   assert('events' in PANEL_CONFIG);

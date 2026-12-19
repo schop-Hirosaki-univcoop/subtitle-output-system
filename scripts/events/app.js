@@ -18,7 +18,8 @@ import {
 import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
-import { selectionState, selectedEvent, selectedSchedule } from "../../src/events/selection-state.js";
+import { watch } from "vue";
+import { selectionState, selectedEvent, selectedSchedule, activePanel } from "../../src/events/selection-state.js";
 import { eventsPanelState } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../src/events/schedules-panel-state.js";
 import { showFlowAlert, clearFlowAlert } from "../../src/events/flow-alert.js";
@@ -79,12 +80,9 @@ function extractTimePart(value) {
 export class EventAdminApp {
   // 画面遷移（stage・パネル）の正本は EventNavigationManager、ログイン状態の正本は src/events/auth-state.js に置く。
   // app は getter / setter で同じ値を読み書きする（書き写しはしない）。
+  /** 進み具合（開いているパネルから求める） */
   get stage() {
     return this.navigationManager.stage;
-  }
-
-  set stage(value) {
-    this.navigationManager.stage = value;
   }
 
   get activePanel() {
@@ -244,6 +242,11 @@ export class EventAdminApp {
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     this.chatReads = new EventChatReadManager(this);
     this.layout = new EventLayoutManager(this);
+    // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
+    watch(activePanel, (panel) => {
+      this.tools.gl.setPanelActive(panel === "gl");
+      this.layout.updateChatHeight();
+    });
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -262,10 +265,6 @@ export class EventAdminApp {
     this.print.setup();
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
-    this.navigationManager.updateStageUi();
-    this.navigationManager.updateFlowButtons();
-    this.navigationManager.updatePanelVisibility();
-    this.navigationManager.updatePanelNavigation();
     this.uiRenderer.applyMetaNote();
     this.chat.init();
     this.uiRenderer.refreshChatIndicators();
@@ -316,10 +315,6 @@ export class EventAdminApp {
     this.applyScheduleLoadingState();
     this.renderEvents();
     this.renderScheduleList();
-    this.navigationManager.updateStageUi();
-    this.navigationManager.updateFlowButtons();
-    this.navigationManager.updatePanelVisibility();
-    this.navigationManager.updatePanelNavigation();
     this.uiRenderer.refreshChatIndicators();
     this.applyBackupRestoreState();
   }
@@ -331,13 +326,6 @@ export class EventAdminApp {
 
     // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
     this.fullscreen.bind();
-
-    (this.dom.panelButtons || []).forEach((button) => {
-      button.addEventListener("click", () => {
-        const target = button.dataset.panelTarget || "";
-        this.navigationManager.showPanel(target);
-      });
-    });
 
     (this.dom.navigationButtons || []).forEach((button) => {
       button.addEventListener("click", () => {
@@ -412,7 +400,6 @@ export class EventAdminApp {
    * @param {import("firebase/auth").User} user
    */
   async handleSignedIn(user) {
-    this.showLoggedInState();
     this.clearAlert();
     this.fullscreen.promptOnLogin();
     try {
@@ -551,14 +538,6 @@ export class EventAdminApp {
     }
   }
 
-  showLoggedInState() {
-    if (this.dom.main) {
-      this.dom.main.hidden = false;
-    }
-    this.navigationManager.updateStageUi();
-    this.navigationManager.updateFlowButtons();
-  }
-
 
 
 
@@ -672,7 +651,6 @@ export class EventAdminApp {
     if (next.selectedId !== this.selectedEventId) {
       this.selectEvent(next.selectedId);
     }
-    this.navigationManager.updateFlowButtons();
   }
 
   /** 一覧で Enter を押したとき：そのイベントだけを選んで確定し、日程へ進む */
@@ -990,7 +968,6 @@ export class EventAdminApp {
     const selectedSchedule = this.getSelectedSchedule();
     this.rememberLastScheduleLocation(selectedSchedule?.location);
     this.renderScheduleList();
-    this.navigationManager.updateFlowButtons();
     this.navigationManager.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
     this.scheduleConflictManager.refresh();
@@ -1038,7 +1015,6 @@ export class EventAdminApp {
     if (next.selectedId !== this.selectedScheduleId) {
       this.selectSchedule(next.selectedId);
     }
-    this.navigationManager.updateFlowButtons();
   }
 
   /** 一覧で Enter を押したとき：その日程だけを選んで、確定ボタンと同じように進む */

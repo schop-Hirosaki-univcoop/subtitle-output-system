@@ -2191,9 +2191,6 @@ fieldset{
   flex-wrap:wrap;
 }
 
-.flow-navigation--panel{
-}
-
 .flow-stage-panel{
   width:min(100%, var(--flow-stage-panel-width));
   max-width:var(--flow-stage-panel-width);
@@ -3308,10 +3305,6 @@ body.events-page .flow-stage-panel{
   position:relative;
   transition:transform .4s ease, opacity .35s ease;
   min-width:0;
-}
-
-.flow-card.is-inert{
-  pointer-events:none;
 }
 
 .flow-card--events{ grid-area:events; }

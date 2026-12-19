@@ -1,6 +1,4 @@
 // config.js: イベント管理機能で利用する構成値と制御フラグを定義します。
-export const STAGE_SEQUENCE = ["events", "schedules", "tabs"];
-
 export const PANEL_CONFIG = {
   events: { stage: "events", requireEvent: false, requireSchedule: false },
   schedules: { stage: "schedules", requireEvent: true, requireSchedule: false },

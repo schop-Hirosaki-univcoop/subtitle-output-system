@@ -1,7 +1,7 @@
-<!-- EventsWorkspace.vue: events の画面の本体（ステップ表示・サイドバー・パネル・チャット）と、モバイルのパネルの背景。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。この部品は状態を持たず描き直さないので、その中身を消さない -->
+<!-- EventsWorkspace.vue: events の画面の本体（ステップ表示・サイドバー・パネル・チャット）と、モバイルのパネルの背景。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。開いているパネルとフローのボタンは、選んでいるもの（selection-state.js）から決める。中のマウント先は動かない要素なので、描き直してもその中身を消さない -->
 <template>
   <!-- メインステージ: 左の進行ガイドと右のパネル群で業務フローを構成 -->
-  <main id="events-main" class="flow-main" data-stage="events">
+  <main id="events-main" class="flow-main">
     <!-- ステップ進捗: 現在の作業段階を視覚的に示す -->
     <section class="flow-stage" aria-live="polite">
       <!-- ステップ表示（Vue: src/components/events/FlowStepper.vue） -->
@@ -64,22 +64,22 @@
       <!-- 右ペイン: 各種管理モジュールの本体 -->
       <div id="flow-stage-panels" class="flow-panels">
         <!-- イベント一覧パネル: 運用前に対象イベントを確定させる -->
-        <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel" aria-labelledby="events-title" data-panel="events">
+        <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel" aria-labelledby="events-title" data-panel="events" :hidden="activePanel !== 'events'">
         <!-- 見出し・一覧・下の操作（Vue: src/components/events/EventsPanel.vue） -->
         <div id="events-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">
-          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events">前へ</button>
-          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules">確定</button>
+          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'events', next: false })">前へ</button>
+          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules" :disabled="!canUseFlowButton({ target: 'schedules', from: 'events', next: true })">確定</button>
         </div>
         </section>
 
         <!-- 日程パネル: イベント決定後に担当日程を選択・整合 -->
-        <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules" hidden>
+        <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules" :hidden="activePanel !== 'schedules'">
         <!-- 見出し・一覧・下の操作（Vue: src/components/events/SchedulesPanel.vue） -->
         <div id="schedules-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">
-          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events">前へ</button>
-          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator">確定</button>
+          <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'schedules', next: false })">前へ</button>
+          <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator" :disabled="!canUseFlowButton({ target: 'operator', from: 'schedules', next: true })">確定</button>
         </div>
         </section>
 
@@ -89,7 +89,7 @@
           class="module module--primary admin-module flow-card flow-card--tabs flow-tool-panel flow-stage-panel"
           data-panel="gl"
           aria-labelledby="flow-panel-gl-title"
-          hidden
+          :hidden="activePanel !== 'gl'"
         >
           <div class="module-header">
             <div class="module-heading">
@@ -111,7 +111,7 @@
           class="module module--primary admin-module flow-card"
           data-panel="gl-faculties"
           aria-labelledby="flow-panel-gl-faculties-title"
-          hidden
+          :hidden="activePanel !== 'gl-faculties'"
         >
           <div class="module-header">
             <div class="module-heading">
@@ -129,7 +129,7 @@
           </div>
         </section>
         <!-- テロップ操作ツール: 本番テロップの送出面を iframe で統合 -->
-        <section id="flow-panel-operator" class="flow-tool-panel flow-stage-panel" data-panel="operator" aria-labelledby="flow-panel-operator-title" hidden>
+        <section id="flow-panel-operator" class="flow-tool-panel flow-stage-panel" data-panel="operator" aria-labelledby="flow-panel-operator-title" :hidden="activePanel !== 'operator'">
               <h2 id="flow-panel-operator-title" class="visually-hidden">テロップ操作</h2>
               <div id="operator-tool" class="embedded-tool" data-tool="operator">
                 <div class="embedded-tool__surface operator-embedded" data-operator-embed>
@@ -198,7 +198,7 @@
               </div>
         </section>
         <!-- ルビ辞書ツール: テロップ読み上げ用の変換データを編集 -->
-        <section id="op-dictionary-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="dictionary" aria-labelledby="op-dictionary-title" hidden>
+        <section id="op-dictionary-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="dictionary" aria-labelledby="op-dictionary-title" :hidden="activePanel !== 'dictionary'">
               <div class="module-header">
                 <div class="module-heading">
                   <h2 id="op-dictionary-title">ルビ辞書管理</h2>
@@ -219,7 +219,7 @@
               <div id="op-dictionary-action-root" class="vue-contents"></div>
         </section>
         <!-- Pick Up Question: オンエア中の質問選出ワークスペース -->
-        <section id="op-pickup-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="pickup" aria-labelledby="op-pickup-title" hidden>
+        <section id="op-pickup-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="pickup" aria-labelledby="op-pickup-title" :hidden="activePanel !== 'pickup'">
           <div class="module-header">
             <div class="module-heading">
               <h2 id="op-pickup-title">Pick Up Question 管理</h2>
@@ -244,7 +244,7 @@
           <div id="op-pickup-action-root" class="vue-contents"></div>
         </section>
         <!-- 操作ログ: 問題切り分け時に参照するトレースビュー -->
-        <section id="op-logs-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="logs" aria-labelledby="op-logs-title" hidden>
+        <section id="op-logs-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="logs" aria-labelledby="op-logs-title" :hidden="activePanel !== 'logs'">
           <!-- Vue: LogsPanel.vue -->
         </section>
       </div>
@@ -276,5 +276,6 @@
 </template>
 
 <script setup>
+import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>
