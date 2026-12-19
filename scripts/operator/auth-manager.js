@@ -9,7 +9,7 @@ import * as Questions from "./questions.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
-import * as Logs from "./panels/logs-panel.js";
+import { startLogs, setLogsPanelActive } from "../../src/operator/logs.js";
 import * as Pickup from "./panels/pickup-panel.js";
 import * as SideTelop from "./panels/side-telop-panel.js";
 import * as UIHelpers from "./ui-helpers.js";
@@ -128,14 +128,14 @@ export class AuthManager {
       }
       this.app.displayMonitor.startSessions();
       this.app.displayMonitor.startPresence();
-      // ルビ辞書と操作ログは、パネルを開いたときに読む（setDictionaryPanelActive・setLogsPanelActive）。
+      // ルビ辞書と操作ログは、パネルを開いたときに読む（setDictionaryPanelActive・logs.js の setLogsPanelActive）。
       // ログインの前から開いていれば、ここで読む
       UIHelpers.finishLoaderSteps(this.app, "準備完了");
       UIHelpers.hideLoader(this.app);
       Dictionary.setDictionaryPanelActive(this.app, !this.app.dom.dictionaryPanel?.hidden);
-      Logs.setLogsPanelActive(this.app, !this.app.dom.logsPanel?.hidden);
       this.app.toast(`ようこそ、${user.displayName || ""}さん`, "success");
-      Logs.startLogsUpdateMonitor(this.app);
+      // 操作ログの更新の見張りを始める（パネルを開いていれば、ここでログを取る）
+      startLogs();
       this.app.resolveEmbedReady();
     } catch (error) {
       this.app.toast("ユーザー権限の確認中にエラーが発生しました。", "error");
@@ -186,7 +186,6 @@ export class AuthManager {
     this.app.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.app.dictionaryLoaded = false;
     Dictionary.setDictionaryPanelActive(this.app, false);
-    Logs.setLogsPanelActive(this.app, false);
     this.app.cleanupRealtime();
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
     UIHelpers.showLoader(this.app, "サインイン状態を確認しています…");

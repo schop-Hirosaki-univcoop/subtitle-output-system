@@ -2,7 +2,7 @@
 import { OperatorApp } from "./app.js";
 import { mountOperatorUi } from "../../src/operator/mount.js";
 import { setDictionaryPanelActive } from "./panels/dictionary-panel.js";
-import { setLogsPanelActive } from "./panels/logs-panel.js";
+import { setLogsPanelActive } from "../../src/operator/logs.js";
 import { toggleSideTelopPanel } from "./panels/side-telop-panel.js";
 import { watch } from "vue";
 import { operatorContext } from "../../src/events/operator-embed.js";
@@ -31,7 +31,7 @@ if (typeof window !== "undefined") {
     /** ルビ辞書・操作ログのパネルを開いた・閉じたとき（events の画面のパネルの切り替えから）。真偽値のものだけ */
     setToolPanelsActive({ dictionary, logs } = {}) {
       if (typeof dictionary === "boolean") setDictionaryPanelActive(app, dictionary);
-      if (typeof logs === "boolean") setLogsPanelActive(app, logs);
+      if (typeof logs === "boolean") setLogsPanelActive(logs);
     },
     /** 右サイドテロップの欄を開く（たたんでいれば開く。events の画面の Alt+T から） */
     openSideTelopPanel() {

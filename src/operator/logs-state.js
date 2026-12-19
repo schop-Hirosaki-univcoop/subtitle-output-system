@@ -1,5 +1,5 @@
 // logs-state.js: 操作ログのパネル（LogsPanel.vue）の状態です。
-// 取得と更新の見張りは scripts/operator/panels/logs-panel.js が行い、ここに中身を入れます。
+// 取得と更新の見張りは src/operator/logs.js が行い、ここに中身を入れます。
 import { reactive, inject, markRaw } from "vue";
 
 export const LOGS_KEY = Symbol("logs-actions");
