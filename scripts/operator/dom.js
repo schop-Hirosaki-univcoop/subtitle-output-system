@@ -56,8 +56,6 @@ export function queryDom() {
     channelStatus: resolve("op-channel-status"),
     channelLockButton: resolve("op-channel-lock-button"),
     channelAssignment: resolve("op-channel-assignment"),
-    channelPresenceList: resolve("op-channel-presence-list"),
-    channelPresenceEmpty: resolve("op-channel-presence-empty"),
     dictionaryOpenAddButton: resolve("dictionary-open-add-button"),
     editDialog: resolve("edit-dialog"),
     editTextarea: resolve("edit-textarea"),

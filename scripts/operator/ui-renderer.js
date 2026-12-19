@@ -1,6 +1,6 @@
 // ui-renderer.js: UI描画を担当します。
-import { normalizeScheduleId, buildScheduleKey } from "../shared/channel-paths.js";
 import { auth } from "./firebase.js";
+import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
 
 /**
  * UI描画クラス
@@ -101,98 +101,18 @@ export class UIRenderer {
   }
 
   /**
-   * 現在イベントに参加しているオペレーター一覧を描画します。
-   * 自身のpresenceやスキップ設定に応じて補足情報を加えます。
+   * このイベントで、誰がどの日程を開いているかの一覧を新しくします（描くのは ChannelPresenceList.vue）。
    */
   renderChannelPresenceList() {
-    const list = this.app.dom.channelPresenceList;
-    const placeholder = this.app.dom.channelPresenceEmpty;
-    if (!list) {
-      return;
-    }
-    list.innerHTML = "";
-    const eventId = String(this.app.state?.activeEventId || "").trim();
-    if (!eventId) {
-      if (placeholder) {
-        placeholder.hidden = false;
-      }
-      return;
-    }
-    const presenceMap = this.app.state?.operatorPresenceByUser instanceof Map ? this.app.state.operatorPresenceByUser : new Map();
-    const groups = new Map();
-    const selfUid = String(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "").trim();
-    const selfSessionId = String(this.app.operatorPresenceSessionId || "").trim();
-    presenceMap.forEach((value, entryId) => {
-      if (!value) return;
-      const valueEventId = String(value.eventId || "").trim();
-      if (valueEventId && valueEventId !== eventId) return;
-      const scheduleKey = this.app.derivePresenceScheduleKey(eventId, value, entryId);
-      const label = this.app.resolveScheduleLabel(scheduleKey, value.scheduleLabel, value.scheduleId);
-      const entry = groups.get(scheduleKey) || {
-        key: scheduleKey,
-        scheduleId: String(value.scheduleId || ""),
-        label,
-        members: []
-      };
-      if (!groups.has(scheduleKey)) {
-        groups.set(scheduleKey, entry);
-      }
-      entry.label = entry.label || label;
-      const memberUid = String(value.uid || "").trim();
-      const fallbackId = String(entryId);
-      const isSelfSession = selfSessionId && fallbackId === selfSessionId;
-      const isSelfUid = memberUid && memberUid === selfUid;
-      entry.members.push({
-        uid: memberUid || fallbackId,
-        name: String(value.displayName || value.email || memberUid || fallbackId || "").trim() || memberUid || fallbackId,
-        isSelf: Boolean(isSelfSession || isSelfUid)
-      });
-    });
-    const items = Array.from(groups.values());
-    if (!items.length) {
-      if (placeholder) {
-        placeholder.hidden = false;
-      }
-      return;
-    }
-    if (placeholder) {
-      placeholder.hidden = true;
-    }
-    items.sort((a, b) => (a.label || "").localeCompare(b.label || "", "ja"));
-    const currentKey = this.app.getCurrentScheduleKey();
-    items.forEach((group) => {
-      const item = document.createElement("li");
-      item.className = "channel-presence-group";
-      if (group.key && group.key === currentKey) {
-        item.classList.add("is-active");
-      }
-      const title = document.createElement("div");
-      title.className = "channel-presence-group__label";
-      title.textContent = group.label || "未選択";
-      item.appendChild(title);
-      const members = document.createElement("div");
-      members.className = "channel-presence-group__names";
-      if (group.members && group.members.length) {
-        group.members.forEach((member) => {
-          const entry = document.createElement("span");
-          entry.className = "channel-presence-group__name";
-          entry.textContent = member.name || member.uid || "—";
-          if (member.isSelf) {
-            const badge = document.createElement("span");
-            badge.className = "channel-presence-self";
-            badge.textContent = "自分";
-            entry.appendChild(badge);
-          }
-          members.appendChild(entry);
-        });
-      } else {
-        const empty = document.createElement("span");
-        empty.className = "channel-presence-group__name";
-        empty.textContent = "オペレーターなし";
-        members.appendChild(empty);
-      }
-      item.appendChild(members);
-      list.appendChild(item);
+    const presence = this.app.state?.operatorPresenceByUser;
+    channelPresenceState.groups = buildChannelPresenceGroups({
+      presence: presence instanceof Map ? presence : null,
+      eventId: this.app.state?.activeEventId,
+      selfUid: this.app.operatorIdentity?.uid || auth.currentUser?.uid,
+      selfSessionId: this.app.operatorPresenceSessionId,
+      currentKey: this.app.getCurrentScheduleKey(),
+      deriveKey: (eventId, value, entryId) => this.app.derivePresenceScheduleKey(eventId, value, entryId),
+      resolveLabel: (key, label, scheduleId) => this.app.resolveScheduleLabel(key, label, scheduleId)
     });
   }
 

@@ -108,8 +108,8 @@
             </div>
             <div>
               <div class="channel-banner__assignment-label">オペレーターの選択状況</div>
-              <ul id="op-channel-presence-list" class="channel-presence-list" aria-live="polite"></ul>
-              <p id="op-channel-presence-empty" hidden>このイベントで選択中のオペレーターはいません。</p>
+              <!-- 中身は ChannelPresenceList.vue（src/mount-channel-presence.js がマウントする） -->
+              <div id="op-channel-presence-root" class="vue-contents"></div>
             </div>
           </div>
         </div>
