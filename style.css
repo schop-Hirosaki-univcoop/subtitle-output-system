@@ -11,12 +11,6 @@
   src: url("assets/fonts/genei-gothic/GenEiGothicP-Bold.woff2") format("woff2");
   font-weight: 700; font-style: normal; font-display: swap;
 }
-/* === Rounded Mplus 2p（右サイドテロップ用） === */
-@font-face{
-  font-family: "Rounded Mgen+ 2pp";
-  src: url("assets/fonts/rounded-mgenplus-2pp/rounded-mgenplus-2pp-medium.woff2") format("woff2");
-  font-weight: 500; font-style: normal; font-display: swap;
-}
 
 /* ===== デザインの基準（docs/standards/design-tokens.md） =====
    部品は、大きさや色を直接書かずに、ここで決めた役割の名前（変数）で使う。 */
