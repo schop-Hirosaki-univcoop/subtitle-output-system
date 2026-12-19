@@ -152,10 +152,7 @@ export class AuthManager {
       email: String(user?.email || "").trim(),
       displayName: String(user?.displayName || "").trim()
     };
-    if (this.app.dom.mainContainer) {
-      this.app.dom.mainContainer.style.display = "";
-      this.app.dom.mainContainer.hidden = false;
-    }
+    if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = false;
     telopControlsState.shown = true;
     const userChanged = !wasAuthorized || !previousUid || previousUid !== nextUid;
     this.app.isAuthorized = true;
@@ -191,9 +188,7 @@ export class AuthManager {
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
     this.app.showLoader("サインイン状態を確認しています…");
     this.app.closeEditDialog();
-    if (this.app.dom.mainContainer) {
-      this.app.dom.mainContainer.style.display = "none";
-    }
+    if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = true;
     telopControlsState.shown = false;
   }
 }
