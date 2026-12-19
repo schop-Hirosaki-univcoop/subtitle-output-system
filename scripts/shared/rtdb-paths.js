@@ -66,7 +66,6 @@ export const questionIntakeSubmissionPath = (token, questionUid) =>
 
 // --- 質問（questions）と質問の状態（questionStatus） ---
 
-export const QUESTIONS_PATH = "questions";
 export const NORMAL_QUESTIONS_PATH = "questions/normal";
 export const PICKUP_QUESTIONS_PATH = "questions/pickup";
 
@@ -91,9 +90,9 @@ export const questionStatusEntryPath = (eventId, scheduleId, uid) =>
 
 export const GL_EVENTS_PATH = "glIntake/events";
 export const GL_SLUG_INDEX_PATH = "glIntake/slugIndex";
-export const GL_APPLICATIONS_PATH = "glIntake/applications";
+const GL_APPLICATIONS_PATH = "glIntake/applications";
 export const GL_FACULTY_CATALOG_PATH = "glIntake/facultyCatalog";
-export const GL_ASSIGNMENTS_PATH = "glAssignments";
+const GL_ASSIGNMENTS_PATH = "glAssignments";
 
 export const glEventConfigPath = (eventId) => `${GL_EVENTS_PATH}/${requireKey(eventId, "eventId")}`;
 

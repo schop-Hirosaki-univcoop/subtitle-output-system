@@ -7,7 +7,7 @@ export const SCHEDULE_DIALOG_KEY = Symbol("schedule-dialog-actions");
 
 const text = (value) => String(value ?? "").trim();
 
-export function emptyScheduleForm() {
+function emptyScheduleForm() {
   return { label: "", location: "", date: "", start: "", end: "", recruitGl: true };
 }
 

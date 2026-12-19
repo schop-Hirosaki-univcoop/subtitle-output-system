@@ -52,15 +52,10 @@ export function useFormGuard(options = {}) {
    * フォームをロックしてメッセージを表示（QuestionForm互換）
    * @param {string} message - メッセージ
    */
-  const lockFormWithMessage = (message) => {
-    setContextGuard(message);
-  };
-
   return {
     contextGuardMessage,
     setContextGuard,
     clearContextGuard,
-    lockFormWithMessage, // QuestionForm互換用
   };
 }
 
