@@ -21,7 +21,7 @@ import {
   updateScheduleContext,
   applyPreferredSubTab
 } from "./telop-context.js";
-import { operatorContext } from "../events/operator-embed.js";
+import { operatorContext } from "../events/telop-link.js";
 import { gasApi } from "../services/gas-api.js";
 import { auth, signOut } from "../../scripts/shared/firebase/client.js";
 import { loadAuthPreflightContext, preflightContextMatchesUser } from "../../scripts/shared/auth-preflight.js";

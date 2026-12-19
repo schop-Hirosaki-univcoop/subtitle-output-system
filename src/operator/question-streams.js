@@ -3,7 +3,7 @@
 // - 選んでいるイベントの質問と Pick Up（src/services/event-question-source.js）
 // - そのイベントの質問の状態（questionStatus/{eventId}）
 // - 質問フォームのイベントと日程（questionIntake）
-import { operatorState, questionSources } from "./operator-state.js";
+import { operatorState, operatorSession, questionSources } from "./operator-state.js";
 import { handlePickupLoadError } from "./pickup.js";
 import { createEventQuestionSource } from "../services/event-question-source.js";
 import { readQuestionIntake, watchQuestionIntake, watchQuestionStatus } from "../services/question-intake.js";
@@ -31,8 +31,12 @@ const questionSource = createEventQuestionSource({
 
 const run = { stopStatus: null, stopIntake: null };
 
-/** 選んでいるイベントの質問を購読します（同じイベントなら何もしない） */
+/**
+ * 選んでいるイベントの質問を購読します（同じイベントなら何もしない）。
+ * ログインの準備が済むまでは購読しない（Pick Up は読む権限が要り、拒まれた購読は付け直されない）
+ */
 export function followQuestionEvent() {
+  if (!operatorSession.isAuthorized) return;
   questionSource.setEvent(operatorState.activeEventId || "");
 }
 

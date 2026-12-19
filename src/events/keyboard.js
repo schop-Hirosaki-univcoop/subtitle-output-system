@@ -18,6 +18,7 @@ import { eventsPanelState } from "./events-panel-state.js";
 import { schedulesPanelState } from "./schedules-panel-state.js";
 import { dialogState, closeDialog } from "./dialog-state.js";
 import { CONFIRM_DIALOG_ID, resolveConfirm } from "./confirm.js";
+import { toggleSideTelopPanel } from "../operator/side-telop.js";
 import { openKeyboardHelp } from "./header-actions.js";
 import { printEvents } from "./print.js";
 import { isFullscreenActive, isFullscreenPromptOpen, chooseFullscreen, chooseNormal, toggleFullscreen } from "./fullscreen.js";
@@ -146,7 +147,7 @@ export class EventsKeyboard {
       const sideTelopPanel = document.getElementById("side-telop-panel");
       if (sideTelopPanel && sideTelopPanel.getClientRects().length > 0) {
         event.preventDefault();
-        window.operatorEmbed?.openSideTelopPanel();
+        toggleSideTelopPanel(true);
         sideTelopPanel.focus();
         return true;
       }

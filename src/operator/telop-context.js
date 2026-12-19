@@ -1,5 +1,5 @@
 // telop-context.js: テロップ操作が扱うイベント・日程（文脈）と、質問の絞り込み（質問の種類・ジャンル）です。
-// - events の画面で選んでいるもの（src/events/operator-embed.js の operatorContext）を、状態に入れる（applyEventsContext）
+// - events の画面で選んでいるもの（src/events/telop-link.js の operatorContext）を、状態に入れる（applyEventsContext）
 // - 扱うイベント・日程を決め直す（updateScheduleContext。決め方は src/lib/schedule-context.js）
 // - 扱っている日程に合わせて、購読を付け替える（followActiveChannel）
 import { operatorState, operatorSession, questionSources } from "./operator-state.js";

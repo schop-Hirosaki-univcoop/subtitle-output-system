@@ -43,7 +43,6 @@ import { operatorPresenceEntries } from "./presence-state.js";
 import { claimForNavigation, resetConflict } from "./schedule-conflict.js";
 import { promptFullscreenOnLogin } from "./fullscreen.js";
 import { promptInternalStaffRegistration } from "./internal-staff-registration.js";
-import { preloadOperatorEmbed } from "./operator-embed.js";
 
 const EVENT_DIALOG_ID = "flow-event-dialog";
 const SCHEDULE_DIALOG_ID = "flow-schedule-dialog";
@@ -685,7 +684,6 @@ async function handleSignedIn(user) {
     markSessionReady();
     eventsLoading.updateMessage("イベント情報を読み込んでいます…");
     await loadEvents();
-    preloadOperatorEmbed();
   } catch (error) {
     console.error("events の画面を始められませんでした", error);
     if (isPermissionError(error)) {

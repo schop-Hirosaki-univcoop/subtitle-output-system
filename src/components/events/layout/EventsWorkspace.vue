@@ -60,8 +60,8 @@
         <!-- 選択中のイベント・日程（Vue: src/components/events/SidebarSelection.vue） -->
         <SidebarSelection />
 
-        <!-- バナーは ChannelBanner.vue（src/mount-channel-banner.js がマウントする） -->
-        <div id="op-channel-banner-root" class="vue-contents"></div>
+        <!-- テロップ操作のバナー（ディスプレイの日程・オペレーターの選択状況） -->
+        <ChannelBanner />
         <!-- ツールの一覧（Vue: src/components/events/SidebarTools.vue） -->
         <SidebarTools />
       </aside>
@@ -153,29 +153,29 @@
                         </div>
                         <!-- 全選択は一覧に対する操作なので、一覧の側に置く -->
                         <div class="module-actions">
-                          <!-- Vue: TelopSelectAll.vue -->
-                          <div id="op-telop-select-all-root" class="vue-contents"></div>
+                          <TelopSelectAll />
                         </div>
                       </div>
-                      <!-- 帯：送出の状況・ジャンル・質問種別・CSV 出力（Vue: TelopBand.vue） -->
-                      <div id="op-telop-band-root" class="vue-contents"></div>
+                      <!-- 帯：送出の状況・ジャンル・質問種別・CSV 出力 -->
+                      <TelopBand />
                       <!-- 右サイドテロップ：日程ごとの設定。本番中はほとんど触らないので、表示中の文言の1行にたたんでおく -->
                       <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title" tabindex="0" role="region" aria-label="右サイドテロップ操作">
-                        <!-- Vue: SideTelopPanel.vue -->
-                        <div id="side-telop-root" class="vue-contents"></div>
+                        <SideTelopPanel />
                       </section>
                       <div class="module-body" id="op-questions-content">
                         <div class="cards-scroll">
-                          <div id="op-questions-cards" class="cards-list" aria-live="polite"></div>
+                          <div id="op-questions-cards" class="cards-list" aria-live="polite">
+                            <QuestionList />
+                          </div>
                         </div>
                       </div>
-                      <!-- 選んだ質問の操作（送出・送出クリア・未回答へ戻す・原稿修正）は、一覧の下に置く（Vue: TelopActionBar.vue） -->
-                      <div id="op-telop-actions-root" class="vue-contents"></div>
+                      <!-- 選んだ質問の操作（送出・送出クリア・未回答へ戻す・原稿修正）は、一覧の下に置く -->
+                      <TelopActionBar />
                     </section>
                   </main>
 
-                  <!-- 質問の原稿を直すダイアログ（Vue: QuestionEditDialog.vue）。確認は events の画面の確認（flow-confirm-dialog）を使う -->
-                  <div id="op-edit-dialog-root" class="vue-contents"></div>
+                  <!-- 質問の原稿を直すダイアログ。確認は events の画面の確認（flow-confirm-dialog）を使う -->
+                  <QuestionEditDialog />
 
                 </div>
               </div>
@@ -188,18 +188,18 @@
                   <p class="module-description">登録語句の追加や更新が即座にディスプレイへ反映されます。</p>
                 </div>
                 <div class="module-actions">
-                  <button id="op-dictionary-open-add-button" class="btn btn-primary btn-sm" type="button">語句を追加</button>
-                  <button id="op-fetch-dictionary-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
+                  <button id="op-dictionary-open-add-button" class="btn btn-primary btn-sm" type="button" @click="openDictionaryAddDialog()">語句を追加</button>
+                  <button id="op-fetch-dictionary-button" class="btn btn-ghost btn-sm" type="button" @click="refreshDictionary()">再読み込み</button>
                 </div>
               </div>
               <div class="module-body tool-body">
-                <!-- 全選択・語数・語句の一覧は Vue（DictionaryList.vue） -->
-                <div id="op-dictionary-list-root" class="vue-contents"></div>
-                <!-- 読み込み中の表示と、追加・編集・削除の確認のダイアログは Vue（DictionaryDialogs.vue） -->
-                <div id="op-dictionary-dialogs-root" class="vue-contents"></div>
+                <!-- 全選択・語数・語句の一覧 -->
+                <DictionaryList />
+                <!-- 読み込み中の表示と、追加・編集・削除の確認のダイアログ -->
+                <DictionaryDialogs />
               </div>
-              <!-- 一覧の下の操作は Vue（DictionaryActionBar.vue） -->
-              <div id="op-dictionary-action-root" class="vue-contents"></div>
+              <!-- 一覧の下の操作 -->
+              <DictionaryActionBar />
         </section>
         <!-- Pick Up Question: オンエア中の質問選出ワークスペース -->
         <section id="op-pickup-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="pickup" aria-labelledby="op-pickup-title" :hidden="activePanel !== 'pickup'">
@@ -209,26 +209,25 @@
               <p class="module-description">Pick Up Question の候補を追加・編集し、ジャンルを整理できます。</p>
             </div>
             <div class="module-actions">
-              <button id="op-pickup-open-add-button" class="btn btn-primary btn-sm" type="button">質問を追加</button>
-              <button id="op-pickup-refresh-button" class="btn btn-ghost btn-sm" type="button">再読み込み</button>
+              <button id="op-pickup-open-add-button" class="btn btn-primary btn-sm" type="button" @click="openPickupAddDialog()">質問を追加</button>
+              <button id="op-pickup-refresh-button" class="btn btn-ghost btn-sm" type="button" @click="refreshPickupQuestions()">再読み込み</button>
             </div>
           </div>
           <div class="module-body tool-body">
-            <!-- 読み込み中の表示・知らせ・ジャンルのタブは Vue（PickupFilters.vue） -->
-            <div id="op-pickup-filters-root" class="vue-contents"></div>
+            <!-- 読み込み中の表示・知らせ・ジャンルのタブ -->
+            <PickupFilters />
             <div class="cards-scroll">
-              <!-- 一覧は Vue（PickupList.vue） -->
-              <div id="op-pickup-list-root" class="vue-contents"></div>
+              <PickupList />
             </div>
-            <!-- 編集と削除の確認のダイアログは Vue（PickupDialogs.vue） -->
-            <div id="op-pickup-dialogs-root" class="vue-contents"></div>
+            <!-- 編集と削除の確認のダイアログ -->
+            <PickupDialogs />
           </div>
-          <!-- 一覧の下の操作は Vue（PickupActionBar.vue） -->
-          <div id="op-pickup-action-root" class="vue-contents"></div>
+          <!-- 一覧の下の操作 -->
+          <PickupActionBar />
         </section>
         <!-- 操作ログ: 問題切り分け時に参照するトレースビュー -->
         <section id="op-logs-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="logs" aria-labelledby="op-logs-title" :hidden="activePanel !== 'logs'">
-          <!-- Vue: LogsPanel.vue -->
+          <LogsPanel />
         </section>
       </div>
       <aside id="events-chat" class="events-chat" aria-label="オペレーターチャット" v-bind="mobilePanelAttrs('chat')" :data-has-updates="chatUnreadCount > 0 ? '' : null" @pointerdown="handleChatInteraction" @focusin="handleChatInteraction">
@@ -271,6 +270,23 @@ import FacultiesPanel from "../FacultiesPanel.vue";
 import ChatPanel from "../ChatPanel.vue";
 import { layoutState, mobilePanelAttrs, mobileChatBadge } from "../../../events/layout-state.js";
 import { telopLoader } from "../../../operator/loader-state.js";
+import ChannelBanner from "../../operator/ChannelBanner.vue";
+import TelopSelectAll from "../../operator/TelopSelectAll.vue";
+import TelopBand from "../../operator/TelopBand.vue";
+import SideTelopPanel from "../../operator/SideTelopPanel.vue";
+import QuestionList from "../../QuestionList.vue";
+import TelopActionBar from "../../operator/TelopActionBar.vue";
+import QuestionEditDialog from "../../operator/QuestionEditDialog.vue";
+import DictionaryList from "../../operator/DictionaryList.vue";
+import DictionaryDialogs from "../../operator/DictionaryDialogs.vue";
+import DictionaryActionBar from "../../operator/DictionaryActionBar.vue";
+import PickupFilters from "../../operator/PickupFilters.vue";
+import PickupList from "../../operator/PickupList.vue";
+import PickupDialogs from "../../operator/PickupDialogs.vue";
+import PickupActionBar from "../../operator/PickupActionBar.vue";
+import LogsPanel from "../../operator/LogsPanel.vue";
+import { openDictionaryAddDialog, refreshDictionary } from "../../../operator/dictionary.js";
+import { openPickupAddDialog, refreshPickupQuestions } from "../../../operator/pickup.js";
 import { telopControlsState } from "../../../operator/telop-controls-state.js";
 import { toggleMobilePanel, closeMobilePanel } from "../../../events/layout.js";
 import { chatUnreadCount, handleChatInteraction } from "../../../events/chat.js";

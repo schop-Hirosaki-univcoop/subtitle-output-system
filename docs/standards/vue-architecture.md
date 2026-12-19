@@ -2,7 +2,7 @@
 
 ディスプレイ（`display.html`）以外の画面は、全部 Vue で作ります（2026-12-19 決定）。この文書は、その置き場所と書き方の決まりです。CSS の書き方は [CSS のルール](./css-rules.md)、大きさと色は [デザインの基準](./design-tokens.md)、ボタンや呼び方は [画面の決まり](./ui-conventions.md) に従います。
 
-今は移している途中です。events の画面は Vue のアプリ（`EventsApp.vue`）になりました（`scripts/events` はなくした）。テロップ操作には、まだ `scripts/operator` が残っています。新しく作るものと、移すものは、この決まりに合わせます。
+今は移している途中です。events の画面とテロップ操作は、1つの Vue のアプリ（`EventsApp.vue`）になりました（`scripts/events`・`scripts/operator` はなくした）。新しく作るものと、移すものは、この決まりに合わせます。
 
 ## 対象
 
@@ -25,20 +25,20 @@
 | `src/main-*.js` | 画面ごとの入口（`createApp` とマウント） | 使う | マウント先だけ |
 | `scripts/display/` | ディスプレイ（Vue にしない） | 使わない | 使う |
 
-`scripts/operator`・`scripts/shared`・`scripts/question-form`・`scripts/gl-form` は、移し終えたらなくします（`scripts/events` はなくした）。
+`scripts/shared`・`scripts/question-form`・`scripts/gl-form` は、移し終えたらなくします（`scripts/events`・`scripts/operator` はなくした）。
 
 ## 状態
 
 - 状態は、領域ごとに `reactive` のモジュール1つに置きます（今の `src/events/events-panel-state.js` などと同じ形）。**Pinia は入れません**（依存を増やさず、今の形に合わせられるため）。
 - 1つの事実は1か所にだけ置きます。ほかから求められる値は、状態に写さず `computed`（か、状態を受け取る関数）で求めます。
 - 状態を書き換えるのは、その領域の操作（関数）だけです。部品は操作を呼び、状態を直接書き換えません（入力欄の `v-model` で、その部品のための状態を書くのは例外）。
-- 普通のオブジェクトの状態と Vue の状態を、代入の見張り（`scripts/operator/state-observer.js`・`view-refresh.js`）でつながない。移し終えたら、この2つはなくします。
+- 普通のオブジェクトの状態と Vue の状態を、代入の見張りでつながない（テロップ操作にあった `state-observer.js`・`view-refresh.js` はなくした）。
 
 ## 部品と操作のつなぎ方
 
 - 部品に渡す操作は、状態のモジュールに置いた `use…Actions()` で受け取ります（中身は `inject`。部品が `inject(KEY)` を直接呼ばない）。
-- 操作を渡すのは、画面の一番上の部品です（events の画面は `EventsApp.vue`）。テロップ操作は、まだ入口（`src/operator/mount.js`）が渡します。
-- 画面の流れや購読を始めるのも、画面の一番上の部品です（`src/events/<領域>.js` の `init…` を呼び、外すときに止める）。
+- 操作を渡すのは、画面の一番上の部品です（`EventsApp.vue`。テロップ操作の分は `src/operator/telop.js` の `telopProvides` をまとめて渡す）。
+- 画面の流れや購読を始めるのも、画面の一番上の部品です（`src/events/<領域>.js` の `init…` と、テロップ操作の `initTelop` を呼び、外すときに止める）。
 
 ## パネルの切り替え
 
