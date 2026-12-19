@@ -90,6 +90,14 @@ function fetchSync(url, options = {}) {
 
 // --- SpreadsheetApp（メモリ上の表） ---------------------------------------
 
+// 本物のスプレッドシートと同じく、1つのセルは 50,000 文字まで
+const CELL_CHARACTER_LIMIT = 50000;
+function checkCell(value) {
+  if (typeof value === "string" && value.length > CELL_CHARACTER_LIMIT) {
+    throw new Error(`Your input contains more than the maximum of ${CELL_CHARACTER_LIMIT} characters in a single cell.`);
+  }
+}
+
 function createSheet(name, rows = []) {
   const data = rows.map((row) => [...row]);
   const width = () => data.reduce((max, row) => Math.max(max, row.length), 0);
@@ -98,13 +106,16 @@ function createSheet(name, rows = []) {
       Array.from({ length: numRows }, (_, r) =>
         Array.from({ length: numColumns }, (_, c) => data[row - 1 + r]?.[column - 1 + c] ?? "")
       ),
-    setValues: (values) =>
+    setValues: (values) => {
+      values.flat().forEach(checkCell);
       values.forEach((line, r) =>
         line.forEach((value, c) => {
           data[row - 1 + r] ||= [];
           data[row - 1 + r][column - 1 + c] = value;
         })
-      ),
+      );
+    },
+    setNumberFormat: () => {},
     clearContent: () => {
       for (let r = 0; r < numRows; r += 1) {
         for (let c = 0; c < numColumns; c += 1) {
@@ -117,7 +128,10 @@ function createSheet(name, rows = []) {
     getName: () => name,
     getLastRow: () => data.length,
     getLastColumn: () => width(),
-    appendRow: (row) => data.push([...row]),
+    appendRow: (row) => {
+      row.forEach(checkCell);
+      data.push([...row]);
+    },
     getRange: range,
     getDataRange: () => range(1, 1, data.length, width())
   };
