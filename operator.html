@@ -104,7 +104,7 @@
       <!-- 右ペイン: 各種管理モジュールの本体 -->
       <div id="flow-stage-panels" class="flow-panels">
         <!-- イベント一覧パネル: 運用前に対象イベントを確定させる -->
-        <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel is-active" aria-labelledby="events-title" data-panel="events">
+        <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel" aria-labelledby="events-title" data-panel="events">
         <!-- 見出し・一覧・下の操作（Vue: src/components/events/EventsPanel.vue） -->
         <div id="events-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">
@@ -114,7 +114,7 @@
         </section>
 
         <!-- 日程パネル: イベント決定後に担当日程を選択・整合 -->
-        <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules">
+        <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules" hidden>
         <!-- 見出し・一覧・下の操作（Vue: src/components/events/SchedulesPanel.vue） -->
         <div id="schedules-panel-root" class="events-shell-root"></div>
         <div class="flow-navigation">

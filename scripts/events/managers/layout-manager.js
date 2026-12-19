@@ -379,7 +379,7 @@ export class EventLayoutManager {
       const layout = chatContainer.closest(".events-layout");
       const flowStage = this.app.dom.flowStage || document.querySelector(".flow-stage");
       const mainPanel =
-        layout?.querySelector(".flow-stage-panel.is-active") ||
+        layout?.querySelector(".flow-stage-panel:not([hidden])") ||
         layout?.querySelector(".flow-stage-panel");
       const bodyStyles = window.getComputedStyle(document.body);
       const docStyles = window.getComputedStyle(docEl);
