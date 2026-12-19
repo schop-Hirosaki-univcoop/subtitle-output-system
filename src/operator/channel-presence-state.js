@@ -16,7 +16,6 @@ const text = (value) => String(value ?? "").trim();
  * @param {Iterable<[string, any]>} options.presence 在席（[entryId, 中身] の並び。Map をそのまま渡せる）
  * @param {string} options.eventId 開いているイベント（違うイベントの在席は除く）
  * @param {string} [options.selfUid] 自分の uid
- * @param {string} [options.selfSessionId] 自分の在席の entryId
  * @param {string} [options.currentKey] 自分が開いている日程のキー（その日程を目立たせる）
  * @param {(eventId:string, value:any, entryId:string) => string} options.deriveKey 在席から日程のキーを出す
  * @param {(scheduleKey:string, label:string, scheduleId:string) => string} options.resolveLabel 日程の名前を出す
@@ -25,7 +24,6 @@ export function buildChannelPresenceGroups({
   presence,
   eventId,
   selfUid = "",
-  selfSessionId = "",
   currentKey = "",
   deriveKey,
   resolveLabel
@@ -53,7 +51,7 @@ export function buildChannelPresenceGroups({
     groups.get(key).members.push({
       key: entryId || uid,
       name: text(value.displayName) || text(value.email) || uid || entryId || "—",
-      isSelf: Boolean((selfSessionId && entryId === text(selfSessionId)) || (uid && uid === text(selfUid)))
+      isSelf: Boolean(uid && uid === text(selfUid))
     });
   }
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "ja"));

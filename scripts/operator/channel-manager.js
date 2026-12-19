@@ -121,8 +121,7 @@ export class ChannelManager {
     const scheduleLabel = ensureString(
       this.app.state?.activeScheduleLabel || (contextConfirmed ? context.scheduleLabel : "") || ""
     );
-    const entryId = ensureString(this.app.presenceManager.sessionId);
-    return this.app.derivePresenceScheduleKey(eventId, { scheduleId, scheduleLabel }, entryId);
+    return this.app.derivePresenceScheduleKey(eventId, { scheduleId, scheduleLabel }, "");
   }
 
   /**
@@ -624,13 +623,7 @@ export class ChannelManager {
         scheduleLabel: committedLabel,
         selectionConfirmed: true
       };
-      this.app.markOperatorPresenceIntent(committedEventId, committedScheduleId, committedLabel);
-      this.app.updateScheduleContext({
-        presenceReason: "schedule-commit",
-        presenceOptions: { allowFallback: false, publishSchedule: true },
-        trackIntent: true,
-        selectionConfirmed: true
-      });
+      this.app.updateScheduleContext({ selectionConfirmed: true });
       const summary = this.describeChannelAssignment();
 
       

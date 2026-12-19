@@ -72,9 +72,6 @@ function createInitialState() {
     committedScheduleId: "",
     committedScheduleLabel: "",
     committedScheduleKey: "",
-    operatorPresenceIntentId: "",
-    operatorPresenceIntentLabel: "",
-    operatorPresenceIntentKey: "",
     selectionConfirmed: false,
     eventsById: new Map(),
     tokensByToken: new Map(),
@@ -92,7 +89,6 @@ function createInitialState() {
     autoLockAttemptAt: 0,
     operatorPresenceEventId: "",
     operatorPresenceByUser: new Map(),
-    operatorPresenceSelf: null,
     channelAssignment: null,
     isChannelLocking: false,
     sideTelopChannelKey: "",
@@ -490,66 +486,6 @@ export class OperatorApp {
     return this.presenceManager.refreshOperatorPresenceSubscription();
   }
 
-  /**
-   * presenceに自身のセッションを登録する準備を行います。
-   * @param {string} eventId
-   * @returns {Promise<void>}
-   */
-  primeOperatorPresenceSession(eventId = "") {
-    return this.presenceManager.primeOperatorPresenceSession(eventId);
-  }
-
-  /**
-   * 現在のユーザーに紐づく古いpresenceエントリを全イベントから削除します。
-   * @param {string} uid
-   * @param {{ excludeSessionId?: string }} [options]
-   * @returns {Promise<void>}
-   */
-  purgeOperatorPresenceSessionsForUser(uid = "", options = {}) {
-    return this.presenceManager.purgeOperatorPresenceSessionsForUser(uid, options);
-  }
-
-  /**
-   * presence同期処理を次のマイクロタスクに遅延させ、短時間に複数回呼ばれた場合もまとめて実行します。
-   */
-  queueOperatorPresenceSync() {
-    return this.presenceManager.queueOperatorPresenceSync();
-  }
-
-  /**
-   * 現在のオペレーター状態をpresenceツリーに反映します。
-   * @param {string} reason
-   * @param {object} options
-   * @returns {Promise<void>}
-   */
-  syncOperatorPresence(reason = "context-sync", options = {}) {
-    return this.presenceManager.syncOperatorPresence(reason, options);
-  }
-
-  /**
-   * ハートビートタイマーを解除して、追加のpresence更新を停止します。
-   */
-  stopOperatorPresenceHeartbeat() {
-    return this.presenceManager.stopOperatorPresenceHeartbeat();
-  }
-
-  /**
-   * オペレーターpresenceで使用する日程意図をクリアします。
-   */
-  clearOperatorPresenceIntent() {
-    return this.presenceManager.clearOperatorPresenceIntent();
-  }
-
-  /**
-   * presenceで公開する日程意図を設定します。
-   * @param {string} eventId
-   * @param {string} scheduleId
-   * @param {string} scheduleLabel
-   */
-  markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel = "") {
-    return this.presenceManager.markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel);
-  }
-
   renderChannelBanner() {
     return this.uiRenderer.renderChannelBanner();
   }
@@ -680,7 +616,7 @@ export class OperatorApp {
     if (preferredSubTab && preferredSubTab !== this.state.currentSubTab) {
       this.switchSubTab(preferredSubTab);
     } else {
-      this.updateScheduleContext({ syncPresence: false });
+      this.updateScheduleContext({ onlyIfChanged: true });
       this.refreshChannelSubscriptions();
       this.renderQuestions();
     }
@@ -798,7 +734,6 @@ export class OperatorApp {
    * すべてのリアルタイム購読とpresence関連のリソースを破棄します。
    */
   cleanupRealtime() {
-    this.presenceManager.clearOperatorPresence();
     this.questionSource.stop();
     this.displayMonitor.stop();
     if (this.questionStatusUnsubscribe) {
@@ -835,9 +770,6 @@ export class OperatorApp {
       this.logsUpdateTimer = null;
     }
     this.presenceManager.stopSubscription();
-    this.state.operatorPresenceEventId = "";
-    this.state.operatorPresenceByUser = new Map();
-    this.state.operatorPresenceSelf = null;
     this.state.channelAssignment = null;
     this.state.isChannelLocking = false;
     this.state = createInitialState();
@@ -881,7 +813,7 @@ export class OperatorApp {
     if (typeof Logs.resetLogsLoader === "function") {
       Logs.resetLogsLoader(this);
     }
-    this.updateScheduleContext({ syncPresence: false });
+    this.updateScheduleContext({ onlyIfChanged: true });
   }
 
   /**
@@ -1074,7 +1006,7 @@ export class OperatorApp {
       list.push(status ? { ...base, 回答済: status.answered, 選択中: status.selecting } : base);
     });
     this.state.allQuestions = list;
-    this.updateScheduleContext({ syncPresence: false });
+    this.updateScheduleContext({ onlyIfChanged: true });
     this.refreshChannelSubscriptions();
     this.renderQuestions();
   }

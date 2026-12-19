@@ -185,8 +185,6 @@ export class ContextManager {
       presenceEntryId
     );
 
-    this.app.clearOperatorPresenceIntent();
-
     const selectionConfirmed = context.selectionConfirmed === true;
     const effectiveEventId = selectionConfirmed ? eventId : "";
     const baseContext = { ...(this.app.pageContext || {}) };
@@ -253,10 +251,6 @@ export class ContextManager {
         this.app.dom.mainContainer.hidden = false;
       }
       telopControlsState.shown = true;
-    }
-
-    if (this.app.isAuthorized && typeof this.app.queueOperatorPresenceSync === "function") {
-      this.app.queueOperatorPresenceSync();
     }
 
     if (typeof this.app.updateScheduleContext === "function") {
