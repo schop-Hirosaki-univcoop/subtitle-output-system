@@ -432,18 +432,12 @@ export class EventAuthManager {
 
         // 未登録の場合はモーダルを表示
         if (!isRegistered) {
-          // EventAdminAppにアクセス
-          const eventAdminApp = this.app;
-          if (eventAdminApp && typeof eventAdminApp.showInternalStaffRegistrationModal === "function") {
-            // 次のイベントループで実行して、DOMの準備が完了してから実行
-            requestAnimationFrame(() => {
-              if (eventAdminApp && typeof eventAdminApp.showInternalStaffRegistrationModal === "function") {
-                eventAdminApp.showInternalStaffRegistrationModal(user, [eventId]).catch((error) => {
-                  console.warn("Failed to show internal staff registration modal:", error);
-                });
-              }
+          // 次の描画のあとで開く（DOM の準備が済んでから）
+          requestAnimationFrame(() => {
+            this.app.showInternalStaffRegistrationModal(user, [eventId]).catch((error) => {
+              console.warn("Failed to show internal staff registration modal:", error);
             });
-          }
+          });
         }
       } catch (error) {
         // イベントチェックでエラーが発生しても続行
