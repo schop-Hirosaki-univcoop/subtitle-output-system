@@ -112,6 +112,8 @@ export function isLegacyLockedByOtherError(error) {
  * @returns {boolean}
  */
 export function isDisplayUnavailableError(error) {
+  if (error && typeof error === "object" && error.reason === "no-display") return true;
+  // reason を返さない古い GAS のため、しばらくは文でも分ける（GAS の反映が済んだら消す）
   const message = ensureString(error && typeof error === "object" ? error.message : error);
   return message.includes("ディスプレイのセッションが有効ではありません") ||
     message.includes("ディスプレイのセッション情報が不完全です");

@@ -84,3 +84,9 @@ test("旧 GAS のエラーを判定できる", () => {
   assert.equal(isLegacyLockedByOtherError(new Error("network")), false);
   assert.equal(isDisplayUnavailableError(new Error("ディスプレイのセッションが有効ではありません。")), true);
 });
+
+test("ディスプレイがつながっていない失敗は、GAS の reason で分ける", () => {
+  const error = Object.assign(new Error("どんな文でも [abc]"), { reason: "no-display" });
+  assert.equal(isDisplayUnavailableError(error), true);
+  assert.equal(isDisplayUnavailableError(Object.assign(new Error("x"), { reason: "other" })), false);
+});

@@ -984,16 +984,26 @@ function jsonOk(payload, requestOrigin) {
 function jsonErr_(err, requestOrigin) {
   const id = Utilities.getUuid().slice(0, 8);
   console.error("[" + id + "]", (err && err.stack) || err);
+  const body = {
+    success: false,
+    error: String((err && err.message) || err),
+    errorId: id,
+  };
+  // 画面が文で分けなくてよいように、分け方の決まっている失敗には理由（reason）を付けて返す
+  if (err && typeof err.reason === "string" && err.reason) {
+    body.reason = err.reason;
+  }
   return withCors_(
-    ContentService.createTextOutput(
-      JSON.stringify({
-        success: false,
-        error: String((err && err.message) || err),
-        errorId: id,
-      })
-    ).setMimeType(ContentService.MimeType.JSON),
+    ContentService.createTextOutput(JSON.stringify(body)).setMimeType(ContentService.MimeType.JSON),
     requestOrigin
   );
+}
+
+// 理由（reason）付きのエラーを作る。jsonErr_ が reason を応答に入れる
+function errorWithReason_(message, reason) {
+  const error = new Error(message);
+  error.reason = reason;
+  return error;
 }
 
 // ================================
@@ -1402,14 +1412,14 @@ function lockDisplayScheduleLocked_(
     approvedDisplays[uid] = true;
   });
   if (activeSessions.length === 0) {
-    throw new Error("ディスプレイのセッションが有効ではありません。");
+    throw errorWithReason_("ディスプレイのセッションが有効ではありません。", "no-display");
   }
   // 割り当ては全ての有効なセッションに同じものを設定する。
   // activeSchedule に書くセッション情報には、最初の有効なセッションを使う。
   const firstSession = activeSessions[0].session;
   const sessionUid = normalizeKey_(firstSession.uid);
   if (!sessionUid) {
-    throw new Error("ディスプレイのセッション情報が不完全です。");
+    throw errorWithReason_("ディスプレイのセッション情報が不完全です。", "no-display");
   }
   const normalizedScheduleId = normalizeScheduleId_(scheduleId);
   const scheduleKey = buildScheduleKey_(eventId, normalizedScheduleId);

@@ -47,7 +47,10 @@ export function createApiClient(authInstance, onAuthStateChanged) {
         await getIdTokenSafe(true);
         return await apiPost(payload, false);
       }
-      throw new Error(`${message}${json.errorId ? " [" + json.errorId + "]" : ""}`);
+      const error = new Error(`${message}${json.errorId ? " [" + json.errorId + "]" : ""}`);
+      // GAS が失敗の理由（reason。"no-display" など）を返したら、画面は文ではなくこれで分ける
+      if (typeof json.reason === "string" && json.reason) error.reason = json.reason;
+      throw error;
     }
     return json;
   }
