@@ -202,7 +202,7 @@ export class ToolCoordinator {
           scheduleId: committedScheduleId,
           scheduleLabel: baseContext.committedScheduleLabel
         },
-        ensure(this.app?.hostPresenceSessionId)
+        ensure(this.app?.firebaseManager?.hostPresenceSessionId)
       );
     }
 
@@ -214,7 +214,7 @@ export class ToolCoordinator {
         baseContext.scheduleKey = this.app.derivePresenceScheduleKey(
           eventIdForKey,
           { scheduleId: scheduleIdForKey, scheduleLabel: scheduleLabelForKey },
-          ensure(this.app?.hostPresenceSessionId)
+          ensure(this.app?.firebaseManager?.hostPresenceSessionId)
         );
       }
     }

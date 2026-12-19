@@ -82,25 +82,6 @@ import {
   createPrintPreviewController
 } from "../shared/print-preview.js";
 
-const AUTH_RESUME_FALLBACK_DELAY_MS = 4_000;
-/**
- * setTimeout/clearTimeout を持つホストオブジェクトを検出します。
- * ブラウザ/Nodeの両環境で安全にタイマーを利用するためのフォールバックです。
- * @returns {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }}
- */
-function getTimerHost() {
-  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
-    return window;
-  }
-  if (typeof globalThis !== "undefined" && typeof globalThis.setTimeout === "function") {
-    return globalThis;
-  }
-  return {
-    setTimeout,
-    clearTimeout
-  };
-}
-
 /**
  * CSSスタイル値を数値のピクセル値に変換します。
  * パースできない場合は 0 を返し、例外を発生させません。
@@ -124,11 +105,6 @@ function extractTimePart(value) {
   return match ? match[1] : "";
 }
 
-/**
- * イベント管理画面全体を統括するアプリケーションクラスです。
- * Firebaseの認証・Realtime Database・埋め込みツールを連携し
- * 画面遷移、選択状態の同期、各種トースト/ダイアログ制御を提供します。
- */
 /**
  * 要素の style に変数を書きます。今と同じ値なら書かない（書くと、その下の要素のスタイルを計算し直すため）。
  * @param {HTMLElement} element
@@ -157,14 +133,6 @@ export class EventAdminApp {
     this.navigationManager.stage = value;
   }
 
-  get stageHistory() {
-    return this.navigationManager.stageHistory;
-  }
-
-  set stageHistory(value) {
-    this.navigationManager.stageHistory = value;
-  }
-
   get activePanel() {
     return this.navigationManager.activePanel;
   }
@@ -181,84 +149,12 @@ export class EventAdminApp {
     this.navigationManager.pendingNavigationTarget = value;
   }
 
-  get pendingNavigationMeta() {
-    return this.navigationManager.pendingNavigationMeta;
-  }
-
-  set pendingNavigationMeta(value) {
-    this.navigationManager.pendingNavigationMeta = value;
-  }
-
-  get pendingNavigationClearTimer() {
-    return this.navigationManager.pendingNavigationClearTimer;
-  }
-
-  set pendingNavigationClearTimer(value) {
-    this.navigationManager.pendingNavigationClearTimer = value;
-  }
-
-  get authUnsubscribe() {
-    return this.authManager.authUnsubscribe;
-  }
-
-  set authUnsubscribe(value) {
-    this.authManager.authUnsubscribe = value;
-  }
-
   get currentUser() {
     return this.authManager.currentUser;
   }
 
   set currentUser(value) {
     this.authManager.currentUser = value;
-  }
-
-  get preflightContext() {
-    return this.authManager.preflightContext;
-  }
-
-  set preflightContext(value) {
-    this.authManager.preflightContext = value;
-  }
-
-  get hasSeenAuthenticatedUser() {
-    return this.authManager.hasSeenAuthenticatedUser;
-  }
-
-  set hasSeenAuthenticatedUser(value) {
-    this.authManager.hasSeenAuthenticatedUser = value;
-  }
-
-  get authResumeFallbackTimer() {
-    return this.authManager.authResumeFallbackTimer;
-  }
-
-  set authResumeFallbackTimer(value) {
-    this.authManager.authResumeFallbackTimer = value;
-  }
-
-  get authResumeGracePeriodMs() {
-    return this.authManager.authResumeGracePeriodMs;
-  }
-
-  set authResumeGracePeriodMs(value) {
-    this.authManager.authResumeGracePeriodMs = value;
-  }
-
-  get authResumeTimerHost() {
-    return this.authManager.authResumeTimerHost;
-  }
-
-  set authResumeTimerHost(value) {
-    this.authManager.authResumeTimerHost = value;
-  }
-
-  get authTransferAttempted() {
-    return this.authManager.authTransferAttempted;
-  }
-
-  set authTransferAttempted(value) {
-    this.authManager.authTransferAttempted = value;
   }
 
   // 選択状態とリスナーの正本は EventStateManager に1つだけ置く。
@@ -311,54 +207,6 @@ export class EventAdminApp {
     this.stateManager.scheduleBatchSet = value;
   }
 
-  get selectionListeners() {
-    return this.stateManager.selectionListeners;
-  }
-
-  set selectionListeners(value) {
-    this.stateManager.selectionListeners = value;
-  }
-
-  get eventListeners() {
-    return this.stateManager.eventListeners;
-  }
-
-  set eventListeners(value) {
-    this.stateManager.eventListeners = value;
-  }
-
-  get suppressSelectionNotifications() {
-    return this.stateManager.suppressSelectionNotifications;
-  }
-
-  set suppressSelectionNotifications(value) {
-    this.stateManager.suppressSelectionNotifications = value;
-  }
-
-  get lastSelectionSignature() {
-    return this.stateManager.lastSelectionSignature;
-  }
-
-  set lastSelectionSignature(value) {
-    this.stateManager.lastSelectionSignature = value;
-  }
-
-  get lastSelectionSource() {
-    return this.stateManager.lastSelectionSource;
-  }
-
-  set lastSelectionSource(value) {
-    this.stateManager.lastSelectionSource = value;
-  }
-
-  get forceSelectionBroadcast() {
-    return this.stateManager.forceSelectionBroadcast;
-  }
-
-  set forceSelectionBroadcast(value) {
-    this.stateManager.forceSelectionBroadcast = value;
-  }
-
   constructor() {
     this.dom = queryDom();
     this.api = createApiClient(auth, onAuthStateChanged);
@@ -399,14 +247,6 @@ export class EventAdminApp {
     this.scheduleConflictManager = new EventScheduleConflictManager(this);
     // 日程ごとの質問フォーム共通リンク
     this.questionLinkManager = new EventQuestionLinkManager(this);
-    // プロパティを初期同期
-    this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
-    this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
-    this.hostPresenceSessionId = this.firebaseManager.hostPresenceSessionId;
-    this.hostPresenceEntryKey = this.firebaseManager.hostPresenceEntryKey;
-    this.hostPresenceEntryRef = this.firebaseManager.hostPresenceEntryRef;
-    this.hostPresenceDisconnect = this.firebaseManager.hostPresenceDisconnect;
-    this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
@@ -424,7 +264,6 @@ export class EventAdminApp {
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
-    this.lastScheduleCommitChanged = false;
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
@@ -459,40 +298,6 @@ export class EventAdminApp {
     appendAuthDebugLog("events:app-constructed", {
       hasCurrentUser: Boolean(this.currentUser)
     });
-  }
-
-  logParticipantAction(message, detail = null) {
-    // 参加者リスト管理パネル向けのデバッグ出力は無効化します。
-    void message;
-    void detail;
-  }
-
-  generatePresenceSessionId() {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.generatePresenceSessionId();
-  }
-
-  describeOperatorPresencePayload(payload = null) {
-    if (!payload || typeof payload !== "object") {
-      return {};
-    }
-    return {
-      sessionId: ensureString(payload.sessionId),
-      uid: ensureString(payload.uid),
-      displayName:
-        ensureString(payload.displayName) ||
-        ensureString(payload.email) ||
-        ensureString(payload.uid),
-      eventId: ensureString(payload.eventId),
-      eventName: ensureString(payload.eventName),
-      scheduleId: ensureString(payload.scheduleId),
-      scheduleLabel: ensureString(payload.scheduleLabel),
-      scheduleKey: ensureString(payload.scheduleKey),
-      selectedScheduleId: ensureString(payload.selectedScheduleId),
-      selectedScheduleLabel: ensureString(payload.selectedScheduleLabel),
-      reason: ensureString(payload.reason),
-      source: ensureString(payload.source)
-    };
   }
 
   init() {
@@ -534,8 +339,6 @@ export class EventAdminApp {
       sideTelopPanel.setAttribute("tabindex", "0");
       sideTelopPanel.setAttribute("role", "region");
       sideTelopPanel.setAttribute("aria-label", "右サイドテロップ操作");
-    }
-    if (typeof document !== "undefined") {
     }
     if (typeof window !== "undefined") {
       window.addEventListener("beforeunload", this.cleanup, { once: true });
@@ -873,24 +676,9 @@ export class EventAdminApp {
     flowAlertState.message = message;
   }
 
-  loadPreflightContextForUser(user) {
-    // EventAuthManager に委譲
-    return this.authManager.loadPreflightContextForUser(user);
-  }
-
-  scheduleAuthResumeFallback(reason = "unknown") {
-    // EventAuthManager に委譲
-    this.authManager.scheduleAuthResumeFallback(reason);
-  }
-
   cancelAuthResumeFallback(reason = "unknown") {
     // EventAuthManager に委譲
     this.authManager.cancelAuthResumeFallback(reason);
-  }
-
-  async handleAuthState(user) {
-    // EventAuthManager に委譲
-    await this.authManager.handleAuthState(user);
   }
 
   async loadEvents() {
@@ -1080,7 +868,6 @@ export class EventAdminApp {
     if (changed) {
       this.tools.resetContext({ reason: "event-change" });
       this.setHostCommittedSchedule("", { reason: "event-change", sync: false, updateContext: false, force: true });
-    } else {
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -1368,7 +1155,6 @@ export class EventAdminApp {
     if (changed) {
       this.tools.resetContext({ reason: "schedule-change" });
       this.scheduleSelectionCommitted = false;
-    } else {
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -2132,11 +1918,6 @@ export class EventAdminApp {
     this.uiRenderer.updateSelectionNotes();
   }
 
-  setStage(stage) {
-    // EventNavigationManager に委譲
-    this.navigationManager.setStage(stage);
-  }
-
   showPanel(panel) {
     // EventNavigationManager に委譲
     this.navigationManager.showPanel(panel);
@@ -2163,22 +1944,14 @@ export class EventAdminApp {
     let config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
     this.clearPendingNavigationTimer();
     this.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
     // 日程の管理で「確定」したとき（テロップ操作パネルへ進む）。日程をテロップ操作に使うものとして確定する
     const isScheduleConfirm =
       normalized === "operator" && originPanel === "schedules" && Boolean(this.selectedEventId);
     if (isScheduleConfirm) {
       this.pendingNavigationTarget = normalized;
-      this.pendingNavigationMeta = {
-        target: normalized,
-        originPanel,
-        reason: "flow-navigation"
-      };
       const committed = this.commitSelectedScheduleForTelop({ reason: "navigation" });
       if (!committed) {
         this.pendingNavigationTarget = "";
-        this.pendingNavigationMeta = null;
-        this.lastScheduleCommitChanged = false;
         return;
       }
       // ディスプレイの割り当てを自分の日程にするよう GAS に頼む。
@@ -2188,7 +1961,6 @@ export class EventAdminApp {
         target: normalized,
         originPanel
       });
-      this.lastScheduleCommitChanged = false;
       if (!canProceed) {
         return;
       }
@@ -2197,7 +1969,6 @@ export class EventAdminApp {
     if (normalized === "schedules") {
       const confirmed = this.confirmEventSelection({ reason: "event-confirm" });
       if (!confirmed) {
-        this.lastScheduleCommitChanged = false;
         return;
       }
     }
@@ -2212,9 +1983,6 @@ export class EventAdminApp {
   syncOperatorPresenceSubscription() {
     // EventFirebaseManager に委譲
     this.firebaseManager.syncOperatorPresenceSubscription();
-    // プロパティを同期
-    this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
-    this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
   }
 
   clearScheduleConsensusState({ reason = "" } = {}) {
@@ -2222,21 +1990,9 @@ export class EventAdminApp {
     this.uiRenderer.hideScheduleConsensusToast();
   }
 
-  scheduleHostPresenceHeartbeat() {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.scheduleHostPresenceHeartbeat();
-    // プロパティを同期
-    this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
-  }
-
   clearHostPresence() {
     // EventFirebaseManager に委譲
     this.firebaseManager.clearHostPresence();
-    // プロパティを同期
-    this.hostPresenceEntryKey = this.firebaseManager.hostPresenceEntryKey;
-    this.hostPresenceEntryRef = this.firebaseManager.hostPresenceEntryRef;
-    this.hostPresenceDisconnect = this.firebaseManager.hostPresenceDisconnect;
-    this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
   }
 
   showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
@@ -2279,15 +2035,6 @@ export class EventAdminApp {
     return changed;
   }
 
-  async reconcileHostPresenceSessions(eventId = "", uid = "", sessionId = "", prefetchedEntries = null) {
-    // EventFirebaseManager に委譲
-    await this.firebaseManager.reconcileHostPresenceSessions(eventId, uid, sessionId, prefetchedEntries);
-    // プロパティを同期
-    this.hostPresenceSessionId = this.firebaseManager.hostPresenceSessionId;
-    this.hostPresenceEntryKey = this.firebaseManager.hostPresenceEntryKey;
-    this.hostPresenceEntryRef = this.firebaseManager.hostPresenceEntryRef;
-  }
-
   async syncHostPresence(reason = "state-change") {
     // EventFirebaseManager に委譲
     return this.firebaseManager.syncHostPresence(reason);
@@ -2296,16 +2043,12 @@ export class EventAdminApp {
   clearOperatorPresenceState() {
     // EventFirebaseManager に委譲
     this.firebaseManager.clearOperatorPresenceState();
-    // プロパティを同期
-    this.operatorPresenceEventId = this.firebaseManager.operatorPresenceEventId;
-    this.operatorPresenceUnsubscribe = this.firebaseManager.operatorPresenceUnsubscribe;
     // app固有のプロパティをクリア
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
     this.pendingNavigationTarget = "";
-    this.pendingNavigationMeta = null;
     this.clearPendingNavigationTimer();
     this.scheduleConflictManager.setSubmitting(false);
     this.scheduleConflictManager.setError("");
@@ -2313,13 +2056,11 @@ export class EventAdminApp {
       this.closeDialog(this.dom.scheduleConflictDialog);
     }
     this.clearScheduleConsensusState({ reason: "presence-reset" });
-    this.lastScheduleCommitChanged = false;
     this.updateScheduleConflictState();
   }
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
     const scheduleId = ensureString(this.selectedScheduleId);
-    this.lastScheduleCommitChanged = false;
     if (!scheduleId) {
       return false;
     }
@@ -2331,7 +2072,6 @@ export class EventAdminApp {
       updateContext: false,
       force: true
     });
-    this.lastScheduleCommitChanged = changed;
     this.scheduleSelectionCommitted = true;
     if (this.tools?.syncOperatorContext) {
       this.tools
@@ -3230,7 +2970,6 @@ export class EventAdminApp {
     if (element === this.dom.scheduleConflictDialog) {
       this.scheduleConflictManager.setError("");
       this.pendingNavigationTarget = "";
-      this.pendingNavigationMeta = null;
     }
   }
 

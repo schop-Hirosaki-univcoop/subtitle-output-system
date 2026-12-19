@@ -205,22 +205,6 @@ export function determineGradeBadgeVariant(grade) {
   return "other";
 }
 
-export function applyGradeBadge(element, grade) {
-  if (!element) {
-    return;
-  }
-  const text = ensureString(grade).trim();
-  if (!text) {
-    return;
-  }
-  const variant = determineGradeBadgeVariant(text);
-  element.classList.add("gl-grade-badge");
-  if (variant) {
-    element.classList.add(`gl-grade-badge--${variant}`);
-  }
-  element.textContent = text;
-}
-
 export function getGradeSortWeight(grade) {
   const variant = determineGradeBadgeVariant(grade);
   const order = {
