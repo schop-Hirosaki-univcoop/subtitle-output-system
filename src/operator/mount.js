@@ -17,7 +17,8 @@ import SideTelopDialog from "../components/operator/SideTelopDialog.vue";
 import LogsPanel from "../components/operator/LogsPanel.vue";
 import ChannelBanner from "../components/operator/ChannelBanner.vue";
 import ToastStack from "../components/operator/ToastStack.vue";
-import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
+import QuestionEditDialog from "../components/operator/QuestionEditDialog.vue";
+import { mountAt, mountAll } from "../mount.js";
 import { QUESTION_LIST_KEY } from "./question-list-state.js";
 import { createQuestionListController } from "./question-list-controller.js";
 import { TOOL_LISTS_KEY } from "./tool-lists-state.js";
@@ -33,7 +34,7 @@ import { logsActions } from "./logs.js";
 import { pickupActions, pickupListActions } from "./pickup.js";
 import * as Questions from "../../scripts/operator/questions.js";
 import { sideTelopActions } from "./side-telop.js";
-import * as UIHelpers from "../../scripts/operator/ui-helpers.js";
+import { openQuestionEdit } from "./question-edit.js";
 
 /**
  * オペレーター画面の部品をすべてマウントします。OperatorApp の生成直後に呼ぶ（質問の一覧を取りこぼさないため）。
@@ -55,13 +56,8 @@ export function mountOperatorUi(app, doc = document) {
     mountAt(doc, "op-channel-banner-root", ChannelBanner, [
       [CHANNEL_BANNER_KEY, { lock: () => app.lockDisplayToCurrentSchedule({ takeover: true }) }]
     ]),
-    // 確認のダイアログの中身（開閉は app.openConfirmDialog・finishConfirm）
-    mountConfirmDialog(doc, {
-      idPrefix: "op",
-      state: app.confirmDialogState,
-      accept: () => app.finishConfirm(true),
-      cancel: () => app.finishConfirm(false)
-    }),
+    // 質問の原稿を直すダイアログ（確認は events の画面の確認のダイアログを使う）
+    mountAt(doc, "op-edit-dialog-root", QuestionEditDialog),
     mountAt(doc, "op-toast-root", ToastStack)
   ].filter(Boolean);
 }
@@ -120,7 +116,7 @@ function mountTelopControls(app, doc) {
     display: () => void Questions.handleDisplay(app),
     clear: () => void Questions.clearNowShowing(app),
     unanswer: () => void Questions.handleUnanswer(app),
-    edit: () => UIHelpers.handleEdit(app),
+    edit: () => openQuestionEdit(),
     batchUnanswer: () => void Questions.handleBatchUnanswer(app),
     selectAll: (checked) => Questions.handleSelectAll(app, checked)
   };

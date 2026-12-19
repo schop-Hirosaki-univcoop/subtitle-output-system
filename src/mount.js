@@ -1,8 +1,6 @@
 // mount.js: Vue の部品を、ページの決まった場所にマウントする共通の手順です。
 // テロップ操作のマウントは src/operator/mount.js にまとめる（どの部品をどこに置き、どの操作を渡すか）。events の画面は EventsApp.vue の中に部品を置く。
 import { createApp } from "vue";
-import ConfirmDialogContent from "./components/ConfirmDialogContent.vue";
-import { CONFIRM_DIALOG_KEY } from "./shared/confirm-dialog-state.js";
 
 /**
  * 部品を、id の要素の中にマウントします。
@@ -30,16 +28,4 @@ export function mountAt(doc, id, component, provides = []) {
  */
 export function mountAll(doc, mounts, provides = []) {
   return mounts.map(([id, component]) => mountAt(doc, id, component, provides)).filter(Boolean);
-}
-
-/**
- * 確認のダイアログの中身を、外枠の中の .modal-panel（#{idPrefix}-confirm-dialog-root）にマウントします。
- * events とオペレーターの両方の画面で使う。
- * @param {Document} doc
- * @param {{ idPrefix: "op" | "flow", state: object, accept: () => void, cancel: () => void }} options
- */
-export function mountConfirmDialog(doc, { idPrefix, state, accept, cancel }) {
-  return mountAt(doc, `${idPrefix}-confirm-dialog-root`, ConfirmDialogContent, [
-    [CONFIRM_DIALOG_KEY, { state, idPrefix, accept, cancel }]
-  ]);
 }

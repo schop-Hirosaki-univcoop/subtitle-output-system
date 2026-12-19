@@ -43,15 +43,10 @@ export function queryDom() {
     mainContainer: resolve("main-container"),
     cardsContainer: resolve("questions-cards"),
     dictionaryOpenAddButton: resolve("dictionary-open-add-button"),
-    editDialog: resolve("edit-dialog"),
-    editTextarea: resolve("edit-textarea"),
-    editSaveButton: resolve("edit-save-button"),
-    editCancelButton: resolve("edit-cancel-button"),
     fetchDictionaryButton: resolve("fetch-dictionary-button"),
     pickupOpenAddButton: resolve("pickup-open-add-button"),
     pickupRefreshButton: resolve("pickup-refresh-button"),
     loadingOverlay: resolve("loading-overlay"),
-    loadingText: resolve("loading-text"),
-    confirmDialog: resolve("confirm-dialog")
+    loadingText: resolve("loading-text")
   };
 }
