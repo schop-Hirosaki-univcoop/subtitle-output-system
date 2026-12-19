@@ -81,7 +81,7 @@ export function createBucketMatcher(filter) {
 }
 
 /** 割り当てから、見た目の状態（班・欠席など）を決めます。 */
-export function resolveAssignmentStatusKey(value, available) {
+function resolveAssignmentStatusKey(value, available) {
   if (value === ASSIGNMENT_VALUE_ABSENT) return "absent";
   if (value === ASSIGNMENT_VALUE_STAFF) return "staff";
   if (value === ASSIGNMENT_VALUE_UNAVAILABLE) return "unavailable";

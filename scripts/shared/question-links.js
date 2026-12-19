@@ -6,7 +6,7 @@
 // （scheduleTokens は管理者だけが読める。schedules は誰でも読めるので、そこには置かない）。
 // 以前は参加者ごとにリンクを発行していたが、参加者リストの廃止に伴い日程ごとの共通リンクにした。
 
-export const QUESTION_FORM_PAGE_PATH = "question-form.html";
+const QUESTION_FORM_PAGE_PATH = "question-form.html";
 // GAS（resolveParticipantMailForToken_ など）と同じ形式
 export const QUESTION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{12,128}$/;
 

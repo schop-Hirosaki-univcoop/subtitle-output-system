@@ -7,7 +7,7 @@
 // - フルスクリーンが使えないブラウザ：確認を出さない
 
 export const FULLSCREEN_PREFERENCE_KEY = "events:fullscreen-preference";
-export const FULLSCREEN_PREFERENCES = ["fullscreen", "normal"];
+const FULLSCREEN_PREFERENCES = ["fullscreen", "normal"];
 
 /**
  * @param {Pick<Storage, "getItem"> | null | undefined} storage

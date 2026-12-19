@@ -21,7 +21,7 @@ export const SUB_TABS = Object.freeze([
 ]);
 
 /** 何も選んでいないときの操作のバー */
-export function emptyActionPanel() {
+function emptyActionPanel() {
   return {
     mode: "idle",
     info: "行を選択してください",

@@ -261,7 +261,7 @@ const contextBanner = ref({
 
 // 共通Composables
 const { feedbackMessage, feedbackType, setFeedback, clearFeedback } = useFormFeedback();
-const { contextGuardMessage, setContextGuard, clearContextGuard, lockFormWithMessage: lockFormWithMessageFromGuard } = useFormGuard({
+const { contextGuardMessage, setContextGuard, clearContextGuard, } = useFormGuard({
   onLock: () => {
     isLocked.value = true;
     isBusy.value = false;
@@ -299,7 +299,7 @@ const questionLength = computed(() => {
 // メソッド
 const lockFormWithMessage = (message) => {
   abortPendingSubmission();
-  lockFormWithMessageFromGuard(message);
+  setContextGuard(message);
 };
 
 // 送信処理はuseFormSubmissionで管理

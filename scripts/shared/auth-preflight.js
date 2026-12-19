@@ -100,7 +100,7 @@ function writeToStorage(storage, serialized) {
   }
 }
 
-export function storeAuthPreflightContext(context) {
+function storeAuthPreflightContext(context) {
   if (!context || typeof context !== "object") {
     clearAuthPreflightContext();
     return false;

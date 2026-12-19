@@ -5,7 +5,7 @@ import { reactive, inject, markRaw } from "vue";
 export const LOGS_KEY = Symbol("logs-actions");
 
 /** 一覧に出すのは、新しいほうから最大この件数 */
-export const LOGS_VIEW_LIMIT = 500;
+const LOGS_VIEW_LIMIT = 500;
 
 export const LOGS_LOADER_STEPS = [
   { label: "初期化", message: "操作ログパネルを初期化しています…" },
