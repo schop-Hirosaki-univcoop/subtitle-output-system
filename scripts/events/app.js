@@ -25,10 +25,8 @@ import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/sch
 import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
 import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
 import { LoadingTracker } from "./loading-tracker.js";
-import {
-  ensureString,
-  logError
-} from "./helpers.js";
+import { logError } from "./helpers.js";
+import { ensureString } from "../shared/text.js";
 import { normalizeFacultyList } from "./tools/gl-faculty-utils.js";
 import {
   scheduleDialogState,

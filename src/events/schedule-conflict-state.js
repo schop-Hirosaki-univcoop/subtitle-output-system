@@ -2,6 +2,7 @@
 // 判定と GAS への依頼は scripts/events/managers/schedule-conflict-manager.js が行い、ここに中身を入れます。
 // 説明の文・選択肢・在席の並べ方は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive } from "vue";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const SCHEDULE_CONFLICT_KEY = Symbol("schedule-conflict-actions");
 
@@ -56,7 +57,6 @@ export function conflictChoices({ displayText = "", selfText = "" } = {}) {
   ];
 }
 
-const ensureString = (value) => (typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim());
 
 /**
  * 在席（誰がどの日程を開いているか）を、日程ごとにまとめます。並びは最初に出てきた順。

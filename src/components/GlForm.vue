@@ -313,15 +313,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { createGlFormApi } from '../../scripts/gl-form/gl-form-api.js';
-import {
-  CUSTOM_OPTION_VALUE,
-  ensureString,
-  formatPeriod,
-  formatScheduleOption,
-  formatJapaneseDate,
-  parseUnitLevel,
-  resolveLastEventDate,
-} from '../../scripts/gl-form/gl-form-utils.js';
+import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, parseUnitLevel, resolveLastEventDate } from '../../scripts/gl-form/gl-form-utils.js';
+import { ensureString } from "../../scripts/shared/text.js";
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
 import ContextBanner from './ContextBanner.vue';

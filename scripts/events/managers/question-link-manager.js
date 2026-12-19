@@ -2,7 +2,8 @@
 // 仕組みは scripts/shared/question-links.js を参照。
 
 import { database, ref, get, update, getScheduleTokenRef } from "../../shared/firebase/client.js";
-import { ensureString, logError } from "../helpers.js";
+import { logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../../shared/rtdb-paths.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import {

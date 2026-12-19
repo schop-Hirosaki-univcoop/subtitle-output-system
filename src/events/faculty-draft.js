@@ -1,4 +1,5 @@
 // faculty-draft.js: 学部・学科設定（FacultiesPanel.vue）で編集する「下書き」と、保存する形との変換です（Vue も DOM も使わない）。
+import { ensureString } from "../../scripts/shared/text.js";
 //
 // 保存する形（normalizeFacultyList と同じ）:
 //   { faculty, fallbackLabel, departmentLabel, unitTree: Level|null }
@@ -13,7 +14,6 @@ export const FACULTY_LEVEL_SUGGESTIONS = ["学科", "課程", "専攻", "コー�
 
 const DEFAULT_LEVEL_LABEL = "学科";
 
-const text = (value) => (typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim());
 
 let keySeed = 0;
 /** 画面の行を見分けるための鍵（保存はしない） */
@@ -26,7 +26,7 @@ export function nextKey() {
 export function draftLevel(raw = {}, fallbackLabel = "") {
   return {
     key: nextKey(),
-    label: text(raw?.label) || text(fallbackLabel) || DEFAULT_LEVEL_LABEL,
+    label: ensureString(raw?.label) || ensureString(fallbackLabel) || DEFAULT_LEVEL_LABEL,
     allowCustom: raw?.allowCustom !== false,
     options: (Array.isArray(raw?.options) ? raw.options : []).map((option) => draftOption(option))
   };
@@ -36,7 +36,7 @@ export function draftLevel(raw = {}, fallbackLabel = "") {
 export function draftOption(raw = {}) {
   return {
     key: nextKey(),
-    label: text(raw?.label),
+    label: ensureString(raw?.label),
     child: raw?.children ? draftLevel(raw.children) : null
   };
 }
@@ -46,14 +46,14 @@ export function draftOption(raw = {}) {
  * 「最上位の階層名」は、自分で書き換えていなければ、最上位の階層ラベルに合わせる（fallbackEdited）。
  */
 export function draftFaculty(raw = {}) {
-  const rootLabelFromTree = text(raw?.unitTree?.label || raw?.departmentLabel);
-  const fallback = text(raw?.fallbackLabel) || rootLabelFromTree || DEFAULT_LEVEL_LABEL;
+  const rootLabelFromTree = ensureString(raw?.unitTree?.label || raw?.departmentLabel);
+  const fallback = ensureString(raw?.fallbackLabel) || rootLabelFromTree || DEFAULT_LEVEL_LABEL;
   const root = draftLevel(raw?.unitTree, rootLabelFromTree || fallback);
   // 階層ラベルと違うときだけ「自分で書き換えた」とする（前は保存した階層ラベルと比べていたので、新しいカードでは合わせなかった）
   const fallbackEdited = fallback !== root.label;
   return {
     key: nextKey(),
-    name: text(raw?.faculty),
+    name: ensureString(raw?.faculty),
     fallback: fallbackEdited ? fallback : root.label || DEFAULT_LEVEL_LABEL,
     fallbackEdited,
     root
@@ -68,13 +68,13 @@ export function toDraft(faculties) {
 /** 最上位の階層ラベルを変えたとき：自分で書き換えていなければ、最上位の階層名も合わせる */
 export function syncFallbackFromRoot(faculty) {
   if (!faculty.fallbackEdited) {
-    faculty.fallback = text(faculty.root.label) || DEFAULT_LEVEL_LABEL;
+    faculty.fallback = ensureString(faculty.root.label) || DEFAULT_LEVEL_LABEL;
   }
 }
 
 /** 最上位の階層名を書き換えたとき：空にしたら階層ラベルに戻し、違う名前なら「自分で書き換えた」とする */
 export function editFallback(faculty, value) {
-  const label = text(faculty.root.label);
+  const label = ensureString(faculty.root.label);
   if (!value) {
     faculty.fallbackEdited = false;
     faculty.fallback = label || DEFAULT_LEVEL_LABEL;
@@ -86,7 +86,7 @@ export function editFallback(faculty, value) {
 
 /** 選択肢の下に階層を足すときの、階層ラベルのおすすめ */
 export function suggestNextLabel(currentLabel) {
-  const label = text(currentLabel);
+  const label = ensureString(currentLabel);
   if (!label) return FACULTY_LEVEL_SUGGESTIONS[0];
   const index = FACULTY_LEVEL_SUGGESTIONS.indexOf(label);
   if (index >= 0 && index < FACULTY_LEVEL_SUGGESTIONS.length - 1) return FACULTY_LEVEL_SUGGESTIONS[index + 1];
@@ -96,7 +96,7 @@ export function suggestNextLabel(currentLabel) {
 
 function buildLevel(level, errors, meta) {
   if (!level) return null;
-  const label = text(level.label) || text(meta.levelLabel) || "所属";
+  const label = ensureString(level.label) || ensureString(meta.levelLabel) || "所属";
   const prefix = meta.faculty ? `学部「${meta.faculty}」の` : "";
   const options = level.options
     .map((option) => buildOption(option, errors, { faculty: meta.faculty, levelLabel: label }))
@@ -111,10 +111,10 @@ function buildLevel(level, errors, meta) {
 }
 
 function buildOption(option, errors, meta) {
-  const label = text(option.label);
+  const label = ensureString(option.label);
   const prefix = meta.faculty ? `学部「${meta.faculty}」の` : "";
   if (!label) {
-    errors.push(`${prefix}${text(meta.levelLabel) || "所属"}の選択肢名を入力してください。`);
+    errors.push(`${prefix}${ensureString(meta.levelLabel) || "所属"}の選択肢名を入力してください。`);
     return null;
   }
   const payload = { label, value: label };
@@ -123,7 +123,7 @@ function buildOption(option, errors, meta) {
     if (child) {
       payload.children = child;
     } else if (!option.child.options.length) {
-      errors.push(`${prefix}${text(option.child.label) || "下位階層"}の選択肢を追加するか、階層を削除してください。`);
+      errors.push(`${prefix}${ensureString(option.child.label) || "下位階層"}の選択肢を追加するか、階層を削除してください。`);
     }
   }
   return payload;
@@ -137,12 +137,12 @@ export function fromDraft(drafts) {
   const faculties = [];
   const errors = [];
   (Array.isArray(drafts) ? drafts : []).forEach((draft, index) => {
-    const faculty = text(draft.name);
+    const faculty = ensureString(draft.name);
     if (!faculty) {
       errors.push(`学部カード${index + 1}の学部名を入力してください。`);
       return;
     }
-    const fallbackLabel = text(draft.fallback) || DEFAULT_LEVEL_LABEL;
+    const fallbackLabel = ensureString(draft.fallback) || DEFAULT_LEVEL_LABEL;
     const unitTree = buildLevel(draft.root, errors, { faculty, levelLabel: fallbackLabel });
     faculties.push({ faculty, fallbackLabel, departmentLabel: fallbackLabel, unitTree: unitTree || null });
   });

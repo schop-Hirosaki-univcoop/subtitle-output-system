@@ -1,6 +1,6 @@
 // context-data.js: 質問フォームのリンクから読んだ情報（イベント・日程）を、フォームで使う形にそろえ、
 // 画面の上に出す説明文を作ります（Firebase を使わない）。
-import { ensureTrimmedString } from "./string-utils.js";
+import { ensureString } from "../shared/text.js";
 
 /**
  * リンクから読んだ情報を、空白を除いた文字列だけの形にします。オブジェクトでなければ null。
@@ -13,15 +13,15 @@ export function normalizeContextData(rawContext) {
     return null;
   }
   return {
-    eventId: ensureTrimmedString(rawContext.eventId),
-    eventName: ensureTrimmedString(rawContext.eventName),
-    scheduleId: ensureTrimmedString(rawContext.scheduleId),
-    scheduleLabel: ensureTrimmedString(rawContext.scheduleLabel),
-    scheduleDate: ensureTrimmedString(rawContext.scheduleDate),
-    scheduleLocation: ensureTrimmedString(rawContext.scheduleLocation),
-    scheduleStart: ensureTrimmedString(rawContext.scheduleStart),
-    scheduleEnd: ensureTrimmedString(rawContext.scheduleEnd),
-    guidance: ensureTrimmedString(rawContext.guidance)
+    eventId: ensureString(rawContext.eventId),
+    eventName: ensureString(rawContext.eventName),
+    scheduleId: ensureString(rawContext.scheduleId),
+    scheduleLabel: ensureString(rawContext.scheduleLabel),
+    scheduleDate: ensureString(rawContext.scheduleDate),
+    scheduleLocation: ensureString(rawContext.scheduleLocation),
+    scheduleStart: ensureString(rawContext.scheduleStart),
+    scheduleEnd: ensureString(rawContext.scheduleEnd),
+    guidance: ensureString(rawContext.guidance)
   };
 }
 
@@ -35,7 +35,7 @@ export const DEFAULT_CONTEXT_DESCRIPTION =
  * @returns {string}
  */
 export function buildContextDescription(eventName) {
-  const trimmedEventName = ensureTrimmedString(eventName);
+  const trimmedEventName = ensureString(eventName);
   if (!trimmedEventName) {
     return DEFAULT_CONTEXT_DESCRIPTION;
   }

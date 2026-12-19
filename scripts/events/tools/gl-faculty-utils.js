@@ -1,4 +1,4 @@
-import { ensureString } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 
 function normalizeUnitOption(raw) {
   if (!raw || typeof raw !== "object") {

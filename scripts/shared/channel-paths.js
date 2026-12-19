@@ -1,14 +1,8 @@
 // channel-paths.js: Realtime Database上のパス組成・正規化ユーティリティを提供します。
+import { ensureString } from "./text.js";
+
 const DEFAULT_SCHEDULE_KEY = "__default_schedule__";
 
-/**
- * Firebaseのキーとして利用する文字列を正規化し、null/undefinedでも空文字を返します。
- * @param {unknown} value
- * @returns {string}
- */
-function normalizeKey(value) {
-  return String(value ?? "").trim();
-}
 
 /**
  * イベントIDを表示用・DB用のキーに整形します。
@@ -16,7 +10,7 @@ function normalizeKey(value) {
  * @returns {string}
  */
 export function normalizeEventId(eventId) {
-  return normalizeKey(eventId);
+  return ensureString(eventId);
 }
 
 /**
@@ -25,7 +19,7 @@ export function normalizeEventId(eventId) {
  * @returns {string}
  */
 export function normalizeScheduleId(scheduleId) {
-  const normalized = normalizeKey(scheduleId);
+  const normalized = ensureString(scheduleId);
   return normalized || DEFAULT_SCHEDULE_KEY;
 }
 
@@ -137,7 +131,7 @@ export function parseChannelParams(searchParams) {
     searchParams.get("schedule") ??
     searchParams.get("scheduleId") ??
     searchParams.get("schedule_id");
-  const scheduleId = normalizeKey(scheduleIdRaw);
+  const scheduleId = ensureString(scheduleIdRaw);
   return { eventId, scheduleId };
 }
 

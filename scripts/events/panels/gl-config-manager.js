@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   getGlEventConfigRef
 } from "../../shared/firebase/client.js";
-import { ensureString } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { glEventConfigPath, glSlugIndexPath } from "../../shared/rtdb-paths.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import {

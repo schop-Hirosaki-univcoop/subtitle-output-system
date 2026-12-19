@@ -2,6 +2,7 @@
 // Firebase や DOM に依存しないため、Node のテストから直接読み込めます。
 import { GENRE_ALL_VALUE } from "./constants.js";
 import { normalizeScheduleId, getQuestionStatusPath, buildScheduleKey } from "../shared/channel-paths.js";
+import { ensureString } from "../shared/text.js";
 
 /**
  * Pick Up Question（運営が用意した質問）かどうかを判定します。
@@ -126,7 +127,6 @@ export function isLiveQuestion(question, liveRef) {
   return false;
 }
 
-const trimText = (value) => String(value ?? "").trim();
 
 /**
  * 質問の状態（questionStatus）を置くイベントと日程を返します。
@@ -137,14 +137,14 @@ const trimText = (value) => String(value ?? "").trim();
  * @returns {{ eventId: string, scheduleId: string }}
  */
 export function resolveQuestionStatusLocation(question, channel) {
-  const channelEventId = trimText(channel?.eventId);
-  const channelScheduleId = trimText(channel?.scheduleId);
+  const channelEventId = ensureString(channel?.eventId);
+  const channelScheduleId = ensureString(channel?.scheduleId);
   if (isPickUpQuestion(question)) {
     return { eventId: channelEventId, scheduleId: channelScheduleId };
   }
   return {
-    eventId: trimText(question?.["イベントID"]) || channelEventId,
-    scheduleId: trimText(question?.["日程ID"]) || channelScheduleId
+    eventId: ensureString(question?.["イベントID"]) || channelEventId,
+    scheduleId: ensureString(question?.["日程ID"]) || channelScheduleId
   };
 }
 
@@ -155,7 +155,7 @@ export function resolveQuestionStatusLocation(question, channel) {
  * @returns {boolean}
  */
 export function belongsToChannelEvent(question, channel) {
-  return isPickUpQuestion(question) || trimText(question?.["イベントID"]) === trimText(channel?.eventId);
+  return isPickUpQuestion(question) || ensureString(question?.["イベントID"]) === ensureString(channel?.eventId);
 }
 
 /**
@@ -169,9 +169,9 @@ export function findQuestionForNowShowing(questions, nowShowing) {
   if (!nowShowing || typeof nowShowing !== "object" || !Array.isArray(questions)) {
     return null;
   }
-  const uid = trimText(nowShowing.uid);
+  const uid = ensureString(nowShowing.uid);
   if (uid) {
-    return questions.find((item) => trimText(item?.UID) === uid) || null;
+    return questions.find((item) => ensureString(item?.UID) === uid) || null;
   }
   if (nowShowing.name && nowShowing.question) {
     return (
@@ -193,7 +193,7 @@ export function findQuestionForNowShowing(questions, nowShowing) {
  * @returns {Record<string, unknown>} updates（同じオブジェクト）
  */
 export function addQuestionStatusUpdates(updates, question, channel, fields) {
-  const uid = trimText(question?.UID);
+  const uid = ensureString(question?.UID);
   if (!uid) {
     return updates;
   }
@@ -217,13 +217,13 @@ export function addQuestionStatusUpdates(updates, question, channel, fields) {
  * @returns {{ answered: boolean, selecting: boolean, updatedAt: number } | null}
  */
 export function selectQuestionStatus(eventStatus, question, channel) {
-  const uid = trimText(question?.UID);
+  const uid = ensureString(question?.UID);
   const branch = eventStatus?.branch;
   if (!uid || !branch || typeof branch !== "object") {
     return null;
   }
   const { eventId, scheduleId } = resolveQuestionStatusLocation(question, channel);
-  if (!eventId || eventId !== trimText(eventStatus.eventId)) {
+  if (!eventId || eventId !== ensureString(eventStatus.eventId)) {
     return null;
   }
   const scheduleNode = branch[normalizeScheduleId(scheduleId)];

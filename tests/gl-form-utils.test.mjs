@@ -1,19 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  CUSTOM_OPTION_VALUE,
-  ensureString,
-  parseTimestamp,
-  formatPeriod,
-  createUnitTreeFromArray,
-  parseUnitOption,
-  parseUnitLevel,
-  formatShiftRange,
-  formatScheduleOption,
-  parseFaculties,
-  parseSchedules
-} from '../scripts/gl-form/gl-form-utils.js';
+import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, createUnitTreeFromArray, parseUnitOption, parseUnitLevel, formatShiftRange, formatScheduleOption, parseFaculties, parseSchedules } from '../scripts/gl-form/gl-form-utils.js';
+import { ensureString } from "../scripts/shared/text.js";
 
 test('CUSTOM_OPTION_VALUE is defined', () => {
   assert.equal(CUSTOM_OPTION_VALUE, '__custom');

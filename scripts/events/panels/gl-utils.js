@@ -1,7 +1,8 @@
 // gl-utils.js: GLツール用のユーティリティ関数
 // gl-panel.js から分離（フェーズ2 段階1）
 
-import { ensureString, formatDateTimeLocal } from "../helpers.js";
+import { formatDateTimeLocal } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 
 // 定数
 export const ASSIGNMENT_VALUE_ABSENT = "__absent";

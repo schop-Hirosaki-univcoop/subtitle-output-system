@@ -1,10 +1,10 @@
 // academic-path.js: 学部の下の所属（学科・課程・専攻・コース…）を順に選ぶ欄の状態です（Vue も DOM も使わない）。
 // 学部の一覧（normalizeFacultyList の形）の unitTree を1段ずつたどる。どの段にも「その他」があり、選ぶと自由入力になる。
 import { INTERNAL_CUSTOM_OPTION_VALUE } from "../../scripts/events/panels/gl-utils.js";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const ACADEMIC_CUSTOM_VALUE = INTERNAL_CUSTOM_OPTION_VALUE;
 
-const ensureString = (value) => (typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim());
 
 /**
  * @typedef {{ label: string, placeholder: string, allowCustom: boolean, options: Array<{ value: string, label: string, children?: object }> }} AcademicLevel

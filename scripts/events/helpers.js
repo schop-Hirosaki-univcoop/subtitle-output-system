@@ -1,13 +1,6 @@
 // helpers.js: イベント管理機能で共有するフォーマットやバリデーションの補助関数集です。
 import { formatScheduleRange } from "../shared/schedule-range.js";
-
-/**
- * 文字列化した値をトリムして返します。
- * undefined/nullを空文字に揃えて表示ブレを防ぎます。
- * @param {unknown} value
- * @returns {string}
- */
-export const ensureString = (value) => String(value ?? "").trim();
+import { ensureString } from "../shared/text.js";
 
 /**
  * Dateオブジェクトから input[type="datetime-local"] 用の文字列表現を作ります。

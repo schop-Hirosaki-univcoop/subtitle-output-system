@@ -5,6 +5,7 @@ import { PANEL_CONFIG } from "./config.js";
 import { GlToolManager } from "./panels/gl-panel.js";
 import { GlFacultyAdminManager } from "./panels/gl-faculties-panel.js";
 import { prepareEmbeddedFrames, resetEmbeddedFrames } from "./tools/frame-utils.js";
+import { ensureString } from "../shared/text.js";
 
 export class ToolCoordinator {
   constructor(app) {
@@ -99,20 +100,19 @@ export class ToolCoordinator {
   }
 
   buildOperatorContextSignature(context = {}) {
-    const ensure = (value) => String(value ?? "").trim();
     return [
-      ensure(context.eventId),
-      ensure(context.scheduleId),
-      ensure(context.scheduleKey),
-      ensure(context.eventName),
-      ensure(context.scheduleLabel),
-      ensure(context.location),
-      ensure(context.startAt),
-      ensure(context.endAt),
-      ensure(context.committedScheduleId),
-      ensure(context.committedScheduleLabel),
-      ensure(context.committedScheduleKey),
-      ensure(context.ownerUid)
+      ensureString(context.eventId),
+      ensureString(context.scheduleId),
+      ensureString(context.scheduleKey),
+      ensureString(context.eventName),
+      ensureString(context.scheduleLabel),
+      ensureString(context.location),
+      ensureString(context.startAt),
+      ensureString(context.endAt),
+      ensureString(context.committedScheduleId),
+      ensureString(context.committedScheduleLabel),
+      ensureString(context.committedScheduleKey),
+      ensureString(context.ownerUid)
     ].join("::");
   }
 
@@ -121,17 +121,16 @@ export class ToolCoordinator {
     const baseContext = overrideContext && typeof overrideContext === "object"
       ? { ...overrideContext }
       : { ...selectionContext };
-    const ensure = (value) => String(value ?? "").trim();
-    const ownerUid = ensure(this.app?.currentUser?.uid);
+    const ownerUid = ensureString(this.app?.currentUser?.uid);
     if (ownerUid) {
       baseContext.ownerUid = ownerUid;
     }
     const populateIfMissing = (key) => {
-      if (ensure(baseContext[key])) {
+      if (ensureString(baseContext[key])) {
         return;
       }
       const fallback = selectionContext[key];
-      if (ensure(fallback)) {
+      if (ensureString(fallback)) {
         baseContext[key] = fallback;
       }
     };
@@ -145,13 +144,13 @@ export class ToolCoordinator {
     populateIfMissing("committedScheduleId");
     populateIfMissing("committedScheduleLabel");
     populateIfMissing("committedScheduleKey");
-    const committedScheduleId = ensure(baseContext.committedScheduleId);
+    const committedScheduleId = ensureString(baseContext.committedScheduleId);
     const getScheduleDetail = (id) => {
       if (!id || !this.app) {
         return null;
       }
       if (Array.isArray(this.app.schedules)) {
-        return this.app.schedules.find((schedule) => ensure(schedule?.id) === id) || null;
+        return this.app.schedules.find((schedule) => ensureString(schedule?.id) === id) || null;
       }
       if (typeof this.app.getSchedule === "function") {
         try {
@@ -166,33 +165,33 @@ export class ToolCoordinator {
     const committedSchedule = committedScheduleId ? getScheduleDetail(committedScheduleId) : null;
 
     if (committedScheduleId) {
-      if (!ensure(baseContext.committedScheduleLabel)) {
-        const fallbackLabel = ensure(selectionContext.committedScheduleLabel) ||
-          ensure(this.app?.hostCommittedScheduleLabel);
-        baseContext.committedScheduleLabel = fallbackLabel || ensure(committedSchedule?.label) || committedScheduleId;
+      if (!ensureString(baseContext.committedScheduleLabel)) {
+        const fallbackLabel = ensureString(selectionContext.committedScheduleLabel) ||
+          ensureString(this.app?.hostCommittedScheduleLabel);
+        baseContext.committedScheduleLabel = fallbackLabel || ensureString(committedSchedule?.label) || committedScheduleId;
       }
-      if (!ensure(baseContext.scheduleId)) {
+      if (!ensureString(baseContext.scheduleId)) {
         baseContext.scheduleId = committedScheduleId;
       }
-      if (!ensure(baseContext.scheduleLabel)) {
-        baseContext.scheduleLabel = ensure(baseContext.committedScheduleLabel) ||
-          ensure(committedSchedule?.label) ||
+      if (!ensureString(baseContext.scheduleLabel)) {
+        baseContext.scheduleLabel = ensureString(baseContext.committedScheduleLabel) ||
+          ensureString(committedSchedule?.label) ||
           committedScheduleId;
       }
-      if (!ensure(baseContext.location)) {
-        baseContext.location = ensure(selectionContext.location) || ensure(committedSchedule?.location);
+      if (!ensureString(baseContext.location)) {
+        baseContext.location = ensureString(selectionContext.location) || ensureString(committedSchedule?.location);
       }
-      if (!ensure(baseContext.startAt) && committedSchedule?.startAt) {
+      if (!ensureString(baseContext.startAt) && committedSchedule?.startAt) {
         baseContext.startAt = committedSchedule.startAt;
       }
-      if (!ensure(baseContext.endAt) && committedSchedule?.endAt) {
+      if (!ensureString(baseContext.endAt) && committedSchedule?.endAt) {
         baseContext.endAt = committedSchedule.endAt;
       }
     }
 
     if (
-      !ensure(baseContext.committedScheduleKey) &&
-      ensure(baseContext.eventId) &&
+      !ensureString(baseContext.committedScheduleKey) &&
+      ensureString(baseContext.eventId) &&
       committedScheduleId &&
       typeof this.app?.derivePresenceScheduleKey === "function"
     ) {
@@ -202,32 +201,32 @@ export class ToolCoordinator {
           scheduleId: committedScheduleId,
           scheduleLabel: baseContext.committedScheduleLabel
         },
-        ensure(this.app?.firebaseManager?.hostPresenceSessionId)
+        ensureString(this.app?.firebaseManager?.hostPresenceSessionId)
       );
     }
 
-    if (!ensure(baseContext.scheduleKey)) {
-      const scheduleIdForKey = ensure(baseContext.scheduleId);
-      const scheduleLabelForKey = ensure(baseContext.scheduleLabel);
-      const eventIdForKey = ensure(baseContext.eventId);
+    if (!ensureString(baseContext.scheduleKey)) {
+      const scheduleIdForKey = ensureString(baseContext.scheduleId);
+      const scheduleLabelForKey = ensureString(baseContext.scheduleLabel);
+      const eventIdForKey = ensureString(baseContext.eventId);
       if ((scheduleIdForKey || scheduleLabelForKey) && typeof this.app?.derivePresenceScheduleKey === "function") {
         baseContext.scheduleKey = this.app.derivePresenceScheduleKey(
           eventIdForKey,
           { scheduleId: scheduleIdForKey, scheduleLabel: scheduleLabelForKey },
-          ensure(this.app?.firebaseManager?.hostPresenceSessionId)
+          ensureString(this.app?.firebaseManager?.hostPresenceSessionId)
         );
       }
     }
-    if (ensure(baseContext.scheduleId) && !ensure(baseContext.location)) {
-      const scheduleDetail = getScheduleDetail(ensure(baseContext.scheduleId));
+    if (ensureString(baseContext.scheduleId) && !ensureString(baseContext.location)) {
+      const scheduleDetail = getScheduleDetail(ensureString(baseContext.scheduleId));
       if (scheduleDetail) {
-        baseContext.location = ensure(scheduleDetail.location);
+        baseContext.location = ensureString(scheduleDetail.location);
       }
     }
     // selectionConfirmedを設定: 日程が確定されている場合にtrue
-    const finalCommittedScheduleId = ensure(baseContext.committedScheduleId);
+    const finalCommittedScheduleId = ensureString(baseContext.committedScheduleId);
     const hasCommittedSchedule = Boolean(finalCommittedScheduleId);
-    const hasEventAndSchedule = Boolean(ensure(baseContext.eventId) && ensure(baseContext.scheduleId));
+    const hasEventAndSchedule = Boolean(ensureString(baseContext.eventId) && ensureString(baseContext.scheduleId));
     baseContext.selectionConfirmed = hasCommittedSchedule || (hasEventAndSchedule && this.app?.scheduleSelectionCommitted === true);
     const signature = this.buildOperatorContextSignature(baseContext);
     const alreadyApplied = signature === this.lastOperatorContextSignature;

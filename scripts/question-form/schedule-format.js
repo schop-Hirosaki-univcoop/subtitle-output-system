@@ -1,5 +1,5 @@
 // schedule-format.js: 日程情報をユーザー向けに整形するフォーマッター群を提供します。
-import { ensureTrimmedString } from "./string-utils.js";
+import { ensureString } from "../shared/text.js";
 
 // Intl.DateTimeFormat を利用可能か判定し、日付フォーマットに使用します。
 const hasIntlDateTime = typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function";
@@ -17,7 +17,7 @@ const TIME_FORMATTER = hasIntlDateTime
  * @returns {Date|null}
  */
 export function parseDateTimeValue(value) {
-  const trimmed = ensureTrimmedString(value);
+  const trimmed = ensureString(value);
   if (!trimmed) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     const [year, month, day] = trimmed.split("-").map(Number);
@@ -68,8 +68,8 @@ export function formatTimeDisplay(date) {
  * @returns {string}
  */
 export function formatScheduleSummary({ label = "", date = "", start = "", end = "" } = {}) {
-  const trimmedLabel = ensureTrimmedString(label);
-  const trimmedDate = ensureTrimmedString(date);
+  const trimmedLabel = ensureString(label);
+  const trimmedDate = ensureString(date);
   const startDate = parseDateTimeValue(start);
   const endDate = parseDateTimeValue(end);
   const baseDate = startDate || parseDateTimeValue(trimmedDate);

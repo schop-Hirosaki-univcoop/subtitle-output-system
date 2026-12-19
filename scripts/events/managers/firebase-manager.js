@@ -14,7 +14,8 @@ import {
   auth,
   operatorPresenceStore
 } from "../../shared/firebase/client.js";
-import { ensureString, logError } from "../helpers.js";
+import { logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";
 import { formatScheduleRange } from "../../shared/schedule-range.js";

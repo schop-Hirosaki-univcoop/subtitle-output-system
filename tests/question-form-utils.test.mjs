@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ensureTrimmedString, coalesceTrimmed } from '../scripts/question-form/string-utils.js';
+import { coalesceTrimmed } from '../scripts/question-form/string-utils.js';
+import { ensureString } from '../scripts/shared/text.js';
 import {
   formatScheduleSummary,
   parseDateTimeValue
@@ -24,11 +25,11 @@ import {
   isSubmissionAbortError
 } from '../scripts/question-form/submission-service.js';
 
-test('ensureTrimmedString normalizes arbitrary values', () => {
-  assert.equal(ensureTrimmedString(null), '');
-  assert.equal(ensureTrimmedString(undefined), '');
-  assert.equal(ensureTrimmedString('  value  '), 'value');
-  assert.equal(ensureTrimmedString(123), '123');
+test('ensureString normalizes arbitrary values', () => {
+  assert.equal(ensureString(null), '');
+  assert.equal(ensureString(undefined), '');
+  assert.equal(ensureString('  value  '), 'value');
+  assert.equal(ensureString(123), '123');
 });
 
 test('coalesceTrimmed returns the first non-empty trimmed value', () => {

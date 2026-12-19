@@ -9,7 +9,8 @@ import {
   update,
   getNormalQuestionsByTokens
 } from "../../shared/firebase/client.js";
-import { ensureString, logError } from "../helpers.js";
+import { logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
 import { buildEventCleanupUpdates } from "./event-cleanup.js";
 import {
