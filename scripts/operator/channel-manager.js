@@ -121,7 +121,7 @@ export class ChannelManager {
     const scheduleLabel = ensureString(
       this.app.state?.activeScheduleLabel || (contextConfirmed ? context.scheduleLabel : "") || ""
     );
-    const entryId = ensureString(this.app.operatorPresenceSessionId);
+    const entryId = ensureString(this.app.presenceManager.sessionId);
     return this.app.derivePresenceScheduleKey(eventId, { scheduleId, scheduleLabel }, entryId);
   }
 

@@ -60,7 +60,7 @@ export class UIRenderer {
       presence: presence instanceof Map ? presence : null,
       eventId: this.app.state?.activeEventId,
       selfUid: this.app.operatorIdentity?.uid || auth.currentUser?.uid,
-      selfSessionId: this.app.operatorPresenceSessionId,
+      selfSessionId: this.app.presenceManager.sessionId,
       currentKey: this.app.getCurrentScheduleKey(),
       deriveKey: (eventId, value, entryId) => this.app.derivePresenceScheduleKey(eventId, value, entryId),
       resolveLabel: (key, label, scheduleId) => this.app.resolveScheduleLabel(key, label, scheduleId)

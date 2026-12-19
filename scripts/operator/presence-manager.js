@@ -24,6 +24,48 @@ const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 export class PresenceManager {
   constructor(app) {
     this.app = app;
+    // 自分の在席（render/events/{eventId}/operatorPresence/{sessionId}）の書き込み
+    this.sessionId = this.generatePresenceSessionId();
+    this.entryKey = "";
+    this.entryRef = null;
+    /** 接続が切れたら在席を消す onDisconnect の操作 */
+    this.disconnectOp = null;
+    this.heartbeatTimer = null;
+    /** 前回書いた中身（同じなら書かない） */
+    this.lastSignature = "";
+    this.syncQueued = false;
+    // 前のセッションの在席を引き継ぐ（prime）・同じ人の古い在席を消す（purge）。重ならないよう、要求ごとに番号を振る
+    this.primePromise = null;
+    this.primedEventId = "";
+    this.primeRequestId = 0;
+    this.primeTargetEventId = "";
+    this.purgePromise = null;
+    this.purgeUid = "";
+    this.purgeExclude = "";
+    this.purgeRequestId = 0;
+    // ほかのオペレーターの在席の購読
+    this.subscribedEventId = "";
+    this.unsubscribe = null;
+  }
+
+  /** ログインした人が変わったとき：新しいセッションで在席を始め直します（古い在席は purge で消す） */
+  resetSession() {
+    this.stopOperatorPresenceHeartbeat();
+    this.syncQueued = false;
+    this.entryKey = "";
+    this.entryRef = null;
+    this.lastSignature = "";
+    this.sessionId = this.generatePresenceSessionId();
+    this.primedEventId = "";
+    this.primePromise = null;
+    this.primeTargetEventId = "";
+  }
+
+  /** ほかのオペレーターの在席の購読をやめます */
+  stopSubscription() {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.subscribedEventId = "";
   }
 
   /**
@@ -64,17 +106,17 @@ export class PresenceManager {
   refreshOperatorPresenceSubscription() {
     const { eventId } = this.app.getActiveChannel();
     const nextEventId = String(eventId || "").trim();
-    if (this.app.presenceSubscribedEventId === nextEventId) {
+    if (this.subscribedEventId === nextEventId) {
       return;
     }
-    if (this.app.operatorPresenceUnsubscribe) {
-      this.app.operatorPresenceUnsubscribe();
-      this.app.operatorPresenceUnsubscribe = null;
+    if (this.unsubscribe) {
+      this.unsubscribe();
+      this.unsubscribe = null;
     }
-    if (this.app.operatorPresencePrimedEventId && this.app.operatorPresencePrimedEventId !== nextEventId) {
-      this.app.operatorPresencePrimedEventId = "";
+    if (this.primedEventId && this.primedEventId !== nextEventId) {
+      this.primedEventId = "";
     }
-    this.app.presenceSubscribedEventId = nextEventId;
+    this.subscribedEventId = nextEventId;
     this.app.state.operatorPresenceEventId = nextEventId;
     this.app.state.operatorPresenceByUser = new Map();
     if (!nextEventId) {
@@ -85,7 +127,7 @@ export class PresenceManager {
     }
 
     // イベント管理画面と同じ購読を使う（operator-presence-store.js）
-    this.app.operatorPresenceUnsubscribe = operatorPresenceStore.watch(
+    this.unsubscribe = operatorPresenceStore.watch(
       nextEventId,
       (rawPresenceData) => {
         const presenceMap = new Map();
@@ -116,7 +158,7 @@ export class PresenceManager {
             });
           }
         } else {
-          const sessionId = String(this.app.operatorPresenceSessionId || "").trim();
+          const sessionId = String(this.sessionId || "").trim();
           if (sessionId && presenceMap.has(sessionId)) {
             selfEntry = presenceMap.get(sessionId) || null;
           }
@@ -140,10 +182,10 @@ export class PresenceManager {
     const normalizedEventId = ensureString(eventId);
     const uid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");
     if (!normalizedEventId || !uid) {
-      this.app.operatorPresencePrimedEventId = normalizedEventId ? normalizedEventId : "";
+      this.primedEventId = normalizedEventId ? normalizedEventId : "";
       return Promise.resolve();
     }
-    if (this.app.operatorPresencePrimedEventId === normalizedEventId && !this.app.operatorPresencePrimePromise) {
+    if (this.primedEventId === normalizedEventId && !this.primePromise) {
       return Promise.resolve();
     }
     const presenceMap = this.app.state?.operatorPresenceByUser instanceof Map ? this.app.state.operatorPresenceByUser : null;
@@ -151,21 +193,21 @@ export class PresenceManager {
       const resolution = this.resolveSelfPresenceEntry(normalizedEventId, presenceMap);
       const resolvedSessionId = ensureString(resolution?.sessionId);
       if (resolvedSessionId) {
-        this.app.operatorPresencePrimedEventId = normalizedEventId;
+        this.primedEventId = normalizedEventId;
         this.adoptOperatorPresenceSession(normalizedEventId, resolvedSessionId);
         return Promise.resolve();
       }
     }
-    if (this.app.operatorPresencePrimePromise) {
-      if (this.app.operatorPresencePrimeTargetEventId === normalizedEventId) {
-        return this.app.operatorPresencePrimePromise;
+    if (this.primePromise) {
+      if (this.primeTargetEventId === normalizedEventId) {
+        return this.primePromise;
       }
     }
-    const requestId = ++this.app.operatorPresencePrimeRequestId;
-    this.app.operatorPresencePrimeTargetEventId = normalizedEventId;
+    const requestId = ++this.primeRequestId;
+    this.primeTargetEventId = normalizedEventId;
     const primePromise = get(getOperatorPresenceEventRef(normalizedEventId))
       .then((snapshot) => {
-        if (this.app.operatorPresencePrimeRequestId !== requestId) {
+        if (this.primeRequestId !== requestId) {
           return;
         }
         if (!snapshot.exists()) {
@@ -200,13 +242,13 @@ export class PresenceManager {
       })
       .catch(() => {})
       .finally(() => {
-        if (this.app.operatorPresencePrimeRequestId === requestId) {
-          this.app.operatorPresencePrimePromise = null;
-          this.app.operatorPresencePrimedEventId = normalizedEventId;
-          this.app.operatorPresencePrimeTargetEventId = "";
+        if (this.primeRequestId === requestId) {
+          this.primePromise = null;
+          this.primedEventId = normalizedEventId;
+          this.primeTargetEventId = "";
         }
       });
-    this.app.operatorPresencePrimePromise = primePromise;
+    this.primePromise = primePromise;
     return primePromise;
   }
 
@@ -257,7 +299,7 @@ export class PresenceManager {
     if (!entries.length) {
       return null;
     }
-    const existingSessionId = ensureString(this.app.operatorPresenceSessionId);
+    const existingSessionId = ensureString(this.sessionId);
     let canonical = null;
     if (existingSessionId) {
       canonical = entries.find((entry) => entry.sessionId === existingSessionId) || null;
@@ -293,30 +335,30 @@ export class PresenceManager {
     if (!normalizedEventId || !normalizedSessionId) {
       return;
     }
-    const currentSessionId = ensureString(this.app.operatorPresenceSessionId);
+    const currentSessionId = ensureString(this.sessionId);
     if (currentSessionId === normalizedSessionId) {
-      const currentKey = ensureString(this.app.operatorPresenceEntryKey);
+      const currentKey = ensureString(this.entryKey);
       if (currentKey !== `${normalizedEventId}/${normalizedSessionId}`) {
-        this.app.operatorPresenceEntryKey = "";
-        this.app.operatorPresenceEntryRef = null;
-        this.app.operatorPresenceLastSignature = "";
+        this.entryKey = "";
+        this.entryRef = null;
+        this.lastSignature = "";
         this.queueOperatorPresenceSync();
       }
       return;
     }
     this.stopOperatorPresenceHeartbeat();
-    if (this.app.operatorPresenceDisconnect && typeof this.app.operatorPresenceDisconnect.cancel === "function") {
+    if (this.disconnectOp && typeof this.disconnectOp.cancel === "function") {
       try {
-        this.app.operatorPresenceDisconnect.cancel().catch(() => {});
+        this.disconnectOp.cancel().catch(() => {});
       } catch (error) {
         // Ignore disconnect cancellation errors.
       }
     }
-    this.app.operatorPresenceDisconnect = null;
-    this.app.operatorPresenceEntryRef = null;
-    this.app.operatorPresenceEntryKey = "";
-    this.app.operatorPresenceLastSignature = "";
-    this.app.operatorPresenceSessionId = normalizedSessionId;
+    this.disconnectOp = null;
+    this.entryRef = null;
+    this.entryKey = "";
+    this.lastSignature = "";
+    this.sessionId = normalizedSessionId;
     this.queueOperatorPresenceSync();
   }
 
@@ -335,15 +377,15 @@ export class PresenceManager {
     }
     const excludeSessionId = ensureString(options?.excludeSessionId);
     if (
-      this.app.operatorPresencePurgePromise &&
-      this.app.operatorPresencePurgeUid === normalizedUid &&
-      this.app.operatorPresencePurgeExclude === excludeSessionId
+      this.purgePromise &&
+      this.purgeUid === normalizedUid &&
+      this.purgeExclude === excludeSessionId
     ) {
-      return this.app.operatorPresencePurgePromise;
+      return this.purgePromise;
     }
-    const requestId = ++this.app.operatorPresencePurgeRequestId;
-    this.app.operatorPresencePurgeUid = normalizedUid;
-    this.app.operatorPresencePurgeExclude = excludeSessionId;
+    const requestId = ++this.purgeRequestId;
+    this.purgeUid = normalizedUid;
+    this.purgeExclude = excludeSessionId;
     const rootRef = operatorPresenceRootRef;
     const purgePromise = get(rootRef)
       .then((snapshot) => {
@@ -378,13 +420,13 @@ export class PresenceManager {
       })
       .catch(() => {})
       .finally(() => {
-        if (this.app.operatorPresencePurgeRequestId === requestId) {
-          this.app.operatorPresencePurgePromise = null;
-          this.app.operatorPresencePurgeUid = "";
-          this.app.operatorPresencePurgeExclude = "";
+        if (this.purgeRequestId === requestId) {
+          this.purgePromise = null;
+          this.purgeUid = "";
+          this.purgeExclude = "";
         }
       });
-    this.app.operatorPresencePurgePromise = purgePromise;
+    this.purgePromise = purgePromise;
     return purgePromise;
   }
 
@@ -392,12 +434,12 @@ export class PresenceManager {
    * presence同期処理を次のマイクロタスクに遅延させ、短時間に複数回呼ばれた場合もまとめて実行します。
    */
   queueOperatorPresenceSync() {
-    if (this.app.operatorPresenceSyncQueued) {
+    if (this.syncQueued) {
       return;
     }
-    this.app.operatorPresenceSyncQueued = true;
+    this.syncQueued = true;
     Promise.resolve().then(() => {
-      this.app.operatorPresenceSyncQueued = false;
+      this.syncQueued = false;
       this.syncOperatorPresence();
     });
   }
@@ -410,7 +452,7 @@ export class PresenceManager {
    * @returns {Promise<void>}
    */
   syncOperatorPresence(reason = "context-sync", options = {}) {
-    const primePending = Boolean(this.app.operatorPresencePrimePromise);
+    const primePending = Boolean(this.primePromise);
     const user = this.app.operatorIdentity?.uid ? this.app.operatorIdentity : auth.currentUser || null;
     const uid = String(user?.uid || "").trim();
     if (!uid || !this.app.isAuthorized) {
@@ -460,7 +502,7 @@ export class PresenceManager {
         : reason === "heartbeat";
     const useActiveSchedule = options?.useActiveSchedule !== false;
     const publishScheduleOption = options?.publishSchedule;
-    const sessionId = ensureString(this.app.operatorPresenceSessionId) || this.generatePresenceSessionId();
+    const sessionId = ensureString(this.sessionId) || this.generatePresenceSessionId();
 
     const schedulePublicationExplicit = publishScheduleOption === true;
     const scheduleSuppressed =
@@ -528,10 +570,10 @@ export class PresenceManager {
     const eventName = publishEvent
       ? String(this.app.state?.activeEventName || (selectionConfirmed ? context.eventName : "") || "").trim()
       : "";
-    this.app.operatorPresenceSessionId = sessionId;
+    this.sessionId = sessionId;
     const nextKey = `${eventId}/${sessionId}`;
 
-    if (this.app.operatorPresenceEntryKey && this.app.operatorPresenceEntryKey !== nextKey) {
+    if (this.entryKey && this.entryKey !== nextKey) {
       this.clearOperatorPresence();
     }
 
@@ -542,15 +584,15 @@ export class PresenceManager {
       scheduleLabel,
       sessionId
     });
-    if (reason !== "heartbeat" && signature === this.app.operatorPresenceLastSignature) {
+    if (reason !== "heartbeat" && signature === this.lastSignature) {
       this.scheduleOperatorPresenceHeartbeat();
       return;
     }
-    this.app.operatorPresenceLastSignature = signature;
+    this.lastSignature = signature;
 
     const entryRef = getOperatorPresenceEntryRef(eventId, sessionId);
-    this.app.operatorPresenceEntryKey = nextKey;
-    this.app.operatorPresenceEntryRef = entryRef;
+    this.entryKey = nextKey;
+    this.entryRef = entryRef;
 
     // 完全正規化: eventNameとscheduleLabelは削除（eventIdとscheduleIdから取得可能）
     const payload = {
@@ -570,11 +612,11 @@ export class PresenceManager {
     set(entryRef, payload).catch(() => {});
 
     try {
-      if (this.app.operatorPresenceDisconnect) {
-        this.app.operatorPresenceDisconnect.cancel().catch(() => {});
+      if (this.disconnectOp) {
+        this.disconnectOp.cancel().catch(() => {});
       }
       const disconnectHandle = onDisconnect(entryRef);
-      this.app.operatorPresenceDisconnect = disconnectHandle;
+      this.disconnectOp = disconnectHandle;
       disconnectHandle.remove().catch(() => {});
     } catch (error) {
       // Ignore disconnect cleanup errors.
@@ -594,10 +636,10 @@ export class PresenceManager {
    * 定期的にpresenceを更新するハートビートタイマーを設定します。
    */
   scheduleOperatorPresenceHeartbeat() {
-    if (this.app.operatorPresenceHeartbeat) {
+    if (this.heartbeatTimer) {
       return;
     }
-    this.app.operatorPresenceHeartbeat = setInterval(() => this.touchOperatorPresence(), OPERATOR_PRESENCE_HEARTBEAT_MS);
+    this.heartbeatTimer = setInterval(() => this.touchOperatorPresence(), OPERATOR_PRESENCE_HEARTBEAT_MS);
   }
 
   /**
@@ -605,7 +647,7 @@ export class PresenceManager {
    * @returns {Promise<void>}
    */
   touchOperatorPresence() {
-    if (!this.app.operatorPresenceEntryRef || !this.app.operatorPresenceEntryKey) {
+    if (!this.entryRef || !this.entryKey) {
       this.stopOperatorPresenceHeartbeat();
       return;
     }
@@ -622,9 +664,9 @@ export class PresenceManager {
     const entryUid = ensureString(selfEntry?.uid);
     if (!selfEntry || !entryUid || entryUid !== uid) {
       this.stopOperatorPresenceHeartbeat();
-      this.app.operatorPresenceEntryRef = null;
-      this.app.operatorPresenceEntryKey = "";
-      this.app.operatorPresenceLastSignature = "";
+      this.entryRef = null;
+      this.entryKey = "";
+      this.lastSignature = "";
       Promise.resolve().then(() =>
         this.syncOperatorPresence("heartbeat-recover", { allowFallback: true })
       );
@@ -632,7 +674,7 @@ export class PresenceManager {
     }
 
     const now = Date.now();
-    update(this.app.operatorPresenceEntryRef, {
+    update(this.entryRef, {
       clientTimestamp: now
     }).catch((error) => {
       const codeText = typeof error?.code === "string" ? error.code.toUpperCase() : "";
@@ -641,9 +683,9 @@ export class PresenceManager {
         codeText === "PERMISSION_DENIED" || messageText.includes("permission_denied");
       if (permissionDenied) {
         this.stopOperatorPresenceHeartbeat();
-        this.app.operatorPresenceEntryRef = null;
-        this.app.operatorPresenceEntryKey = "";
-        this.app.operatorPresenceLastSignature = "";
+        this.entryRef = null;
+        this.entryKey = "";
+        this.lastSignature = "";
         Promise.resolve().then(() =>
           this.syncOperatorPresence("heartbeat-recover", { allowFallback: true })
         );
@@ -662,9 +704,9 @@ export class PresenceManager {
    * ハートビートタイマーを解除して、追加のpresence更新を停止します。
    */
   stopOperatorPresenceHeartbeat() {
-    if (this.app.operatorPresenceHeartbeat) {
-      clearInterval(this.app.operatorPresenceHeartbeat);
-      this.app.operatorPresenceHeartbeat = null;
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
     }
   }
 
@@ -674,23 +716,23 @@ export class PresenceManager {
    */
   clearOperatorPresence() {
     this.stopOperatorPresenceHeartbeat();
-    this.app.operatorPresenceSyncQueued = false;
-    this.app.operatorPresenceLastSignature = "";
-    this.app.operatorPresencePrimedEventId = "";
-    this.app.operatorPresencePrimePromise = null;
-    this.app.operatorPresencePrimeTargetEventId = "";
-    this.app.operatorPresencePrimeRequestId += 1;
-    const disconnectHandle = this.app.operatorPresenceDisconnect;
-    this.app.operatorPresenceDisconnect = null;
+    this.syncQueued = false;
+    this.lastSignature = "";
+    this.primedEventId = "";
+    this.primePromise = null;
+    this.primeTargetEventId = "";
+    this.primeRequestId += 1;
+    const disconnectHandle = this.disconnectOp;
+    this.disconnectOp = null;
     if (disconnectHandle && typeof disconnectHandle.cancel === "function") {
       disconnectHandle.cancel().catch(() => {});
     }
-    const entryRef = this.app.operatorPresenceEntryRef;
-    this.app.operatorPresenceEntryRef = null;
-    const hadKey = !!this.app.operatorPresenceEntryKey;
-    this.app.operatorPresenceEntryKey = "";
+    const entryRef = this.entryRef;
+    this.entryRef = null;
+    const hadKey = !!this.entryKey;
+    this.entryKey = "";
     const ensureString = (value) => String(value ?? "").trim();
-    const sessionId = ensureString(this.app.operatorPresenceSessionId);
+    const sessionId = ensureString(this.sessionId);
     if (entryRef && hadKey) {
       remove(entryRef).catch(() => {});
     } else {
