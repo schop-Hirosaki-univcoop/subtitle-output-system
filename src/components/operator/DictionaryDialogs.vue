@@ -7,98 +7,66 @@
     :step="state.loader.step"
     steps-label="辞書の初期化ステップ"
   />
-  <div
-    id="op-dictionary-confirm-dialog"
-    class="modal modal--inline"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="op-dictionary-confirm-dialog-title"
-    :hidden="!state.confirm.open"
-    @keydown="onKeydown($event, () => actions.answerConfirm(false), true)"
-  >
-    <div class="modal-backdrop" @click="actions.answerConfirm(false)"></div>
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 id="op-dictionary-confirm-dialog-title">{{ state.confirm.title }}</h2>
-      </div>
+  <BaseDialog id="op-dictionary-confirm-dialog" labelledby="op-dictionary-confirm-dialog-title" variant="inline" :hidden="!state.confirm.open" @dismiss="actions.answerConfirm(false)" @keydown="onKeydown($event, () => actions.answerConfirm(false), true)">
+    <div class="modal-header">
+      <h2 id="op-dictionary-confirm-dialog-title">{{ state.confirm.title }}</h2>
+    </div>
+    <div class="modal-body">
+      <p>{{ state.confirm.message }}</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" @click="actions.answerConfirm(false)">{{ state.confirm.cancelLabel }}</button>
+      <button id="op-dictionary-confirm-accept-button" type="button" class="btn btn-danger" @click="actions.answerConfirm(true)">
+        {{ state.confirm.confirmLabel }}
+      </button>
+    </div>
+  </BaseDialog>
+  <BaseDialog id="op-dictionary-add-dialog" labelledby="op-dictionary-add-dialog-title" variant="inline" :hidden="!state.add.open" @dismiss="actions.closeAdd()" @keydown="onKeydown($event, actions.closeAdd, false)">
+    <div class="modal-header">
+      <h2 id="op-dictionary-add-dialog-title">語句を追加</h2>
+    </div>
+    <form class="modal-form" @submit.prevent="actions.submitAdd()">
       <div class="modal-body">
-        <p>{{ state.confirm.message }}</p>
+        <div class="modal-field">
+          <label for="op-new-term">単語</label>
+          <input id="op-new-term" v-model="state.add.term" class="input" type="text" maxlength="50" required>
+        </div>
+        <div class="modal-field">
+          <label for="op-new-ruby">ルビ</label>
+          <input id="op-new-ruby" v-model="state.add.ruby" class="input" type="text" maxlength="100" required>
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-ghost" @click="actions.answerConfirm(false)">{{ state.confirm.cancelLabel }}</button>
-        <button id="op-dictionary-confirm-accept-button" type="button" class="btn btn-danger" @click="actions.answerConfirm(true)">
-          {{ state.confirm.confirmLabel }}
-        </button>
+        <button type="button" class="btn btn-ghost" @click="actions.closeAdd()">キャンセル</button>
+        <button type="submit" class="btn btn-primary">追加</button>
       </div>
+    </form>
+  </BaseDialog>
+  <BaseDialog id="op-dictionary-edit-dialog" labelledby="op-dictionary-edit-dialog-title" variant="inline" :hidden="!state.edit.open" @dismiss="actions.closeEdit()" @keydown="onKeydown($event, actions.closeEdit, true)">
+    <div class="modal-header">
+      <h2 id="op-dictionary-edit-dialog-title">語句を編集</h2>
     </div>
-  </div>
-  <div
-    id="op-dictionary-add-dialog"
-    class="modal modal--inline"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="op-dictionary-add-dialog-title"
-    :hidden="!state.add.open"
-    @keydown="onKeydown($event, actions.closeAdd, false)"
-  >
-    <div class="modal-backdrop" @click="actions.closeAdd()"></div>
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 id="op-dictionary-add-dialog-title">語句を追加</h2>
+    <form class="modal-form" @submit.prevent="actions.submitEdit()">
+      <div class="modal-body">
+        <div class="modal-field">
+          <label for="op-dictionary-edit-term">単語</label>
+          <input id="op-dictionary-edit-term" v-model="state.edit.term" class="input" type="text" maxlength="50" required>
+        </div>
+        <div class="modal-field">
+          <label for="op-dictionary-edit-ruby">ルビ</label>
+          <input id="op-dictionary-edit-ruby" v-model="state.edit.ruby" class="input" type="text" maxlength="100" required>
+        </div>
       </div>
-      <form class="modal-form" @submit.prevent="actions.submitAdd()">
-        <div class="modal-body">
-          <div class="modal-field">
-            <label for="op-new-term">単語</label>
-            <input id="op-new-term" v-model="state.add.term" class="input" type="text" maxlength="50" required>
-          </div>
-          <div class="modal-field">
-            <label for="op-new-ruby">ルビ</label>
-            <input id="op-new-ruby" v-model="state.add.ruby" class="input" type="text" maxlength="100" required>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" @click="actions.closeAdd()">キャンセル</button>
-          <button type="submit" class="btn btn-primary">追加</button>
-        </div>
-      </form>
-    </div>
-  </div>
-  <div
-    id="op-dictionary-edit-dialog"
-    class="modal modal--inline"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="op-dictionary-edit-dialog-title"
-    :hidden="!state.edit.open"
-    @keydown="onKeydown($event, actions.closeEdit, true)"
-  >
-    <div class="modal-backdrop" @click="actions.closeEdit()"></div>
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 id="op-dictionary-edit-dialog-title">語句を編集</h2>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" :disabled="state.edit.submitting" @click="actions.closeEdit()">キャンセル</button>
+        <button type="submit" class="btn btn-primary" :disabled="state.edit.submitting">更新</button>
       </div>
-      <form class="modal-form" @submit.prevent="actions.submitEdit()">
-        <div class="modal-body">
-          <div class="modal-field">
-            <label for="op-dictionary-edit-term">単語</label>
-            <input id="op-dictionary-edit-term" v-model="state.edit.term" class="input" type="text" maxlength="50" required>
-          </div>
-          <div class="modal-field">
-            <label for="op-dictionary-edit-ruby">ルビ</label>
-            <input id="op-dictionary-edit-ruby" v-model="state.edit.ruby" class="input" type="text" maxlength="100" required>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" :disabled="state.edit.submitting" @click="actions.closeEdit()">キャンセル</button>
-          <button type="submit" class="btn btn-primary" :disabled="state.edit.submitting">更新</button>
-        </div>
-      </form>
-    </div>
-  </div>
+    </form>
+  </BaseDialog>
 </template>
 
 <script setup>
+import BaseDialog from "../BaseDialog.vue";
 import ToolLoader from './ToolLoader.vue';
 import { dictionaryState as state, useDictionaryDialogsActions, DICTIONARY_LOADER_STEPS } from '../../operator/dictionary-state.js';
 import { closeOnDialogKey as onKeydown } from '../../operator/dialog-keys.js';
