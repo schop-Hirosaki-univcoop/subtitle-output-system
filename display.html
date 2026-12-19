@@ -64,13 +64,16 @@
       --side-telop-right-accent: #114ba8;
       --side-telop-right-highlight: linear-gradient(120deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
       /* 文字の色と縁取り：どの文字も同じものを使う。
-         縁取りは文字の外側に引くなめらかな線（-webkit-text-stroke）。線は文字の輪郭の内と外に半分ずつ描かれ、
-         内側は文字で隠れる（paint-order: stroke fill）ので、見える太さは線の幅の半分 */
+         縁取りは2つを重ねて作る：
+         - 内側の 6 割：文字の外側に引く線（-webkit-text-stroke）。角はとがる。線は輪郭の内と外に半分ずつ描かれ、
+           内側は文字で隠れる（paint-order: stroke fill）ので、見える太さは線の幅の半分
+         - 外側の 4 割と、ぼかし・ネオンの光：SVG のフィルター（下の .telop-filters）。角がわずかに丸くなる
+         色は座布団と同じ深い紺 */
       --telop-text: #f5f7ff;
-      --telop-outline: rgba(0,0,0,.9);
-      --telop-stroke: 0.4vw;          /* 見える縁取り 0.2vw：ラジオネーム・ジャンル・サイドテロップ */
-      --telop-stroke-question: 0.6vw; /* 見える縁取り 0.3vw：質問文 */
-      --telop-stroke-ruby: 0.3vw;     /* 見える縁取り 0.15vw：ルビ */
+      --telop-outline: rgba(6,16,31,.95);
+      --telop-stroke: 0.21vw;          /* 線の幅（見える 0.105vw）＋フィルターで、縁取り 0.17vw：ラジオネーム・ジャンル・サイドテロップ */
+      --telop-stroke-question: 0.3vw;  /* 線の幅（見える 0.15vw）＋フィルターで、縁取り 0.25vw：質問文 */
+      --telop-stroke-ruby: 0.15vw;     /* ルビの線の幅 */
     }
     /* 低負荷モード（?lowgpu=1 で body.low-gpu を付与） */
     .low-gpu {
@@ -127,7 +130,6 @@
       line-height: 1.2;
       text-align: center;
       -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
-      text-shadow: 0 0 1vw rgba(0,234,255,.15);
       transition: opacity .18s ease, transform .18s ease;
       transform-origin: center;
       overflow: visible;
@@ -137,6 +139,10 @@
     #side-telop-left {
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       font-weight: 700;
+    }
+    /* 左サイドテロップの文字だけに、外側の縁取りとぼかし（枠には掛けない） */
+    #side-telop-left .side-telop__body {
+      filter: url(#telop-outline);
     }
     
     /* サイドテロップ用：グラデ枠＋外側グロー */
@@ -207,9 +213,6 @@
       font-weight: 700;
       letter-spacing: .01em;
       -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
-      text-shadow:
-        0 0 1vw rgba(0,234,255,.22),
-        0 0 1.5vw rgba(255,42,109,.16);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       color: var(--telop-text);
@@ -226,6 +229,11 @@
       text-align: center;
     }
     /* 斜めのネオンの帯（文字の後ろ）。文字を囲む箱の左下から右上へ、太さ 0.3em */
+    /* 右サイドテロップの文字：外側の縁取り・濃いぼかし・ネオンの光（帯より上に描く） */
+    #side-telop-right .side-telop__line {
+      position: relative;
+      filter: url(#telop-outline-glow);
+    }
     #side-telop-right .side-telop__body::after {
       content: "";
       position: absolute;
@@ -394,7 +402,7 @@
       font-size: calc(90vw / 26);
       line-height: 1.2;
       -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
-      text-shadow: 0 0 1.6vw rgba(0,234,255,.18);
+      filter: url(#telop-outline);  /* 外側の縁取りとぼかし */
       letter-spacing: .01em;
     }
     #radio-name::before{
@@ -427,6 +435,11 @@
       border-right: 0.18vw solid rgba(255,255,255,.16);
       -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
       margin-block: auto;
+    }
+    /* ジャンルの文字に、外側の縁取りとぼかし（区切りの線には掛けない） */
+    .genre-panel__label,
+    .genre-panel__value {
+      filter: url(#telop-outline);
     }
     .genre-panel__label {
       font-size: calc(90vw / 44);
@@ -466,9 +479,6 @@
       overflow-wrap: anywhere;      /* 英数や句読点が続いても崩れにくく */
       color: var(--telop-text);
       -webkit-text-stroke: var(--telop-stroke-question) var(--telop-outline);
-      text-shadow:
-        0 0 1vw rgba(0,234,255,.22),
-        0 0 1.5vw rgba(255,42,109,.16);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       margin: auto;
@@ -479,6 +489,7 @@
        どこまで縮めて何行にするかは scripts/display/question-fit.js が決める */
     .question__text {
       display: block;
+      filter: url(#telop-outline-question);  /* 外側の縁取り・濃いぼかし・ネオンの光 */
       width: var(--q-text-width, auto);
       transform: scaleX(var(--q-scale, 1));
       transform-origin: left top;
@@ -528,6 +539,13 @@
       -webkit-text-stroke: var(--telop-stroke-ruby) var(--telop-outline);
       text-shadow: none;
     }
+    /* 縁取りのフィルターの定義（見えない） */
+    .telop-filters {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
     /* 計測用クローンでは一切のモーションを無効化（高さだけ測る） */
     [data-probe],
     [data-probe] * { animation: none !important; transition: none !important; }
@@ -536,6 +554,49 @@
   </style>
 </head>
 <body>
+  <!-- 縁取りの外側・ぼかし・ネオンの光（SVG のフィルター）。
+       文字をぼかしてから一定の濃さで切ると、どの向きにも同じだけ太り、角がわずかに丸い縁取りになる。
+       ぼかしの値（stdDeviation）は 1920×1080 での px。画面の幅が変わったら、scripts/display/filter-scale.js が
+       data-base の値を「画面の幅 ÷ 1920」倍にして掛け直す -->
+  <svg class="telop-filters" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- ラジオネーム・ジャンル・左サイドテロップ -->
+      <filter id="telop-outline" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.65" data-base="0.65"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="3" data-base="3"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="0.9"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="8" data-base="8"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+        <feMerge><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <!-- 質問文：濃いぼかしとネオンの光 -->
+      <filter id="telop-outline-question" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.95" data-base="0.95"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="5" data-base="5"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="1"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="12" data-base="12"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.95"/></feComponentTransfer>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="9.6" data-base="9.6"/><feComponentTransfer result="glow1"><feFuncA type="linear" slope="0.22"/></feComponentTransfer>
+        <feFlood flood-color="#00eaff"/><feComposite in2="glow1" operator="in" result="glowA"/>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="14.4" data-base="14.4"/><feComponentTransfer result="glow2"><feFuncA type="linear" slope="0.16"/></feComponentTransfer>
+        <feFlood flood-color="#ff2a6d"/><feComposite in2="glow2" operator="in" result="glowB"/>
+        <feMerge><feMergeNode in="glowA"/><feMergeNode in="glowB"/><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <!-- 右サイドテロップ：濃いぼかしとネオンの光 -->
+      <filter id="telop-outline-glow" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.65" data-base="0.65"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="5" data-base="5"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="1"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="12" data-base="12"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.95"/></feComponentTransfer>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="9.6" data-base="9.6"/><feComponentTransfer result="glow1"><feFuncA type="linear" slope="0.22"/></feComponentTransfer>
+        <feFlood flood-color="#00eaff"/><feComposite in2="glow1" operator="in" result="glowA"/>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="14.4" data-base="14.4"/><feComponentTransfer result="glow2"><feFuncA type="linear" slope="0.16"/></feComponentTransfer>
+        <feFlood flood-color="#ff2a6d"/><feComposite in2="glow2" operator="in" result="glowB"/>
+        <feMerge><feMergeNode in="glowA"/><feMergeNode in="glowB"/><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+  </svg>
   <!-- 表示領域: 画面下部に固定する 16:9 のテロップキャンバス -->
   <div id="telop-canvas">
     <div class="side-telops" aria-live="polite">

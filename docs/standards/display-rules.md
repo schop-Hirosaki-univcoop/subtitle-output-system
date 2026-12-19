@@ -14,7 +14,7 @@
 ## 長さ
 
 - **画面の幅（vw）で書きます。** ディスプレイは画面の大きさが変わっても、同じ比率で拡大・縮小されて見えるようにするためです。字の大きさに対する長さ（ルビの位置、帯の太さなど）は `em` で書きます。
-- `px` と `rem` は使いません（テストで確かめる）。画面幅の切り替え（`@media`）は `em` で書きます。
+- `px` と `rem` は使いません（テストで確かめる）。画面幅の切り替え（`@media`）は `em` で書きます。例外は、SVG のフィルターのぼかしの値だけです（「字」の縁取りを参照）。
 - ほかの画面の「長さは 1rem × 2ⁿ」「padding は V 2V」「字は6つの大きさ」は、ディスプレイには当てはめません（`tests/css-rules.test.mjs` の対象外）。
 
 ## 字
@@ -22,10 +22,11 @@
 - 書体は **源暎ゴシックP** だけを使います（Regular・Bold、質問文は日本語に H-KL）。ほかの書体を読み込まない。
 - 字の大きさは `calc(90vw / N)` の形で書きます。N は「セーフエリアの幅に、何文字並べるか」です（質問文 23.7、ラジオネーム 26、ジャンル 34 など）。
 - 白い文字の色は `--telop-text` の1つだけです。
-- **縁取り**は、文字の外側に引くなめらかな線です（`-webkit-text-stroke` と `paint-order: stroke fill`）。影（`text-shadow`）を何方向にも重ねて縁取りを作らない（角が段になるため）。
-  - 線は輪郭の内と外に半分ずつ描かれ、内側は文字で隠れるので、線の幅は見える太さの2倍にする。
-  - 色は `--telop-outline`、太さは `--telop-stroke`（0.2vw に見える）・`--telop-stroke-question`（質問文、0.3vw）・`--telop-stroke-ruby`（ルビ、0.15vw）。
-  - `text-shadow` は、ネオンの淡い光にだけ使う。
+- **縁取り**は、座布団と同じ深い紺（`--telop-outline`）で、2つを重ねて作ります。見える太さは質問文 0.25vw、ほかの文字 0.17vw。影（`text-shadow`）を何方向にも重ねて縁取りを作らない（角が段になるため）。
+  - 内側の6割：文字の外側に引く線（`-webkit-text-stroke` と `paint-order: stroke fill`）。線は輪郭の内と外に半分ずつ描かれ、内側は文字で隠れるので、線の幅は見える太さの2倍にする（`--telop-stroke`・`--telop-stroke-question`・`--telop-stroke-ruby`）。
+  - 外側の4割とぼかし・ネオンの光：display.html の SVG のフィルター（`.telop-filters`。`telop-outline`・`telop-outline-question`・`telop-outline-glow`）。文字をぼかしてから一定の濃さで切るので、角がわずかに丸くなる。HTML の文字の線には `stroke-linejoin` が効かないため、こうしている。
+  - 質問文と右サイドテロップは、外側を濃くぼかす。合成（`mix-blend-mode`）は使わない（質問文・サイドテロップは独立した層なので、座布団や映像の色と混ざらず、ふつうに重ねるのと同じになる）。
+  - **例外：フィルターのぼかしの値は px**（SVG のフィルターには vw が使えない）。1920×1080 での値を `data-base` に書き、`scripts/display/filter-scale.js` が画面の幅が変わるたびに「画面の幅 ÷ 1920」倍にして掛け直す。値を変えるときは `stdDeviation` と `data-base` の両方を変える（`tests/display-filter-scale.test.mjs` が確かめる）。
 
 ## 見やすさ
 
