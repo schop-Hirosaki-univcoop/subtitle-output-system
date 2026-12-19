@@ -5,10 +5,6 @@ import {
   onValue,
   questionIntakeEventsRef,
   questionIntakeSchedulesRef,
-  displayPresenceRootRef,
-  getDisplayPresenceEntryRef,
-  update,
-  remove,
   ref,
   database,
   query,
@@ -20,19 +16,16 @@ import { normalizeScheduleId, normalizeEventId, buildScheduleKey } from "../shar
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
   questionStatusEventPath,
-  displaySessionsPath,
   QUESTION_INTAKE_TOKENS_PATH,
   NORMAL_QUESTIONS_PATH,
   PICKUP_QUESTIONS_PATH
 } from "../shared/rtdb-paths.js";
-import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
-import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-session-signature.js";
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
-import { DISPLAY_ASSET, displayAssetStatusFrom, isDisplayAssetMissing } from "./display-asset.js";
-import { isLiveDisplaySession, liveDisplaySessions } from "./display-sessions.js";
+import { DISPLAY_ASSET } from "./display-status.js";
+import { DisplayMonitor } from "./display-monitor.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
@@ -93,7 +86,7 @@ function createInitialState() {
     isDisplaySessionActive: false,
     displaySessionLastActive: null,
     renderChannelOnline: null,
-    /** display.html があるか（display-asset.js の DISPLAY_ASSET） */
+    /** display.html があるか（display-status.js の DISPLAY_ASSET） */
     displayAsset: DISPLAY_ASSET.UNCHECKED,
     autoLockAttemptKey: "",
     autoLockAttemptAt: 0,
@@ -122,15 +115,6 @@ const DOM_EVENT_BINDINGS = [
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 
-/** セッションの期限など（表示に関わらない項目）だけを写します。代入ではなく書き換えなので、質問一覧は読み直さない。 */
-function copyVolatileSessionFields(target, source) {
-  if (!target || !source || typeof target !== "object") return;
-  VOLATILE_SESSION_KEYS.forEach((key) => {
-    if (key in source) target[key] = source[key];
-  });
-}
-const DISPLAY_PRESENCE_STALE_THRESHOLD_MS = 90_000;
-const DISPLAY_PRESENCE_CLEANUP_INTERVAL_MS = 30_000;
 
 const MODULE_METHOD_GROUPS = [
   {
@@ -294,24 +278,6 @@ function bindDomEvents(app) {
   });
 }
 
-/**
- * setTimeout/clearTimeout を提供するホストを解決します。
- * ブラウザ環境が存在しないテスト実行時でも安定してタイマーを利用するためのフォールバックです。
- * @returns {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }}
- */
-function getTimerHost() {
-  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
-    return window;
-  }
-  if (typeof globalThis !== "undefined" && typeof globalThis.setTimeout === "function") {
-    return globalThis;
-  }
-  return {
-    setTimeout,
-    clearTimeout
-  };
-}
-
 export class OperatorApp {
   /**
    * 画面構築時にDOMキャッシュと初期状態を準備し、埋め込みモードなどの文脈情報を読み取ります。
@@ -351,14 +317,7 @@ export class OperatorApp {
       onPickup: (pickup) => this.receivePickupSnapshot(pickup),
       onPickupError: (error) => this.handlePickupSnapshotError(error)
     });
-    this.displaySessionUnsubscribe = null;
-    this.displaySessionSubscribedEventId = "";
-    this.displayPresenceUnsubscribe = null;
-    this.displayPresenceCleanupTimer = 0;
-    this.displayPresenceEntries = [];
-    this.displayPresencePrimedForSession = false;
-    this.displayPresencePrimedSessionId = "";
-    this.displayAssetProbe = null;
+    this.displayMonitor = new DisplayMonitor(this);
     this.updateTriggerUnsubscribe = null;
     this.renderUnsubscribe = null;
     this.currentRenderPath = null;
@@ -496,24 +455,6 @@ export class OperatorApp {
     }
 
     return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
-  }
-
-  /**
-   * 選んでいるイベントに、期限内の有効なディスプレイのセッションがあるか（購読で集めた一覧を、いまの時刻で確かめる）。
-   * @returns {boolean}
-   */
-  hasActiveDisplaySession(now = Date.now()) {
-    return liveDisplaySessions(this.state?.displaySessions, now).length > 0;
-  }
-
-  /**
-   * レンダリングチャンネルのリアルタイム更新が有効かどうかを確認します。
-   * presenceが有効でもレンダーが切断されている場合はfalseを返します。
-   * @returns {boolean}
-   */
-  isDisplayOnline() {
-    const renderOnline = this.state?.renderChannelOnline !== false;
-    return !!this.state?.isDisplaySessionActive && renderOnline;
   }
 
   /**
@@ -728,78 +669,10 @@ export class OperatorApp {
     this.attachRenderMonitor();
     this.applyInitialDictionaryState();
     this.applyInitialLogsState();
-    this.probeDisplayAssetAvailability().catch(() => {});
+    this.displayMonitor.probeAsset().catch(() => {});
     onAuthStateChanged(auth, (user) => {
       this.authManager.handleAuthState(user);
     });
-  }
-
-  /**
-   * display.html の存在可否を確認し、送出機能の利用可否と整合させます。
-   * @returns {Promise<boolean>}
-   */
-  probeDisplayAssetAvailability() {
-    if (this.displayAssetProbe) {
-      return this.displayAssetProbe;
-    }
-    const finalize = (available) => {
-      const normalized = available === true ? true : available === false ? false : null;
-      this.state.displayAsset = displayAssetStatusFrom(normalized);
-      this.displayAssetProbe = null;
-      this.refreshActionPanel();
-      this.renderChannelBanner();
-      return normalized;
-    };
-    this.state.displayAsset = DISPLAY_ASSET.CHECKING;
-    if (typeof window === "undefined" || typeof fetch !== "function") {
-      return Promise.resolve(finalize(true));
-    }
-    let assetUrl;
-    try {
-      assetUrl = new URL("display.html", window.location.href);
-    } catch (error) {
-      return Promise.resolve(finalize(true));
-    }
-    const fetchWithMethod = async (method) => {
-      const response = await fetch(assetUrl.toString(), {
-        method,
-        cache: "no-store",
-        credentials: "same-origin"
-      });
-      return response;
-    };
-    const performProbe = async () => {
-      try {
-        const headResponse = await fetchWithMethod("HEAD");
-        if (headResponse.status === 404) {
-          return false;
-        }
-        if (headResponse.ok) {
-          return true;
-        }
-        if (headResponse.status !== 405 && headResponse.status !== 501) {
-          return headResponse.ok ? true : null;
-        }
-      } catch (error) {
-        // Fallback to GET probe below.
-      }
-      try {
-        const getResponse = await fetchWithMethod("GET");
-        if (getResponse.status === 404) {
-          return false;
-        }
-        if (getResponse.ok) {
-          return true;
-        }
-        return null;
-      } catch (error) {
-        return null;
-      }
-    };
-    this.displayAssetProbe = performProbe()
-      .then((available) => finalize(available))
-      .catch(() => finalize(null));
-    return this.displayAssetProbe;
   }
 
   /**
@@ -952,21 +825,7 @@ export class OperatorApp {
   cleanupRealtime() {
     this.presenceManager.clearOperatorPresence();
     this.questionSource.stop();
-    if (this.displaySessionUnsubscribe) {
-      this.displaySessionUnsubscribe();
-      this.displaySessionUnsubscribe = null;
-    }
-    if (this.displayPresenceUnsubscribe) {
-      this.displayPresenceUnsubscribe();
-      this.displayPresenceUnsubscribe = null;
-    }
-    if (this.displayPresenceCleanupTimer) {
-      clearTimeout(this.displayPresenceCleanupTimer);
-      this.displayPresenceCleanupTimer = 0;
-    }
-    this.displayPresenceEntries = [];
-    this.displayPresencePrimedForSession = false;
-    this.displayPresencePrimedSessionId = "";
+    this.displayMonitor.stop();
     if (this.questionStatusUnsubscribe) {
       this.questionStatusUnsubscribe();
       this.questionStatusUnsubscribe = null;
@@ -1311,316 +1170,4 @@ export class OperatorApp {
     });
   }
 
-  /**
-   * 送出端末とのセッション情報を監視し、リンク状態の変化をUIへ反映します。
-   */
-  startDisplaySessionMonitor() {
-    if (this.displaySessionUnsubscribe) this.displaySessionUnsubscribe();
-    // 選択中のイベントに対応するセッションを監視（複数display.htmlの同時表示に対応）
-    const activeEventId = String(this.state?.activeEventId || "").trim();
-    if (!activeEventId) {
-      // eventIdが必須のため、空の場合は監視しない
-      this.displaySessionUnsubscribe = null;
-      this.displaySessionSignature = null;
-      this.state.displaySession = null;
-      this.state.displaySessions = [];
-      return;
-    }
-    this.displaySessionSignature = null;
-    const sessionsRef = ref(database, displaySessionsPath(activeEventId));
-    this.displaySessionUnsubscribe = onValue(
-      sessionsRef,
-      (snapshot) => {
-        const raw = snapshot.val() || null;
-        const now = Date.now();
-        const activeEventId = String(this.state?.activeEventId || "").trim();
-        
-        // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、全てのセッションを処理
-        let activeSessions = [];
-        let hasActiveSession = false;
-        let representativeSession = null;
-        let representativeAssignment = null;
-
-        if (raw && typeof raw === "object") {
-          // オブジェクトの場合（sessions/{uid}形式）
-          Object.entries(raw).forEach(([uid, data]) => {
-            if (!data || typeof data !== "object") return;
-            const expiresAt = Number(data.expiresAt || 0);
-            const status = String((data.status || "")).trim();
-            const isActive = status === "active" && expiresAt > now;
-            if (isActive) {
-              hasActiveSession = true;
-              activeSessions.push({ uid, session: data });
-              
-              // assignmentが存在するセッションを優先的に代表として使用
-              const sessionAssignment = data.assignment && typeof data.assignment === "object" ? data.assignment : null;
-              const hasAssignment = !!sessionAssignment;
-              
-              // まだ代表セッションが選ばれていない場合、または現在の代表セッションにassignmentがなく、このセッションにassignmentがある場合
-              if (!representativeSession || (!representativeAssignment && hasAssignment)) {
-                representativeSession = data;
-                // 割り当ては、GAS が日程の固定（承認）のときに書いた assignment だけ。
-                // ディスプレイ自身の URL の日程（eventId・scheduleId）を割り当てとみなすと、
-                // 承認されていないのに「固定済み」と出て、承認し直せなかった（B18）
-                representativeAssignment = sessionAssignment;
-              }
-            }
-          });
-        }
-
-        // representativeSessionにassignmentを設定（getDisplayAssignment()で参照されるため）
-        if (representativeSession && representativeAssignment) {
-          representativeSession.assignment = representativeAssignment;
-        }
-
-        // ディスプレイは 20 秒ごとに期限を延ばす。表示に関わる中身が同じなら、期限だけを今のセッションに写し、
-        // 一覧・バナー・競合の判定などは作り直さない（state.displaySession に代入すると質問一覧が読み直す）
-        const signature = displaySessionSignature(activeSessions, representativeSession);
-        if (signature === this.displaySessionSignature && this.state.displaySession && representativeSession) {
-          const current = Array.isArray(this.state.displaySessions) ? this.state.displaySessions : [];
-          activeSessions.forEach(({ uid, session }) => {
-            const target = current.find((entry) => String(entry?.uid || "") === String(session?.uid || uid));
-            if (target) copyVolatileSessionFields(target, session);
-          });
-          copyVolatileSessionFields(this.state.displaySession, representativeSession);
-          this.evaluateDisplaySessionActivity("session-snapshot");
-          return;
-        }
-        this.displaySessionSignature = signature;
-
-        this.state.displaySession = representativeSession;
-        this.state.displaySessions = activeSessions.map(({ session }) => session); // 全有効セッションを保存
-        this.evaluateDisplaySessionActivity("session-snapshot");
-        
-        // デバッグログ: セッション情報を確認
-        
-        // 現在選択中のイベントと一致する場合のみchannelAssignmentを設定
-        // イベントが選択されていない場合、または別のイベントの場合はnullに設定
-        if (!activeEventId) {
-          // イベントが選択されていない場合は、channelAssignmentをnullに設定
-          this.state.channelAssignment = null;
-        } else {
-          if (representativeAssignment) {
-            const assignmentEventId = String(representativeAssignment.eventId || "").trim();
-            this.state.channelAssignment = assignmentEventId === activeEventId ? representativeAssignment : null;
-            
-            // デバッグログ: channelAssignment設定
-          } else {
-            const rawAssignment = this.getDisplayAssignment();
-            if (rawAssignment && activeEventId) {
-              const assignmentEventId = String(rawAssignment.eventId || "").trim();
-              this.state.channelAssignment = assignmentEventId === activeEventId ? rawAssignment : null;
-              
-              // デバッグログ: channelAssignment設定（フォールバック）
-            } else {
-              this.state.channelAssignment = null;
-              
-              // デバッグログ: channelAssignmentがnullに設定された
-            }
-          }
-        }
-        this.updateScheduleContext({ presenceOptions: { allowFallback: false }, trackIntent: false });
-        this.refreshActionPanel();
-        this.renderQuestions();
-        this.renderChannelBanner();
-        this.evaluateScheduleConflict();
-      },
-      (error) => {
-        logDisplayLinkError("Display session monitor error", error);
-      }
-    );
-  }
-
-  /**
-   * 送出端末からのpresenceハートビートを監視し、必要に応じてセッションの生存期間を更新します。
-   */
-  startDisplayPresenceMonitor() {
-    if (this.displayPresenceUnsubscribe) this.displayPresenceUnsubscribe();
-    this.displayPresenceUnsubscribe = onValue(
-      displayPresenceRootRef,
-      (snapshot) => {
-        const raw = snapshot.val() || {};
-        this.displayPresenceEntries = this.normalizeDisplayPresenceEntries(raw);
-        this.evaluateDisplaySessionActivity("presence-update");
-        this.performDisplayPresenceCleanup({ scheduleNext: false, reason: "presence-snapshot" });
-        this.scheduleDisplayPresenceCleanup();
-      },
-      (error) => {
-        logDisplayLinkError("Display presence monitor error", error);
-      }
-    );
-    this.scheduleDisplayPresenceCleanup();
-  }
-
-  /**
-   * presenceノードを配列形式に正規化し、更新時刻でソートした結果を返します。
-   * @param {Record<string, any>} raw
-   * @returns {Array<object>}
-   */
-  normalizeDisplayPresenceEntries(raw) {
-    const now = Date.now();
-    const entries = [];
-    if (!raw || typeof raw !== "object") {
-      return entries;
-    }
-    Object.entries(raw).forEach(([uid, payload]) => {
-      if (!payload || typeof payload !== "object") {
-        return;
-      }
-      const sessionId = String(payload.sessionId || "").trim();
-      const normalizedUid = String(uid || "").trim();
-      if (!sessionId || !normalizedUid) {
-        return;
-      }
-      const entry = {
-        uid: normalizedUid,
-        sessionId,
-        eventId: String(payload.eventId || "").trim(),
-        scheduleId: normalizeScheduleId(payload.scheduleId || ""),
-        channelEventId: String(payload.channelEventId || "").trim(),
-        channelScheduleId: normalizeScheduleId(payload.channelScheduleId || ""),
-        assignmentEventId: String(payload.assignmentEventId || "").trim(),
-        assignmentScheduleId: normalizeScheduleId(payload.assignmentScheduleId || ""),
-        status: String(payload.status || "").trim(),
-        reason: String(payload.reason || "").trim(),
-        updatedBy: String(payload.updatedBy || "").trim(),
-        version: String(payload.version || "").trim(),
-        clientTimestamp: Number(payload.clientTimestamp || 0) || 0,
-        lastSeenAt: Number(payload.lastSeenAt || 0) || 0
-      };
-      entry.freshTimestamp = Math.max(entry.lastSeenAt || 0, entry.clientTimestamp || 0);
-      entry.isStale = entry.freshTimestamp ? now - entry.freshTimestamp > DISPLAY_PRESENCE_STALE_THRESHOLD_MS : true;
-      entries.push(entry);
-    });
-    entries.sort((a, b) => (b.freshTimestamp || 0) - (a.freshTimestamp || 0));
-    return entries;
-  }
-
-  /**
-   * displayのpresence・セッション情報からアクティブ状態を再計算し、必要に応じてセッションTTLを更新します。
-   * @param {string} reason
-   */
-  evaluateDisplaySessionActivity(reason = "unknown") {
-    const previousActive = this.state.isDisplaySessionActive;
-    const activeEventId = String(this.state?.activeEventId || "").trim();
-    const presenceEntries = Array.isArray(this.displayPresenceEntries) ? this.displayPresenceEntries : [];
-    // 購読で集めた一覧は、届いたときの時刻で選んだもの。閉じたディスプレイのセッションは期限切れで残るので、いまの時刻で確かめ直す
-    const now = Date.now();
-    const displaySessions = liveDisplaySessions(this.state.displaySessions, now);
-    const representativeSession = isLiveDisplaySession(this.state.displaySession, now) ? this.state.displaySession : null;
-    
-    // 複数display.html対応: いずれかのセッションが接続していればOK
-    // presenceエントリとセッションを照合して、有効な接続があるか確認
-    let hasActiveConnection = false;
-    let activePresenceEntry = null;
-    
-    // 有効なセッションがある場合
-    if (displaySessions.length > 0) {
-      // セッションスナップショットから有効なセッションを確認
-      if (representativeSession) {
-        const sessionEventId = String(representativeSession?.eventId || "").trim();
-        const assignmentEventId = representativeSession?.assignment && typeof representativeSession.assignment === "object"
-          ? String(representativeSession.assignment.eventId || "").trim()
-          : "";
-        const sessionMatchesActiveEvent = !activeEventId || !sessionEventId || sessionEventId === activeEventId || assignmentEventId === activeEventId;
-        if (sessionMatchesActiveEvent) {
-          hasActiveConnection = true;
-        }
-      }
-      // displaySessionsからも確認（複数セッションがある場合）
-      if (displaySessions.length > 0) {
-        const hasMatchingSession = displaySessions.some((session) => {
-          if (!session) return false;
-          const sessionEventId = String(session.eventId || "").trim();
-          const assignmentEventId = session.assignment && typeof session.assignment === "object"
-            ? String(session.assignment.eventId || "").trim()
-            : "";
-          return !activeEventId || !sessionEventId || sessionEventId === activeEventId || assignmentEventId === activeEventId;
-        });
-        if (hasMatchingSession) {
-          hasActiveConnection = true;
-        }
-      }
-    }
-    
-    // presenceエントリから有効な接続を確認
-    if (presenceEntries.length > 0) {
-      activePresenceEntry = presenceEntries.find((entry) => {
-        // イベントが選択されていない場合は、すべてのエントリを対象とする（後方互換性）
-        if (!activeEventId) {
-          return !entry.isStale;
-        }
-        // 現在選択中のイベントに対応するエントリを探す
-        const entryEventId = String(entry.eventId || entry.channelEventId || entry.assignmentEventId || "").trim();
-        if (entryEventId !== activeEventId) {
-          return false;
-        }
-        return !entry.isStale;
-      }) || null;
-      
-      if (activePresenceEntry) {
-        hasActiveConnection = true;
-        this.displayPresencePrimedForSession = true;
-        this.displayPresencePrimedSessionId = String(activePresenceEntry.sessionId || "").trim();
-        // セッションの期限はディスプレイ自身が heartbeat で延ばす（display-session.js）。
-        // 以前はオペレーター全員がここでも延ばしていて、その書き込みを全員が受けて一覧などを作り直していた
-      }
-    }
-    
-    const allowActive = !isDisplayAssetMissing(this.state.displayAsset);
-    const nextActive = allowActive && hasActiveConnection;
-    this.state.isDisplaySessionActive = nextActive;
-
-    if (nextActive && this.state.renderChannelOnline === false) {
-      this.updateRenderAvailability(null);
-    }
-
-    if (this.state.displaySessionLastActive !== null && this.state.displaySessionLastActive !== nextActive) {
-      this.toast(
-        nextActive ? "ディスプレイと接続しました。" : "ディスプレイとの接続を確認できません。",
-        nextActive ? "success" : "error"
-      );
-    }
-    this.state.displaySessionLastActive = nextActive;
-
-    if (previousActive !== nextActive) {
-      this.refreshActionPanel();
-    }
-  }
-
-  /**
-   * presence情報の定期的なクリーンアップを予約します。
-   */
-  scheduleDisplayPresenceCleanup() {
-    if (this.displayPresenceCleanupTimer) {
-      return;
-    }
-    const timerHost = getTimerHost();
-    this.displayPresenceCleanupTimer = timerHost.setTimeout(() => {
-      this.displayPresenceCleanupTimer = 0;
-      this.performDisplayPresenceCleanup();
-    }, DISPLAY_PRESENCE_CLEANUP_INTERVAL_MS);
-  }
-
-  /**
-   * 古いpresenceエントリの削除やセッション失効処理を実行します。
-   */
-  performDisplayPresenceCleanup(options = {}) {
-    const { scheduleNext = true, reason = "presence-cleanup" } = options || {};
-    const entries = Array.isArray(this.displayPresenceEntries) ? this.displayPresenceEntries : [];
-    const now = Date.now();
-    entries.forEach((entry) => {
-      if (!entry || !entry.uid || !entry.isStale) {
-        return;
-      }
-      const staleFor = now - (entry.freshTimestamp || 0);
-      if (staleFor > DISPLAY_PRESENCE_STALE_THRESHOLD_MS * 1.5) {
-        remove(getDisplayPresenceEntryRef(entry.uid)).catch(() => {});
-      }
-    });
-    this.evaluateDisplaySessionActivity(reason);
-    if (scheduleNext) {
-      this.scheduleDisplayPresenceCleanup();
-    }
-  }
 }

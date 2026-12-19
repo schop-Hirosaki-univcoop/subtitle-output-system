@@ -5,7 +5,7 @@ import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel } from "./utils.js";
-import { isDisplayAssetMissing } from "./display-asset.js";
+import { isDisplayAssetMissing } from "./display-status.js";
 import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
   questionListState,
@@ -450,7 +450,7 @@ export function updateScheduleContext(app, options = {}) {
     // 現在のassignmentと一致しない場合、またはassignmentが存在しない場合に自動設定
     if (!currentAssignment || assignmentEventId !== eventId || assignmentScheduleId !== normalizedScheduleId) {
       // ディスプレイが接続されている場合のみ自動設定
-      const displayActive = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : false;
+      const displayActive = app.displayMonitor.isOnline();
       if (displayActive && typeof app.lockDisplayToSchedule === "function") {
         // デバッグ用ログ
         // エラーが発生してもログに残すだけで、UI更新を阻害しない
@@ -518,7 +518,7 @@ export function switchGenre(app, genreKey) {
 
 export async function handleDisplay(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
+  const displayOnline = app.displayMonitor.isOnline();
   if (!renderOnline) {
     app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
@@ -600,7 +600,7 @@ export async function handleDisplay(app) {
 
 export async function handleUnanswer(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
+  const displayOnline = app.displayMonitor.isOnline();
   if (!renderOnline) {
     app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
@@ -641,7 +641,7 @@ export function handleSelectAll(app, checked) {
 
 export async function handleBatchUnanswer(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
+  const displayOnline = app.displayMonitor.isOnline();
   if (!renderOnline) {
     app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
@@ -740,7 +740,7 @@ async function revertQuestionsToUnanswered(app, questions) {
 
 export async function clearNowShowing(app) {
   const renderOnline = app.state.renderChannelOnline !== false;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
+  const displayOnline = app.displayMonitor.isOnline();
   if (!renderOnline) {
     app.toast("ディスプレイの画面との接続が切れています。", "error");
     return;
@@ -852,7 +852,7 @@ export function updateActionAvailability(app) {
     assetMissing: isDisplayAssetMissing(app.state.displayAsset),
     renderOnline: app.state.renderChannelOnline !== false,
     sessionActive,
-    displayOnline: typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : sessionActive,
+    displayOnline: app.displayMonitor.isOnline(),
     channelAligned,
     channelSummary:
       !channelAligned && typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "",

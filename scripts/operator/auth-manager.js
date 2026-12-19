@@ -136,8 +136,8 @@ export class AuthManager {
       if (this.app.state) {
         this.app.state.channelAssignment = null;
       }
-      this.app.startDisplaySessionMonitor();
-      this.app.startDisplayPresenceMonitor();
+      this.app.displayMonitor.startSessions();
+      this.app.displayMonitor.startPresence();
       // 操作ログは、開いたときに取る（toggleLogsDrawer）
       this.app.finishLoaderSteps("準備完了");
       this.app.hideLoader();
