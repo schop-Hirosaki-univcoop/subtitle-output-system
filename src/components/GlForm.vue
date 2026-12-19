@@ -314,7 +314,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { createGlFormApi } from '../services/gl-form-api.js';
 import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, parseUnitLevel, resolveLastEventDate } from '../lib/gl-form-utils.js';
-import { ensureString } from "../lib/text.js";
+import { buildAcademicPath, validateGlApplication } from "../lib/form-validation.js";
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
 import ContextBanner from './ContextBanner.vue';
@@ -487,62 +487,14 @@ const handleFacultyChange = () => {
   }
 };
 
-const collectAcademicPathState = () => {
-  const path = [];
-  let requiresCustom = false;
-  let customLabel = '';
-  let firstSelect = null;
-  let pendingSelect = null;
-  for (let depth = 0; depth < academicLevels.value.length; depth++) {
-    const levelData = academicLevels.value[depth];
-    const value = academicSelections.value[depth] || '';
-    const selectElement = document.getElementById(`gl-academic-select-${depth}`);
-    if (!firstSelect) {
-      firstSelect = selectElement;
-    }
-    if (!value && !pendingSelect) {
-      pendingSelect = selectElement;
-    }
-    if (!value) continue;
-    if (value === CUSTOM_OPTION_VALUE) {
-      requiresCustom = true;
-      customLabel = levelData?.label || customLabel;
-      path.push({
-        label: levelData?.label || '',
-        value: academicCustomValue.value,
-        isCustom: true,
-        element: document.getElementById('gl-academic-custom'),
-      });
-      continue;
-    }
-    const option = levelData?.options.find((opt) => opt.value === value);
-    path.push({
-      label: levelData?.label || '',
-      value: option?.value || value,
-      displayLabel: option?.label || value,
-      isCustom: false,
-      element: selectElement,
-    });
-  }
-  if (academicLevels.value.length === 0 && academicCustomVisible.value) {
-    requiresCustom = true;
-    customLabel = academicCustomLabel.value;
-    path.push({
-      label: academicCustomLabel.value,
-      value: academicCustomValue.value,
-      isCustom: true,
-      element: document.getElementById('gl-academic-custom'),
-    });
-  }
-  return {
-    path,
-    requiresCustom,
-    customLabel,
+const collectAcademicPathState = () =>
+  buildAcademicPath({
+    levels: academicLevels.value,
+    selections: academicSelections.value,
     customValue: academicCustomValue.value,
-    firstSelect,
-    pendingSelect,
-  };
-};
+    customVisible: academicCustomVisible.value,
+    customLabel: academicCustomLabel.value,
+  });
 
 const collectShifts = () => {
   const result = {};
@@ -568,135 +520,39 @@ const prepareForm = async () => {
   clearContextGuard();
 };
 
+/** 項目のキー → フォーカスを移す欄 */
+const fieldElement = (key) => {
+  if (key === 'shifts') return document.querySelector('#gl-shift-list input[type="checkbox"]');
+  if (key.startsWith('academic-')) {
+    const rest = key.slice('academic-'.length);
+    return document.getElementById(rest === 'custom' ? 'gl-academic-custom' : `gl-academic-select-${rest}`);
+  }
+  return document.getElementById(`gl-${key}`);
+};
+
+/** 上から順に確かめ、まちがいを各欄の下に出して、最初の欄にフォーカスを移す */
 const validateAllFields = () => {
+  const errors = validateGlApplication({
+    name: name.value,
+    phonetic: phonetic.value,
+    email: email.value,
+    grade: grade.value,
+    gender: gender.value,
+    faculty: faculty.value,
+    levels: academicLevels.value,
+    selections: academicSelections.value,
+    academic: collectAcademicPathState(),
+    customValue: academicCustomValue.value,
+    customLabel: academicCustomLabel.value,
+    hasSchedules: schedules.value.length > 0,
+    shifts: collectShifts(),
+    privacyConsent: privacyConsent.value,
+  });
   clearAllFieldErrors();
-  let hasError = false;
-  let firstErrorElement = null;
-
-  // 上から順番にバリデーション
-  // 1. 氏名
-  const nameValue = ensureString(name.value);
-  if (!nameValue) {
-    setFieldError('name', '氏名を入力してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-name');
-    }
-    hasError = true;
-  }
-
-  // 2. フリガナ
-  const phoneticValue = ensureString(phonetic.value);
-  if (!phoneticValue) {
-    setFieldError('phonetic', 'フリガナを入力してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-phonetic');
-    }
-    hasError = true;
-  }
-
-  // 3. メールアドレス
-  const emailValue = ensureString(email.value);
-  if (!emailValue) {
-    setFieldError('email', 'メールアドレスを入力してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-email');
-    }
-    hasError = true;
-  } else {
-    const emailElement = document.getElementById('gl-email');
-    if (emailElement && !emailElement.checkValidity()) {
-      if (emailElement.validity.typeMismatch) {
-        setFieldError('email', '正しいメールアドレスを入力してください。');
-      } else {
-        setFieldError('email', 'メールアドレスの形式が正しくありません。');
-      }
-      if (!firstErrorElement) {
-        firstErrorElement = emailElement;
-      }
-      hasError = true;
-    }
-  }
-
-  // 4. 学年
-  const gradeValue = ensureString(grade.value);
-  if (!gradeValue) {
-    setFieldError('grade', '学年を選択してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-grade');
-    }
-    hasError = true;
-  }
-
-  // 5. 性別
-  const genderValue = ensureString(gender.value);
-  if (!genderValue) {
-    setFieldError('gender', '性別を選択してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-gender');
-    }
-    hasError = true;
-  }
-
-  // 6. 学部
-  const facultyValue = ensureString(faculty.value);
-  if (!facultyValue || facultyValue === CUSTOM_OPTION_VALUE) {
-    setFieldError('faculty', '学部を選択してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-faculty');
-    }
-    hasError = true;
-  }
-
-  // 4. 学歴パス
-  // リアクティブなacademicLevelsを直接チェック（学部選択直後に追加されたプルダウンも確実にチェック）
-  for (let depth = 0; depth < academicLevels.value.length; depth++) {
-    const levelData = academicLevels.value[depth];
-    const value = academicSelections.value[depth] || '';
-    if (!value || value === '') {
-      const label = ensureString(levelData?.label) || '所属';
-      setFieldError(`academic-${depth}`, `${label}を選択してください。`);
-      if (!firstErrorElement) {
-        firstErrorElement = document.getElementById(`gl-academic-select-${depth}`);
-      }
-      hasError = true;
-    }
-  }
-  // カスタム学歴フィールドのチェック
-  const academic = collectAcademicPathState();
-  if (academic.requiresCustom && !academic.customValue) {
-    const label = academic.customLabel || academicCustomLabel.value || '所属';
-    setFieldError('academic-custom', `${label}を入力してください。`);
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-academic-custom');
-    }
-    hasError = true;
-  }
-
-
-  // 8. シフト
-  const shifts = collectShifts();
-  if (schedules.value.length && !Object.values(shifts).some(Boolean)) {
-    setFieldError('shifts', '参加可能な日程にチェックを入れてください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.querySelector('#gl-shift-list input[type="checkbox"]');
-    }
-    hasError = true;
-  }
-
-  // 9. 個人情報の取扱いについて同意
-  if (!privacyConsent.value) {
-    setFieldError('privacy-consent', '個人情報の取扱いについて同意してください。');
-    if (!firstErrorElement) {
-      firstErrorElement = document.getElementById('gl-privacy-consent');
-    }
-    hasError = true;
-  }
-
-  if (hasError && firstErrorElement) {
-    firstErrorElement.focus();
-  }
-
-  return !hasError;
+  Object.entries(errors).forEach(([key, message]) => setFieldError(key, message));
+  const [firstKey] = Object.keys(errors);
+  if (firstKey) fieldElement(firstKey)?.focus();
+  return !firstKey;
 };
 
 const handleSubmit = async (event) => {
