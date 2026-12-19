@@ -104,16 +104,6 @@ function doPost(e) {
 
       case "ensureAdmin":
         return ok(ensureAdmin_(principal));
-      case "fetchSheet":
-        assertOperator_(principal);
-        if (
-          String(req.sheet || "")
-            .trim()
-            .toLowerCase() !== "users"
-        ) {
-          throw new Error("fetchSheet is only available for the users sheet.");
-        }
-        return ok({ data: getSheetData_(req.sheet) });
       case "lockDisplaySchedule":
         assertOperator_(principal);
         return ok(
