@@ -19,6 +19,7 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { initGlPanel } from "../../src/events/gl-panel.js";
 import { initScheduleConflict, claimForNavigation, resetConflict } from "../../src/events/schedule-conflict.js";
 import { operatorPresenceEntries } from "../../src/events/presence-state.js";
 import { findAssignedSchedule, findScheduleByIdOrAlias } from "../../src/lib/presence-entries.js";
@@ -245,10 +246,10 @@ export class EventAdminApp {
       setCommittedSchedule: (scheduleId) => this.setHostCommittedSchedule(scheduleId),
       followSchedule: (schedule) => this.followDisplaySchedule(schedule)
     });
-    watch(activePanel, (panel) => {
-      this.tools.gl.setPanelActive(panel === "gl");
-      this.layout.updateChatHeight();
-    });
+    // GL リスト（開いているときだけ読み込んで描く。src/events/gl-panel.js）
+    this.stopGlPanel = initGlPanel({ confirm: (options) => this.confirm(options) });
+    // パネルを切り替えたとき：チャットの高さはパネルの高さに合わせる
+    watch(activePanel, () => this.layout.updateChatHeight());
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -1304,8 +1305,9 @@ export class EventAdminApp {
     if (this.stateManager) {
       this.stateManager.cleanup();
     }
-    // 日程の競合処理（割り当ての購読）を止める
+    // 日程の競合処理（割り当ての購読）と GL リストの購読を止める
     this.stopScheduleConflict?.();
+    this.stopGlPanel?.();
     this.layout.unobserve();
     this.chatReads.stopListener();
     this.chat.dispose();

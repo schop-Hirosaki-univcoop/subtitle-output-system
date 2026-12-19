@@ -8,8 +8,8 @@
   <!-- Vue: SideTelopDialog.vue -->
   <div id="side-telop-dialog-root" class="vue-contents"></div>
 
-  <!-- GL リストの内部スタッフの追加・編集（Vue: GlInternalStaffDialog.vue） -->
-  <div id="gl-internal-staff-dialog-root"></div>
+  <!-- GL リストの内部スタッフの追加・編集 -->
+  <GlInternalStaffDialog />
   <div id="keyboard-help-dialog-root"></div>
 
   <BaseDialog id="flow-schedule-dialog" managed labelledby="flow-schedule-dialog-title" @dismiss="scheduleDialogActions.close()">
@@ -216,6 +216,7 @@
 
 <script setup>
 import EventDialog from "../EventDialog.vue";
+import GlInternalStaffDialog from "../GlInternalStaffDialog.vue";
 import ScheduleConflictForm from "../ScheduleConflictForm.vue";
 import ScheduleConsensusToast from "../ScheduleConsensusToast.vue";
 import { consensusToastState as consensusToast } from "../../../events/consensus-toast-state.js";

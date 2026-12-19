@@ -1,5 +1,5 @@
 // gl-applications-state.js: GL リストの「応募一覧」（GlApplications.vue）の状態です。
-// GlToolManager が syncGlApplications で中身を作って入れ、Vue が描きます。
+// src/events/gl-panel.js が中身を作って入れ、Vue が描きます。
 // 一覧の中身は大きくなるので、Vue に深く見張らせない（shallowReactive。中身は丸ごと入れ替える）。
 import { shallowReactive, inject } from "vue";
 import {

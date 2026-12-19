@@ -1,6 +1,6 @@
-<!-- GlInternalStaffDialog.vue: GL リストの「内部スタッフを追加・編集」のダイアログ。開閉は EventAdminApp の openDialog・closeDialog で行う -->
+<!-- GlInternalStaffDialog.vue: GL リストの「内部スタッフを追加・編集」のダイアログ。開閉と保存は src/events/gl-panel.js -->
 <template>
-  <BaseDialog id="gl-internal-staff-dialog" managed labelledby="gl-internal-staff-dialog-title" ref="dialog">
+  <BaseDialog id="gl-internal-staff-dialog" managed labelledby="gl-internal-staff-dialog-title" @dismiss="actions.close()">
     <form class="modal-form" novalidate @submit.prevent="actions.submit()">
       <div class="modal-header">
         <h2 id="gl-internal-staff-dialog-title">{{ isEdit ? '内部スタッフを編集' : '内部スタッフを追加' }}</h2>
@@ -103,7 +103,7 @@
       </div>
       <div class="modal-footer">
         <button v-if="isEdit" class="btn btn-danger btn-sm modal-footer__start" type="button" :disabled="state.busy" @click="actions.remove()">削除</button>
-        <button class="btn btn-ghost" type="button" data-dialog-dismiss="true">キャンセル</button>
+        <button class="btn btn-ghost" type="button" @click="actions.close()">キャンセル</button>
         <button class="btn btn-primary" type="submit" :disabled="state.busy">{{ isEdit ? '更新' : '追加' }}</button>
       </div>
     </form>
@@ -112,7 +112,7 @@
 
 <script setup>
 import BaseDialog from "../BaseDialog.vue";
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import {
   glInternalStaffState as state,
   useGlInternalStaffActions,
@@ -122,11 +122,6 @@ import {
 } from '../../events/gl-internal-staff-state.js';
 
 const actions = useGlInternalStaffActions();
-const dialog = ref(null);
 const form = computed(() => state.form);
 const isEdit = computed(() => state.mode === 'edit');
-
-onMounted(() => {
-  if (dialog.value) actions.registerDialog(dialog.value.$el);
-});
 </script>

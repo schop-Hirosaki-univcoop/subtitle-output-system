@@ -14,17 +14,25 @@ import EventsWorkspace from "./layout/EventsWorkspace.vue";
 import AppDialogs from "./layout/AppDialogs.vue";
 import AppFooter from "./layout/AppFooter.vue";
 import { provide } from "vue";
-import { actionsFor } from "../../events/app-actions.js";
+import { actionsFor, provideActions } from "../../events/app-actions.js";
 import { useHostPresence } from "../../composables/useHostPresence.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "../../events/schedules-panel-state.js";
 import { SCHEDULE_DIALOG_KEY } from "../../events/schedule-dialog-state.js";
+import { GL_CONFIG_KEY } from "../../events/gl-config-state.js";
+import { GL_APPLICATIONS_KEY } from "../../events/gl-applications-state.js";
+import { GL_INTERNAL_STAFF_KEY } from "../../events/gl-internal-staff-state.js";
+import { glConfigActions, glApplicationsActions, glInternalStaffActions } from "../../events/gl-panel.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
 
 // 中に直接置いた部品に渡す操作（中身は src/events/mount.js が入れる）
-for (const key of [EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY]) {
+for (const key of [EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY, GL_APPLICATIONS_KEY]) {
   provide(key, actionsFor(key));
 }
+// GL リストの操作（印刷は今の動きにあるので、応募一覧の印刷だけ src/events/mount.js が足す）
+provideActions(GL_APPLICATIONS_KEY, glApplicationsActions);
+provide(GL_CONFIG_KEY, glConfigActions);
+provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
 </script>

@@ -99,8 +99,8 @@
           </div>
           <div class="module-body">
             <div class="flow-pane flow-pane--primary gl-panel">
-              <!-- 表示モードのタブ・募集設定・応募一覧は Vue（GlPanel.vue） -->
-              <div id="gl-panel-root"></div>
+              <!-- 表示モードのタブ・募集設定・応募一覧 -->
+              <GlPanel />
             </div>
           </div>
         </section>
@@ -276,6 +276,7 @@
 <script setup>
 import EventsPanel from "../EventsPanel.vue";
 import SchedulesPanel from "../SchedulesPanel.vue";
+import GlPanel from "../GlPanel.vue";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

@@ -1,6 +1,7 @@
 // print-manager.js: events の画面の印刷（プレビューのダイアログ）を受け持ちます。
 // 印刷するのは3種類：イベントの一覧（Ctrl/⌘+P・「印刷」）、GL のシフト表、GL のスタッフの一覧。
 // 用紙などの設定はダイアログのフォームで変え、localStorage に覚える。中身の HTML は scripts/shared/print-utils.js が作る。
+import { buildShiftTablePrintPreview, buildStaffPrintPreview } from "../../../src/events/gl-panel.js";
 import {
   DEFAULT_PRINT_SETTINGS,
   PRINT_SETTING_STORAGE_KEY,
@@ -161,7 +162,7 @@ export class EventPrintManager {
   }
 
   printGl(mode, unavailableMessage) {
-    if (!this.controller || !this.app.tools?.gl) {
+    if (!this.controller) {
       logPrintWarn(unavailableMessage);
       return false;
     }
@@ -227,14 +228,9 @@ export class EventPrintManager {
   /** @returns {{ html?: string, metaText?: string, docTitle?: string, unavailable?: string }} */
   buildPreview(printSettings) {
     if (this.mode === "glShift" || this.mode === "glStaff") {
-      const gl = this.app.tools?.gl;
-      if (!gl) {
-        logPrintWarn("GL print requested but GL tool is unavailable");
-        return {};
-      }
       const preview = this.mode === "glStaff"
-        ? gl.buildStaffPrintPreview({ printSettings, scheduleId: this.app.selectedScheduleId })
-        : gl.buildShiftTablePrintPreview({ printSettings });
+        ? buildStaffPrintPreview({ printSettings, scheduleId: this.app.selectedScheduleId })
+        : buildShiftTablePrintPreview({ printSettings });
       return preview?.html ? preview : { unavailable: preview?.message || "印刷できるシフト情報がありません。" };
     }
     const events = Array.isArray(this.app.events) ? this.app.events : [];
