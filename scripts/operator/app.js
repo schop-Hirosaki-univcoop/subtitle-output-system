@@ -497,7 +497,6 @@ export class OperatorApp {
     const dialog = this.dom.confirmDialog;
     if (!dialog) return;
     dialog.removeAttribute("hidden");
-    document.body.classList.add("modal-open");
     this.confirmState.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.confirmState.keydownHandler = (event) => {
       // 入力欄にいる間は、Esc 以外の1文字のキーは文字の入力として扱う
@@ -540,7 +539,6 @@ export class OperatorApp {
     if (!dialog.hasAttribute("hidden")) {
       dialog.setAttribute("hidden", "");
     }
-    document.body.classList.remove("modal-open");
     if (this.confirmState.keydownHandler) {
       document.removeEventListener("keydown", this.confirmState.keydownHandler, true);
       this.confirmState.keydownHandler = null;

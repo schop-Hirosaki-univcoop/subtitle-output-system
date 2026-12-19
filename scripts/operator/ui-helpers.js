@@ -71,7 +71,6 @@ export function openDialog(app, element, focusTarget) {
   app.activeDialog = element;
   app.dialogLastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   element.removeAttribute("hidden");
-  document.body.classList.add("modal-open");
   document.addEventListener("keydown", app.handleDialogKeydown);
   const focusEl = focusTarget || element.querySelector("[data-autofocus]") || element.querySelector("input, textarea, button");
   if (focusEl instanceof HTMLElement) {
@@ -91,7 +90,6 @@ export function closeDialog(app, element) {
     element.setAttribute("hidden", "");
   }
   if (wasActive) {
-    document.body.classList.remove("modal-open");
     document.removeEventListener("keydown", app.handleDialogKeydown);
     const toFocus = app.dialogLastFocused;
     app.activeDialog = null;
