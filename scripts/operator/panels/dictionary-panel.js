@@ -1,4 +1,5 @@
-// dictionary-panel.js: ルビ辞書管理パネルのロードと検索、編集操作をまとめたモジュールです。
+// dictionary-panel.js: ルビ辞書のパネル（読み込み・選択・追加・編集・有効と無効・削除）です。
+// 書き込みは画面から DB（dictionary/{uid}）にだけ行う。形と長さは firebase.rules.json の dictionary が確かめる。
 import { database, dictionaryRef, onValue, ref, set, update, get } from "../../shared/firebase/client.js";
 import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
@@ -252,10 +253,6 @@ export async function handleDictionaryEditSubmit(app) {
         updatedAt: Date.now()
       }
     });
-    const result = await app.api.apiPost({ action: "updateTerm", uid: targetUid, term, ruby });
-    if (!result?.success) {
-      throw new Error(result?.error || "更新に失敗しました。");
-    }
     closeDictionaryEditDialog(app);
   } catch (error) {
     if (appliedRealtime && previousEntries) {
@@ -421,14 +418,6 @@ async function setDictionaryEntriesEnabled(app, uids, enabled) {
     applyDictionarySnapshot(app, nextEntries);
     appliedRealtime = true;
     await update(ref(database), updatePaths);
-    const action = unique.length > 1 ? "batchToggleTerms" : "toggleTerm";
-    const payload = unique.length > 1
-      ? { action: "batchToggleTerms", uids: unique, enabled }
-      : { action: "toggleTerm", uid: unique[0], enabled };
-    const result = await app.api.apiPost(payload);
-    if (!result?.success) {
-      throw new Error(result?.error || "辞書の更新に失敗しました。");
-    }
   } catch (error) {
     console.error("辞書の状態更新に失敗しました", error);
     app.toast("状態の更新失敗: " + (error?.message || "不明なエラー"), "error");
@@ -474,12 +463,6 @@ async function deleteDictionaryEntries(app, uids) {
     applyDictionarySnapshot(app, nextEntries);
     appliedRealtime = true;
     await update(ref(database), updates);
-    // 1件でも batchDeleteTerms を使う。上で先に DB から消しているので、GAS の deleteTerm は
-    // 「見つからない」とエラーにし、画面が削除を取り消してしまっていた（batchDeleteTerms は、無いものは飛ばして成功にする）
-    const result = await app.api.apiPost({ action: "batchDeleteTerms", uids: unique });
-    if (!result?.success) {
-      throw new Error(result?.error || "辞書の削除に失敗しました。");
-    }
   } catch (error) {
     console.error("辞書の削除に失敗しました", error);
     app.toast("削除失敗: " + (error?.message || "不明なエラー"), "error");
@@ -649,10 +632,6 @@ export async function addTerm(app) {
       [dictionaryEntryPath(uid)]: { ...nextEntry, updatedAt: now }
     });
     closeDictionaryAddDialog(app);
-    const result = await app.api.apiPost({ action: "addTerm", term, ruby, uid });
-    if (!result?.success) {
-      throw new Error(result?.error || "辞書の更新に失敗しました。");
-    }
   } catch (error) {
     console.error("辞書の追加に失敗しました", error);
     app.toast("追加失敗: " + (error?.message || "不明なエラー"), "error");
