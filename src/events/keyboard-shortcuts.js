@@ -62,7 +62,7 @@ export const SHORTCUT_SECTIONS = Object.freeze([
     panels: ["operator"],
     rows: [
       { keys: [["Esc"]], text: "質問の選択を外す" },
-      { keys: [["Alt/⌥", "T"]], text: "右サイドテロップへ移る" }
+      { keys: [["Alt/⌥", "T"]], text: "右サイドテロップを開いて移る" }
     ]
   },
   {
