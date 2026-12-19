@@ -2,6 +2,7 @@
 import { auth } from "./firebase.js";
 import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
 import { channelBannerState, computeChannelBanner } from "../../src/operator/channel-banner-state.js";
+import { isDisplayAssetMissing } from "./display-asset.js";
 
 /**
  * UI描画クラス
@@ -33,8 +34,7 @@ export class UIRenderer {
       channelBannerState,
       computeChannelBanner({
         shown,
-        assetChecked: this.app.state.isDisplayAssetChecked === true,
-        assetAvailable: this.app.state.displayAssetAvailable !== false,
+        assetMissing: isDisplayAssetMissing(this.app.state.displayAsset),
         renderOnline: this.app.state.renderChannelOnline !== false,
         displaySessionActive: !!this.app.state.isDisplaySessionActive,
         displayActive,

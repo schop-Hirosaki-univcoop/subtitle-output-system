@@ -5,6 +5,7 @@ import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel } from "./utils.js";
+import { isDisplayAssetMissing } from "./display-asset.js";
 import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
   questionListState,
@@ -53,7 +54,7 @@ export function resolveNowShowingReference(app) {
 }
 
 async function ensureChannelAligned(app) {
-  if (app.state.isDisplayAssetChecked && app.state.displayAssetAvailable === false) {
+  if (isDisplayAssetMissing(app.state.displayAsset)) {
     app.toast("ディスプレイのページ（display.html）が見つからないため送出できません。", "error");
     return false;
   }
@@ -848,8 +849,7 @@ export function updateActionAvailability(app) {
   const nowShowing = app.state.renderState?.nowShowing || app.state.displaySession?.nowShowing || null;
   const channelAligned = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
   telopControlsState.action = computeActionPanel({
-    assetChecked: app.state.isDisplayAssetChecked === true,
-    assetAvailable: app.state.displayAssetAvailable !== false,
+    assetMissing: isDisplayAssetMissing(app.state.displayAsset),
     renderOnline: app.state.renderChannelOnline !== false,
     sessionActive,
     displayOnline: typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : sessionActive,

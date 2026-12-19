@@ -38,8 +38,7 @@ function emptyActionPanel() {
 /**
  * 操作のバーに出すもの・押せるものを決めます。
  * @param {{
- *   assetChecked: boolean,      // display.html があるかを確かめ終えたか
- *   assetAvailable: boolean,    // display.html があるか
+ *   assetMissing: boolean,      // display.html が無いと分かっているか
  *   renderOnline: boolean,      // ディスプレイの画面とつながっているか
  *   sessionActive: boolean,     // ディスプレイのセッションがあるか
  *   displayOnline: boolean,     // ディスプレイが使えるか
@@ -52,8 +51,7 @@ function emptyActionPanel() {
  */
 export function computeActionPanel(input) {
   const {
-    assetChecked = false,
-    assetAvailable = true,
+    assetMissing = false,
     renderOnline = true,
     sessionActive = false,
     displayOnline = false,
@@ -63,7 +61,6 @@ export function computeActionPanel(input) {
     selection = null,
     nowShowingUid = ""
   } = input || {};
-  const assetMissing = assetChecked && !assetAvailable;
   const hasBatchSelection = displayOnline && checkedCount > 0;
   const mode = assetMissing || !displayOnline ? "inactive" : hasBatchSelection ? "multi" : selection ? "single" : "idle";
   const batchDisabled = assetMissing || !displayOnline || checkedCount === 0;
@@ -90,7 +87,7 @@ export function computeActionPanel(input) {
   }
   if (hasBatchSelection) return blocked(`${checkedCount}件の質問を選択中`);
 
-  const canClear = assetAvailable && displayOnline;
+  const canClear = !assetMissing && displayOnline;
   if (!selection) {
     // 何も選んでいない：送出中なら送出クリア、そうでなければ押せない送出
     return {

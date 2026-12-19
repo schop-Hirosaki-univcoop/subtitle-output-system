@@ -5,8 +5,7 @@ import { computeChannelBanner } from "../src/operator/channel-banner-state.js";
 
 const base = {
   shown: true,
-  assetChecked: true,
-  assetAvailable: true,
+  assetMissing: false,
   renderOnline: true,
   displaySessionActive: true,
   displayActive: true,
@@ -44,5 +43,5 @@ test("バナー：つながっていない・ページが無いときの文。�
   const offline = computeChannelBanner({ ...base, displaySessionActive: false, displayActive: false, canLock: false });
   assert.equal(offline.status.text, "ディスプレイが接続されていません。");
   assert.equal(offline.lock.label, "この日程に固定");
-  assert.deepEqual(computeChannelBanner({ ...base, assetAvailable: false }).lock, { label: "ページ未配置", disabled: true });
+  assert.deepEqual(computeChannelBanner({ ...base, assetMissing: true }).lock, { label: "ページ未配置", disabled: true });
 });
