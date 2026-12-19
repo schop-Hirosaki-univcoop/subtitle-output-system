@@ -360,7 +360,10 @@
 
 ### 5.2 URL
 
-`/display.html?eventId={eventId}&scheduleId={scheduleId}`
+`/display.html?evt={eventId}&key={合言葉}`（日程を固定するときは `&sch={scheduleId}`）
+
+- `key` はイベントごとの合言葉です。管理画面の「表示URLをコピー」で付きます。合言葉の無い URL で開いた画面は、そのイベントのディスプレイとして登録できません。
+- 合言葉は日付や日程では変わらず、期限もありません。OBS のブラウザソースの URL は、イベントごとに1回貼れば使い続けられます。
 
 ### 5.3 画面レイアウト
 

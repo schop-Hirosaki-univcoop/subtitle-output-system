@@ -7,7 +7,9 @@ export const LOCAL = Object.freeze({
   databaseNamespace: "demo-subtitle-default-rtdb",
   authUrl: "http://127.0.0.1:9099",
   gasUrl: "http://127.0.0.1:8787",
-  appUrl: "http://localhost:3000/subtitle-output-system/"
+  appUrl: "http://localhost:3000/subtitle-output-system/",
+  /** 確認用イベントのディスプレイの合言葉（表示URLの key）。ディスプレイはこれが無いと登録できない */
+  displayKey: "local-display-key-0000000000000000"
 });
 
 /** 確認用のオペレーター（Auth エミュレータのログイン画面で、このメールアドレスのアカウントを選ぶ） */
@@ -109,6 +111,9 @@ export function buildSeedDatabase(now = Date.now()) {
         p_local_1: pickup("p_local_1", "一人暮らしで大変なことは何ですか？", "暮らし"),
         p_local_2: pickup("p_local_2", "学食のおすすめメニューを教えてください。", "食・スポット")
       }
+    },
+    displayKeys: {
+      evt_local: LOCAL.displayKey
     },
     dictionary: {
       d_local_1: { uid: "d_local_1", term: "弘大", ruby: "ひろだい", enabled: true, updatedAt: now },

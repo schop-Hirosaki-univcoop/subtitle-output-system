@@ -19,6 +19,7 @@ import {
 import { normalizeAssignmentSnapshot } from "../../scripts/events/panels/gl-utils.js";
 
 const NOW = Date.now();
+const DISPLAY_KEY = "ev-display-key-000000000000000000000";
 const HOUR = 60 * 60 * 1000;
 
 /** @type {import("@firebase/rules-unit-testing").RulesTestEnvironment} */
@@ -26,7 +27,9 @@ let env;
 
 const SEED = {
   admins: { admin1: true },
-  screens: { approved: { display1: true } },
+  // display1 はイベント ev で承認済み。displayOther は別のイベント ev2 でだけ承認済み
+  screens: { approved: { ev: { display1: true }, ev2: { displayOther: true } } },
+  displayKeys: { ev: DISPLAY_KEY, ev2: "ev2-display-key-00000000000000000000" },
   questionIntake: {
     events: { ev: { name: "テストイベント" } },
     tokens: {
@@ -58,6 +61,8 @@ const asGoogleUser = () =>
   env.authenticatedContext("user1", { email: "user@example.com", firebase: { sign_in_provider: "google.com" } }).database();
 const asApprovedDisplay = () =>
   env.authenticatedContext("display1", { firebase: { sign_in_provider: "anonymous" } }).database();
+const asOtherEventDisplay = () =>
+  env.authenticatedContext("displayOther", { firebase: { sign_in_provider: "anonymous" } }).database();
 const asUnapprovedDisplay = () =>
   env.authenticatedContext("display2", { firebase: { sign_in_provider: "anonymous" } }).database();
 
@@ -147,28 +152,112 @@ test("質問: ログインしていない人とオペレーターでない人は
 const statusPath = "questionStatus/ev/s1/q0";
 const statusValue = () => ({ answered: true, selecting: false, updatedAt: NOW });
 
-test("質問の状態: オペレーターと承認済みディスプレイは書ける", async () => {
+test("質問の状態: オペレーターは書ける", async () => {
   await assertSucceeds(set(ref(asAdmin(), statusPath), statusValue()));
-  await assertSucceeds(set(ref(asApprovedDisplay(), statusPath), statusValue()));
 });
 
-test("質問の状態: ログインしていない人・オペレーターでない人・未承認のディスプレイは書けない", async () => {
+test("質問の状態: ログインしていない人・オペレーターでない人・ディスプレイ（承認済みでも）は書けない", async () => {
   await assertFails(set(ref(asGuest(), statusPath), statusValue()));
   await assertFails(set(ref(asGoogleUser(), statusPath), statusValue()));
   await assertFails(set(ref(asUnapprovedDisplay(), statusPath), statusValue()));
+  await assertFails(set(ref(asApprovedDisplay(), statusPath), statusValue()));
 });
 
 const nowShowingPath = "render/events/ev/s1/nowShowing";
 
-test("表示中の質問: オペレーターは書ける。オペレーターでない人と未承認のディスプレイは書けない", async () => {
+test("表示中の質問・右サイドテロップ: オペレーターは書ける。オペレーターでない人とディスプレイ（承認済みでも）は書けない", async () => {
   await assertSucceeds(update(ref(asAdmin(), nowShowingPath), { uid: "q0" }));
   await assertFails(update(ref(asGoogleUser(), nowShowingPath), { uid: "q0" }));
   await assertFails(update(ref(asUnapprovedDisplay(), nowShowingPath), { uid: "q0" }));
+  await assertFails(update(ref(asApprovedDisplay(), nowShowingPath), { uid: "q0" }));
+  const sideTelop = { right: { items: ["文言"], activeIndex: 0 } };
+  await assertSucceeds(set(ref(asAdmin(), "render/events/ev/s1/sideTelops"), sideTelop));
+  await assertFails(set(ref(asApprovedDisplay(), "render/events/ev/s1/sideTelops"), sideTelop));
 });
 
-test("ディスプレイの承認: 誰もクライアントから書き込めない（GAS だけが書く）", async () => {
-  await assertFails(set(ref(asUnapprovedDisplay(), "screens/approved/display2"), true));
-  await assertFails(set(ref(asAdmin(), "screens/approved/display2"), true));
+test("ディスプレイの承認: クライアントからは書けない（GAS だけが書く）。オペレーターはイベントの承認を消すことだけできる", async () => {
+  await assertFails(set(ref(asUnapprovedDisplay(), "screens/approved/ev/display2"), true));
+  await assertFails(set(ref(asAdmin(), "screens/approved/ev/display2"), true));
+  await assertFails(set(ref(asApprovedDisplay(), "screens/approved/ev"), null));
+  await assertSucceeds(set(ref(asAdmin(), "screens/approved/ev"), null));
+});
+
+// ---------------------------------------------------------------------------
+// ディスプレイの合言葉（表示URLの key）とイベントごとの承認
+// ---------------------------------------------------------------------------
+
+const displaySession = (uid, extra = {}) => ({
+  uid,
+  sessionId: "sess",
+  status: "active",
+  startedAt: NOW,
+  lastSeenAt: NOW,
+  expiresAt: NOW + 60 * 1000,
+  grantedBy: "client",
+  eventId: "ev",
+  displayKey: DISPLAY_KEY,
+  ...extra
+});
+
+test("合言葉: オペレーターだけが読み書きできる。形の違う合言葉は書けない", async () => {
+  await assertSucceeds(get(ref(asAdmin(), "displayKeys/ev")));
+  await assertFails(get(ref(asGoogleUser(), "displayKeys/ev")));
+  await assertFails(get(ref(asApprovedDisplay(), "displayKeys/ev")));
+  await assertSucceeds(set(ref(asAdmin(), "displayKeys/ev3"), "abcdefghijklmnopqrstuvwxyz0123456789_-"));
+  await assertFails(set(ref(asAdmin(), "displayKeys/ev3"), "short"));
+  await assertFails(set(ref(asAdmin(), "displayKeys/ev3"), "has space in the key 0000000000000000"));
+  await assertFails(set(ref(asGoogleUser(), "displayKeys/ev3"), "abcdefghijklmnopqrstuvwxyz0123456789_-"));
+});
+
+test("ディスプレイのセッション: 合言葉の合うセッションだけを作れる", async () => {
+  const path = "render/events/ev/sessions/display2";
+  await assertSucceeds(set(ref(asUnapprovedDisplay(), path), displaySession("display2")));
+  // heartbeat（一部だけの update）も通る
+  await assertSucceeds(update(ref(asUnapprovedDisplay(), path), { lastSeenAt: NOW, expiresAt: NOW + 60 * 1000, status: "active" }));
+  await assertSucceeds(set(ref(asUnapprovedDisplay(), path), null));
+  await assertFails(set(ref(asUnapprovedDisplay(), path), displaySession("display2", { displayKey: "wrong-key-000000000000000000000000" })));
+  const { displayKey: _key, ...withoutKey } = displaySession("display2");
+  await assertFails(set(ref(asUnapprovedDisplay(), path), withoutKey));
+  // 合言葉の無いイベントには作れない
+  await assertFails(set(ref(asUnapprovedDisplay(), "render/events/ev-nokey/sessions/display2"), displaySession("display2", { eventId: "ev-nokey" })));
+  // 他人の uid の場所には作れない
+  await assertFails(set(ref(asUnapprovedDisplay(), "render/events/ev/sessions/display3"), displaySession("display3")));
+});
+
+test("ディスプレイのセッション: 期限は今から1時間までしか書けない", async () => {
+  const path = "render/events/ev/sessions/display2";
+  await assertSucceeds(set(ref(asUnapprovedDisplay(), path), displaySession("display2", { expiresAt: NOW + 30 * 60 * 1000 })));
+  await assertFails(set(ref(asUnapprovedDisplay(), path), displaySession("display2", { expiresAt: NOW + 2 * HOUR })));
+});
+
+test("表示状態: そのイベントで承認されたディスプレイだけが書ける（ほかのイベントの承認では書けない）", async () => {
+  const state = { phase: "visible", updatedAt: NOW };
+  await assertSucceeds(set(ref(asApprovedDisplay(), "render/events/ev/s1/state"), state));
+  await assertFails(set(ref(asOtherEventDisplay(), "render/events/ev/s1/state"), state));
+  await assertFails(set(ref(asUnapprovedDisplay(), "render/events/ev/s1/state"), state));
+});
+
+test("質問の読み取り: ディスプレイは、承認されたイベントの質問だけを読める", async () => {
+  await assertSucceeds(get(ref(asApprovedDisplay(), "questions/normal/q0")));
+  await assertFails(get(ref(asOtherEventDisplay(), "questions/normal/q0")));
+  await assertFails(get(ref(asUnapprovedDisplay(), "questions/normal/q0")));
+  // 無い質問（Pick Up Question の uid で通常の質問を見に行くとき）は、空として読める
+  await assertSucceeds(get(ref(asUnapprovedDisplay(), "questions/normal/nothing")));
+});
+
+test("Pick Up Question の読み取り: ディスプレイの在席のイベントで承認されていれば読める", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await update(ref(context.database()), {
+      "questions/pickup/p1": { uid: "p1", name: "Pick Up Question", question: "定番の質問", type: "pickup" },
+      "render/displayPresence/display1": { sessionId: "sess", clientTimestamp: NOW, eventId: "ev" },
+      "render/displayPresence/displayOther": { sessionId: "sess", clientTimestamp: NOW, eventId: "ev" }
+    });
+  });
+  await assertSucceeds(get(ref(asApprovedDisplay(), "questions/pickup/p1")));
+  // ev2 でしか承認されていないのに、在席で ev を名乗っても読めない
+  await assertFails(get(ref(asOtherEventDisplay(), "questions/pickup/p1")));
+  await assertFails(get(ref(asUnapprovedDisplay(), "questions/pickup/p1")));
+  await assertSucceeds(get(ref(asUnapprovedDisplay(), "questions/pickup/nothing")));
 });
 
 // ---------------------------------------------------------------------------

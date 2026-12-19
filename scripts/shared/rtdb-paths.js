@@ -151,6 +151,15 @@ export const displaySessionPath = (eventId, uid) => `${displaySessionsPath(event
 
 export const displayPresencePath = (uid) => `${DISPLAY_PRESENCE_PATH}/${requireKey(uid, "uid")}`;
 
+/**
+ * イベントごとのディスプレイの合言葉（表示URLの key）。オペレーターだけが読み書きできます。
+ * ディスプレイはセッションに合言葉を入れ、ルールは合言葉の合うセッションだけを受け付けます。
+ */
+export const displayKeyPath = (eventId) => `displayKeys/${requireKey(eventId, "eventId")}`;
+
+/** イベントごとの、承認されたディスプレイ（{uid: true}）。GAS の lockDisplaySchedule_ が書き、毎回入れ替えます */
+export const displayApprovalsPath = (eventId) => `screens/approved/${requireKey(eventId, "eventId")}`;
+
 export const operatorPresenceEventPath = (eventId) => `${OPERATOR_PRESENCE_PATH}/${requireKey(eventId, "eventId")}`;
 
 export const operatorPresenceEntryPath = (eventId, sessionId) =>
