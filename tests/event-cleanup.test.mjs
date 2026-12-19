@@ -5,7 +5,7 @@ import {
   buildEventCleanupUpdates,
   buildScheduleCleanupUpdates,
   buildGlApplicationCleanupUpdates
-} from "../scripts/events/panels/event-cleanup.js";
+} from "../src/lib/event-cleanup.js";
 
 test("buildEventCleanupUpdates: 紐づくデータを子の場所ごとに削除する", () => {
   const updates = buildEventCleanupUpdates({

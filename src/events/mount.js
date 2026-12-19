@@ -4,7 +4,6 @@ import FlowStepper from "../components/events/FlowStepper.vue";
 import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
-import EventsPanel from "../components/events/EventsPanel.vue";
 import SchedulesPanel from "../components/events/SchedulesPanel.vue";
 import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
@@ -17,6 +16,7 @@ import InternalStaffRegistrationForm from "../components/events/InternalStaffReg
 import ScheduleConsensusToast from "../components/events/ScheduleConsensusToast.vue";
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
+import { provideActions } from "./app-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
@@ -56,8 +56,12 @@ export function mountEventsUi(app, doc = document) {
     toggleSelected: (id, selected) => app.toggleEventSelected(id, selected),
     editSelected: () => app.editSelectedEvent(),
     deleteSelected: () => app.deleteSelectedEvent(),
-    deleteSelection: () => app.handleEventBatchDelete()
+    deleteSelection: () => app.handleEventBatchDelete(),
+    submitEventDialog: () => void app.submitEventDialog(),
+    closeEventDialog: () => app.closeDialog(app.dom.eventDialog)
   };
+  // イベントのパネルとダイアログは EventsApp.vue の中にある
+  provideActions(EVENTS_PANEL_KEY, panelActions);
   const schedulesActions = {
     addSchedule: () => app.openScheduleDialog({ mode: "create" }),
     refreshSchedules: () => void app.refreshSchedules(),
@@ -109,7 +113,6 @@ export function mountEventsUi(app, doc = document) {
     ["events-sidebar-selection-root", SidebarSelection],
     ["events-sidebar-tools-root", SidebarTools],
     ["events-header-actions-root", HeaderActions],
-    ["events-panel-root", EventsPanel],
     ["schedules-panel-root", SchedulesPanel],
     ["gl-panel-root", GlPanel],
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
@@ -121,7 +124,6 @@ export function mountEventsUi(app, doc = document) {
   ];
   const vueApps = mountAll(doc, mounts, [
     [EVENTS_SHELL_KEY, actions],
-    [EVENTS_PANEL_KEY, panelActions],
     [SCHEDULES_PANEL_KEY, schedulesActions],
     [GL_APPLICATIONS_KEY, glApplicationsActions],
     [GL_INTERNAL_STAFF_KEY, glInternalStaffActions],

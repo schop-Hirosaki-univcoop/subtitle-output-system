@@ -15,7 +15,7 @@ import {
   buildEventCleanupUpdates,
   buildScheduleCleanupUpdates,
   buildGlApplicationCleanupUpdates
-} from "../../scripts/events/panels/event-cleanup.js";
+} from "../../src/lib/event-cleanup.js";
 import { normalizeAssignmentSnapshot } from "../../scripts/events/panels/gl-utils.js";
 
 const NOW = Date.now();

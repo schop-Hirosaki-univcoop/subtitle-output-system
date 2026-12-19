@@ -1,24 +1,6 @@
 <!-- AppDialogs.vue: events の画面とテロップ操作のダイアログの枠（中身は別の部品）。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。この部品は状態を持たず描き直さないので、その中身を消さない -->
 <template>
-  <BaseDialog id="flow-event-dialog" managed labelledby="flow-event-dialog-title">
-    <form id="flow-event-form">
-      <div class="modal-header">
-        <h2 id="flow-event-dialog-title">イベントを追加</h2>
-      </div>
-      <div class="modal-body">
-        <div class="modal-field">
-          <label for="flow-event-name-input">イベント名</label>
-          <input id="flow-event-name-input" name="event-name" class="input" type="text" autocomplete="off" required data-autofocus>
-        </div>
-        <p class="modal-helper">イベント名を入力してください。</p>
-        <p id="flow-event-error" class="form-error" role="alert" hidden></p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
-        <button type="submit" class="btn btn-primary">追加</button>
-      </div>
-    </form>
-  </BaseDialog>
+  <EventDialog />
 
   <!-- Vue: PickupAddDialog.vue -->
   <div id="op-pickup-add-dialog-root" class="vue-contents"></div>
@@ -230,5 +212,6 @@
 </template>
 
 <script setup>
+import EventDialog from "../EventDialog.vue";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

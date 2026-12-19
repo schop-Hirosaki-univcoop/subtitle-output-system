@@ -19,6 +19,8 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../../src/services/events-data.js";
+import { eventDialogState, prepareEventDialog } from "../../src/events/event-dialog-state.js";
 import { dialogState, openDialog as openDialogState, closeDialog as closeDialogState } from "../../src/events/dialog-state.js";
 import { selectionState, selectedEvent, selectedSchedule, activePanel } from "../../src/events/selection-state.js";
 import { eventsPanelState } from "../../src/events/events-panel-state.js";
@@ -53,7 +55,6 @@ import { goToLogin } from "../shared/routes.js";
 import { PANEL_CONFIG } from "./config.js";
 import { ToolCoordinator } from "./tool-coordinator.js";
 import { EventChat } from "./panels/chat-panel.js";
-import { EventPanelManager } from "./panels/event-panel.js";
 import { SchedulePanelManager } from "./panels/schedule-panel.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
@@ -144,7 +145,7 @@ export class EventAdminApp {
   }
 
   // 選んでいるものの正本は src/events/selection-state.js。app.stateManager が窓口になる。
-  // app・eventPanel・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
+  // app・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
   get events() {
     return this.stateManager.events;
   }
@@ -233,7 +234,6 @@ export class EventAdminApp {
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
-    this.eventPanel = new EventPanelManager(this);
     // 日程管理パネルを初期化
     this.schedulePanel = new SchedulePanelManager(this);
     this.backupInFlight = false;
@@ -344,17 +344,6 @@ export class EventAdminApp {
       });
     });
 
-    if (this.dom.eventForm) {
-      this.dom.eventForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        this.handleEventFormSubmit().catch((error) => {
-          logError("Event form submit failed", error);
-          this.setFormError(this.dom.eventError, error.message || "イベントの保存に失敗しました。");
-        });
-      });
-    }
-
-    this.bindDialogDismiss(this.dom.eventDialog);
     this.bindDialogDismiss(this.dom.scheduleDialog);
     this.bindDialogDismiss(this.dom.confirmDialog);
     this.bindDialogDismiss(this.dom.scheduleConflictDialog);
@@ -566,8 +555,8 @@ export class EventAdminApp {
 
 
   async loadEvents() {
-    // EventPanelManager に委譲してイベント一覧を読み込む
-    const normalized = await this.eventPanel.loadEvents();
+    const normalized = await fetchEventList();
+    this.events = normalized;
 
     const previousEventId = this.selectedEventId;
     const previousScheduleId = this.selectedScheduleId;
@@ -676,7 +665,7 @@ export class EventAdminApp {
   deleteSelectedEvent() {
     const selected = this.getSelectedEvent();
     if (!selected) return;
-    void this.eventPanel.deleteEvent(selected).catch((error) => {
+    void this.deleteEventWithConfirm(selected).catch((error) => {
       logError("Failed to delete event", error);
       this.showAlert(error?.message || "イベントの削除に失敗しました。");
     });
@@ -1087,9 +1076,10 @@ export class EventAdminApp {
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
     const failures = [];
+    this.eventsLoadingTracker.begin(`${events.length}件のイベントを削除しています…`);
     for (const event of events) {
       try {
-        await this.eventPanel.deleteEvent(event, { confirm: false, reload: false });
+        await deleteEvent(event.id);
       } catch (error) {
         logError("Failed to delete event in batch", { eventId: event.id, error });
         failures.push(event.name || event.id);
@@ -1099,6 +1089,8 @@ export class EventAdminApp {
       await this.loadEvents();
     } catch (error) {
       logError("Failed to reload events after batch delete", error);
+    } finally {
+      this.eventsLoadingTracker.end();
     }
     const deletedCount = events.length - failures.length;
     this.showAlert(
@@ -1462,55 +1454,65 @@ export class EventAdminApp {
   }
 
   openEventDialog({ mode = "create", event = null } = {}) {
-    if (!this.dom.eventDialog || !this.dom.eventForm) return;
-    this.dom.eventForm.reset();
-    this.dom.eventForm.dataset.mode = mode;
-    this.dom.eventForm.dataset.eventId = event?.id || "";
-    this.setFormError(this.dom.eventError, "");
-    if (this.dom.eventDialogTitle) {
-      this.dom.eventDialogTitle.textContent = mode === "edit" ? "イベントを編集" : "イベントを追加";
-    }
-    if (this.dom.eventNameInput) {
-      this.dom.eventNameInput.value = mode === "edit" ? String(event?.name || "") : "";
-    }
-    const submitButton = this.dom.eventForm.querySelector("button[type='submit']");
-    if (submitButton) {
-      submitButton.textContent = mode === "edit" ? "更新" : "追加";
-    }
+    prepareEventDialog({ mode, event });
     this.openDialog(this.dom.eventDialog);
   }
 
-  closeEventDialog() {
-    if (this.dom.eventDialog) {
-      this.closeDialog(this.dom.eventDialog);
-    }
-  }
-
-  async handleEventFormSubmit() {
-    if (!this.dom.eventForm || !this.dom.eventNameInput) return;
-    const submitButton = this.dom.eventForm.querySelector("button[type='submit']");
-    if (submitButton) submitButton.disabled = true;
-    this.setFormError(this.dom.eventError, "");
-
+  /** イベントの追加・編集のダイアログで保存したとき。一覧を読み直して、そのイベントを選ぶ */
+  async submitEventDialog() {
+    const state = eventDialogState;
+    if (state.saving) return;
+    state.saving = true;
+    state.error = "";
+    const editing = state.mode === "edit";
+    const name = state.name;
     try {
-      const mode = this.dom.eventForm.dataset.mode || "create";
-      const eventId = this.dom.eventForm.dataset.eventId || "";
-      const name = this.dom.eventNameInput.value;
-      if (mode === "edit") {
-        await this.eventPanel.updateEvent(eventId, name);
-        this.showAlert(`イベント「${name}」を更新しました。`, { tone: "success" });
-      } else {
-        await this.eventPanel.createEvent(name);
-        this.showAlert(`イベント「${name}」を追加しました。`, { tone: "success" });
-      }
-      this.dom.eventForm.reset();
-      this.closeEventDialog();
+      this.eventsLoadingTracker.begin(editing ? "イベントを更新しています…" : "イベントを追加しています…");
+      const eventId = editing
+        ? (await renameEvent(state.eventId, name), state.eventId)
+        : await createEvent(name, this.events.map((event) => event.id));
+      await this.loadEvents();
+      this.selectEvent(eventId);
+      this.showAlert(`イベント「${name.trim()}」を${editing ? "更新" : "追加"}しました。`, { tone: "success" });
+      this.closeDialog(this.dom.eventDialog);
     } catch (error) {
-      throw error;
+      logError("Event form submit failed", error);
+      state.error = error?.message || "イベントの保存に失敗しました。";
     } finally {
-      if (submitButton) submitButton.disabled = false;
+      this.eventsLoadingTracker.end();
+      state.saving = false;
     }
   }
+
+  /**
+   * 確認してから、イベントと、その日程・質問フォームのリンク・関連データを削除します。
+   * @param {{ id: string, name?: string }} event
+   */
+  async deleteEventWithConfirm(event) {
+    const label = event?.name || event?.id;
+    const confirmed = await this.confirm({
+      title: "イベントの削除",
+      description: `イベント「${label}」と、その日程・質問フォームのリンクをすべて削除します。よろしいですか？`,
+      confirmLabel: "削除する",
+      cancelLabel: "キャンセル",
+      tone: "danger"
+    });
+    if (!confirmed) return;
+    this.eventsLoadingTracker.begin(`イベント「${label}」を削除しています…`);
+    try {
+      const { cleanedUp } = await deleteEvent(event.id);
+      await this.loadEvents();
+      this.showAlert(
+        cleanedUp
+          ? `イベント「${label}」を削除しました。`
+          : `イベント「${label}」を削除しました。GL の応募などの関連データの一部は削除できませんでした。`,
+        { tone: cleanedUp ? "success" : "warning" }
+      );
+    } finally {
+      this.eventsLoadingTracker.end();
+    }
+  }
+
 
   /** キーボード操作の一覧のダイアログを受け取ります（KeyboardHelpDialog.vue がマウントしたとき）。 */
   registerKeyboardHelp(element) {
@@ -1567,10 +1569,6 @@ export class EventAdminApp {
       if (element !== this.dom.scheduleConflictDialog && this.scheduleConflictManager) {
         queueMicrotask(() => this.scheduleConflictManager.refresh());
       }
-    }
-    if (element === this.dom.eventDialog && this.dom.eventForm) {
-      this.dom.eventForm.reset();
-      this.setFormError(this.dom.eventError, "");
     }
     if (element === this.dom.scheduleConflictDialog) {
       this.scheduleConflictManager.setError("");

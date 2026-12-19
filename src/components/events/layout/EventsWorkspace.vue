@@ -65,8 +65,7 @@
       <div id="flow-stage-panels" class="flow-panels">
         <!-- イベント一覧パネル: 運用前に対象イベントを確定させる -->
         <section class="module module--primary admin-module flow-card flow-card--events flow-stage-panel" aria-labelledby="events-title" data-panel="events" :hidden="activePanel !== 'events'">
-        <!-- 見出し・一覧・下の操作（Vue: src/components/events/EventsPanel.vue） -->
-        <div id="events-panel-root" class="events-shell-root"></div>
+        <EventsPanel />
         <div class="flow-navigation">
           <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'events', next: false })">前へ</button>
           <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="schedules" :disabled="!canUseFlowButton({ target: 'schedules', from: 'events', next: true })">確定</button>
@@ -276,6 +275,7 @@
 </template>
 
 <script setup>
+import EventsPanel from "../EventsPanel.vue";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>
