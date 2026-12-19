@@ -80,7 +80,7 @@ export function buildSubmissionPayload({
   const clientTimestamp = Number.isFinite(timestamp) ? timestamp : Date.now();
   const normalizedToken = String(token).trim();
 
-  // tokenから取得できる情報（eventId, scheduleId, participantId, eventName, scheduleLabel等）は重複のため含めない
+  // tokenから取得できる情報（eventId, scheduleId, eventName, scheduleLabel等）は重複のため含めない
   const submissionBase = {
     token: normalizedToken,
     radioName: formData.radioName,

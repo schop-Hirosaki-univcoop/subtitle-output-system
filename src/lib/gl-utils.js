@@ -107,9 +107,7 @@ export function sanitizeTeamList(source) {
   }
   const list = Array.isArray(source)
     ? source
-    : Array.isArray(source?.teams)
-      ? source.teams
-      : [];
+    : [];
   return list
     .map((team) => ensureString(team))
     .map((team) => team.trim())
@@ -131,7 +129,7 @@ export function normalizeScheduleTeamConfig(raw, fallback = []) {
     const source = value && typeof value === "object" ? value : {};
     const hasExplicitCount = Object.prototype.hasOwnProperty.call(source, "teamCount") && Number.isFinite(source.teamCount);
     const teamCountValue = hasExplicitCount ? Math.max(0, Math.min(MAX_TEAM_COUNT, Math.floor(Number(source.teamCount)))) : null;
-    const teamsFromSource = sanitizeTeamList(source.teams || value);
+    const teamsFromSource = sanitizeTeamList(source.teams);
     let teams = teamsFromSource.slice();
     if (!teams.length) {
       if (hasExplicitCount) {
@@ -154,14 +152,14 @@ export function normalizeScheduleTeamConfig(raw, fallback = []) {
 
 export function getScheduleTeams(config, scheduleId) {
   const id = ensureString(scheduleId);
-  const defaultTeams = sanitizeTeamList(config?.defaultTeams || config?.teams || []);
+  const defaultTeams = sanitizeTeamList(config?.defaultTeams);
   if (!id) {
     return defaultTeams;
   }
   const scheduleTeams = config?.scheduleTeams && typeof config.scheduleTeams === "object"
     ? config.scheduleTeams[id]
     : null;
-  const explicitTeams = sanitizeTeamList(scheduleTeams?.teams || scheduleTeams);
+  const explicitTeams = sanitizeTeamList(scheduleTeams?.teams);
   if (explicitTeams.length) {
     return explicitTeams;
   }
@@ -475,81 +473,30 @@ export function normalizeAssignmentEntry(raw) {
   };
 }
 
+/**
+ * GL の割り当て（glAssignments/{eventId}）を、応募 ID → 日程 ID → 割り当て にします。
+ * @returns {Map<string, { schedules: Map<string, object> }>}
+ */
 export function normalizeAssignmentSnapshot(snapshot = {}) {
   const map = new Map();
   if (!snapshot || typeof snapshot !== "object") {
     return map;
   }
-  const ensureEntry = (glId) => {
-    const id = ensureString(glId);
-    if (!id) {
-      return null;
-    }
-    if (!map.has(id)) {
-      map.set(id, { fallback: null, schedules: new Map() });
-    }
-    return map.get(id) || null;
-  };
-
-  Object.entries(snapshot).forEach(([outerKey, outerValue]) => {
-    if (!outerValue || typeof outerValue !== "object") {
+  Object.entries(snapshot).forEach(([scheduleKey, branch]) => {
+    const scheduleId = ensureString(scheduleKey);
+    if (!scheduleId || !branch || typeof branch !== "object") {
       return;
     }
-    const legacyEntry = normalizeAssignmentEntry(outerValue);
-    if (legacyEntry) {
-      const entry = ensureEntry(outerKey);
-      if (!entry) {
-        return;
-      }
-      entry.fallback = legacyEntry;
-      const excludedKeys = new Set(["status", "teamId", "updatedAt", "updatedByUid", "updatedByName", "schedules"]);
-      const scheduleSource = outerValue?.schedules && typeof outerValue.schedules === "object"
-        ? outerValue.schedules
-        : outerValue;
-      Object.entries(scheduleSource || {}).forEach(([scheduleId, scheduleValue]) => {
-        if (excludedKeys.has(scheduleId)) {
-          return;
-        }
-        const normalized = normalizeAssignmentEntry(scheduleValue);
-        if (!normalized) {
-          return;
-        }
-        const key = ensureString(scheduleId);
-        if (!key) {
-          return;
-        }
-        entry.schedules.set(key, normalized);
-      });
-      if (outerValue?.schedules && typeof outerValue.schedules === "object") {
-        Object.entries(outerValue.schedules).forEach(([scheduleId, scheduleValue]) => {
-          const normalized = normalizeAssignmentEntry(scheduleValue);
-          if (!normalized) {
-            return;
-          }
-          const key = ensureString(scheduleId);
-          if (!key) {
-            return;
-          }
-          entry.schedules.set(key, normalized);
-        });
-      }
-      return;
-    }
-
-    const scheduleId = ensureString(outerKey);
-    if (!scheduleId) {
-      return;
-    }
-    Object.entries(outerValue).forEach(([glId, assignmentValue]) => {
+    Object.entries(branch).forEach(([glKey, assignmentValue]) => {
+      const glId = ensureString(glKey);
       const normalized = normalizeAssignmentEntry(assignmentValue);
-      if (!normalized) {
+      if (!glId || !normalized) {
         return;
       }
-      const entry = ensureEntry(glId);
-      if (!entry) {
-        return;
+      if (!map.has(glId)) {
+        map.set(glId, { schedules: new Map() });
       }
-      entry.schedules.set(scheduleId, normalized);
+      map.get(glId).schedules.set(scheduleId, normalized);
     });
   });
   return map;
@@ -843,11 +790,10 @@ export function buildStaffPrintGroups(candidates) {
  */
 export function normalizeGlConfig(raw) {
   const config = raw && typeof raw === "object" ? raw : {};
-  const defaultTeams = sanitizeTeamList(config.defaultTeams || config.teams || []);
+  const defaultTeams = sanitizeTeamList(config.defaultTeams);
   return {
     slug: ensureString(config.slug),
     faculties: normalizeFacultyList(config.faculties || []),
-    teams: defaultTeams,
     defaultTeams,
     scheduleTeams: normalizeScheduleTeamConfig(config.scheduleTeams || {}, defaultTeams),
     schedules: normalizeScheduleConfig(config.schedules),
@@ -876,15 +822,11 @@ export function buildGlFormUrl(href, slug) {
 }
 
 /**
- * 応募者の、その日程の割り当て。日程ごとのものが無ければ、日程を問わないもの（古い形）。
- * @param {Map<string, { schedules?: Map<string, object>, fallback?: object | null }>} assignments normalizeAssignmentSnapshot の結果
+ * 応募者の、その日程の割り当て（無ければ null）。
+ * @param {Map<string, { schedules: Map<string, object> }>} assignments normalizeAssignmentSnapshot の結果
  */
 export function getAssignmentForSchedule(assignments, glId, scheduleId) {
   const entry = glId && assignments instanceof Map ? assignments.get(glId) : null;
-  if (!entry) return null;
   const key = ensureString(scheduleId);
-  if (key && entry.schedules instanceof Map && entry.schedules.has(key)) {
-    return entry.schedules.get(key) || null;
-  }
-  return entry.fallback || null;
+  return (entry && key && entry.schedules.get(key)) || null;
 }
