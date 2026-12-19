@@ -14,6 +14,7 @@ import { shellState } from "../../../src/events/shell-state.js";
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../../shared/key-utils.js";
+import { isFullscreenActive } from "./fullscreen-manager.js";
 
 /** 要素そのものか、その中にフォーカスがあるか */
 function contains(element, active) {
@@ -53,14 +54,14 @@ export class EventKeyboardManager {
       if (isLetterKey(event, "f")) {
         event.preventDefault();
         if (dom.fullscreenPromptEnterButton && !dom.fullscreenPromptEnterButton.disabled) {
-          app.handleFullscreenPromptEnter().catch((error) => logError("Failed to handle fullscreen prompt", error));
+          app.fullscreen.choosePromptFullscreen().catch((error) => logError("Failed to handle fullscreen prompt", error));
         }
         return true;
       }
       if (isLetterKey(event, "n")) {
         event.preventDefault();
         if (dom.fullscreenPromptStayButton && !dom.fullscreenPromptStayButton.disabled) {
-          app.handleFullscreenPromptDismiss();
+          app.fullscreen.choosePromptNormal();
         }
         return true;
       }
@@ -93,7 +94,7 @@ export class EventKeyboardManager {
   /** チャットの入力欄で Esc → チャットの本体へ（フルスクリーンのときは Esc を解除に使うので何もしない） */
   handleChatInputEscape(event) {
     const { dom } = this.app;
-    if (this.app.isFullscreenActive() || !contains(dom.chatInput, document.activeElement)) return true;
+    if (isFullscreenActive() || !contains(dom.chatInput, document.activeElement)) return true;
     event.preventDefault();
     dom.chatScroll?.focus();
     return true;
@@ -160,10 +161,7 @@ export class EventKeyboardManager {
     // F でフルスクリーンの切り替え
     if (isLetterKey(event, "f") && shellState.header.fullscreenSupported) {
       event.preventDefault();
-      app.toggleFullscreen().catch((error) => {
-        logError("Failed to toggle fullscreen", error);
-        app.updateFullscreenButton();
-      });
+      app.fullscreen.toggle().catch((error) => logError("Failed to toggle fullscreen", error));
       return true;
     }
     return event.key === "/" && this.focusChatInput(event);
@@ -261,7 +259,7 @@ export class EventKeyboardManager {
     }
     if (isLetterKey(event, "p") && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
       event.preventDefault();
-      if (eventsPanelState.canPrint) app.handleEventPrint();
+      if (eventsPanelState.canPrint) app.print.printEvents();
       return;
     }
     if (isLetterKey(event, "r") && plain) {

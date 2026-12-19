@@ -24,11 +24,6 @@ import { eventsPanelState, computeEventsPanel } from "../../src/events/events-pa
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
 import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
 import { selectionIds, toggleSelection } from "../../src/events/list-selection.js";
-import {
-  decideFullscreenOnLogin,
-  readFullscreenPreference,
-  writeFullscreenPreference
-} from "../../src/events/fullscreen-preference.js";
 import { LoadingTracker } from "./loading-tracker.js";
 import {
   ensureString,
@@ -66,21 +61,10 @@ import { EventScheduleConflictManager } from "./managers/schedule-conflict-manag
 import { EventQuestionLinkManager } from "./managers/question-link-manager.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventChatReadManager } from "./managers/chat-read-manager.js";
+import { EventPrintManager } from "./managers/print-manager.js";
+import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
 // consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
-import {
-  DEFAULT_PRINT_SETTINGS,
-  PRINT_SETTING_STORAGE_KEY,
-  normalizePrintSettings,
-  buildEventSelectionPrintHtml,
-  logPrintInfo,
-  logPrintWarn
-} from "../shared/print-utils.js";
-import {
-  DEFAULT_PREVIEW_NOTE,
-  DEFAULT_LOAD_TIMEOUT_MS,
-  createPrintPreviewController
-} from "../shared/print-preview.js";
 
 /**
  * CSSスタイル値を数値のピクセル値に変換します。
@@ -225,7 +209,7 @@ export class EventAdminApp {
     this.confirmResolver = null;
     this.confirmDialogState = createConfirmDialogState();
     this.redirectingToIndex = false;
-    this.fullscreenPromptShown = false;
+    this.fullscreen = new EventFullscreenManager(this);
     this.eventsLoadingTracker = new LoadingTracker({
       onChange: (state) => this.applyEventsLoadingState(state)
     });
@@ -262,10 +246,7 @@ export class EventAdminApp {
     this.backupInFlight = false;
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
-    this.eventPrintSettings = DEFAULT_PRINT_SETTINGS;
-    this.eventPrintPreviewController = null;
-    this.eventPrintPreviewCache = null;
-    this.eventPrintPreviewMode = "events";
+    this.print = new EventPrintManager(this);
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
@@ -285,8 +266,6 @@ export class EventAdminApp {
     this.chatReads = new EventChatReadManager(this);
     this.lastMobileFocus = null;
     this.handleMobileKeydown = this.handleMobileKeydown.bind(this);
-    this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
-    this.handleFullscreenError = this.handleFullscreenError.bind(this);
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -306,7 +285,7 @@ export class EventAdminApp {
       this.updateUserLabel();
     }
     this.bindEvents();
-    this.setupEventPrintPreview();
+    this.print.setup();
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
     this.updateStageUi();
@@ -378,28 +357,7 @@ export class EventAdminApp {
     // GL リストの印刷のボタンは Vue（GlApplications.vue）。押したときの処理は mount-shell.js から呼ぶ
 
     // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
-    this.updateFullscreenButton();
-
-    if (this.dom.fullscreenPromptEnterButton) {
-      this.dom.fullscreenPromptEnterButton.addEventListener("click", () => {
-        this.handleFullscreenPromptEnter().catch((error) => {
-          logError("Failed to handle fullscreen prompt", error);
-        });
-      });
-    }
-
-    if (this.dom.fullscreenPromptStayButton) {
-      this.dom.fullscreenPromptStayButton.addEventListener("click", () => {
-        this.handleFullscreenPromptDismiss();
-      });
-    }
-
-    if (typeof document !== "undefined") {
-      document.addEventListener("fullscreenchange", this.handleFullscreenChange);
-      document.addEventListener("webkitfullscreenchange", this.handleFullscreenChange);
-      document.addEventListener("fullscreenerror", this.handleFullscreenError);
-      document.addEventListener("webkitfullscreenerror", this.handleFullscreenError);
-    }
+    this.fullscreen.bind();
 
     if (this.dom.logoutButton) {
       this.dom.logoutButton.addEventListener("click", () => {
@@ -1386,504 +1344,6 @@ export class EventAdminApp {
     this.navigationManager.updateStageHeader();
   }
 
-  isFullscreenSupported() {
-    if (typeof document === "undefined") {
-      return false;
-    }
-    const doc = document;
-    const element = doc.documentElement || doc.body;
-    return Boolean(
-      doc.fullscreenEnabled ||
-        doc.webkitFullscreenEnabled ||
-        doc.msFullscreenEnabled ||
-        element?.requestFullscreen ||
-        element?.webkitRequestFullscreen ||
-        element?.msRequestFullscreen
-    );
-  }
-
-  isFullscreenActive() {
-    if (typeof document === "undefined") {
-      return false;
-    }
-    return Boolean(
-      document.fullscreenElement ||
-        document.webkitFullscreenElement ||
-        document.msFullscreenElement
-    );
-  }
-
-  /** フルスクリーンのボタン（Vue）の状態を合わせます */
-  updateFullscreenButton() {
-    const supported = this.isFullscreenSupported();
-    shellState.header.fullscreenSupported = supported;
-    shellState.header.fullscreenActive = supported && this.isFullscreenActive();
-  }
-
-  /**
-   * ログインしたときのフルスクリーンの確認。前回の選択を覚えておき、聞くのは初めてのときだけにする
-   * （src/events/fullscreen-preference.js）。
-   */
-  promptFullscreenChoice() {
-    if (this.fullscreenPromptShown) {
-      return;
-    }
-    this.fullscreenPromptShown = true;
-    const dialog = this.dom.fullscreenPromptDialog;
-    if (!dialog) {
-      return;
-    }
-    const decision = decideFullscreenOnLogin({
-      preference: readFullscreenPreference(this.getPreferenceStorage()),
-      supported: this.isFullscreenSupported()
-    });
-    if (decision === "enter-on-first-input") {
-      this.enterFullscreenOnFirstInput();
-      return;
-    }
-    if (decision === "ask") {
-      this.openDialog(dialog);
-    }
-  }
-
-  getPreferenceStorage() {
-    try {
-      return typeof window !== "undefined" ? window.localStorage : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * 前回フルスクリーンを選んでいたとき：利用者が最初に画面を操作したときにフルスクリーンにする
-   * （ブラウザの決まりで、操作なしにはフルスクリーンにできない）。
-   */
-  enterFullscreenOnFirstInput() {
-    if (typeof document === "undefined") return;
-    const handler = (event) => {
-      // F はフルスクリーンの切り替えのキー。二重に切り替えないよう、そちらに任せる
-      if (event.type === "keydown" && (event.key === "f" || event.key === "F")) return;
-      document.removeEventListener("pointerdown", handler, true);
-      document.removeEventListener("keydown", handler, true);
-      if (this.isFullscreenActive()) return;
-      this.enterFullscreen()
-        .catch((error) => logError("Failed to enter fullscreen on first input", error))
-        .finally(() => this.updateFullscreenButton());
-    };
-    document.addEventListener("pointerdown", handler, true);
-    document.addEventListener("keydown", handler, true);
-  }
-
-  async handleFullscreenPromptEnter() {
-    writeFullscreenPreference(this.getPreferenceStorage(), "fullscreen");
-    this.closeDialog(this.dom.fullscreenPromptDialog);
-    try {
-      await this.enterFullscreen();
-    } catch (error) {
-      logError("Failed to enter fullscreen from prompt", error);
-    }
-    this.updateFullscreenButton();
-  }
-
-  handleFullscreenPromptDismiss() {
-    writeFullscreenPreference(this.getPreferenceStorage(), "normal");
-    this.closeDialog(this.dom.fullscreenPromptDialog);
-    this.updateFullscreenButton();
-  }
-
-  async toggleFullscreen() {
-    if (!this.isFullscreenSupported()) {
-      this.updateFullscreenButton();
-      return;
-    }
-    const isActive = this.isFullscreenActive();
-    // ボタンや F で切り替えたものを、次回ログインしたときの選択として覚える
-    writeFullscreenPreference(this.getPreferenceStorage(), isActive ? "normal" : "fullscreen");
-    try {
-      if (isActive) {
-        await this.exitFullscreen();
-      } else {
-        await this.enterFullscreen();
-      }
-    } catch (error) {
-      this.updateFullscreenButton();
-      throw error;
-    }
-    this.updateFullscreenButton();
-  }
-
-  async enterFullscreen() {
-    if (typeof document === "undefined") {
-      return;
-    }
-    const element = document.documentElement || document.body;
-    if (!element) {
-      return;
-    }
-    if (element.requestFullscreen) {
-      await element.requestFullscreen();
-    } else if (element.webkitRequestFullscreen) {
-      element.webkitRequestFullscreen();
-    } else if (element.msRequestFullscreen) {
-      element.msRequestFullscreen();
-    }
-  }
-
-  async exitFullscreen() {
-    if (typeof document === "undefined") {
-      return;
-    }
-    if (document.exitFullscreen) {
-      await document.exitFullscreen();
-    } else if (document.webkitExitFullscreen) {
-      document.webkitExitFullscreen();
-    } else if (document.msExitFullscreen) {
-      document.msExitFullscreen();
-    }
-  }
-
-  handleFullscreenChange() {
-    this.updateFullscreenButton();
-  }
-
-  handleFullscreenError(event) {
-    this.updateFullscreenButton();
-    logError("Fullscreen operation failed", event);
-  }
-
-  loadEventPrintSettings() {
-    if (typeof localStorage === "undefined") {
-      this.eventPrintSettings = DEFAULT_PRINT_SETTINGS;
-      return this.eventPrintSettings;
-    }
-
-    try {
-      const stored = localStorage.getItem(PRINT_SETTING_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        this.eventPrintSettings = normalizePrintSettings(parsed, DEFAULT_PRINT_SETTINGS);
-        logPrintInfo("Event print settings loaded", {
-          paperSize: this.eventPrintSettings.paperSize,
-          margin: this.eventPrintSettings.margin
-        });
-      } else {
-        this.eventPrintSettings = DEFAULT_PRINT_SETTINGS;
-      }
-    } catch (error) {
-      logPrintWarn("Failed to load event print settings", error);
-      this.eventPrintSettings = DEFAULT_PRINT_SETTINGS;
-    }
-
-    return this.eventPrintSettings;
-  }
-
-  persistEventPrintSettings(settings) {
-    const normalized = normalizePrintSettings(settings, DEFAULT_PRINT_SETTINGS);
-    this.eventPrintSettings = normalized;
-    if (typeof localStorage !== "undefined") {
-      try {
-        localStorage.setItem(PRINT_SETTING_STORAGE_KEY, JSON.stringify(normalized));
-        logPrintInfo("Event print settings saved", { paperSize: normalized.paperSize, margin: normalized.margin });
-      } catch (error) {
-        logPrintWarn("Failed to persist event print settings", error);
-      }
-    }
-    return normalized;
-  }
-
-  applyEventPrintSettingsToForm(settings) {
-    const normalized = normalizePrintSettings(settings, DEFAULT_PRINT_SETTINGS);
-    if (this.dom.printPaperSizeInput) {
-      this.dom.printPaperSizeInput.value = normalized.paperSize;
-    }
-    if (this.dom.printOrientationInput) {
-      this.dom.printOrientationInput.value = normalized.orientation;
-    }
-    if (this.dom.printMarginInput) {
-      this.dom.printMarginInput.value = normalized.margin;
-    }
-    if (this.dom.printCustomWidthInput) {
-      this.dom.printCustomWidthInput.value = normalized.customWidth;
-    }
-    if (this.dom.printCustomHeightInput) {
-      this.dom.printCustomHeightInput.value = normalized.customHeight;
-    }
-    if (this.dom.printShowHeaderInput) {
-      this.dom.printShowHeaderInput.checked = normalized.showHeader;
-    }
-    if (this.dom.printRepeatHeaderInput) {
-      this.dom.printRepeatHeaderInput.checked = normalized.repeatHeader && normalized.showHeader;
-      this.dom.printRepeatHeaderInput.disabled = !normalized.showHeader;
-    }
-    if (this.dom.printShowPageNumberInput) {
-      this.dom.printShowPageNumberInput.checked = normalized.showPageNumbers;
-    }
-    if (this.dom.printShowDateInput) {
-      this.dom.printShowDateInput.checked = normalized.showDate;
-    }
-    if (this.dom.printShowTimeInput) {
-      this.dom.printShowTimeInput.checked = normalized.showTime;
-    }
-    if (this.dom.printShowPhoneInput) {
-      this.dom.printShowPhoneInput.checked = normalized.showPhone;
-    }
-    if (this.dom.printShowEmailInput) {
-      this.dom.printShowEmailInput.checked = normalized.showEmail;
-    }
-  }
-
-  readEventPrintSettingsFromForm() {
-    const settings = {
-      paperSize: this.dom.printPaperSizeInput?.value,
-      orientation: this.dom.printOrientationInput?.value,
-      margin: this.dom.printMarginInput?.value,
-      customWidth: this.dom.printCustomWidthInput?.value,
-      customHeight: this.dom.printCustomHeightInput?.value,
-      showHeader: this.dom.printShowHeaderInput ? this.dom.printShowHeaderInput.checked : undefined,
-      repeatHeader: this.dom.printRepeatHeaderInput ? this.dom.printRepeatHeaderInput.checked : undefined,
-      showPageNumbers: this.dom.printShowPageNumberInput ? this.dom.printShowPageNumberInput.checked : undefined,
-      showDate: this.dom.printShowDateInput ? this.dom.printShowDateInput.checked : undefined,
-      showTime: this.dom.printShowTimeInput ? this.dom.printShowTimeInput.checked : undefined,
-      showPhone: this.dom.printShowPhoneInput ? this.dom.printShowPhoneInput.checked : undefined,
-      showEmail: this.dom.printShowEmailInput ? this.dom.printShowEmailInput.checked : undefined
-    };
-
-    if (settings.showHeader === false) {
-      settings.repeatHeader = false;
-    }
-
-    const normalized = normalizePrintSettings(settings, this.eventPrintSettings || DEFAULT_PRINT_SETTINGS);
-    logPrintInfo("Read event print settings from form", normalized);
-    return normalized;
-  }
-
-  setupEventPrintPreview() {
-    const loadedSettings = this.loadEventPrintSettings();
-    this.eventPrintSettings = normalizePrintSettings(loadedSettings, DEFAULT_PRINT_SETTINGS);
-    this.applyEventPrintSettingsToForm(this.eventPrintSettings);
-
-    const syncHeaderControls = () => {
-      if (!this.dom.printShowHeaderInput || !this.dom.printRepeatHeaderInput) return;
-      const enabled = Boolean(this.dom.printShowHeaderInput.checked);
-      this.dom.printRepeatHeaderInput.disabled = !enabled;
-      if (!enabled) {
-        this.dom.printRepeatHeaderInput.checked = false;
-      }
-    };
-
-    const syncCustomSizeVisibility = () => {
-      if (!this.dom.printPaperSizeInput || !this.dom.printCustomSizeField) return;
-      const isCustom = this.dom.printPaperSizeInput.value === "Custom";
-      this.dom.printCustomSizeField.hidden = !isCustom;
-    };
-
-    this.eventPrintPreviewController = createPrintPreviewController({
-      previewContainer: this.dom.printPreview,
-      previewFrame: this.dom.printPreviewFrame,
-      previewMeta: this.dom.printPreviewMeta,
-      previewNote: this.dom.printPreviewNote,
-      previewPrintButton: this.dom.printPreviewPrintButton,
-      previewDialog: this.dom.printPreviewDialog,
-      defaultNote: DEFAULT_PREVIEW_NOTE,
-      loadTimeoutMs: DEFAULT_LOAD_TIMEOUT_MS,
-      defaultSettings: () => this.eventPrintSettings || DEFAULT_PRINT_SETTINGS,
-      normalizeSettings: (settings, fallback) => normalizePrintSettings(settings, fallback),
-      onCacheChange: (nextCache) => {
-        this.eventPrintPreviewCache = nextCache;
-      },
-      openDialog: (element) => this.openDialog(element),
-      closeDialog: (element) => this.closeDialog(element)
-    });
-
-    this.eventPrintPreviewCache = this.eventPrintPreviewController.getCache();
-    syncHeaderControls();
-    syncCustomSizeVisibility();
-
-    if (this.dom.printShowHeaderInput) {
-      this.dom.printShowHeaderInput.addEventListener("change", syncHeaderControls);
-    }
-    if (this.dom.printPaperSizeInput) {
-      this.dom.printPaperSizeInput.addEventListener("change", syncCustomSizeVisibility);
-    }
-
-    if (this.dom.printSettingsForm) {
-      this.dom.printSettingsForm.addEventListener("change", () => {
-        const settings = this.readEventPrintSettingsFromForm();
-        this.persistEventPrintSettings(settings);
-        this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, quiet: true });
-      });
-
-      this.dom.printSettingsForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const settings = this.readEventPrintSettingsFromForm();
-        this.persistEventPrintSettings(settings);
-        this.updateEventPrintPreview({ autoPrint: false, forceReveal: true });
-      });
-    }
-
-    if (this.dom.printPreviewCloseButton) {
-      this.dom.printPreviewCloseButton.addEventListener("click", () => {
-        this.closeEventPrintPreview();
-      });
-    }
-
-    if (this.dom.printPreviewPrintButton) {
-      this.dom.printPreviewPrintButton.addEventListener("click", () => {
-        if (this.dom.printPreviewPrintButton.disabled) {
-          return;
-        }
-        this.printEventPreview({ showAlertOnFailure: true });
-      });
-    }
-  }
-
-  ensureEventPrintDialogVisible() {
-    if (!this.dom.printPreviewDialog) {
-      logPrintWarn("Print preview dialog is missing; cannot reveal preview");
-      return;
-    }
-
-    if (this.eventPrintPreviewController) {
-      this.eventPrintPreviewController.setVisibility(true);
-    }
-
-    // フォールバックとして必ずダイアログを開く
-    this.openDialog(this.dom.printPreviewDialog);
-  }
-
-  updateEventPrintPreview({ autoPrint = false, forceReveal = false, quiet = false, mode } = {}) {
-    if (!this.eventPrintPreviewController) {
-      return false;
-    }
-
-    const effectiveMode = mode || this.eventPrintPreviewMode || "events";
-    this.eventPrintPreviewMode = effectiveMode;
-
-    const printSettings = this.readEventPrintSettingsFromForm();
-    this.persistEventPrintSettings(printSettings);
-
-    if (effectiveMode === "glShift" || effectiveMode === "glStaff") {
-      if (!this.tools?.gl) {
-        logPrintWarn("GL print requested but GL tool is unavailable");
-        return false;
-      }
-
-      const preview =
-        effectiveMode === "glStaff"
-          ? this.tools.gl.buildStaffPrintPreview({ printSettings, scheduleId: this.selectedScheduleId })
-          : this.tools.gl.buildShiftTablePrintPreview({ printSettings });
-
-      if (forceReveal) {
-        this.ensureEventPrintDialogVisible();
-      }
-
-      if (!preview || !preview.html) {
-        const message = preview?.message || "印刷できるシフト情報がありません。";
-        this.eventPrintPreviewController.setVisibility(true);
-        this.eventPrintPreviewController.setNote(message, {
-          forceAnnounce: true,
-          politeness: "assertive",
-          role: "alert"
-        });
-        if (this.dom.printPreviewPrintButton) {
-          this.dom.printPreviewPrintButton.disabled = true;
-          delete this.dom.printPreviewPrintButton.dataset.popupFallback;
-        }
-        return false;
-      }
-
-      return this.eventPrintPreviewController.renderPreview({
-        html: preview.html,
-        metaText: preview.metaText,
-        title: preview.docTitle,
-        autoPrint,
-        printSettings
-      });
-    }
-
-    const events = Array.isArray(this.events) ? this.events : [];
-    if (!events.length) {
-      this.eventPrintPreviewController.setVisibility(true);
-      this.eventPrintPreviewController.setNote("印刷できるイベントがありません。まずはイベントを登録してください。", {
-        forceAnnounce: true,
-        politeness: "assertive",
-        role: "alert"
-      });
-      if (this.dom.printPreviewMeta) {
-        this.dom.printPreviewMeta.textContent = "";
-      }
-      if (this.dom.printPreviewPrintButton) {
-        this.dom.printPreviewPrintButton.disabled = true;
-        delete this.dom.printPreviewPrintButton.dataset.popupFallback;
-      }
-      if (!quiet) {
-        this.showAlert("印刷できるイベントがありません。まずはイベントを登録してください。");
-      }
-      return false;
-    }
-
-    const { html, docTitle, metaText } = buildEventSelectionPrintHtml({
-      events,
-      generatedAt: new Date(),
-      printOptions: printSettings
-    });
-
-    if (forceReveal) {
-      this.ensureEventPrintDialogVisible();
-    }
-
-    return this.eventPrintPreviewController.renderPreview({
-      html,
-      metaText,
-      title: docTitle,
-      autoPrint,
-      printSettings
-    });
-  }
-
-  printEventPreview(options = {}) {
-    if (!this.eventPrintPreviewController) {
-      return false;
-    }
-    return this.eventPrintPreviewController.printPreview(options);
-  }
-
-  closeEventPrintPreview() {
-    if (!this.eventPrintPreviewController) {
-      return;
-    }
-    this.eventPrintPreviewController.reset();
-    this.eventPrintPreviewController.setVisibility(false);
-  }
-
-  handleEventPrint() {
-    this.eventPrintPreviewMode = "events";
-    this.ensureEventPrintDialogVisible();
-    const updated = this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, mode: "events" });
-    if (updated) {
-      logPrintInfo("Triggered event selection print", { eventCount: this.events.length });
-    }
-  }
-
-  handleGlPrint() {
-    if (!this.eventPrintPreviewController || !this.tools?.gl) {
-      logPrintWarn("GL print requested but preview controller is unavailable");
-      return false;
-    }
-
-    this.eventPrintPreviewMode = "glShift";
-    return this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, mode: "glShift" });
-  }
-
-  handleGlStaffPrint() {
-    if (!this.eventPrintPreviewController || !this.tools?.gl) {
-      logPrintWarn("Staff print requested but preview controller is unavailable");
-      return false;
-    }
-    this.eventPrintPreviewMode = "glStaff";
-    return this.updateEventPrintPreview({ autoPrint: false, forceReveal: true, mode: "glStaff" });
-  }
-
   updateSelectionNotes() {
     // EventUIRenderer に委譲
     this.uiRenderer.updateSelectionNotes();
@@ -2062,11 +1522,8 @@ export class EventAdminApp {
     }
     this.cancelAuthResumeFallback("cleanup");
     this.clearOperatorPresenceState();
+    this.fullscreen.unbind();
     if (typeof document !== "undefined") {
-      document.removeEventListener("fullscreenchange", this.handleFullscreenChange);
-      document.removeEventListener("webkitfullscreenchange", this.handleFullscreenChange);
-      document.removeEventListener("fullscreenerror", this.handleFullscreenError);
-      document.removeEventListener("webkitfullscreenerror", this.handleFullscreenError);
       document.removeEventListener("keydown", this.keyboardManager.handle, true);
     }
     if (typeof window !== "undefined") {
