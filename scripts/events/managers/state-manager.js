@@ -3,6 +3,7 @@
 
 import { ensureString } from "../../shared/text.js";
 import { logError } from "../helpers.js";
+import { derivePresenceScheduleKey } from "../../shared/presence-keys.js";
 
 /**
  * 状態管理クラス
@@ -126,13 +127,13 @@ export class EventStateManager {
     const endAt = ensureString(schedule?.endAt) || ensureString(committedSchedule?.endAt);
     const location = ensureString(schedule?.location) || ensureString(committedSchedule?.location);
     const committedScheduleKey = committedScheduleId
-      ? this.app.derivePresenceScheduleKey(
+      ? derivePresenceScheduleKey(
           ensureString(event?.id || ""),
           { scheduleId: committedScheduleId, scheduleLabel: committedScheduleLabel },
           ensureString(this.app.firebaseManager?.hostPresenceSessionId)
         )
       : "";
-    const scheduleKey = this.app.derivePresenceScheduleKey(
+    const scheduleKey = derivePresenceScheduleKey(
       ensureString(event?.id || ""),
       { scheduleId, scheduleLabel },
       ensureString(this.app.firebaseManager?.hostPresenceSessionId)

@@ -5,6 +5,7 @@ import { auth, onValue, getRenderRef } from "../shared/firebase/client.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
 import { ensureString } from "../shared/text.js";
+import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;
@@ -120,7 +121,7 @@ export class ChannelManager {
     const scheduleLabel = ensureString(
       this.app.state?.activeScheduleLabel || (contextConfirmed ? context.scheduleLabel : "") || ""
     );
-    return this.app.derivePresenceScheduleKey(eventId, { scheduleId, scheduleLabel }, "");
+    return derivePresenceScheduleKey(eventId, { scheduleId, scheduleLabel }, "");
   }
 
   /**
@@ -321,7 +322,7 @@ export class ChannelManager {
     if (normalizedCanonicalKey) {
       candidateKeys.add(normalizedCanonicalKey);
     }
-    const derivedFromAssignment = this.app.derivePresenceScheduleKey(
+    const derivedFromAssignment = derivePresenceScheduleKey(
       assignedEvent,
       {
         scheduleKey: rawScheduleKey || canonicalScheduleKey,
@@ -355,7 +356,7 @@ export class ChannelManager {
         mismatch = false;
         reason = "current-key";
       } else {
-        const assignmentLabelKey = this.app.derivePresenceScheduleKey(
+        const assignmentLabelKey = derivePresenceScheduleKey(
           assignedEvent,
           { scheduleLabel: assignment.scheduleLabel },
           ""

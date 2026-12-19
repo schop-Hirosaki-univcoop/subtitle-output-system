@@ -6,6 +6,7 @@ import { GlToolManager } from "./panels/gl-panel.js";
 import { GlFacultyAdminManager } from "./panels/gl-faculties-panel.js";
 import { prepareEmbeddedFrames, resetEmbeddedFrames } from "./tools/frame-utils.js";
 import { ensureString } from "../shared/text.js";
+import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
 
 export class ToolCoordinator {
   constructor(app) {
@@ -192,10 +193,9 @@ export class ToolCoordinator {
     if (
       !ensureString(baseContext.committedScheduleKey) &&
       ensureString(baseContext.eventId) &&
-      committedScheduleId &&
-      typeof this.app?.derivePresenceScheduleKey === "function"
+      committedScheduleId
     ) {
-      baseContext.committedScheduleKey = this.app.derivePresenceScheduleKey(
+      baseContext.committedScheduleKey = derivePresenceScheduleKey(
         baseContext.eventId,
         {
           scheduleId: committedScheduleId,
@@ -209,8 +209,8 @@ export class ToolCoordinator {
       const scheduleIdForKey = ensureString(baseContext.scheduleId);
       const scheduleLabelForKey = ensureString(baseContext.scheduleLabel);
       const eventIdForKey = ensureString(baseContext.eventId);
-      if ((scheduleIdForKey || scheduleLabelForKey) && typeof this.app?.derivePresenceScheduleKey === "function") {
-        baseContext.scheduleKey = this.app.derivePresenceScheduleKey(
+      if (scheduleIdForKey || scheduleLabelForKey) {
+        baseContext.scheduleKey = derivePresenceScheduleKey(
           eventIdForKey,
           { scheduleId: scheduleIdForKey, scheduleLabel: scheduleLabelForKey },
           ensureString(this.app?.firebaseManager?.hostPresenceSessionId)

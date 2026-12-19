@@ -818,11 +818,6 @@ export class EventAdminApp {
     return this.stateManager.getCurrentSelectionContext();
   }
 
-  derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    // EventFirebaseManager に委譲
-    return this.firebaseManager.derivePresenceScheduleKey(eventId, payload, entryId);
-  }
-
   /**
    * イベントのディスプレイの合言葉を返します。まだ無ければ作って保存します（オペレーターだけが読み書きできる）。
    * @returns {Promise<string>}

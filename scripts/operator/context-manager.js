@@ -3,6 +3,7 @@ import { parseChannelParams } from "../shared/channel-paths.js";
 import { auth } from "../shared/firebase/client.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { ensureString } from "../shared/text.js";
+import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
 
 /**
  * コンテキスト管理クラス
@@ -41,7 +42,7 @@ export class ContextManager {
       context.startAt = String(params.get("startAt") ?? params.get("scheduleStart") ?? params.get("start") ?? "").trim();
       context.endAt = String(params.get("endAt") ?? params.get("scheduleEnd") ?? params.get("end") ?? "").trim();
       const rawScheduleKey = String(params.get("scheduleKey") ?? "").trim();
-      context.scheduleKey = this.app.derivePresenceScheduleKey(
+      context.scheduleKey = derivePresenceScheduleKey(
         context.eventId,
         {
           scheduleKey: rawScheduleKey,
@@ -67,7 +68,7 @@ export class ContextManager {
     if (!this.app.state) return;
     const context = this.app.pageContext || {};
     const selectionConfirmed = context.selectionConfirmed === true;
-    const scheduleKey = this.app.derivePresenceScheduleKey(
+    const scheduleKey = derivePresenceScheduleKey(
       context.eventId,
       {
         scheduleKey: context.scheduleKey,
@@ -75,7 +76,7 @@ export class ContextManager {
         scheduleLabel: context.scheduleLabel
       }
     );
-    const committedScheduleKey = this.app.derivePresenceScheduleKey(
+    const committedScheduleKey = derivePresenceScheduleKey(
       context.eventId,
       {
         scheduleKey: context.committedScheduleKey,
@@ -170,12 +171,12 @@ export class ContextManager {
     const endAt = ensureString(context.endAt);
     const scheduleKeyFromContext = ensureString(context.scheduleKey);
     const presenceEntryId = ensureString(context.presenceEntryId || context.entryId || context.sessionId);
-    const scheduleKey = this.app.derivePresenceScheduleKey(
+    const scheduleKey = derivePresenceScheduleKey(
       eventId,
       { scheduleKey: scheduleKeyFromContext, scheduleId, scheduleLabel },
       presenceEntryId
     );
-    const resolvedCommittedKey = this.app.derivePresenceScheduleKey(
+    const resolvedCommittedKey = derivePresenceScheduleKey(
       eventId,
       {
         scheduleKey: committedScheduleKey,

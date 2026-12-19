@@ -4,7 +4,6 @@
 // ここでは書かない（以前は両方が書き、同じ場所を使って互いに消していた。B26）。
 // 読んだ在席は、バナーの「オペレーターの選択状況」（ui-renderer.js）と日程の競合の判定（channel-manager.js）に使う。
 import { operatorPresenceStore } from "../shared/firebase/client.js";
-import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 
 export class PresenceManager {
   /** @param {import('./app.js').OperatorApp} app */
@@ -13,16 +12,6 @@ export class PresenceManager {
     /** 購読しているイベント */
     this.subscribedEventId = "";
     this.unsubscribe = null;
-  }
-
-  /**
-   * 在席の日程のキーを出します（日程が無ければ、在席ごとに別のキー）。
-   * @param {string} eventId
-   * @param {{ scheduleKey?: string, scheduleId?: string, scheduleLabel?: string }} payload
-   * @param {string} entryId
-   */
-  derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
   }
 
   /** 選んでいるイベントが変わっていれば、在席の購読を付け替えます */
