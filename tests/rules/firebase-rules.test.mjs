@@ -314,11 +314,18 @@ test("表示用データ: ディスプレイは自分のセッションだけを
   await assertFails(get(ref(asUnapprovedDisplay(), "render/events/ev/sessions/display1")));
 });
 
-test("割り当て: オペレーターは書けて、それ以外は書けない", async () => {
-  const value = { eventId: "ev", scheduleId: "s2" };
-  await assertSucceeds(set(ref(asAdmin(), "render/events/ev/activeSchedule"), value));
-  await assertFails(set(ref(asGoogleUser(), "render/events/ev/activeSchedule"), value));
-  await assertFails(set(ref(asApprovedDisplay(), "render/events/ev/activeSchedule"), value));
+test("割り当て・ローテーション: 書くのは GAS だけ。オペレーターは削除だけできる（日程・イベントの削除のため）", async () => {
+  await seedRenderData();
+  for (const path of ["render/events/ev/activeSchedule", "render/events/ev/rotationAssignments"]) {
+    const value = { eventId: "ev", scheduleId: "s2" };
+    await assertFails(set(ref(asAdmin(), path), value));
+    await assertFails(update(ref(asAdmin(), path), { scheduleId: "s2" }));
+    await assertFails(set(ref(asGoogleUser(), path), value));
+    await assertFails(set(ref(asApprovedDisplay(), path), value));
+    await assertFails(set(ref(asGoogleUser(), path), null));
+    await assertFails(set(ref(asApprovedDisplay(), path), null));
+    await assertSucceeds(set(ref(asAdmin(), path), null));
+  }
 });
 
 // ---------------------------------------------------------------------------
