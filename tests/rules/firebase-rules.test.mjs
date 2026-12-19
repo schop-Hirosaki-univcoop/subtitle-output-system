@@ -408,3 +408,48 @@ test("質問の読み方: オペレーターは、イベントの token を even
   await assertFails(questionsOfToken(asGoogleUser()));
   await assertFails(questionsOfToken(asGuest()));
 });
+
+// ---------------------------------------------------------------------------
+// ルビ辞書・質問の状態・受付のエラー記録の形
+// ---------------------------------------------------------------------------
+
+const dictionaryEntry = (uid, extra = {}) => ({ uid, term: "弘大", ruby: "ひろだい", enabled: true, updatedAt: NOW, ...extra });
+
+test("ルビ辞書: オペレーターは決まった形の語を書ける。オペレーター以外は書けない", async () => {
+  await assertSucceeds(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1")));
+  // 画面が辞書を丸ごと戻すときの書き方
+  await assertSucceeds(set(ref(asAdmin(), "dictionary"), { d1: dictionaryEntry("d1"), d2: dictionaryEntry("d2", { enabled: false }) }));
+  // GAS が書く形（termKey・createdAt つき）
+  await assertSucceeds(set(ref(asAdmin(), "dictionary/d3"), dictionaryEntry("d3", { termKey: "弘大", createdAt: NOW })));
+  await assertSucceeds(set(ref(asAdmin(), "dictionary/d1"), null));
+  await assertFails(set(ref(asGoogleUser(), "dictionary/d4"), dictionaryEntry("d4")));
+  await assertFails(set(ref(asApprovedDisplay(), "dictionary/d4"), dictionaryEntry("d4")));
+});
+
+test("ルビ辞書: 長すぎる語・空の語・形の違う値・知らない項目は書けない", async () => {
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { term: "あ".repeat(51) })));
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { ruby: "あ".repeat(101) })));
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { term: "" })));
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { enabled: "yes" })));
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("other")));
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { note: "x" })));
+  const { ruby: _ruby, ...withoutRuby } = dictionaryEntry("d1");
+  await assertFails(set(ref(asAdmin(), "dictionary/d1"), withoutRuby));
+  await assertSucceeds(set(ref(asAdmin(), "dictionary/d1"), dictionaryEntry("d1", { term: "あ".repeat(50), ruby: "あ".repeat(100) })));
+});
+
+test("質問の状態: answered・selecting・updatedAt だけを書ける", async () => {
+  const base = "questionStatus/ev/s1/q0";
+  await assertSucceeds(update(ref(asAdmin()), { [`${base}/answered`]: true, [`${base}/selecting`]: false, [`${base}/updatedAt`]: NOW }));
+  await assertFails(update(ref(asAdmin()), { [`${base}/note`]: "x" }));
+  await assertFails(set(ref(asAdmin(), base), { answered: true, selecting: false, updatedAt: NOW, extra: 1 }));
+});
+
+test("受付のエラー記録: 書き込みはできず、オペレーターが消すことだけできる", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "questionIntake/submissionErrors/e1"), { message: "old" });
+  });
+  await assertFails(set(ref(asAdmin(), "questionIntake/submissionErrors/e2"), { message: "x" }));
+  await assertFails(set(ref(asGoogleUser(), "questionIntake/submissionErrors/e1"), null));
+  await assertSucceeds(set(ref(asAdmin(), "questionIntake/submissionErrors/e1"), null));
+});

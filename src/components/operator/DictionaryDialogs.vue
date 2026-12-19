@@ -50,11 +50,11 @@
         <div class="modal-body">
           <div class="modal-field">
             <label for="op-new-term">単語</label>
-            <input id="op-new-term" v-model="state.add.term" class="input" type="text" required>
+            <input id="op-new-term" v-model="state.add.term" class="input" type="text" maxlength="50" required>
           </div>
           <div class="modal-field">
             <label for="op-new-ruby">ルビ</label>
-            <input id="op-new-ruby" v-model="state.add.ruby" class="input" type="text" required>
+            <input id="op-new-ruby" v-model="state.add.ruby" class="input" type="text" maxlength="100" required>
           </div>
         </div>
         <div class="modal-footer">
@@ -82,11 +82,11 @@
         <div class="modal-body">
           <div class="modal-field">
             <label for="op-dictionary-edit-term">単語</label>
-            <input id="op-dictionary-edit-term" v-model="state.edit.term" class="input" type="text" required>
+            <input id="op-dictionary-edit-term" v-model="state.edit.term" class="input" type="text" maxlength="50" required>
           </div>
           <div class="modal-field">
             <label for="op-dictionary-edit-ruby">ルビ</label>
-            <input id="op-dictionary-edit-ruby" v-model="state.edit.ruby" class="input" type="text" required>
+            <input id="op-dictionary-edit-ruby" v-model="state.edit.ruby" class="input" type="text" maxlength="100" required>
           </div>
         </div>
         <div class="modal-footer">
