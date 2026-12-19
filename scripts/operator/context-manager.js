@@ -258,9 +258,7 @@ export class ContextManager {
       this.app.updateScheduleContext({ force: true });
     }
 
-    if (typeof this.app.renderChannelBanner === "function") {
-      this.app.renderChannelBanner();
-    }
+    this.app.uiRenderer.renderChannelBanner();
   }
 
   /**

@@ -97,7 +97,7 @@ export class DisplayMonitor {
         this.state.displayAsset = displayAssetStatusFrom(available);
         this.assetProbe = null;
         this.app.refreshActionPanel();
-        this.app.renderChannelBanner();
+        this.app.uiRenderer.renderChannelBanner();
         return available;
       });
     return this.assetProbe;
@@ -157,15 +157,15 @@ export class DisplayMonitor {
 
     // 日程の割り当ては、選んでいるイベントのものだけ
     const eventId = String(this.state?.activeEventId || "").trim();
-    const assignment = sessionAssignment(representative) || this.app.getDisplayAssignment();
+    const assignment = sessionAssignment(representative) || this.app.channelManager.getDisplayAssignment();
     this.state.channelAssignment =
       eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
 
     this.app.updateScheduleContext();
     this.app.refreshActionPanel();
     this.app.renderQuestions();
-    this.app.renderChannelBanner();
-    this.app.evaluateScheduleConflict();
+    this.app.uiRenderer.renderChannelBanner();
+    this.app.channelManager.evaluateScheduleConflict();
   }
 
   // --- 在席 --------------------------------------------------------------------
@@ -219,7 +219,7 @@ export class DisplayMonitor {
     state.isDisplaySessionActive = next;
 
     if (next && state.renderChannelOnline === false) {
-      this.app.updateRenderAvailability(null);
+      this.app.uiRenderer.updateRenderAvailability(null);
     }
     if (state.displaySessionLastActive !== null && state.displaySessionLastActive !== next) {
       this.app.toast(

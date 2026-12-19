@@ -108,8 +108,8 @@ export class AuthManager {
       // questionStatusはstartQuestionStatusStreamで取得するため、ここでは空にする
       this.app.setQuestionStatusEvent(null);
       this.app.rebuildScheduleMetadata();
-      this.app.applyContextToState();
-      this.app.startQuestionsStream();
+      this.app.contextManager.applyContextToState();
+      this.app.questionSource.setEvent(String(this.app.state?.activeEventId || "").trim());
       this.app.startQuestionStatusStream();
       this.app.startScheduleMetadataStreams();
       // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）
@@ -161,16 +161,16 @@ export class AuthManager {
     this.app.isAuthorized = true;
     if (userChanged) {
       this.app.presenceManager.stopSubscription();
-      this.app.resetPageContextSelection();
-      this.app.applyContextToState();
+      this.app.contextManager.resetPageContextSelection();
+      this.app.contextManager.applyContextToState();
       Questions.updateScheduleContext(this.app, { selectionConfirmed: false });
-      this.app.renderChannelBanner();
-      this.app.evaluateScheduleConflict();
+      this.app.uiRenderer.renderChannelBanner();
+      this.app.channelManager.evaluateScheduleConflict();
     }
     if (this.app.pendingExternalContext) {
       const pendingContext = this.app.pendingExternalContext;
       this.app.pendingExternalContext = null;
-      this.app.setExternalContext(pendingContext);
+      this.app.contextManager.setExternalContext(pendingContext);
     }
     this.app.applyPreferredSubTab();
   }

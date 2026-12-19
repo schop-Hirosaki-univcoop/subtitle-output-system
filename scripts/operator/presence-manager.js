@@ -16,7 +16,7 @@ export class PresenceManager {
 
   /** 選んでいるイベントが変わっていれば、在席の購読を付け替えます */
   refreshOperatorPresenceSubscription() {
-    const nextEventId = String(this.app.getActiveChannel().eventId || "").trim();
+    const nextEventId = String(this.app.channelManager.getActiveChannel().eventId || "").trim();
     if (this.subscribedEventId === nextEventId) {
       return;
     }
@@ -24,8 +24,8 @@ export class PresenceManager {
     this.subscribedEventId = nextEventId;
     this.app.state.operatorPresenceEventId = nextEventId;
     if (!nextEventId) {
-      this.app.renderChannelBanner();
-      this.app.evaluateScheduleConflict();
+      this.app.uiRenderer.renderChannelBanner();
+      this.app.channelManager.evaluateScheduleConflict();
       return;
     }
     // イベント管理画面と同じ購読を使う（operator-presence-store.js）
@@ -36,8 +36,8 @@ export class PresenceManager {
         this.app.state.operatorPresenceByUser = new Map(
           Object.entries(raw || {}).map(([entryId, payload]) => [String(entryId), payload || {}])
         );
-        this.app.renderChannelBanner();
-        this.app.evaluateScheduleConflict();
+        this.app.uiRenderer.renderChannelBanner();
+        this.app.channelManager.evaluateScheduleConflict();
       },
       () => {}
     );

@@ -379,97 +379,17 @@ export class OperatorApp {
     this.embedReadyDeferred = null;
   }
 
-  /**
-   * ページ読み込み時に抽出した文脈情報をアプリケーションのstateに反映します。
-   */
-  applyContextToState() {
-    return this.contextManager.applyContextToState();
-  }
 
-  /**
-   * 画面コンテキストに保持しているイベント/日程選択情報を初期状態へ戻します。
-   */
-  resetPageContextSelection() {
-    return this.contextManager.resetPageContextSelection();
-  }
 
-  /**
-   * stateとURLから現在操作対象となるイベント/日程を決定します。
-   * @returns {{ eventId: string, scheduleId: string }}
-   */
-  getActiveChannel() {
-    return this.channelManager.getActiveChannel();
-  }
 
-  /**
-   * 現在アクティブなイベントと日程IDを基に正規化されたチャンネルキーを生成します。
-   * @returns {string}
-   */
-  getCurrentScheduleKey() {
-    return this.channelManager.getCurrentScheduleKey();
-  }
 
-  /**
-   * レンダリングチャンネルの到達状況を更新し、UIへ反映します。
-   * @param {boolean|null|undefined} status
-   */
-  updateRenderAvailability(status) {
-    return this.uiRenderer.updateRenderAvailability(status);
-  }
 
-  /**
-   * 送出端末のセッション状態から現在の割当情報を抽出します。
-   * @returns {null|{ eventId: string, scheduleId: string, label: string, updatedAt?: number, lockedAt?: number }}
-   */
-  getDisplayAssignment() {
-    return this.channelManager.getDisplayAssignment();
-  }
 
-  /**
-   * 日程キーから表示用ラベルを決定します。
-   * @param {string} scheduleKey
-   * @param {string} fallbackLabel
-   * @param {string} fallbackScheduleId
-   * @returns {string}
-   */
-  resolveScheduleLabel(scheduleKey, fallbackLabel = "", fallbackScheduleId = "") {
-    return this.channelManager.resolveScheduleLabel(scheduleKey, fallbackLabel, fallbackScheduleId);
-  }
 
-  /**
-   * オペレーター視点での割当状況を判定し、UI表示用の説明文を組み立てます。
-   * @returns {string}
-   */
-  describeChannelAssignment() {
-    return this.channelManager.describeChannelAssignment();
-  }
 
-  /**
-   * 表示端末がロックしているチャンネルとオペレーターの選択が矛盾しているか判定します。
-   * @returns {boolean}
-   */
-  hasChannelMismatch() {
-    return this.channelManager.hasChannelMismatch();
-  }
 
-  /**
-   * 現在のチャンネル選択に基づいてリアルタイム購読を再設定します。
-   * displayセッションが存在しない場合は安全に購読を解除します。
-   */
-  refreshChannelSubscriptions() {
-    return this.channelManager.refreshChannelSubscriptions();
-  }
 
-  /**
-   * オペレーターpresenceの監視対象を切り替えます。
-   */
-  refreshOperatorPresenceSubscription() {
-    return this.presenceManager.refreshOperatorPresenceSubscription();
-  }
 
-  renderChannelBanner() {
-    return this.uiRenderer.renderChannelBanner();
-  }
 
   /**
    * 現在選択中のイベント/日程を送出端末にロックさせます。
@@ -477,36 +397,19 @@ export class OperatorApp {
    * @param {{ silent?: boolean, autoLock?: boolean }} options
    */
   lockDisplayToCurrentSchedule(options = {}) {
-    const { eventId, scheduleId } = this.getActiveChannel();
+    const { eventId, scheduleId } = this.channelManager.getActiveChannel();
     const normalizedEvent = String(eventId || "").trim();
     if (!normalizedEvent) {
       this.toast("イベントが選択されていません。", "error");
       return;
     }
-    const scheduleKey = this.getCurrentScheduleKey();
-    const label = this.resolveScheduleLabel(scheduleKey, this.state?.activeScheduleLabel, scheduleId);
-    return this.lockDisplayToSchedule(eventId, scheduleId, label, options);
+    const scheduleKey = this.channelManager.getCurrentScheduleKey();
+    const label = this.channelManager.resolveScheduleLabel(scheduleKey, this.state?.activeScheduleLabel, scheduleId);
+    return this.channelManager.lockDisplayToSchedule(eventId, scheduleId, label, options);
   }
 
-  async lockDisplayToSchedule(eventId, scheduleId, scheduleLabel, options = {}) {
-    return this.channelManager.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel, options);
-  }
 
-  /**
-   * displayセッションの割当変更をローカルstateに反映します。
-   * レンダリングの更新とpresence評価を適宜行います。
-   * @param {object|null} assignment
-   */
-  applyAssignmentLocally(assignment) {
-    return this.channelManager.applyAssignmentLocally(assignment);
-  }
 
-  /**
-   * presence情報と割当を照合し、衝突ダイアログの表示や自動ロックを制御します。
-   */
-  evaluateScheduleConflict() {
-    return this.channelManager.evaluateScheduleConflict();
-  }
 
   /**
    * 現在開いている任意のダイアログを閉じ、関連する状態をクリアします。
@@ -522,23 +425,7 @@ export class OperatorApp {
     UIHelpers.closeDialog(this, this.activeDialog);
   }
 
-  /**
-   * 埋め込み環境などから渡された外部コンテキストをstateに適用します。
-   * 受領直後にpresence同期と表示の更新を実行します。
-   * @param {Record<string, any>} context
-   */
-  setExternalContext(context = {}) {
-    return this.contextManager.setExternalContext(context);
-  }
 
-  /**
-   * 埋め込み利用時に外部ホストが完了通知を送るまで待機します。
-   * 通常利用では即座に解決します。
-   * @returns {Promise<void>}
-   */
-  waitUntilReady() {
-    return this.contextManager.waitUntilReady();
-  }
 
   /**
    * 埋め込み準備待機に使用しているDeferredを解決します。
@@ -598,7 +485,7 @@ export class OperatorApp {
       this.switchSubTab(preferredSubTab);
     } else {
       this.updateScheduleContext({ onlyIfChanged: true });
-      this.refreshChannelSubscriptions();
+      this.channelManager.refreshChannelSubscriptions();
       this.renderQuestions();
     }
   }
@@ -696,20 +583,11 @@ export class OperatorApp {
    */
   attachRenderMonitor() {
     this.currentRenderPath = null;
-    this.refreshChannelSubscriptions();
+    this.channelManager.refreshChannelSubscriptions();
   }
 
-  loadPreflightContextForUser(user) {
-    return this.authManager.loadPreflightContextForUser(user);
-  }
 
-  async handleAuthState(user) {
-    return this.authManager.handleAuthState(user);
-  }
 
-  showLoggedOutState() {
-    return this.authManager.showLoggedOutState();
-  }
 
   /**
    * すべてのリアルタイム購読とpresence関連のリソースを破棄します。
@@ -754,15 +632,15 @@ export class OperatorApp {
     this.state.channelAssignment = null;
     this.state.isChannelLocking = false;
     this.state = createInitialState();
-    this.resetPageContextSelection();
-    this.applyContextToState();
+    this.contextManager.resetPageContextSelection();
+    this.contextManager.applyContextToState();
     // 帯の絞り込みと全選択を、初めの状態に戻す
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
     setAllChecked(false);
     this.refreshActionPanel();
     Logs.clearLogs();
-    this.renderChannelBanner();
+    this.uiRenderer.renderChannelBanner();
     this.eventsBranch = {};
     this.schedulesBranch = {};
     this.dictionaryData = [];
@@ -797,13 +675,6 @@ export class OperatorApp {
     this.updateScheduleContext({ onlyIfChanged: true });
   }
 
-  /**
-   * 質問一覧の購読を、選んでいるイベントに合わせます（同じイベントなら何もしない）。
-   * 選んでいるイベントの質問と、Pick Up Question だけを購読する。
-   */
-  startQuestionsStream() {
-    this.questionSource.setEvent(String(this.state?.activeEventId || "").trim());
-  }
 
   /**
    * 購読している質問（選んでいるイベントの分）と、そのイベントの質問フォームのリンク（token）を取り込みます。
@@ -978,7 +849,7 @@ export class OperatorApp {
   rebuildQuestions() {
     const questionMap = this.state.questionsByUid instanceof Map ? this.state.questionsByUid : new Map();
     const eventStatus = this.state.questionStatusEvent;
-    const channel = this.getActiveChannel() || { eventId: "", scheduleId: "" };
+    const channel = this.channelManager.getActiveChannel() || { eventId: "", scheduleId: "" };
     const list = [];
     questionMap.forEach((record, uid) => {
       // 状態を置く日程は質問の日程とピックアップで決まるため、先に状態なしで整形してから、その場所の状態を重ねる
@@ -988,7 +859,7 @@ export class OperatorApp {
     });
     this.state.allQuestions = list;
     this.updateScheduleContext({ onlyIfChanged: true });
-    this.refreshChannelSubscriptions();
+    this.channelManager.refreshChannelSubscriptions();
     this.renderQuestions();
   }
 
@@ -1034,8 +905,8 @@ export class OperatorApp {
     this.state.eventsById = eventsMap;
     this.state.scheduleMetadata = scheduleMap;
     this.rebuildQuestions();
-    this.renderChannelBanner();
-    this.evaluateScheduleConflict();
+    this.uiRenderer.renderChannelBanner();
+    this.channelManager.evaluateScheduleConflict();
   }
 
   /**
