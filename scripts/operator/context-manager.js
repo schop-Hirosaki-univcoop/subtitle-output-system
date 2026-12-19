@@ -1,5 +1,6 @@
 // context-manager.js: events の画面で選んでいるもの（文脈）を、テロップ操作の state に入れます。
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { questionSources } from "../../src/operator/operator-state.js";
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
 import * as Questions from "./questions.js";
@@ -177,23 +178,13 @@ export class ContextManager {
 
     this.applyContextToState();
 
-    if (!this.app.state.scheduleMetadata || !(this.app.state.scheduleMetadata instanceof Map)) {
-      this.app.state.scheduleMetadata = new Map();
-    }
-
+    // 文脈の日程を、日程の情報に足す（データベースにまだ無いときに使う）
+    const contextSchedules = {};
     if (scheduleKey) {
-      this.app.state.scheduleMetadata.set(scheduleKey, {
-        key: scheduleKey,
-        eventId,
-        scheduleId,
-        eventName,
-        label: scheduleLabel || scheduleId,
-        startAt,
-        endAt
-      });
+      contextSchedules[scheduleKey] = { key: scheduleKey, eventId, scheduleId, eventName, label: scheduleLabel || scheduleId, startAt, endAt };
     }
     if (resolvedCommittedKey) {
-      this.app.state.scheduleMetadata.set(resolvedCommittedKey, {
+      contextSchedules[resolvedCommittedKey] = {
         key: resolvedCommittedKey,
         eventId,
         scheduleId: committedScheduleId,
@@ -201,8 +192,9 @@ export class ContextManager {
         label: committedScheduleLabel || committedScheduleId,
         startAt,
         endAt
-      });
+      };
     }
+    questionSources.contextSchedules = contextSchedules;
 
     if (this.app.isAuthorized) {
       if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = false;

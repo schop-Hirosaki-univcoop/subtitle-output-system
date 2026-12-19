@@ -11,8 +11,8 @@ import {
   orderByChild
 } from "../shared/firebase/client.js";
 import { equalTo } from "../shared/firebase/sdk-database.js";
-import { createEventQuestionSource } from "./event-question-source.js";
-import { normalizeScheduleId, normalizeEventId, buildScheduleKey } from "../shared/channel-paths.js";
+import { createEventQuestionSource } from "../../src/services/event-question-source.js";
+import { normalizeEventId } from "../shared/channel-paths.js";
 import {
   questionStatusEventPath,
   QUESTION_INTAKE_TOKENS_PATH,
@@ -27,8 +27,6 @@ import { DisplayMonitor } from "./display-monitor.js";
 import { startViewRefresh } from "./view-refresh.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
-import { selectQuestionStatus } from "./question-list-model.js";
-import { resolveGenreLabel } from "./utils.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
 import * as Logs from "./panels/logs-panel.js";
 import * as Display from "./display.js";
@@ -41,7 +39,14 @@ import { PresenceManager } from "./presence-manager.js";
 import { ChannelManager } from "./channel-manager.js";
 import { UIRenderer } from "./ui-renderer.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
-import { operatorState, operatorSession, resetOperatorState } from "../../src/operator/operator-state.js";
+import {
+  operatorState,
+  operatorSession,
+  resetOperatorState,
+  questionSources
+} from "../../src/operator/operator-state.js";
+import { buildQuestionList } from "../../src/lib/operator-questions.js";
+import { watch, watchEffect } from "vue";
 import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
@@ -142,7 +147,10 @@ export class OperatorApp {
       database,
       ops: { ref, query, orderByChild, equalTo, onValue },
       paths: { tokens: QUESTION_INTAKE_TOKENS_PATH, normal: NORMAL_QUESTIONS_PATH, pickup: PICKUP_QUESTIONS_PATH },
-      onChange: (questions) => this.applyEventQuestions(questions),
+      onChange: ({ normal, pickup, tokens }) => {
+        questionSources.questions = { normal, pickup };
+        questionSources.tokens = tokens;
+      },
       onPickup: (pickup) => Pickup.receivePickupSnapshot(this, pickup),
       onPickupError: (error) => Pickup.handlePickupSnapshotError(this, error)
     });
@@ -170,8 +178,6 @@ export class OperatorApp {
     this.pickupConfirmState = { uid: "", lastFocused: null, question: "" };
     this.pickupLoaderCompleted = false;
     this.sideTelopUnsubscribe = null;
-    this.eventsBranch = {};
-    this.schedulesBranch = {};
     this.dictionaryLoaded = false;
     this.logsLoaded = false;
     this.logsLoaderCompleted = false;
@@ -268,6 +274,29 @@ export class OperatorApp {
   init() {
     this.setupEventListeners();
     this.applyPreferredSubTab();
+    // 質問の一覧は、届いたデータ・質問の状態・扱っている日程から作り直す（作り直したら、日程の文脈・送出の購読・一覧を合わせる）
+    this.stopQuestionList = watchEffect(() => {
+      operatorState.allQuestions = buildQuestionList(
+        operatorState.questionsByUid,
+        operatorState.questionStatusEvent,
+        this.channelManager.getActiveChannel() || { eventId: "", scheduleId: "" },
+        {
+          scheduleMetadata: operatorState.scheduleMetadata,
+          eventsById: operatorState.eventsById,
+          tokensByToken: operatorState.tokensByToken
+        }
+      );
+    });
+    watch(
+      () => operatorState.allQuestions,
+      () => {
+        Questions.updateScheduleContext(this, { onlyIfChanged: true });
+        this.channelManager.refreshChannelSubscriptions();
+        Questions.renderQuestions(this);
+      }
+    );
+    // 日程の情報が変わったら、ディスプレイとの日程の食い違いを判定し直す
+    watch(() => operatorState.scheduleMetadata, () => this.channelManager.evaluateScheduleConflict());
     // バナーと送出の操作は、決めるための値が変わったら描き直す（view-refresh.js）
     this.viewRefresh = startViewRefresh(this);
     this.attachRenderMonitor();
@@ -453,8 +482,6 @@ export class OperatorApp {
     setAllChecked(false);
     this.viewRefresh?.request();
     Logs.clearLogs();
-    this.eventsBranch = {};
-    this.schedulesBranch = {};
     this.dictionaryData = [];
     this.dictionaryEntries = [];
     Dictionary.clearDictionaryList(this);
@@ -482,20 +509,6 @@ export class OperatorApp {
   }
 
 
-  /**
-   * 購読している質問（選んでいるイベントの分）と、そのイベントの質問フォームのリンク（token）を取り込みます。
-   * @param {import("./event-question-source.js").EventQuestions} questions
-   */
-  applyEventQuestions({ normal, pickup, tokens }) {
-    const tokensMap = new Map();
-    tokens.forEach(({ eventId, scheduleId }, token) => {
-      if (!eventId || !scheduleId) return;
-      const normalizedScheduleId = normalizeScheduleId(scheduleId);
-      tokensMap.set(token, { eventId, scheduleId: normalizedScheduleId, scheduleKey: buildScheduleKey(eventId, normalizedScheduleId) });
-    });
-    this.state.tokensByToken = tokensMap;
-    this.applyQuestionsBranch({ normal, pickup });
-  }
 
   /**
    * 質問状態ノードの購読を開始し、ステータスの変化を反映します。
@@ -506,213 +519,27 @@ export class OperatorApp {
     this.questionStatusUnsubscribe = null;
     const eventId = (this.state?.activeEventId || "");
     if (!eventId) {
-      this.setQuestionStatusEvent(null);
+      questionSources.statusEvent = null;
       return;
     }
     // 前のイベントの状態を残さない
-    this.setQuestionStatusEvent(null);
+    questionSources.statusEvent = null;
 
     // 状態は questionStatus/{eventId}/{scheduleId}/{uid} に置かれる。イベント全体を購読し、
-    // 質問ごとにどの日程の状態を使うかは一覧を作るとき（rebuildQuestions）に決める
+    // 質問ごとにどの日程の状態を使うかは一覧を作るとき（buildQuestionList）に決める
     const eventStatusRef = ref(database, questionStatusEventPath(eventId));
     this.questionStatusUnsubscribe = onValue(eventStatusRef, (snapshot) => {
       if ((this.state?.activeEventId || "") !== eventId) {
         return;
       }
-      this.setQuestionStatusEvent({ eventId: normalizeEventId(eventId), branch: snapshot.val() || {} });
+      questionSources.statusEvent = { eventId: normalizeEventId(eventId), branch: snapshot.val() || {} };
     });
   }
 
-  /**
-   * Firebaseから取得した質問データをMap構造へ変換し、ローカルstateに取り込みます。
-   * @param {Record<string, any>} value
-   */
-  applyQuestionsBranch(value) {
-    const branch = value && typeof value === "object" ? value : {};
-    const next = new Map();
 
-    const mergeRecord = (uidKey, record, type) => {
-      if (!record || typeof record !== "object") {
-        return;
-      }
-      const resolvedUid = String(record.uid ?? uidKey ?? "").trim();
-      if (!resolvedUid) {
-        return;
-      }
-      const normalized = { ...record, uid: resolvedUid };
-      if (type) {
-        normalized.type = type;
-      }
-      if (type === "pickup" && normalized.pickup !== true) {
-        normalized.pickup = true;
-      }
-      next.set(resolvedUid, normalized);
-    };
 
-    if (branch && (branch.normal || branch.pickup)) {
-      const normal = branch.normal && typeof branch.normal === "object" ? branch.normal : {};
-      const pickup = branch.pickup && typeof branch.pickup === "object" ? branch.pickup : {};
-      Object.entries(normal).forEach(([uid, record]) => mergeRecord(uid, record, "normal"));
-      Object.entries(pickup).forEach(([uid, record]) => mergeRecord(uid, record, "pickup"));
-    } else {
-      Object.entries(branch).forEach(([uid, record]) => mergeRecord(uid, record, record?.type));
-    }
 
-    this.state.questionsByUid = next;
-    this.rebuildQuestions();
-  }
 
-  /**
-   * 購読している質問の状態を差し替え、一覧を作り直します（足し合わせない。消えた状態や前のイベントの状態を残さないため）。
-   * @param {{ eventId: string, branch: Record<string, unknown> } | null} eventStatus
-   */
-  setQuestionStatusEvent(eventStatus) {
-    this.state.questionStatusEvent = eventStatus;
-    this.rebuildQuestions();
-  }
-
-  /**
-   * 生の質問データをUI表示用に整形します。
-   * @param {Record<string, any>} item
-   * @returns {import("./questions.js").QuestionRecord}
-   */
-  normalizeQuestionRecord(item) {
-    const record = item && typeof item === "object" ? item : {};
-    // tokenから取得できる情報は削除されているため、scheduleMetadataやeventsByIdから取得
-    const rawScheduleKey = String(record.scheduleKey ?? "").trim();
-    const scheduleMap = this.state.scheduleMetadata instanceof Map ? this.state.scheduleMetadata : null;
-    const eventsMap = this.state.eventsById instanceof Map ? this.state.eventsById : null;
-    const tokensMap = this.state.tokensByToken instanceof Map ? this.state.tokensByToken : null;
-    
-    // tokenからscheduleKeyを解決
-    let eventId = "";
-    let rawScheduleId = "";
-    let scheduleKey = rawScheduleKey;
-    let scheduleMeta = null;
-    
-    // tokenからscheduleKeyを取得
-    if (!scheduleKey) {
-      const token = String(record.token ?? "").trim();
-      if (token && tokensMap) {
-        const tokenInfo = tokensMap.get(token);
-        if (tokenInfo) {
-          scheduleKey = tokenInfo.scheduleKey || "";
-          eventId = tokenInfo.eventId || "";
-          rawScheduleId = tokenInfo.scheduleId || "";
-        }
-      }
-    }
-    
-    // scheduleKeyから情報を取得
-    if (scheduleKey && scheduleMap) {
-      scheduleMeta = scheduleMap.get(scheduleKey);
-      if (scheduleMeta) {
-        eventId = String(scheduleMeta.eventId || "").trim();
-        rawScheduleId = String(scheduleMeta.scheduleId || "").trim();
-      }
-    }
-    
-    // scheduleKeyがなければ空文字列として扱う
-    const normalizedScheduleId = eventId ? normalizeScheduleId(rawScheduleId) : rawScheduleId;
-    const metaLabel = scheduleMeta ? String(scheduleMeta.label || "").trim() : "";
-    const metaEventName = scheduleMeta ? String(scheduleMeta.eventName || "").trim() : "";
-    const metaStart = scheduleMeta ? String(scheduleMeta.startAt || "").trim() : "";
-    const metaEnd = scheduleMeta ? String(scheduleMeta.endAt || "").trim() : "";
-    const eventNameFromMap = eventId && eventsMap ? String(eventsMap.get(eventId)?.name || "").trim() : "";
-    const label = metaLabel || "";
-    const eventName = metaEventName || eventNameFromMap || "";
-    const startAt = metaStart;
-    const endAt = metaEnd;
-
-    return {
-      UID: record.uid,
-      班番号: "", // groupは削除されているため空文字列
-      ラジオネーム: record.name,
-      "質問・お悩み": record.question,
-      ジャンル: resolveGenreLabel(record.genre),
-      イベントID: eventId,
-      イベント名: eventName,
-      日程ID: rawScheduleId || (eventId ? normalizedScheduleId : ""),
-      日程: scheduleKey || label,
-      日程表示: label,
-      開始日時: startAt,
-      終了日時: endAt,
-      参加者ID: "", // participantIdは削除されているため空文字列
-      回答済: !!record.answered,
-      選択中: !!record.selecting,
-      ピックアップ: !!record.pickup,
-      __ts: Number(record.ts || 0),
-      __scheduleKey: scheduleKey || "",
-      __scheduleLabel: label,
-      __scheduleStart: startAt,
-      __scheduleEnd: endAt
-    };
-  }
-
-  /**
-   * 質問とステータスのMapから一覧配列を再構築し、派生状態を更新します。
-   */
-  rebuildQuestions() {
-    const questionMap = this.state.questionsByUid instanceof Map ? this.state.questionsByUid : new Map();
-    const eventStatus = this.state.questionStatusEvent;
-    const channel = this.channelManager.getActiveChannel() || { eventId: "", scheduleId: "" };
-    const list = [];
-    questionMap.forEach((record, uid) => {
-      // 状態を置く日程は質問の日程とピックアップで決まるため、先に状態なしで整形してから、その場所の状態を重ねる
-      const base = this.normalizeQuestionRecord({ ...record, uid });
-      const status = selectQuestionStatus(eventStatus, base, channel);
-      list.push(status ? { ...base, 回答済: status.answered, 選択中: status.selecting } : base);
-    });
-    this.state.allQuestions = list;
-    Questions.updateScheduleContext(this, { onlyIfChanged: true });
-    this.channelManager.refreshChannelSubscriptions();
-    Questions.renderQuestions(this);
-  }
-
-  /**
-   * イベントおよび日程のメタデータをMapに整理し、派生する表示情報を更新します。
-   */
-  rebuildScheduleMetadata() {
-    const eventsValue = this.eventsBranch && typeof this.eventsBranch === "object" ? this.eventsBranch : {};
-    const schedulesValue = this.schedulesBranch && typeof this.schedulesBranch === "object" ? this.schedulesBranch : {};
-    const eventsMap = new Map();
-    Object.entries(eventsValue).forEach(([eventId, eventValue]) => {
-      const id = String(eventId);
-      eventsMap.set(id, {
-        id,
-        name: String(eventValue?.name || "").trim(),
-        raw: eventValue
-      });
-    });
-    const scheduleMap = new Map();
-    Object.entries(schedulesValue).forEach(([eventId, scheduleBranch]) => {
-      if (!scheduleBranch || typeof scheduleBranch !== "object") return;
-      const eventKey = String(eventId);
-      const eventName = String(eventsMap.get(eventKey)?.name || "").trim();
-      Object.entries(scheduleBranch).forEach(([scheduleId, scheduleValue]) => {
-        const scheduleKey = buildScheduleKey(eventKey, scheduleId);
-        const labelValue = String(scheduleValue?.label || "").trim();
-        const dateValue = String(scheduleValue?.date || "").trim();
-        const startValue = String(scheduleValue?.startAt || "").trim();
-        const endValue = String(scheduleValue?.endAt || "").trim();
-        scheduleMap.set(scheduleKey, {
-          key: scheduleKey,
-          eventId: eventKey,
-          scheduleId: String(scheduleId),
-          eventName,
-          label: labelValue || dateValue || String(scheduleId),
-          date: dateValue,
-          startAt: startValue,
-          endAt: endValue,
-          raw: scheduleValue
-        });
-      });
-    });
-    this.state.eventsById = eventsMap;
-    this.state.scheduleMetadata = scheduleMap;
-    this.rebuildQuestions();
-    this.channelManager.evaluateScheduleConflict();
-  }
 
   /**
    * イベントと日程のメタデータに対するリアルタイム購読を開始します。
@@ -720,13 +547,11 @@ export class OperatorApp {
   startScheduleMetadataStreams() {
     if (this.eventsUnsubscribe) this.eventsUnsubscribe();
     this.eventsUnsubscribe = onValue(questionIntakeEventsRef, (snapshot) => {
-      this.eventsBranch = snapshot.val() || {};
-      this.rebuildScheduleMetadata();
+      questionSources.eventsBranch = snapshot.val() || {};
     });
     if (this.schedulesUnsubscribe) this.schedulesUnsubscribe();
     this.schedulesUnsubscribe = onValue(questionIntakeSchedulesRef, (snapshot) => {
-      this.schedulesBranch = snapshot.val() || {};
-      this.rebuildScheduleMetadata();
+      questionSources.schedulesBranch = snapshot.val() || {};
     });
   }
 

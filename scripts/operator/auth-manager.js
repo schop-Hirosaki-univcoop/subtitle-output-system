@@ -14,6 +14,7 @@ import * as Pickup from "./panels/pickup-panel.js";
 import * as SideTelop from "./panels/side-telop-panel.js";
 import * as UIHelpers from "./ui-helpers.js";
 import { operatorContext } from "../../src/events/operator-embed.js";
+import { questionSources } from "../../src/operator/operator-state.js";
 
 /**
  * 認証管理クラス
@@ -109,11 +110,10 @@ export class AuthManager {
         get(questionIntakeEventsRef),
         get(questionIntakeSchedulesRef)
       ]);
-      this.app.eventsBranch = eventsSnapshot.val() || {};
-      this.app.schedulesBranch = schedulesSnapshot.val() || {};
+      questionSources.eventsBranch = eventsSnapshot.val() || {};
+      questionSources.schedulesBranch = schedulesSnapshot.val() || {};
       // questionStatusはstartQuestionStatusStreamで取得するため、ここでは空にする
-      this.app.setQuestionStatusEvent(null);
-      this.app.rebuildScheduleMetadata();
+      questionSources.statusEvent = null;
       this.app.contextManager.applyContextToState();
       this.app.questionSource.setEvent((this.app.state?.activeEventId || ""));
       this.app.startQuestionStatusStream();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { createEventQuestionSource } from "../scripts/operator/event-question-source.js";
+import { createEventQuestionSource } from "../src/services/event-question-source.js";
 
 /** onValue の代わり。購読中のものを記録し、あとから値を流せるようにする */
 function fakeOps() {

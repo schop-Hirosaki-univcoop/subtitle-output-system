@@ -1,14 +1,18 @@
 // operator-state.js: テロップ操作の状態です（Vue の shallowReactive。中の Map・配列は見張らないので、書き換えるときはいつも入れ替える）。
+// 質問・イベント・日程のデータは questionSources に置き、一覧に使う形（scheduleMetadata など）は computed で求める。
 // ログアウトしたら resetOperatorState で初めに戻す。読み書きは、まだ scripts/operator が行う（移し終えたら、領域ごとの状態に分ける）。
-import { shallowReactive } from "vue";
+import { shallowReactive, computed } from "vue";
+import {
+  buildEventsById,
+  buildScheduleMetadata,
+  buildTokensMap,
+  buildQuestionsByUid
+} from "../lib/operator-questions.js";
 import { DISPLAY_ASSET } from "../../scripts/operator/display-status.js";
 
 /** 初めの状態 */
 export function createInitialState() {
   return {
-    questionsByUid: new Map(),
-    // 購読している質問の状態（questionStatus/{eventId}）。読み方は question-list-model.js の selectQuestionStatus
-    questionStatusEvent: null,
     allQuestions: [],
     currentSubTab: "all",
     currentGenre: "",
@@ -16,7 +20,6 @@ export function createInitialState() {
     lastNormalSchedule: "",
     availableSchedules: [],
     scheduleDetails: new Map(),
-    scheduleMetadata: new Map(),
     activeEventId: "",
     activeScheduleId: "",
     activeEventName: "",
@@ -25,8 +28,6 @@ export function createInitialState() {
     committedScheduleLabel: "",
     committedScheduleKey: "",
     selectionConfirmed: false,
-    eventsById: new Map(),
-    tokensByToken: new Map(),
     selectedRowData: null,
     lastDisplayedUid: null,
     renderState: null,
@@ -52,11 +53,62 @@ export function createInitialState() {
   };
 }
 
-export const operatorState = shallowReactive(createInitialState());
+/**
+ * 購読で届いたデータ（そのまま）。質問の一覧に使う形は、下の computed で求める。
+ * 書くのは、購読の結果を受け取る所だけ（scripts/operator/app.js・auth-manager.js・context-manager.js）
+ */
+export const questionSources = shallowReactive({
+  /** 選んでいるイベントの質問（通常）と Pick Up（src/services/event-question-source.js） */
+  questions: { normal: {}, pickup: {} },
+  /** 選んでいるイベントの質問フォームのリンク（token → eventId・scheduleId） */
+  tokens: new Map(),
+  /** 質問の状態（questionStatus/{eventId}）。読み方は question-list-model.js の selectQuestionStatus */
+  statusEvent: null,
+  /** イベントと日程（questionIntake/events・questionIntake/schedules） */
+  eventsBranch: {},
+  schedulesBranch: {},
+  /** events の画面から受け取った文脈の日程（データベースに無いときだけ使う） */
+  contextSchedules: {}
+});
+
+export function resetQuestionSources() {
+  Object.assign(questionSources, {
+    questions: { normal: {}, pickup: {} },
+    tokens: new Map(),
+    statusEvent: null,
+    eventsBranch: {},
+    schedulesBranch: {},
+    contextSchedules: {}
+  });
+}
+
+const eventsById = computed(() => buildEventsById(questionSources.eventsBranch));
+const scheduleMetadata = computed(() => {
+  const map = buildScheduleMetadata(questionSources.schedulesBranch, eventsById.value);
+  Object.entries(questionSources.contextSchedules).forEach(([key, entry]) => {
+    if (!map.has(key)) map.set(key, entry);
+  });
+  return map;
+});
+const tokensByToken = computed(() => buildTokensMap(questionSources.tokens));
+const questionsByUid = computed(() => buildQuestionsByUid(questionSources.questions));
+
+// 求めた値は、今までと同じく operatorState から読めるようにする（書き換えない）
+const raw = createInitialState();
+Object.defineProperties(raw, {
+  eventsById: { get: () => eventsById.value, enumerable: true },
+  scheduleMetadata: { get: () => scheduleMetadata.value, enumerable: true },
+  tokensByToken: { get: () => tokensByToken.value, enumerable: true },
+  questionsByUid: { get: () => questionsByUid.value, enumerable: true },
+  questionStatusEvent: { get: () => questionSources.statusEvent, enumerable: true }
+});
+
+export const operatorState = shallowReactive(raw);
 
 /** 初めの状態に戻す（ログアウトしたとき） */
 export function resetOperatorState() {
   Object.assign(operatorState, createInitialState());
+  resetQuestionSources();
 }
 
 /** テロップ操作の画面の、ログインと文脈の状態（バナーと操作のバーが読む） */
