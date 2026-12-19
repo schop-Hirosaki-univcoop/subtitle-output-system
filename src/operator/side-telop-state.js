@@ -1,5 +1,5 @@
 // side-telop-state.js: テロップ操作パネルの「右サイドテロップ」（SideTelopPanel.vue・SideTelopDialog.vue）の状態です。
-// 保存・購読・ディスプレイへの反映は scripts/operator/panels/side-telop-panel.js が行い、ここに中身を入れます。
+// 保存・購読は src/operator/side-telop.js が行い、ここに中身を入れます。
 // たたんだときの1行・選択の表示・押せるボタンは、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
 import { ensureString } from "../../scripts/shared/text.js";
@@ -49,7 +49,6 @@ export const sideTelopState = reactive({
  *   add: () => void,
  *   edit: () => void,
  *   remove: () => void,
- *   registerDialog: (element: HTMLElement) => void,
  *   submitDialog: () => void,
  *   closeDialog: () => void
  * }} */

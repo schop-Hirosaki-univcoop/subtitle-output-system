@@ -31,7 +31,6 @@ import { stopLogs } from "../../src/operator/logs.js";
 import * as Display from "./display.js";
 import * as UIHelpers from "./ui-helpers.js";
 import * as Pickup from "./panels/pickup-panel.js";
-import * as SideTelop from "./panels/side-telop-panel.js";
 import { ContextManager } from "./context-manager.js";
 import { AuthManager } from "./auth-manager.js";
 import { PresenceManager } from "./presence-manager.js";
@@ -173,7 +172,6 @@ export class OperatorApp {
     this.pickupEditState = { uid: "", lastFocused: null };
     this.pickupConfirmState = { uid: "", lastFocused: null, question: "" };
     this.pickupLoaderCompleted = false;
-    this.sideTelopUnsubscribe = null;
     this.dictionaryLoaded = false;
     this.activeDialog = null;
     this.dialogLastFocused = null;
@@ -434,7 +432,6 @@ export class OperatorApp {
     }
     Dictionary.stopDictionaryListener(this);
     Pickup.stopPickupListener(this);
-    SideTelop.stopSideTelopListener(this);
     if (this.renderTicker) {
       clearInterval(this.renderTicker);
       this.renderTicker = null;
