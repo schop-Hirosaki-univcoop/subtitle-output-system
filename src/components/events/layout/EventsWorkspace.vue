@@ -121,8 +121,7 @@
           </div>
           <div class="module-body">
             <div class="flow-pane flow-pane--primary gl-panel">
-              <!-- Vue: FacultiesPanel.vue -->
-              <div id="gl-faculties-root" class="vue-contents"></div>
+              <FacultiesPanel />
             </div>
           </div>
         </section>
@@ -277,6 +276,7 @@
 import EventsPanel from "../EventsPanel.vue";
 import SchedulesPanel from "../SchedulesPanel.vue";
 import GlPanel from "../GlPanel.vue";
+import FacultiesPanel from "../FacultiesPanel.vue";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

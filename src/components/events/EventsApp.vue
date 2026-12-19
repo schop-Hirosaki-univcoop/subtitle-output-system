@@ -13,7 +13,7 @@ import AppHeader from "./layout/AppHeader.vue";
 import EventsWorkspace from "./layout/EventsWorkspace.vue";
 import AppDialogs from "./layout/AppDialogs.vue";
 import AppFooter from "./layout/AppFooter.vue";
-import { provide } from "vue";
+import { onBeforeUnmount, provide } from "vue";
 import { actionsFor, provideActions } from "../../events/app-actions.js";
 import { useHostPresence } from "../../composables/useHostPresence.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
@@ -23,6 +23,8 @@ import { GL_CONFIG_KEY } from "../../events/gl-config-state.js";
 import { GL_APPLICATIONS_KEY } from "../../events/gl-applications-state.js";
 import { GL_INTERNAL_STAFF_KEY } from "../../events/gl-internal-staff-state.js";
 import { glConfigActions, glApplicationsActions, glInternalStaffActions } from "../../events/gl-panel.js";
+import { FACULTIES_KEY } from "../../events/faculties-state.js";
+import { facultiesActions, initFacultiesPanel } from "../../events/faculties-panel.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -35,4 +37,8 @@ for (const key of [EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY, G
 provideActions(GL_APPLICATIONS_KEY, glApplicationsActions);
 provide(GL_CONFIG_KEY, glConfigActions);
 provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
+provide(FACULTIES_KEY, facultiesActions);
+
+// 学部・学科設定（ログインしたら共通の一覧を購読する）
+onBeforeUnmount(initFacultiesPanel());
 </script>
