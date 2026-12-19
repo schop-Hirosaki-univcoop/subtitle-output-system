@@ -7,6 +7,9 @@ import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-confl
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
+import * as Display from "./display.js";
+import * as Questions from "./questions.js";
+import * as SideTelop from "./panels/side-telop-panel.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;
@@ -512,9 +515,7 @@ export class ChannelManager {
     this.app.state.channelAssignment = activeEventId && eventId === activeEventId ? enriched : null;
     this.app.state.autoLockAttemptKey = "";
     this.app.state.autoLockAttemptAt = 0;
-    if (typeof this.app.syncSideTelopToChannel === "function") {
-      this.app.syncSideTelopToChannel();
-    }
+    SideTelop.syncSideTelopToChannel(this.app);
   }
 
   /**
@@ -623,7 +624,7 @@ export class ChannelManager {
         scheduleLabel: committedLabel,
         selectionConfirmed: true
       };
-      this.app.updateScheduleContext({ selectionConfirmed: true });
+      Questions.updateScheduleContext(this.app, { selectionConfirmed: true });
       const summary = this.describeChannelAssignment();
 
       
@@ -736,15 +737,13 @@ export class ChannelManager {
     const channelRef = getRenderRef(eventId, scheduleId);
     this.app.renderUnsubscribe = onValue(
       channelRef,
-      (snapshot) => this.app.handleRenderUpdate(snapshot),
+      (snapshot) => Display.handleRenderUpdate(this.app, snapshot),
       (error) => {
         logDisplayLinkError("Render state monitor error", error);
       }
     );
 
-    if (typeof this.app.startSideTelopListener === "function") {
-      this.app.startSideTelopListener();
-    }
+    SideTelop.startSideTelopListener(this.app);
     this.app.presenceManager.refreshOperatorPresenceSubscription();
     this.evaluateScheduleConflict();
     

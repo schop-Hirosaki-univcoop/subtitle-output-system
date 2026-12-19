@@ -20,6 +20,7 @@ import {
   normalizeDisplayPresence,
   hasDisplayConnection
 } from "./display-status.js";
+import * as Questions from "./questions.js";
 
 /** 古い在席を片付け、つながっているかを確かめ直す間隔 */
 const CLEANUP_INTERVAL_MS = 30_000;
@@ -159,8 +160,8 @@ export class DisplayMonitor {
     this.state.channelAssignment =
       eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
 
-    this.app.updateScheduleContext();
-    this.app.renderQuestions();
+    Questions.updateScheduleContext(this.app);
+    Questions.renderQuestions(this.app);
     this.app.channelManager.evaluateScheduleConflict();
   }
 

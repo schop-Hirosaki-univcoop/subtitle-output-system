@@ -1,6 +1,9 @@
 // index.js: オペレーター画面の初期化とルーティング入口を定義します。
 import { OperatorApp } from "./app.js";
 import { mountOperatorUi } from "../../src/operator/mount.js";
+import { setDictionaryPanelActive } from "./panels/dictionary-panel.js";
+import { setLogsPanelActive } from "./panels/logs-panel.js";
+import { toggleSideTelopPanel } from "./panels/side-telop-panel.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
 const app = new OperatorApp();
@@ -18,6 +21,15 @@ if (typeof window !== "undefined") {
     },
     waitUntilReady() {
       return app.contextManager.waitUntilReady();
+    },
+    /** ルビ辞書・操作ログのパネルを開いた・閉じたとき（events の画面のパネルの切り替えから）。真偽値のものだけ */
+    setToolPanelsActive({ dictionary, logs } = {}) {
+      if (typeof dictionary === "boolean") setDictionaryPanelActive(app, dictionary);
+      if (typeof logs === "boolean") setLogsPanelActive(app, logs);
+    },
+    /** 右サイドテロップの欄を開く（たたんでいれば開く。events の画面の Alt+T から） */
+    openSideTelopPanel() {
+      toggleSideTelopPanel(app, true);
     },
     reset() {
       // 埋め込み先が初期状態へ戻したい場合に備えて状態をクリアします。

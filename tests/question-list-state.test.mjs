@@ -50,6 +50,7 @@ const controllerFor = (app, state) =>
   createQuestionListController(app, {
     resolveNormalScheduleKey: () => "ev::s1",
     loading: { uids: new Set(), states: new Map() },
+    refreshActionPanel: () => app.refreshActionPanel(),
     state,
     doc: null
   });

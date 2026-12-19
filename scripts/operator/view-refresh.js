@@ -3,6 +3,7 @@
 // 同じ処理の中で何度変わっても、次のマイクロタスクで1回だけ描き直す。
 // 以前は、値を変えた所がそれぞれ renderChannelBanner()・refreshActionPanel() を手で呼んでいた（約20か所）。
 import { observeProperties } from "./state-observer.js";
+import * as Questions from "./questions.js";
 
 /** バナー・操作のバーが読む state の値 */
 const STATE_KEYS = [
@@ -40,7 +41,7 @@ export function startViewRefresh(app) {
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
-      app.refreshActionPanel();
+      Questions.refreshActionPanel(app);
       app.uiRenderer.renderChannelBanner();
     });
   };
