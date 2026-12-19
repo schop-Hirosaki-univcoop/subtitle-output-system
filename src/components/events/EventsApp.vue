@@ -13,7 +13,7 @@ import AppHeader from "./layout/AppHeader.vue";
 import EventsWorkspace from "./layout/EventsWorkspace.vue";
 import AppDialogs from "./layout/AppDialogs.vue";
 import AppFooter from "./layout/AppFooter.vue";
-import { onBeforeUnmount, provide } from "vue";
+import { onBeforeUnmount, onMounted, provide } from "vue";
 import { actionsFor, provideActions } from "../../events/app-actions.js";
 import { useHostPresence } from "../../composables/useHostPresence.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
@@ -28,6 +28,7 @@ import { facultiesActions, initFacultiesPanel } from "../../events/faculties-pan
 import { CHAT_KEY } from "../../events/chat-state.js";
 import { chatActions, initChat } from "../../events/chat.js";
 import { initFullscreen } from "../../events/fullscreen.js";
+import { initPrint } from "../../events/print.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -49,4 +50,10 @@ onBeforeUnmount(initFacultiesPanel());
 onBeforeUnmount(initChat());
 // フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
 onBeforeUnmount(initFullscreen());
+// 印刷のプレビュー（描いたあとで、プレビューの要素を使う）
+let stopPrint = () => {};
+onMounted(() => {
+  stopPrint = initPrint();
+});
+onBeforeUnmount(() => stopPrint());
 </script>

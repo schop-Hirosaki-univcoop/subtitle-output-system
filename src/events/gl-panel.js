@@ -323,7 +323,7 @@ export async function deleteInternalStaff() {
   }
 }
 
-// --- 印刷（print-manager.js から） ---
+// --- 印刷（print.js から） ---
 
 /** シフト表の印刷 */
 export function buildShiftTablePrintPreview({ printSettings } = {}) {

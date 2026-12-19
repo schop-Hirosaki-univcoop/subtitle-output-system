@@ -68,7 +68,6 @@ import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
-import { EventPrintManager } from "./managers/print-manager.js";
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
@@ -229,7 +228,6 @@ export class EventAdminApp {
     this.backupInFlight = false;
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
-    this.print = new EventPrintManager(this);
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     // チャットの未読が変わったら、チャットの印（モバイルのボタンなど）を出し直す
     watch(chatUnreadCount, () => this.uiRenderer.refreshChatIndicators());
@@ -262,7 +260,6 @@ export class EventAdminApp {
       hasCurrentUser: Boolean(auth?.currentUser)
     });
     this.bindEvents();
-    this.print.setup();
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
     this.uiRenderer.applyMetaNote();
