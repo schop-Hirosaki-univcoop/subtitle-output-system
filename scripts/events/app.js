@@ -4155,7 +4155,7 @@ export class EventAdminApp {
   // 内部スタッフ登録モーダル用のヘルパーメソッド
   // ============================================
   // 注意: 学術レベル（学部以下の所属）の描画と処理は共通ユーティリティ（gl-academic-utils.js）を使用しています。
-  // 関連: scripts/events/tools/gl-academic-utils.js, scripts/events/panels/gl-panel.js, scripts/events/panels/gl-renderer.js
+  // 関連: scripts/events/tools/gl-academic-utils.js, scripts/events/panels/gl-panel.js
 
   /**
    * 学部カタログを初期化

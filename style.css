@@ -4672,8 +4672,8 @@ body.sidebar-overlay-open{
 .gl-card-tools .btn{white-space:nowrap;}
 .gl-card-tools .input{width:auto;}
 
-/* Vue のマウント先（GlApplications.vue）。中のカードを .gl-panel-scroll の子として並べる */
-#gl-applications-root{display:contents;}
+/* Vue のマウント先（GlPanel.vue）。中のタブとカードを .gl-panel の子として並べる */
+#gl-panel-root{display:contents;}
 
 .gl-application-views{
   display:flex;

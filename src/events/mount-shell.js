@@ -6,13 +6,14 @@ import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
 import EventsPanel from "../components/events/EventsPanel.vue";
 import SchedulesPanel from "../components/events/SchedulesPanel.vue";
-import GlApplications from "../components/events/GlApplications.vue";
+import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
 import { GL_INTERNAL_STAFF_KEY } from "./gl-internal-staff-state.js";
+import { GL_CONFIG_KEY } from "./gl-config-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -72,6 +73,13 @@ export function mountEventsShell(app, doc = document) {
     changeFaculty: () => gl().changeInternalFaculty(),
     selectAcademic: (depth, value) => gl().selectInternalAcademic(depth, value)
   };
+  const glConfigActions = {
+    setTab: (tab) => gl().setActiveTab(tab),
+    changeTeamCount: () => gl().handleDefaultTeamCountChange(),
+    changeScheduleTeam: (scheduleId) => gl().handleScheduleTeamChange(scheduleId),
+    save: () => void gl().saveConfig(),
+    copyUrl: () => void gl().copyFormUrl()
+  };
   const mounts = [
     ["events-stepper-root", FlowStepper],
     ["events-sidebar-selection-root", SidebarSelection],
@@ -79,7 +87,7 @@ export function mountEventsShell(app, doc = document) {
     ["events-header-actions-root", HeaderActions],
     ["events-panel-root", EventsPanel],
     ["schedules-panel-root", SchedulesPanel],
-    ["gl-applications-root", GlApplications],
+    ["gl-panel-root", GlPanel],
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog]
   ];
   return mounts
@@ -95,6 +103,7 @@ export function mountEventsShell(app, doc = document) {
       vueApp.provide(SCHEDULES_PANEL_KEY, schedulesActions);
       vueApp.provide(GL_APPLICATIONS_KEY, glApplicationsActions);
       vueApp.provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
+      vueApp.provide(GL_CONFIG_KEY, glConfigActions);
       vueApp.mount(container);
       return vueApp;
     })
