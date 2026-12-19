@@ -58,15 +58,15 @@
 
 <script setup>
 import PresenceGroups from "../PresenceGroups.vue";
-import { computed, inject } from "vue";
+import { computed } from "vue";
 import {
-  SCHEDULE_CONFLICT_KEY,
+  useScheduleConflictActions,
   scheduleConflictState as state,
   conflictDescription,
   conflictChoices
 } from "../../events/schedule-conflict-state.js";
 
-const actions = inject(SCHEDULE_CONFLICT_KEY);
+const actions = useScheduleConflictActions();
 const description = computed(() => conflictDescription(state));
 const choices = computed(() => conflictChoices(state));
 </script>
