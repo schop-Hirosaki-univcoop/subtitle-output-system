@@ -5,7 +5,7 @@
     <!-- ステップ進捗: 現在の作業段階を視覚的に示す -->
     <section class="flow-stage" aria-live="polite">
       <!-- ステップ表示（Vue: src/components/events/FlowStepper.vue） -->
-      <div id="events-stepper-root" class="events-shell-root"></div>
+      <FlowStepper />
     </section>
 
     <div class="events-layout">
@@ -58,12 +58,12 @@
           </svg>
         </button>
         <!-- 選択中のイベント・日程（Vue: src/components/events/SidebarSelection.vue） -->
-        <div id="events-sidebar-selection-root" class="events-shell-root"></div>
+        <SidebarSelection />
 
         <!-- バナーは ChannelBanner.vue（src/mount-channel-banner.js がマウントする） -->
         <div id="op-channel-banner-root" class="vue-contents"></div>
         <!-- ツールの一覧（Vue: src/components/events/SidebarTools.vue） -->
-        <div id="events-sidebar-tools-root" class="events-shell-root"></div>
+        <SidebarTools />
       </aside>
       <!-- 右ペイン: 各種管理モジュールの本体 -->
       <div id="flow-stage-panels" class="flow-panels">
@@ -280,6 +280,9 @@
 
 <script setup>
 import EventsPanel from "../EventsPanel.vue";
+import FlowStepper from "../FlowStepper.vue";
+import SidebarSelection from "../SidebarSelection.vue";
+import SidebarTools from "../SidebarTools.vue";
 import SchedulesPanel from "../SchedulesPanel.vue";
 import GlPanel from "../GlPanel.vue";
 import FacultiesPanel from "../FacultiesPanel.vue";

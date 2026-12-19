@@ -1,4 +1,4 @@
-<!-- AppDialogs.vue: events の画面とテロップ操作のダイアログの枠（中身は別の部品）。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。この部品は状態を持たず描き直さないので、その中身を消さない -->
+<!-- AppDialogs.vue: events の画面とテロップ操作のダイアログ。テロップ操作のもの（Pick Up の追加・右サイドテロップ）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする -->
 <template>
   <EventDialog />
 
@@ -10,7 +10,7 @@
 
   <!-- GL リストの内部スタッフの追加・編集 -->
   <GlInternalStaffDialog />
-  <div id="keyboard-help-dialog-root"></div>
+  <KeyboardHelpDialog />
 
   <BaseDialog id="flow-schedule-dialog" managed labelledby="flow-schedule-dialog-title" @dismiss="scheduleDialogActions.close()">
     <ScheduleDialogForm />
@@ -49,18 +49,26 @@
   <PrintDialog />
 
   <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
-  <BaseDialog id="flow-confirm-dialog" managed labelledby="flow-confirm-dialog-title" panel-id="flow-confirm-dialog-root">
+  <BaseDialog id="flow-confirm-dialog" managed labelledby="flow-confirm-dialog-title" @dismiss="resolveConfirm(false)">
+    <ConfirmDialogContent />
   </BaseDialog>
 
   <!-- 中身は InternalStaffRegistrationForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-internal-staff-registration-dialog" managed labelledby="flow-internal-staff-registration-dialog-title" persistent panel-id="flow-internal-staff-registration-root" panel-class="modal-panel--large">
+  <BaseDialog id="flow-internal-staff-registration-dialog" managed labelledby="flow-internal-staff-registration-dialog-title" persistent panel-class="modal-panel--large">
+    <InternalStaffRegistrationForm />
   </BaseDialog>
   <!-- テロップ操作の知らせ（トースト）。中身は ToastStack.vue（src/mount-toasts.js がマウントする） -->
   <div id="op-toast-root" class="vue-contents"></div>
 </template>
 
 <script setup>
+import { provide } from "vue";
 import EventDialog from "../EventDialog.vue";
+import KeyboardHelpDialog from "../KeyboardHelpDialog.vue";
+import ConfirmDialogContent from "../../ConfirmDialogContent.vue";
+import InternalStaffRegistrationForm from "../InternalStaffRegistrationForm.vue";
+import { CONFIRM_DIALOG_KEY } from "../../../shared/confirm-dialog-state.js";
+import { confirmDialogBinding, resolveConfirm } from "../../../events/confirm.js";
 import PrintDialog from "../PrintDialog.vue";
 import { chooseFullscreen, chooseNormal } from "../../../events/fullscreen.js";
 import { closeDialog } from "../../../events/dialog-state.js";
@@ -72,5 +80,6 @@ import ScheduleDialogForm from "../ScheduleDialogForm.vue";
 import { useScheduleDialogActions } from "../../../events/schedule-dialog-state.js";
 
 const scheduleDialogActions = useScheduleDialogActions();
+provide(CONFIRM_DIALOG_KEY, confirmDialogBinding);
 import BaseDialog from "../../BaseDialog.vue";
 </script>
