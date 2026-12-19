@@ -82,8 +82,6 @@ function createPrintPreviewController({
   loadTimeoutMs = DEFAULT_LOAD_TIMEOUT_MS,
   defaultSettings = DEFAULT_PRINT_SETTINGS,
   normalizeSettings = (settings, fallback) => normalizePrintSettings(settings, fallback),
-  onVisibilityChange,
-  onCacheChange,
   openPopup = defaultOpenPrintWindow,
   openDialog,
   closeDialog
@@ -139,9 +137,6 @@ function createPrintPreviewController({
       forcePopupFallback: nextForcePopupFallback
     };
 
-    if (typeof onCacheChange === "function") {
-      onCacheChange(previewCache);
-    }
 
     logPrintInfo("printPreview cache updated", previewCache);
 
@@ -179,9 +174,6 @@ function createPrintPreviewController({
       previewContainer.setAttribute("aria-hidden", visible ? "false" : "true");
     }
 
-    if (typeof onVisibilityChange === "function") {
-      onVisibilityChange(Boolean(visible));
-    }
   };
 
   const setBusy = (isBusy) => {
@@ -304,9 +296,6 @@ function createPrintPreviewController({
     cachePreview({ forcePopupFallback: false });
     setNote(defaultNote);
     autoPrintPending = false;
-    if (typeof onCacheChange === "function") {
-      onCacheChange(previewCache);
-    }
     return previewCache;
   };
 
@@ -503,17 +492,11 @@ function createPrintPreviewController({
   };
 
   return {
-    cachePreview,
     setVisibility,
-    setBusy,
     setNote,
     reset,
     renderPreview,
-    printPreview,
-    getCache: () => previewCache,
-    setAutoPrintPending: (value) => {
-      autoPrintPending = Boolean(value);
-    }
+    printPreview
   };
 }
 

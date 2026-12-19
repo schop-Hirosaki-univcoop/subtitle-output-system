@@ -261,7 +261,7 @@ export class EventAuthManager {
     this.preflightContext = this.loadPreflightContextForUser(user);
     
     if (!user) {
-      this.app.fullscreenPromptShown = false;
+      this.app.fullscreen.promptShown = false;
       if (this.hasSeenAuthenticatedUser) {
         appendAuthDebugLog("events:handle-auth-state:signed-out");
         this.cancelAuthResumeFallback("signed-out");
@@ -296,7 +296,7 @@ export class EventAuthManager {
     
     this.app.showLoggedInState();
     this.app.clearAlert();
-    this.app.promptFullscreenChoice();
+    this.app.fullscreen.promptOnLogin();
 
     try {
       this.app.beginEventsLoading("権限を確認しています…");

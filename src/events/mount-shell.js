@@ -41,14 +41,14 @@ export function mountEventsShell(app, doc = document) {
     backup: () => void app.handleBackupClick(),
     restore: () => void app.handleRestoreClick(),
     toggleFullscreen: () => {
-      app.toggleFullscreen().catch(() => app.updateFullscreenButton());
+      app.fullscreen.toggle().catch(() => {});
     },
     openKeyboardHelp: () => app.openKeyboardHelp(),
     registerKeyboardHelp: (element) => app.registerKeyboardHelp(element)
   };
   const panelActions = {
     addEvent: () => app.openEventDialog({ mode: "create" }),
-    printEvents: () => app.handleEventPrint(),
+    printEvents: () => app.print.printEvents(),
     refreshEvents: () => void app.refreshEvents(),
     selectEvent: (id) => app.selectOnlyEvent(id),
     confirmEvent: (id) => app.confirmEventFromList(id),
@@ -75,8 +75,8 @@ export function mountEventsShell(app, doc = document) {
     setRoleFilter: (value) => gl().setApplicationFilter("roleFilter", value),
     setBucketFilter: (value) => gl().setApplicationFilter("bucketFilter", value),
     assign: (glId, scheduleId, value) => gl().handleAssignmentChange(glId, scheduleId, value),
-    print: () => app.handleGlPrint(),
-    printStaff: () => app.handleGlStaffPrint(),
+    print: () => app.print.printGlShift(),
+    printStaff: () => app.print.printGlStaff(),
     addInternal: () => gl().openInternalStaffDialog(),
     editInternal: (id) => gl().openInternalStaffDialog(id)
   };
