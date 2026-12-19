@@ -11,7 +11,7 @@ import {
   limitToLast,
   remove,
   child
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { chatState } from "../../../src/events/chat-state.js";
 
 const MESSAGE_LIMIT = 200;

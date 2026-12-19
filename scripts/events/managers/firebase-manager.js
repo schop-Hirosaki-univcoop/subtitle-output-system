@@ -13,7 +13,7 @@ import {
   getOperatorPresenceEntryRef,
   auth,
   operatorPresenceStore
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString, logError } from "../helpers.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";

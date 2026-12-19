@@ -3,7 +3,7 @@ import {
   update,
   push,
   glIntakeFacultyCatalogRef
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString, logError } from "../helpers.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 

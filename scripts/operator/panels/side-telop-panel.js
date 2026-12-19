@@ -1,6 +1,6 @@
 // side-telop-panel.js: 右サイドテロップ操作パネルの実装です。 右サイドテロップのプリセット管理と送出更新を扱います。
-import { get, onValue, serverTimestamp, update } from "../firebase.js";
-import { getSideTelopsRef } from "../firebase.js";
+import { get, onValue, serverTimestamp, update } from "../../shared/firebase/client.js";
+import { getSideTelopsRef } from "../../shared/firebase/client.js";
 import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
 import { sideTelopState } from "../../../src/operator/side-telop-state.js";

@@ -1,5 +1,5 @@
 // ui-helpers.js: UI補助機能（ローダー、ダイアログ）をまとめたモジュールです。
-import { database, ref, update } from "./firebase.js";
+import { database, ref, update } from "../shared/firebase/client.js";
 import { normalQuestionPath, pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { isTypingInField } from "../shared/key-utils.js";
 

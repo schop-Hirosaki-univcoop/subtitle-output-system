@@ -11,7 +11,7 @@
 // 状態は this.status の1つの文字列で持つ（evaluateScheduleConflict の戻り値）。
 // ダイアログの中身は ScheduleConflictForm.vue が scheduleConflictState から描く。
 
-import { onValue, getActiveScheduleRef } from "../../operator/firebase.js";
+import { onValue, getActiveScheduleRef } from "../../shared/firebase/client.js";
 import { ensureString, logError } from "../helpers.js";
 import {
   evaluateScheduleConflict,

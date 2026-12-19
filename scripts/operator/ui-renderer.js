@@ -1,5 +1,5 @@
 // ui-renderer.js: UI描画を担当します。
-import { auth } from "./firebase.js";
+import { auth } from "../shared/firebase/client.js";
 import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
 import { channelBannerState, computeChannelBanner } from "../../src/operator/channel-banner-state.js";
 import { isDisplayAssetMissing } from "./display-status.js";

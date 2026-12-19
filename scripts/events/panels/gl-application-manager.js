@@ -10,7 +10,7 @@ import {
   update,
   serverTimestamp,
   getGlApplicationsRef
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString } from "../helpers.js";
 import { glApplicationsPath, glApplicationPath } from "../../shared/rtdb-paths.js";
 import { buildGlApplicationCleanupUpdates } from "./event-cleanup.js";

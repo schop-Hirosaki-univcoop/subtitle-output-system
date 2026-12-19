@@ -1,8 +1,8 @@
 // auth-manager.js: イベント管理画面の認証管理を担当します。
 // Firebase認証、認証状態の監視、認証再開、管理者権限チェックを管理します。
 
-import { auth, signOut, signInWithCredential, onAuthStateChanged, GoogleAuthProvider } from "../../operator/firebase.js";
-import { get, glIntakeEventsRef, getGlApplicationsRef } from "../../operator/firebase.js";
+import { auth, signOut, signInWithCredential, onAuthStateChanged, GoogleAuthProvider } from "../../shared/firebase/client.js";
+import { get, glIntakeEventsRef, getGlApplicationsRef } from "../../shared/firebase/client.js";
 import { consumeAuthTransfer } from "../../shared/auth-transfer.js";
 import {
   loadAuthPreflightContext,

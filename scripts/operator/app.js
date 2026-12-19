@@ -9,7 +9,7 @@ import {
   database,
   query,
   orderByChild
-} from "./firebase.js";
+} from "../shared/firebase/client.js";
 import { equalTo } from "../shared/firebase/sdk-database.js";
 import { createEventQuestionSource } from "./event-question-source.js";
 import { normalizeScheduleId, normalizeEventId, buildScheduleKey } from "../shared/channel-paths.js";
