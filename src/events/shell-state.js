@@ -4,6 +4,17 @@
 import { reactive } from "vue";
 import { shortcutKeyForPanel } from "../../scripts/events/config.js";
 
+const trimmed = (value) => String(value ?? "").trim();
+
+/**
+ * 日程を確定しているか。確定した日程があり、いま選んでいる日程がそれと同じとき。
+ * 別の旗として持つと、確定した日程や選んでいる日程と食い違うことがあるので、いつもこの2つから求める。
+ */
+export function isScheduleSelectionCommitted(committedScheduleId, selectedScheduleId) {
+  const committed = trimmed(committedScheduleId);
+  return Boolean(committed) && committed === trimmed(selectedScheduleId);
+}
+
 /** イベントを選んでから使うツール（番号キーは config.js の SHORTCUT_KEY_TO_PANEL） */
 export const EVENT_TOOLS = Object.freeze(
   [
