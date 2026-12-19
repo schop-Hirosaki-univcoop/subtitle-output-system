@@ -313,9 +313,9 @@ export class EventAdminApp {
   }
 
   bindEvents() {
-    // イベントの管理パネルのボタンと一覧は Vue（EventsPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
+    // イベントの管理パネルのボタンと一覧は Vue（EventsPanel.vue）。押したときの処理は src/events/mount.js から呼ぶ
 
-    // GL リストの印刷のボタンは Vue（GlApplications.vue）。押したときの処理は mount-shell.js から呼ぶ
+    // GL リストの印刷のボタンは Vue（GlApplications.vue）。押したときの処理は src/events/mount.js から呼ぶ
 
     // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
     this.fullscreen.bind();
@@ -367,7 +367,7 @@ export class EventAdminApp {
     // this.bindDialogDismiss(this.dom.internalStaffRegistrationDialog);
     
 
-    // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
+    // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は src/events/mount.js から呼ぶ
 
     this.layout.bind();
 

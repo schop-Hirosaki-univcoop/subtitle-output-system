@@ -18,7 +18,7 @@ export const EVENTS_SHELL_KEY = Symbol("eventsShell");
 export function useShellActions() {
   const actions = inject(EVENTS_SHELL_KEY, null);
   if (!actions) {
-    throw new Error("events の外枠の操作が渡されていません（mountEventsShell を使ってください）");
+    throw new Error("events の外枠の操作が渡されていません（src/events/mount.js の mountEventsUi を使ってください）");
   }
   return actions;
 }
