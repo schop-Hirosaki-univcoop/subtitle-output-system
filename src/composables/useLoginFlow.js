@@ -22,6 +22,7 @@ import {
   loginErrorMessage,
   describePreflightProgress
 } from "../login/login-steps.js";
+import { isEditableElement } from "../../scripts/shared/key-utils.js";
 
 const BUTTON_LABEL = "Googleアカウントでログイン";
 const BUSY_LABEL = "サインイン中…";
@@ -38,13 +39,6 @@ async function waitForVisualUpdate({ minimumDelay = 0 } = {}) {
   if (minimumDelay > 0) {
     await new Promise((resolve) => setTimeout(resolve, minimumDelay));
   }
-}
-
-function isFormField(target) {
-  return (
-    target instanceof HTMLElement &&
-    Boolean(target.closest("input, textarea, select, [role='textbox'], [contenteditable=''], [contenteditable='true']"))
-  );
 }
 
 /**
@@ -245,7 +239,7 @@ export function useLoginFlow() {
 
   // L キーでログイン（入力欄にいるとき・修飾キーを押しているときは何もしない）
   function handleKeydown(event) {
-    if (isFormField(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (isEditableElement(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if ((event.key === "l" || event.key === "L") && !isBusy.value) {
       event.preventDefault();
       login();

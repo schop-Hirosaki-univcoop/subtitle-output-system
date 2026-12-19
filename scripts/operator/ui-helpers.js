@@ -1,6 +1,7 @@
 // ui-helpers.js: UI補助機能（ローダー、ダイアログ）をまとめたモジュールです。
 import { database, ref, update } from "./firebase.js";
 import { normalQuestionPath, pickupQuestionPath } from "../shared/rtdb-paths.js";
+import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
 // ローダー機能
@@ -124,13 +125,8 @@ export function closeEditDialog(app) {
  * @param {KeyboardEvent} event - キーボードイベント
  */
 export function handleDialogKeydown(app, event) {
-  // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-  const activeElement = document.activeElement;
-  const isInputFocused = activeElement && (
-    activeElement.tagName === "INPUT" ||
-    activeElement.tagName === "TEXTAREA" ||
-    activeElement.isContentEditable
-  );
+  // 入力欄にいる間は、Esc 以外の1文字のキーは文字の入力として扱う
+  const isInputFocused = isTypingInField();
   
   // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
   if (event.key === "Escape") {
