@@ -3,7 +3,7 @@ import { OperatorApp } from "./app.js";
 import { mountOperatorUi } from "../../src/operator/mount.js";
 import { setDictionaryPanelActive } from "./panels/dictionary-panel.js";
 import { setLogsPanelActive } from "../../src/operator/logs.js";
-import { toggleSideTelopPanel } from "./panels/side-telop-panel.js";
+import { toggleSideTelopPanel, initSideTelop } from "../../src/operator/side-telop.js";
 import { watch } from "vue";
 import { operatorContext } from "../../src/events/operator-embed.js";
 import { operatorContextSignature } from "../../src/lib/operator-context.js";
@@ -14,6 +14,8 @@ app.init();
 // 画面の部品は Vue で描く（質問の一覧・ルビ辞書・Pick Up・テロップ操作・右サイドテロップ・操作ログ・バナー・確認・知らせ）。
 // OperatorApp の生成直後にマウントするので、質問の一覧を取りこぼさない
 mountOperatorUi(app);
+// 右サイドテロップは、扱っている日程の文言を購読する（ログインしている間）
+initSideTelop();
 
 // events の画面で選んでいるもの（文脈）が変わったら、テロップ操作の state に入れる
 watch(
@@ -35,7 +37,7 @@ if (typeof window !== "undefined") {
     },
     /** 右サイドテロップの欄を開く（たたんでいれば開く。events の画面の Alt+T から） */
     openSideTelopPanel() {
-      toggleSideTelopPanel(app, true);
+      toggleSideTelopPanel(true);
     },
     reset() {
       // 埋め込み先が初期状態へ戻したい場合に備えて状態をクリアします。

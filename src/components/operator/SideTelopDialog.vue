@@ -1,6 +1,6 @@
-<!-- SideTelopDialog.vue: 右サイドテロップの文言を追加・編集するダイアログ。開閉は operator の openDialog・closeDialog（N で閉じる）で行う -->
+<!-- SideTelopDialog.vue: 右サイドテロップの文言を追加・編集するダイアログ。開閉は src/events/dialog-state.js（開いているダイアログ。N で閉じる）で行う -->
 <template>
-  <BaseDialog id="side-telop-dialog" labelledby="side-telop-dialog-title" @dismiss="actions.closeDialog()" ref="dialog">
+  <BaseDialog id="side-telop-dialog" managed labelledby="side-telop-dialog-title" @dismiss="actions.closeDialog()">
     <form class="modal-form" novalidate @submit.prevent="actions.submitDialog()">
       <div class="modal-header">
         <h2 id="side-telop-dialog-title">{{ state.dialog.editing ? '右サイドテロップを編集' : '右サイドテロップを追加' }}</h2>
@@ -30,13 +30,7 @@
 
 <script setup>
 import BaseDialog from "../BaseDialog.vue";
-import { onMounted, ref } from 'vue';
 import { sideTelopState as state, useSideTelopActions } from '../../operator/side-telop-state.js';
 
 const actions = useSideTelopActions();
-const dialog = ref(null);
-
-onMounted(() => {
-  if (dialog.value) actions.registerDialog(dialog.value.$el);
-});
 </script>

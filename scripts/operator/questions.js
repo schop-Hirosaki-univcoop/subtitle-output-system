@@ -21,7 +21,6 @@ import {
 } from "./question-list-model.js";
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
-const DEFAULT_SIDE_TELOP = "まずは自己紹介です…";
 
 // ローディング中のUIDを追跡するSet
 const loadingUids = new Set();
@@ -30,15 +29,6 @@ const loadingUidStates = new Map();
 
 // Vueコンポーネントからアクセスできるようにエクスポート
 export { loadingUids, loadingUidStates };
-
-function getActiveSideTelopRight(app) {
-  const entries = Array.isArray(app?.state?.sideTelopEntries) ? app.state.sideTelopEntries : [];
-  const activeIndexRaw = Number.isInteger(app?.state?.sideTelopActiveIndex) ? app.state.sideTelopActiveIndex : 0;
-  const boundedIndex = Math.min(Math.max(activeIndexRaw, 0), entries.length ? entries.length - 1 : 0);
-  const active = entries[boundedIndex];
-  const text = typeof active === "string" ? active.trim() : "";
-  return text || DEFAULT_SIDE_TELOP;
-}
 
 function normalizeSubTab(value) {
   const candidate = String(value || "").trim();

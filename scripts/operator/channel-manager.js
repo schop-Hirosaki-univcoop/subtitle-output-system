@@ -7,7 +7,6 @@ import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-confl
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 import * as Display from "./display.js";
 import * as Questions from "./questions.js";
-import * as SideTelop from "./panels/side-telop-panel.js";
 import {
   resolveActiveChannel,
   resolveCurrentScheduleKey,
@@ -123,7 +122,6 @@ export class ChannelManager {
     this.app.state.channelAssignment = activeEventId && eventId === activeEventId ? enriched : null;
     this.app.state.autoLockAttemptKey = "";
     this.app.state.autoLockAttemptAt = 0;
-    SideTelop.syncSideTelopToChannel(this.app);
   }
 
   /**
@@ -351,7 +349,6 @@ export class ChannelManager {
       }
     );
 
-    SideTelop.startSideTelopListener(this.app);
     this.app.presenceManager.refreshOperatorPresenceSubscription();
     this.evaluateScheduleConflict();
     

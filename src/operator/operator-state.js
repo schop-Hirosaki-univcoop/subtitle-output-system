@@ -44,13 +44,7 @@ export function createInitialState() {
     operatorPresenceEventId: "",
     operatorPresenceByUser: new Map(),
     channelAssignment: null,
-    isChannelLocking: false,
-    sideTelopChannelKey: "",
-    sideTelopLastPushedText: "",
-    sideTelopEntries: [],
-    sideTelopActiveIndex: 0,
-    sideTelopEditingIndex: null,
-    sideTelopSelectedIndex: null
+    isChannelLocking: false
   };
 }
 

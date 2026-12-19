@@ -32,7 +32,7 @@ import * as Dictionary from "../../scripts/operator/panels/dictionary-panel.js";
 import { logsActions } from "./logs.js";
 import * as Pickup from "../../scripts/operator/panels/pickup-panel.js";
 import * as Questions from "../../scripts/operator/questions.js";
-import * as SideTelop from "../../scripts/operator/panels/side-telop-panel.js";
+import { sideTelopActions } from "./side-telop.js";
 import * as UIHelpers from "../../scripts/operator/ui-helpers.js";
 
 /**
@@ -46,7 +46,7 @@ export function mountOperatorUi(app, doc = document) {
     mountQuestionList(app, doc),
     ...mountToolLists(app, doc),
     ...mountTelopControls(app, doc),
-    ...mountSideTelop(app, doc),
+    ...mountSideTelop(doc),
     // 操作ログ（枠の <section id="op-logs-panel"> は、パネルの切り替えが hidden で開閉するので残す）
     mountAt(doc, "op-logs-panel", LogsPanel, [
       [LOGS_KEY, logsActions]
@@ -165,24 +165,13 @@ function mountTelopControls(app, doc) {
 }
 
 /** 右サイドテロップの欄と、追加・編集のダイアログ */
-function mountSideTelop(app, doc) {
-  const actions = {
-    toggle: () => SideTelop.toggleSideTelopPanel(app),
-    select: (index) => SideTelop.selectSideTelop(app, index),
-    activate: (index) => SideTelop.activateSideTelop(app, index),
-    add: () => SideTelop.handleSideTelopAddRequest(app),
-    edit: () => SideTelop.handleSideTelopEditRequest(app),
-    remove: () => SideTelop.handleSideTelopDeleteRequest(app),
-    registerDialog: (element) => SideTelop.registerSideTelopDialog(app, element),
-    submitDialog: () => SideTelop.handleSideTelopDialogSubmit(app),
-    closeDialog: () => SideTelop.closeSideTelopDialog(app)
-  };
+function mountSideTelop(doc) {
   return mountAll(
     doc,
     [
       ["side-telop-root", SideTelopPanel],
       ["side-telop-dialog-root", SideTelopDialog]
     ],
-    [[SIDE_TELOP_KEY, actions]]
+    [[SIDE_TELOP_KEY, sideTelopActions]]
   );
 }
