@@ -1,24 +1,55 @@
 // events-panel-state.js: イベントの管理パネル（EventsPanel.vue）の状態です。
-// EventAdminApp が syncEventsPanel で合わせ、Vue が描きます。読み込み中・知らせは app が直接書きます。
-import { reactive, inject } from "vue";
+// 一覧と選択の表示は、選んでいるもの（selection-state.js）から computed で求める。読み込み中・再読み込み中は app が書く。
+import { reactive, inject, computed } from "vue";
+import { selectionState } from "./selection-state.js";
+import { authState } from "./auth-state.js";
 import { selectionIds } from "./list-selection.js";
 
 export const EVENTS_PANEL_KEY = Symbol("events-panel-actions");
 
+const eventsPanelView = computed(() =>
+  computeEventsPanel({
+    events: selectionState.events,
+    selectedEventId: selectionState.selectedEventId,
+    batchIds: selectionState.eventBatch,
+    signedIn: Boolean(authState.user)
+  })
+);
+
 export const eventsPanelState = reactive({
   /** 一覧を一度描いたか（読み込む前に「まだ登録されていません」を出さないため） */
   ready: false,
-  items: [],
+  get items() {
+    return eventsPanelView.value.items;
+  },
   /** 選択中（サイドバーや次のステップが使う） */
-  selectedId: "",
+  get selectedId() {
+    return eventsPanelView.value.selectedId;
+  },
   /** 選ばれているものすべて（選択中を先頭に。list-selection.js） */
-  selectedIds: [],
-  selectedLabel: "",
-  canAdd: false,
-  canPrint: false,
-  canRefresh: false,
+  get selectedIds() {
+    return eventsPanelView.value.selectedIds;
+  },
+  get selectedLabel() {
+    return eventsPanelView.value.selectedLabel;
+  },
+  get canAdd() {
+    return eventsPanelView.value.canAdd;
+  },
+  get canPrint() {
+    return eventsPanelView.value.canPrint;
+  },
+  get canRefresh() {
+    return eventsPanelView.value.canRefresh;
+  },
   refreshing: false,
-  selectionNote: { visible: false, highlight: false },
+  /** 「イベントを選んでください」の案内。highlight は選ぶよう促したとき（ui-renderer.js）に少しの間だけ光らせる */
+  selectionNote: {
+    get visible() {
+      return eventsPanelView.value.selectionNoteVisible;
+    },
+    highlight: false
+  },
   loading: { active: false, message: "" }
 });
 

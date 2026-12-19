@@ -1,7 +1,10 @@
 // shell-state.js: events 画面の外枠（ステップ表示・サイドバー）に出す状態です。
-// 外枠は Vue（src/components/events/）が描き、EventAdminApp は状態が変わったときに syncShellState を呼ぶだけにします。
+// 外枠は Vue（src/components/events/）が描く。表示は、選んでいるもの（selection-state.js）とログイン（auth-state.js）から computed で求める。
 // 状態の決め方は computeShellState（Vue も DOM も使わない純粋な関数）にまとめ、テストします。
-import { reactive } from "vue";
+import { reactive, computed } from "vue";
+import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
+import { selectionState, selectedEvent, selectedSchedule, canActivatePanelNow } from "./selection-state.js";
+import { authState } from "./auth-state.js";
 import { shortcutKeyForPanel } from "../../scripts/events/config.js";
 import { ensureString } from "../../scripts/shared/text.js";
 
@@ -97,20 +100,52 @@ export function computeShellState({ activePanel, signedIn, event, schedule, even
   };
 }
 
-/** 外枠の状態（Vue の部品がこれを読む） */
+/** 外枠の表示。選んでいるものとログインの状態から求める */
+const shellView = computed(() => {
+  const schedule = selectedSchedule.value;
+  return computeShellState({
+    activePanel: String(selectionState.activePanel || "events"),
+    signedIn: Boolean(authState.user),
+    event: selectedEvent.value,
+    schedule: schedule ? { ...schedule, rangeText: formatScheduleRange(schedule.startAt, schedule.endAt) } : null,
+    eventCommitted: selectionState.eventCommitted,
+    scheduleCommitted: isScheduleSelectionCommitted(selectionState.committedScheduleId, selectionState.selectedScheduleId),
+    canActivate: canActivatePanelNow
+  });
+});
+
+/** 外枠の状態（Vue の部品がこれを読む）。表示は shellView から読み、ここで書くのはコピーの結果とヘッダーの操作だけ */
 export const shellState = reactive({
-  ...computeShellState({
-    activePanel: "events",
-    signedIn: false,
-    event: null,
-    schedule: null,
-    eventCommitted: false,
-    scheduleCommitted: false,
-    canActivate: () => false
-  }),
-  /** 表示URLのコピーの結果（"idle" | "success" | "error"） */
-  copyStatus: "idle",
-  copyMessage: "",
+  get signedIn() {
+    return shellView.value.signedIn;
+  },
+  get activePanel() {
+    return shellView.value.activePanel;
+  },
+  get event() {
+    return shellView.value.event;
+  },
+  get schedule() {
+    return shellView.value.schedule;
+  },
+  get steps() {
+    return shellView.value.steps;
+  },
+  get eventTools() {
+    return shellView.value.eventTools;
+  },
+  get sharedTools() {
+    return shellView.value.sharedTools;
+  },
+  /** 表示URLのコピーの結果（"idle" | "success" | "error"）。イベントを選んでいないときは出さない */
+  get copyStatus() {
+    return selectionState.selectedEventId ? this.copyResult : "idle";
+  },
+  get copyMessage() {
+    return selectionState.selectedEventId ? this.copyResultMessage : "";
+  },
+  copyResult: "idle",
+  copyResultMessage: "",
   /** ヘッダーの操作（HeaderActions.vue） */
   header: {
     backupBusy: false,
@@ -119,24 +154,3 @@ export const shellState = reactive({
     fullscreenActive: false
   }
 });
-
-/**
- * EventAdminApp の今の状態から、外枠の状態を計算し直します。
- * @param {import('../../scripts/events/app.js').EventAdminApp} app
- * @param {(startAt: unknown, endAt: unknown) => string} formatRange
- */
-export function syncShellState(app, formatRange) {
-  const schedule = app.getSelectedSchedule?.() || null;
-  Object.assign(
-    shellState,
-    computeShellState({
-      activePanel: String(app.activePanel || "events"),
-      signedIn: Boolean(app.currentUser),
-      event: app.getSelectedEvent?.() || null,
-      schedule: schedule ? { ...schedule, rangeText: formatRange(schedule.startAt, schedule.endAt) } : null,
-      eventCommitted: Boolean(app.eventSelectionCommitted),
-      scheduleCommitted: Boolean(app.scheduleSelectionCommitted),
-      canActivate: (panelId) => app.navigationManager.canActivatePanel(panelId)
-    })
-  );
-}

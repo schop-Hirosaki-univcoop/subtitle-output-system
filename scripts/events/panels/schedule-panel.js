@@ -41,13 +41,9 @@ function extractTimePart(value) {
  * EventAdminApp から日程管理機能を分離したモジュール
  */
 export class SchedulePanelManager {
-  // 選択状態の正本は EventStateManager（app.stateManager）。ここでは同じ値を読み書きするだけ。
+  // 選択状態の正本は src/events/selection-state.js（app.stateManager が窓口）。ここでは同じ値を読み書きするだけ。
   get schedules() {
     return this.app.stateManager.schedules;
-  }
-
-  set schedules(value) {
-    this.app.stateManager.schedules = value;
   }
 
   get selectedScheduleId() {
@@ -294,13 +290,6 @@ export class SchedulePanelManager {
     }
   }
 
-  /**
-   * 日程アクションパネルの状態を更新する
-   * app.js に委譲（段階的移行のため）
-   */
-  updateScheduleActionPanelState() {
-    this.app.uiRenderer.updateScheduleActionPanelState();
-  }
 
   /**
    * 選択された日程を取得する

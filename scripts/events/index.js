@@ -12,7 +12,6 @@ if (typeof window !== "undefined") {
 
 // 画面の部品は Vue で描く。app が DOM のボタンを集めたあと（コンストラクタのあと）にマウントする
 mountEventsUi(app);
-app.syncShellView();
 
 // Firebase連携やDOMバインドをまとめて起動し、運用モードへ遷移させます。
 app.init();
