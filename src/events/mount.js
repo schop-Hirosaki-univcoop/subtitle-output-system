@@ -10,6 +10,7 @@ import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { provideActions } from "./app-actions.js";
 import { toggleFullscreen } from "./fullscreen.js";
+import { printEvents, printGlShift, printGlStaff } from "./print.js";
 import { copySelectedScheduleQuestionLink } from "./question-link-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -38,7 +39,7 @@ export function mountEventsUi(app, doc = document) {
   };
   const panelActions = {
     addEvent: () => app.openEventDialog({ mode: "create" }),
-    printEvents: () => app.print.printEvents(),
+    printEvents: () => printEvents(),
     refreshEvents: () => void app.refreshEvents(),
     selectEvent: (id) => app.selectOnlyEvent(id),
     confirmEvent: (id) => app.confirmEventFromList(id),
@@ -66,8 +67,8 @@ export function mountEventsUi(app, doc = document) {
   provideActions(SCHEDULES_PANEL_KEY, schedulesActions);
   // GL リストの応募一覧の印刷（ほかの GL の操作は src/events/gl-panel.js。EventsApp.vue が渡す）
   provideActions(GL_APPLICATIONS_KEY, {
-    print: () => app.print.printGlShift(),
-    printStaff: () => app.print.printGlStaff()
+    print: () => printGlShift(),
+    printStaff: () => printGlStaff()
   });
   provideActions(SCHEDULE_DIALOG_KEY, {
     submit: () => app.submitScheduleDialog(),
