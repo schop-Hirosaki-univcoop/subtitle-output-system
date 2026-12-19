@@ -31,7 +31,7 @@
     <ScheduleConsensusToast />
   </div>
 
-  <BaseDialog id="flow-fullscreen-dialog" managed labelledby="flow-fullscreen-dialog-title">
+  <BaseDialog id="flow-fullscreen-dialog" managed labelledby="flow-fullscreen-dialog-title" @dismiss="closeDialog('flow-fullscreen-dialog')">
     <div class="modal-header">
       <h2 id="flow-fullscreen-dialog-title">表示モードを選択</h2>
     </div>
@@ -40,8 +40,8 @@
       <p class="modal-helper">選んだ表示は、次回から確認せずに使います。ヘッダーの「フルスクリーン」（<kbd>F</kbd>）でいつでも切り替えられ、切り替えたものも次回に使います。</p>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-primary" id="flow-fullscreen-enter-button" data-autofocus="true">フルスクリーンで続行 <kbd>F</kbd></button>
-      <button type="button" class="btn btn-ghost" id="flow-fullscreen-stay-button" data-dialog-dismiss="true">通常表示のまま <kbd>N</kbd></button>
+      <button type="button" class="btn btn-primary" id="flow-fullscreen-enter-button" data-autofocus="true" @click="chooseFullscreen()">フルスクリーンで続行 <kbd>F</kbd></button>
+      <button type="button" class="btn btn-ghost" id="flow-fullscreen-stay-button" @click="chooseNormal()">通常表示のまま <kbd>N</kbd></button>
     </div>
   </BaseDialog>
 
@@ -216,6 +216,8 @@
 
 <script setup>
 import EventDialog from "../EventDialog.vue";
+import { chooseFullscreen, chooseNormal } from "../../../events/fullscreen.js";
+import { closeDialog } from "../../../events/dialog-state.js";
 import GlInternalStaffDialog from "../GlInternalStaffDialog.vue";
 import ScheduleConflictForm from "../ScheduleConflictForm.vue";
 import ScheduleConsensusToast from "../ScheduleConsensusToast.vue";

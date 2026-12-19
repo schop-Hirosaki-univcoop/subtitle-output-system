@@ -27,6 +27,7 @@ import { FACULTIES_KEY } from "../../events/faculties-state.js";
 import { facultiesActions, initFacultiesPanel } from "../../events/faculties-panel.js";
 import { CHAT_KEY } from "../../events/chat-state.js";
 import { chatActions, initChat } from "../../events/chat.js";
+import { initFullscreen } from "../../events/fullscreen.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -46,4 +47,6 @@ provide(CHAT_KEY, chatActions);
 onBeforeUnmount(initFacultiesPanel());
 // オペレーターチャット（管理者の確認が済んだら購読する）
 onBeforeUnmount(initChat());
+// フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
+onBeforeUnmount(initFullscreen());
 </script>

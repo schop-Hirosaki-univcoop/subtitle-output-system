@@ -34,8 +34,6 @@ export function queryDom() {
     printShowPhoneInput: document.getElementById("print-show-phone"),
     printShowEmailInput: document.getElementById("print-show-email"),
     fullscreenPromptDialog: document.getElementById("flow-fullscreen-dialog"),
-    fullscreenPromptEnterButton: document.getElementById("flow-fullscreen-enter-button"),
-    fullscreenPromptStayButton: document.getElementById("flow-fullscreen-stay-button"),
     metaNote: document.getElementById("events-meta"),
     scheduleNextButton: document.querySelector('[data-panel="schedules"] [data-flow-nav-target="operator"]'),
     eventDialog: document.getElementById("flow-event-dialog"),
