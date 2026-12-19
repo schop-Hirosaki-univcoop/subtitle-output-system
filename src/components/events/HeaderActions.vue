@@ -1,6 +1,7 @@
 <!-- HeaderActions.vue: ヘッダーの操作（バックアップ・復元・フルスクリーン） -->
 <template>
   <div class="flow-header-actions">
+    <button class="btn btn-ghost btn-sm" type="button" @click="actions.openKeyboardHelp()">キーボード操作 <kbd>?</kbd></button>
     <button
       class="btn btn-ghost btn-sm"
       type="button"

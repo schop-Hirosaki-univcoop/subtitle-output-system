@@ -8,6 +8,7 @@ import EventsPanel from "../components/events/EventsPanel.vue";
 import SchedulesPanel from "../components/events/SchedulesPanel.vue";
 import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
+import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -30,7 +31,9 @@ export function mountEventsShell(app, doc = document) {
     restore: () => void app.handleRestoreClick(),
     toggleFullscreen: () => {
       app.toggleFullscreen().catch(() => app.updateFullscreenButton());
-    }
+    },
+    openKeyboardHelp: () => app.openKeyboardHelp(),
+    registerKeyboardHelp: (element) => app.registerKeyboardHelp(element)
   };
   const panelActions = {
     addEvent: () => app.openEventDialog({ mode: "create" }),
@@ -88,7 +91,8 @@ export function mountEventsShell(app, doc = document) {
     ["events-panel-root", EventsPanel],
     ["schedules-panel-root", SchedulesPanel],
     ["gl-panel-root", GlPanel],
-    ["gl-internal-staff-dialog-root", GlInternalStaffDialog]
+    ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
+    ["keyboard-help-dialog-root", KeyboardHelpDialog]
   ];
   return mounts
     .map(([id, component]) => {

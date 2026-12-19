@@ -4,7 +4,7 @@
     <div class="module-heading">
       <h2 id="events-title">イベントの管理</h2>
       <p class="module-description">
-        イベントを追加・編集・削除できます。イベントを選択し、次のステップへ引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> でイベントを選択, <kbd>Space</kbd> か <kbd>Ctrl</kbd><span class="kbd-separator">/</span><kbd>⌘</kbd>+クリックで選択に追加, <kbd>Enter</kbd> で確定, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除
+        イベントを追加・編集・削除できます。イベントを選択し、次のステップへ引き継ぎます。
       </p>
     </div>
     <div class="module-actions">

@@ -10,7 +10,9 @@ export const EVENTS_SHELL_KEY = Symbol("eventsShell");
  *   gotoTelopSchedule: () => void,
  *   backup: () => void,
  *   restore: () => void,
- *   toggleFullscreen: () => void
+ *   toggleFullscreen: () => void,
+ *   openKeyboardHelp: () => void,
+ *   registerKeyboardHelp: (element: HTMLElement) => void
  * }}
  */
 export function useShellActions() {

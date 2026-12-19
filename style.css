@@ -1748,9 +1748,8 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
 
 /* キーボードショートカット表示のスタイル */
 .btn kbd,
-.module-description kbd,
 .chat-form__shortcut kbd,
-.side-telop-panel__description kbd,
+.kbd-help kbd,
 .sidebar-card__title kbd,
 .sidebar-nav__button kbd,
 label kbd{
@@ -1807,12 +1806,6 @@ label kbd{
   vertical-align:middle;
 }
 
-/* 説明文内のキーボードショートカット */
-.module-description kbd{
-  margin-left:0;
-  margin-right:0;
-}
-
 .chat-form__shortcut{
   font-size:0.75rem;
   color:rgba(230,238,247,.6);
@@ -1822,8 +1815,9 @@ label kbd{
   margin-left:0;
 }
 
-/* サイドバーとサイドテロップパネルの説明文内のキーボードショートカット */
-.side-telop-panel__description kbd,
+/* サイドバーと、キーボード操作の一覧のキー（並びの間は親の gap で取る） */
+.kbd-help kbd,
+.kbd-help .kbd-separator,
 .sidebar-card__title kbd,
 .sidebar-nav__button kbd,
 label kbd{
@@ -5204,4 +5198,74 @@ body.sidebar-overlay-open{
   .embedded-tool__surface{
     min-height:min(60vh, 32rem);
   }
+}
+
+/* キーボード操作の一覧（KeyboardHelpDialog.vue） */
+.modal-panel.kbd-help{
+  width:min(64rem, 92vw);
+}
+.kbd-help__body{
+  overflow:auto;
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr));
+  align-items:start;
+  gap:var(--space-item);
+}
+.kbd-help__body > .modal-helper{
+  grid-column:1 / -1;
+}
+.kbd-help__section{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:0.0625rem solid var(--color-border);
+  background:var(--color-surface);
+}
+.kbd-help__section.is-current{
+  border-color:var(--color-standby);
+}
+.kbd-help__title{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  margin:0;
+  font-size:0.875rem;
+  font-weight:700;
+  color:var(--color-text);
+}
+.kbd-help__list{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  margin:0;
+}
+.kbd-help__list--panels{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+}
+.kbd-help__row{
+  display:flex;
+  align-items:baseline;
+  gap:var(--space-related);
+  font-size:0.75rem;
+}
+.kbd-help__row dt{
+  flex:0 0 8rem;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--space-inner);
+  color:var(--color-text-muted);
+}
+.kbd-help__list--panels .kbd-help__row dt{
+  flex:0 0 auto;
+}
+.kbd-help__row dd{
+  flex:1 1 auto;
+  min-inline-size:0;
+  margin:0;
+  color:var(--color-text);
 }

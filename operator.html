@@ -366,7 +366,7 @@
                           <div class="side-telop-panel__heading">
                             <h2 id="side-telop-title">右サイドテロップ</h2>
                             <p class="side-telop-panel__description">
-                              表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。<br>キーボードショートカット: <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><kbd>T</kbd> でこのパネルにフォーカス, <kbd>↑</kbd><kbd>↓</kbd> で選択, <kbd>A</kbd> で追加, <kbd>E</kbd> で編集, <kbd>D</kbd> で削除, <kbd>M</kbd> でフォーカスを戻す
+                              表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。
                             </p>
                           </div>
                           <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">文言を追加 <kbd>A</kbd></button>
@@ -378,7 +378,7 @@
                         <div class="side-telop-panel__actions">
                           <div class="side-telop-panel__toolbar">
                             <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
-                            <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>D</kbd></button>
+                            <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>Delete</kbd></button>
                           </div>
                           <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
                         </div>
@@ -819,6 +819,7 @@
 
   <!-- GL リストの内部スタッフの追加・編集（Vue: GlInternalStaffDialog.vue） -->
   <div id="gl-internal-staff-dialog-root"></div>
+  <div id="keyboard-help-dialog-root"></div>
 
   <div id="flow-schedule-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="flow-schedule-dialog-title" hidden>
     <div class="modal-backdrop" data-dialog-dismiss="true"></div>
