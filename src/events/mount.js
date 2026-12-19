@@ -131,7 +131,7 @@ export function mountEventsUi(app, doc = document) {
     [SCHEDULE_DIALOG_KEY, scheduleDialogActions],
     [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
   ]);
-  // 「テロップ操作は○○で進行します」の知らせ（枠は ui-renderer.js が hidden と .is-visible で出し入れする）
+  // 「テロップ操作は○○で進行します」の知らせ（枠は ui-renderer.js が hidden で出し入れする）
   vueApps.push(mountAt(doc, "flow-schedule-consensus-toast", ScheduleConsensusToast));
   vueApps.push(mountChat(app, doc));
   vueApps.push(

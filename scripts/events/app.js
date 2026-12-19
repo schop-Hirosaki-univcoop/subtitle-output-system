@@ -222,7 +222,6 @@ export class EventAdminApp {
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
-    this.scheduleConsensusHideTimer = 0;
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     this.chatReads = new EventChatReadManager(this);
     this.layout = new EventLayoutManager(this);

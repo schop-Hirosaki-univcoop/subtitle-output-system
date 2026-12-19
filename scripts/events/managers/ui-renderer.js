@@ -9,24 +9,6 @@ import { setConsensusToast } from "../../../src/events/consensus-toast-state.js"
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
 /**
- * setTimeout/clearTimeout を持つホストオブジェクトを検出します。
- * ブラウザ/Nodeの両環境で安全にタイマーを利用するためのフォールバックです。
- * @returns {{ setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }}
- */
-function getTimerHost() {
-  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
-    return window;
-  }
-  if (typeof globalThis !== "undefined" && typeof globalThis.setTimeout === "function") {
-    return globalThis;
-  }
-  return {
-    setTimeout,
-    clearTimeout
-  };
-}
-
-/**
  * UI描画クラス
  * EventAdminApp からUI描画機能を分離したモジュール
  */
@@ -187,62 +169,26 @@ export class EventUIRenderer {
   }
 
   /**
-   * スケジュール合意トーストを表示します。
-   * @param {object} options - オプション
-   * @param {string} options.label - スケジュールラベル
-   * @param {string} options.range - スケジュール範囲
-   * @param {string} options.byline - 確定情報
+   * 日程を確定したときの「テロップ操作は○○で進行します」の知らせを、3秒だけ出します。
+   * 現れる・消える動きは CSS（@starting-style と display の切り替え）が付けるので、ここでは hidden を付け外しするだけ。
    */
   showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
     const toast = this.app.dom.scheduleConsensusToast;
     if (!toast) {
       return;
     }
-    const timerHost = getTimerHost();
-    this.hideScheduleConsensusToast();
-    if (this.app.scheduleConsensusHideTimer) {
-      timerHost.clearTimeout(this.app.scheduleConsensusHideTimer);
-      this.app.scheduleConsensusHideTimer = 0;
-    }
+    clearTimeout(this.app.scheduleConsensusToastTimer);
     setConsensusToast({ label, range, byline });
     toast.hidden = false;
-    // force reflow for transition
-    void toast.offsetWidth;
-    toast.classList.add("is-visible");
-    this.app.scheduleConsensusToastTimer = timerHost.setTimeout(() => {
-      this.app.scheduleConsensusToastTimer = 0;
-      this.hideScheduleConsensusToast();
-    }, SCHEDULE_CONSENSUS_TOAST_MS);
+    this.app.scheduleConsensusToastTimer = setTimeout(() => this.hideScheduleConsensusToast(), SCHEDULE_CONSENSUS_TOAST_MS);
   }
 
-  /**
-   * スケジュール合意トーストを非表示にします。
-   */
+  /** 知らせを消します（中身は、消える動きの間も残し、次に出すときに入れ替える） */
   hideScheduleConsensusToast() {
+    clearTimeout(this.app.scheduleConsensusToastTimer);
+    this.app.scheduleConsensusToastTimer = 0;
     const toast = this.app.dom.scheduleConsensusToast;
-    if (!toast) {
-      return;
-    }
-    const timerHost = getTimerHost();
-    if (this.app.scheduleConsensusToastTimer) {
-      timerHost.clearTimeout(this.app.scheduleConsensusToastTimer);
-      this.app.scheduleConsensusToastTimer = 0;
-    }
-    if (this.app.scheduleConsensusHideTimer) {
-      timerHost.clearTimeout(this.app.scheduleConsensusHideTimer);
-      this.app.scheduleConsensusHideTimer = 0;
-    }
-    if (toast.hidden) {
-      setConsensusToast();
-      toast.classList.remove("is-visible");
-      return;
-    }
-    toast.classList.remove("is-visible");
-    this.app.scheduleConsensusHideTimer = timerHost.setTimeout(() => {
-      toast.hidden = true;
-      setConsensusToast();
-      this.app.scheduleConsensusHideTimer = 0;
-    }, 220);
+    if (toast) toast.hidden = true;
   }
 }
 
