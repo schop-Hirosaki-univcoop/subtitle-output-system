@@ -1,5 +1,5 @@
 // submission-utils.js: 質問送信レコードの生成や端末メタデータ収集を担うユーティリティ群です。
-import { coalesceTrimmed, ensureTrimmedString } from "./value-utils.js";
+import { coalesceTrimmed, ensureTrimmedString } from "./string-utils.js";
 
 export const ZERO_WIDTH_SPACE_PATTERN = /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g;
 

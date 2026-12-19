@@ -1,4 +1,33 @@
-// string-utils.js: 文字列操作や正規化の補助関数を提供します。
+// string-utils.js: 質問フォームの文字列の補助関数です（空白を除く・最初の空でない値・文字数・切り詰め・正規化）。
+
+/**
+ * 値を文字列化して前後の空白を除去します。
+ * null/undefinedは空文字に揃えて扱いを簡素化します。
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function ensureTrimmedString(value) {
+  if (value === undefined || value === null) {
+    return "";
+  }
+  return typeof value === "string" ? value.trim() : String(value).trim();
+}
+
+/**
+ * 可変長引数から最初に非空となる文字列を返します。
+ * @param {...unknown} values
+ * @returns {string}
+ */
+export function coalesceTrimmed(...values) {
+  for (const value of values) {
+    const trimmed = ensureTrimmedString(value);
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return "";
+}
+
 let graphemeSegmenter = null;
 if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
   graphemeSegmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });

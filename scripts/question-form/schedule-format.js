@@ -1,5 +1,5 @@
 // schedule-format.js: 日程情報をユーザー向けに整形するフォーマッター群を提供します。
-import { ensureTrimmedString } from "./value-utils.js";
+import { ensureTrimmedString } from "./string-utils.js";
 
 // Intl.DateTimeFormat を利用可能か判定し、日付フォーマットに使用します。
 const hasIntlDateTime = typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function";

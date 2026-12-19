@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ensureTrimmedString, coalesceTrimmed } from '../scripts/question-form/value-utils.js';
+import { ensureTrimmedString, coalesceTrimmed } from '../scripts/question-form/string-utils.js';
 import {
   formatScheduleSummary,
   parseDateTimeValue
@@ -10,7 +10,7 @@ import {
   buildContextDescription,
   DEFAULT_CONTEXT_DESCRIPTION,
   CONTEXT_DESCRIPTION_SUFFIX
-} from '../scripts/question-form/context-copy.js';
+} from '../scripts/question-form/context-data.js';
 import {
   sanitizeSubmissionPayload,
   collectClientMetadata,
