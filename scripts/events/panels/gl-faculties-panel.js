@@ -5,7 +5,7 @@ import {
   onValue,
   set,
   serverTimestamp
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString, formatDateTimeLocal, logError } from "../helpers.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import { facultiesState } from "../../../src/events/faculties-state.js";

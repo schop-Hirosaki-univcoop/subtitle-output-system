@@ -2,7 +2,7 @@
 // 読んだ位置は RTDB の operatorChat/reads/{uid} に置き、ほかの端末と揃える。
 // 未読があると、チャットの見出しとモバイルのボタンに印を出す（ui-renderer.js の refreshChatIndicators）。
 // 数え方は src/events/chat-state.js の countUnreadMessages。
-import { database, ref, onValue, set, serverTimestamp } from "../../operator/firebase.js";
+import { database, ref, onValue, set, serverTimestamp } from "../../shared/firebase/client.js";
 import { operatorChatReadPath } from "../../shared/rtdb-paths.js";
 import { countUnreadMessages } from "../../../src/events/chat-state.js";
 import { logError } from "../helpers.js";

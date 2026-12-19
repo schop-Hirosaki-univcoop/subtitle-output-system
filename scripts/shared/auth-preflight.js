@@ -3,7 +3,7 @@ import { createApiClient } from "../operator/api-client.js";
 import {
   auth as sharedAuth,
   onAuthStateChanged as sharedOnAuthStateChanged
-} from "../operator/firebase.js";
+} from "./firebase/client.js";
 
 const STORAGE_KEY = "sos:authPreflightContext";
 const CONTEXT_VERSION = 1;

@@ -1,5 +1,5 @@
 // dictionary-panel.js: ルビ辞書管理パネルのロードと検索、編集操作をまとめたモジュールです。
-import { database, dictionaryRef, onValue, ref, set, update, get } from "../firebase.js";
+import { database, dictionaryRef, onValue, ref, set, update, get } from "../../shared/firebase/client.js";
 import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
 import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";

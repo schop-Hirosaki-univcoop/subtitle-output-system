@@ -7,7 +7,7 @@ import {
   get,
   update,
   getNormalQuestionsByTokens
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
 import { normalizeDateInputValue } from "../../../src/events/schedule-dialog-state.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";

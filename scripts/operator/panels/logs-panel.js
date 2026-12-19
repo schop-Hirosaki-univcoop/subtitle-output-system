@@ -2,7 +2,7 @@
 import { LOGS_STATE_KEY } from "../constants.js";
 import { normalizeLogEntry } from "../log-entry.js";
 import { logsState, setLogRows, LOGS_LOADER_STEPS } from "../../../src/operator/logs-state.js";
-import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../firebase.js";
+import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../../shared/firebase/client.js";
 import { startAt } from "../../shared/firebase/sdk-database.js";
 import { LOGS_HISTORY_PATH } from "../../shared/rtdb-paths.js";
 

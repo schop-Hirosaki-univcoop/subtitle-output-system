@@ -1,6 +1,7 @@
-// firebase.js: オペレーター向けのFirebase初期化と参照ユーティリティをまとめています。
-import { getApps } from "../shared/firebase/sdk-app.js";
-import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "../shared/firebase/app.js";
+// client.js: 画面（events・オペレーター・ログイン）が使う Firebase の入口です。アプリ・認証・データベースと、よく使う参照（ref）をまとめる。
+// 同じページの events とオペレーターが同じものを使う（SDK の読み込み口は sdk-*.js、アプリの用意は app.js）。
+import { getApps } from "./sdk-app.js";
+import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "./app.js";
 import {
   ref,
   update,
@@ -18,7 +19,7 @@ import {
   onDisconnect,
   runTransaction,
   enableLogging
-} from "../shared/firebase/sdk-database.js";
+} from "./sdk-database.js";
 import {
   initializeAuth,
   getAuth,
@@ -30,10 +31,10 @@ import {
   signOut,
   onAuthStateChanged,
   getIdToken
-} from "../shared/firebase/sdk-auth.js";
+} from "./sdk-auth.js";
 
-import { createOperatorPresenceStore } from "./operator-presence-store.js";
-import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../shared/channel-paths.js";
+import { createOperatorPresenceStore } from "../operator-presence-store.js";
+import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../channel-paths.js";
 import {
   DISPLAY_PRESENCE_PATH,
   NORMAL_QUESTIONS_PATH,
@@ -54,7 +55,7 @@ import {
   glEventConfigPath,
   glApplicationsPath,
   glAssignmentsPath
-} from "../shared/rtdb-paths.js";
+} from "../rtdb-paths.js";
 
 // 認証の初期化（initializeAuth）は最初の1回だけ行うため、アプリを作る前に既存のアプリがあるかを見ておく
 const apps = getApps();

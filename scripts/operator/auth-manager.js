@@ -1,6 +1,6 @@
 // auth-manager.js: 認証管理とユーザー権限チェックを担当します。
-import { auth, signOut } from "./firebase.js";
-import { questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "./firebase.js";
+import { auth, signOut } from "../shared/firebase/client.js";
+import { questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "../shared/firebase/client.js";
 import {
   loadAuthPreflightContext,
   preflightContextMatchesUser

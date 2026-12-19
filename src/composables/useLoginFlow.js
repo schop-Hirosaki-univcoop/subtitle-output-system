@@ -9,7 +9,7 @@ import {
   signInWithPopup,
   onAuthStateChanged,
   signOut
-} from "../../scripts/operator/firebase.js";
+} from "../../scripts/shared/firebase/client.js";
 import { storeAuthTransfer, clearAuthTransfer } from "../../scripts/shared/auth-transfer.js";
 import { runAuthPreflight, AuthPreflightError, clearAuthPreflightContext } from "../../scripts/shared/auth-preflight.js";
 import { goToEvents } from "../../scripts/shared/routes.js";

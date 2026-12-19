@@ -8,7 +8,7 @@ import {
   set,
   update,
   getNormalQuestionsByTokens
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString, logError } from "../helpers.js";
 import { generateShortId, toMillis, normalizeKey } from "../../shared/admin-utils.js";
 import { buildEventCleanupUpdates } from "./event-cleanup.js";

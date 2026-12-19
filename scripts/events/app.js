@@ -15,7 +15,7 @@ import {
   getGlApplicationsRef,
   getGlEventConfigRef,
   glIntakeFacultyCatalogRef
-} from "../operator/firebase.js";
+} from "../shared/firebase/client.js";
 import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../shared/schedule-range.js";

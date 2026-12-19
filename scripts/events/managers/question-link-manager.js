@@ -1,7 +1,7 @@
 // question-link-manager.js: 日程ごとの質問フォーム共通リンクの発行とコピーを担当します。
 // 仕組みは scripts/shared/question-links.js を参照。
 
-import { database, ref, get, update, getScheduleTokenRef } from "../../operator/firebase.js";
+import { database, ref, get, update, getScheduleTokenRef } from "../../shared/firebase/client.js";
 import { ensureString, logError } from "../helpers.js";
 import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../../shared/rtdb-paths.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";

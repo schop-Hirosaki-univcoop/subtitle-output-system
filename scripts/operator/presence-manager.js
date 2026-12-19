@@ -3,7 +3,7 @@
 // オペレーター画面はいつも events の画面に埋め込まれていて、扱う日程も events の画面で確定したものなので、
 // ここでは書かない（以前は両方が書き、同じ場所を使って互いに消していた。B26）。
 // 読んだ在席は、バナーの「オペレーターの選択状況」（ui-renderer.js）と日程の競合の判定（channel-manager.js）に使う。
-import { operatorPresenceStore } from "./firebase.js";
+import { operatorPresenceStore } from "../shared/firebase/client.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 
 export class PresenceManager {

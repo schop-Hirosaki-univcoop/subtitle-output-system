@@ -8,7 +8,7 @@ import {
   update,
   serverTimestamp,
   getGlAssignmentsRef
-} from "../../operator/firebase.js";
+} from "../../shared/firebase/client.js";
 import { ensureString } from "../helpers.js";
 import { glAssignmentPath } from "../../shared/rtdb-paths.js";
 import { normalizeAssignmentSnapshot, resolveAssignmentStatus } from "./gl-utils.js";
