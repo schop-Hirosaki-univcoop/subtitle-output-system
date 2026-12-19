@@ -3,6 +3,7 @@
 
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
+import { chatState } from "../../../src/events/chat-state.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
@@ -87,40 +88,12 @@ export class EventUIRenderer {
    */
   refreshDesktopChatIndicator() {
     const container = this.app.dom.chatContainer;
-    const indicator = this.app.dom.chatAttention;
-    const countNode = this.app.dom.chatAttentionCount;
-    const textNode = this.app.dom.chatAttentionText;
     const hasAttention = this.app.hasChatAttention();
-    const count = this.app.chatUnreadCount || 0;
-
     if (container) {
-      if (hasAttention) {
-        container.setAttribute("data-has-updates", "true");
-      } else {
-        container.removeAttribute("data-has-updates");
-      }
+      container.toggleAttribute("data-has-updates", hasAttention);
     }
-
-    if (indicator) {
-      if (hasAttention) {
-        indicator.hidden = false;
-      } else {
-        indicator.hidden = true;
-      }
-    }
-
-    if (countNode) {
-      countNode.textContent = hasAttention ? (count > 99 ? "99+" : String(count)) : "";
-    }
-
-    if (textNode) {
-      if (hasAttention) {
-        const announce = count > 99 ? "99件以上" : `${count}件`;
-        textNode.textContent = `新着メッセージが${announce}あります`;
-      } else {
-        textNode.textContent = "";
-      }
-    }
+    // 見出しの「新着」は ChatPanel.vue が描く
+    chatState.attention = hasAttention ? this.app.chatUnreadCount || 0 : 0;
   }
 
   /**

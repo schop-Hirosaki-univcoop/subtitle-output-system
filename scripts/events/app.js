@@ -2841,7 +2841,7 @@ export class EventAdminApp {
     if (typeof window === "undefined") {
       return;
     }
-    if (!this.chat || !this.chat.state || !this.chat.state.autoScroll) {
+    if (!this.chat || !this.chat.autoScroll) {
       return;
     }
     if (this.chatLayoutScrollRaf) {

@@ -9,12 +9,14 @@ import SchedulesPanel from "../components/events/SchedulesPanel.vue";
 import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
+import ChatPanel from "../components/events/ChatPanel.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
 import { GL_INTERNAL_STAFF_KEY } from "./gl-internal-staff-state.js";
 import { GL_CONFIG_KEY } from "./gl-config-state.js";
+import { CHAT_KEY } from "./chat-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -94,7 +96,7 @@ export function mountEventsShell(app, doc = document) {
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
     ["keyboard-help-dialog-root", KeyboardHelpDialog]
   ];
-  return mounts
+  const vueApps = mounts
     .map(([id, component]) => {
       const container = doc.getElementById(id);
       if (!container) {
@@ -112,4 +114,26 @@ export function mountEventsShell(app, doc = document) {
       return vueApp;
     })
     .filter(Boolean);
+  vueApps.push(...mountChat(app, doc));
+  return vueApps;
+}
+
+/**
+ * オペレーターチャットの中身を、<section id="flow-chat-panel"> の中にマウントします（枠は events 画面が高さの見張りに使うので残す）。
+ * キー操作（/・M・↑↓）が使う入力欄とスクロールの要素を、マウントのあとで app.dom に入れ直す。
+ */
+function mountChat(app, doc) {
+  const container = doc.getElementById("flow-chat-panel");
+  if (!container) {
+    console.warn("[Vue] オペレーターチャットのマウント先（#flow-chat-panel）が見つかりません");
+    return [];
+  }
+  const vueApp = createApp(ChatPanel);
+  vueApp.provide(CHAT_KEY, app.chat.actions);
+  vueApp.mount(container);
+  if (app.dom) {
+    app.dom.chatScroll = doc.getElementById("flow-chat-scroll");
+    app.dom.chatInput = doc.getElementById("flow-chat-input");
+  }
+  return [vueApp];
 }
