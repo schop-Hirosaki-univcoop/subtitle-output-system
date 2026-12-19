@@ -8,7 +8,6 @@
   <title>イベントコントロールセンター</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="./scripts/shared/layout.js"></script>
 </head>
 <body class="op-theme events-page flow-page">
   <noscript>
@@ -16,17 +15,30 @@
       このサービスを利用するにはブラウザの JavaScript を有効にしてください。
     </div>
   </noscript>
-  <telop-header tagline="Broadcast Subtitle Console" context-label="管理フロー">
-    <!-- ヘッダーの操作（Vue: src/components/events/HeaderActions.vue） -->
-    <div slot="actions" id="events-header-actions-root"></div>
-    <div slot="meta" class="flow-user-info">
-      <span id="flow-user-label" class="user-label flow-user-info__label" hidden></span>
-      <div class="flow-user-info__footer">
-        <div id="events-meta" class="hub-meta-note flow-user-info__meta" hidden></div>
-        <button id="flow-logout-button" class="btn btn-ghost btn-sm flow-user-info__logout" type="button">ログアウト <kbd>L</kbd></button>
+  <!-- 共通のヘッダー -->
+  <header class="op-header">
+    <div class="header-inner">
+      <div class="brand-block" aria-label="管理フロー">
+        <span class="brand-mark">TELoP OPS</span>
+        <span class="brand-tagline">Broadcast Subtitle Console</span>
+      </div>
+      <div class="header-actions">
+        <div class="header-controls">
+          <!-- ヘッダーの操作（Vue: src/components/events/HeaderActions.vue） -->
+          <div id="events-header-actions-root"></div>
+        </div>
+        <div class="header-meta">
+          <div class="flow-user-info">
+            <span id="flow-user-label" class="user-label flow-user-info__label" hidden></span>
+            <div class="flow-user-info__footer">
+              <div id="events-meta" class="hub-meta-note flow-user-info__meta" hidden></div>
+              <button id="flow-logout-button" class="btn btn-ghost btn-sm flow-user-info__logout" type="button">ログアウト <kbd>L</kbd></button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </telop-header>
+  </header>
 
   <!-- メインステージ: 左の進行ガイドと右のパネル群で業務フローを構成 -->
   <main id="events-main" class="flow-main" data-stage="events">
@@ -1264,7 +1276,15 @@
     </div>
   </div>
 
-  <telop-footer year="2025"></telop-footer>
+  <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
+
+  <footer class="site-footer">
+
+    <div class="credit-line">Created by <span class="credit-highlight">23schop Maruo Kyohei</span></div>
+
+    <div class="credit-line">© %COPYRIGHT_YEARS% Hirosaki Univ. Co-op. SCHOP</div>
+
+  </footer>
 
   <!-- 既存のスクリプト（そのまま維持） -->
   <script type="module" src="./scripts/events/index.js"></script>

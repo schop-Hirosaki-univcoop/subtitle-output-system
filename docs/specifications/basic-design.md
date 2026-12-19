@@ -65,7 +65,6 @@
 ├── scripts/                # JavaScriptモジュール
 │   ├── shared/            # 共通モジュール
 │   │   ├── firebase-config.js
-│   │   ├── layout.js
 │   │   ├── auth-transfer.js
 │   │   └── ...
 │   ├── login.js
@@ -359,9 +358,9 @@ operatorChat/
 
 - Firebase 設定の一元管理
 
-#### 4.1.2 layout.js
+#### 4.1.2 ヘッダーとフッター
 
-- 共通レイアウトコンポーネント（header, footer）の管理
+- 各ページの HTML にそのまま書く（`<header class="op-header">`・`<footer class="site-footer">`）。フッターの年は `vite.config.js` がビルドのときに入れる
 
 #### 4.1.3 auth-transfer.js
 
@@ -433,8 +432,8 @@ operatorChat/
 
 #### 5.2.1 共通コンポーネント
 
-- `<telop-header>`: ヘッダー
-- `<telop-footer>`: フッター
+- `<header class="op-header">`: ヘッダー（各ページの HTML）
+- `<footer class="site-footer">`: フッター（各ページの HTML）
 - `<module>`: モジュールコンテナ
 - `<btn>`: ボタン
 

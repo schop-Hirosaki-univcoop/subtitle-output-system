@@ -194,7 +194,15 @@
 <body class="op-theme not-found-page">
   <!-- 背景演出: 星屑アニメーションでエラー画面の寂しさを演出 -->
   <div class="starfield" aria-hidden="true"></div>
-  <telop-header tagline="Subtitle Ops" context-label="404 Not Found"></telop-header>
+  <!-- 共通のヘッダー -->
+  <header class="op-header">
+    <div class="header-inner">
+      <div class="brand-block" aria-label="404 Not Found">
+        <span class="brand-mark">TELoP OPS</span>
+        <span class="brand-tagline">Subtitle Ops</span>
+      </div>
+    </div>
+  </header>
   <!-- コンテンツ本体: 迷子案内を表示するカードレイアウト -->
   <main class="not-found-main">
     <section class="not-found-card" aria-labelledby="not-found-title">
@@ -249,8 +257,10 @@
       <p class="footnote">それでも見つからない場合は、URLを再確認のうえスタッフまでお知らせください。</p>
     </section>
   </main>
-  <telop-footer year="2025"></telop-footer>
-
-  <script type="module" src="./scripts/shared/layout.js"></script>
+  <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
+  <footer class="site-footer">
+    <div class="credit-line">Created by <span class="credit-highlight">23schop Maruo Kyohei</span></div>
+    <div class="credit-line">© %COPYRIGHT_YEARS% Hirosaki Univ. Co-op. SCHOP</div>
+  </footer>
 </body>
 </html>

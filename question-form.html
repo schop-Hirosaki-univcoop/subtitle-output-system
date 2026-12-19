@@ -8,7 +8,6 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="question-form.css">
-  <script type="module" src="./scripts/shared/layout.js"></script>
 </head>
 <body class="op-theme question-form-page">
   <noscript>
@@ -16,14 +15,30 @@
       このフォームを利用するにはブラウザの JavaScript を有効にしてください。
     </div>
   </noscript>
-  <telop-header brand-mark="弘前大学生協 SCHOP" tagline="質問受付フォーム" context-label="フォーム情報"></telop-header>
+  <!-- 共通のヘッダー -->
+  <header class="op-header">
+    <div class="header-inner">
+      <div class="brand-block" aria-label="フォーム情報">
+        <span class="brand-mark">弘前大学生協 SCHOP</span>
+        <span class="brand-tagline">質問受付フォーム</span>
+      </div>
+    </div>
+  </header>
 
   <!-- 本文: Vueコンポーネントがマウントされるコンテナ -->
   <main class="single-main" id="question-main">
     <!-- Vueコンポーネント (QuestionForm.vue) がここにマウントされます -->
   </main>
 
-  <telop-footer year="2025"></telop-footer>
+  <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
+
+  <footer class="site-footer">
+
+    <div class="credit-line">Created by <span class="credit-highlight">23schop Maruo Kyohei</span></div>
+
+    <div class="credit-line">© %COPYRIGHT_YEARS% Hirosaki Univ. Co-op. SCHOP</div>
+
+  </footer>
 
   <script type="module" src="./src/main-question-form.js"></script>
 </body>
