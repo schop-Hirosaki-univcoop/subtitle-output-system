@@ -1,52 +1,25 @@
-// logs-panel.js: 操作ログパネルの実装です。 操作ログの取得・整形・表示を司るモジュールです。
+// logs-panel.js: 操作ログの取得と、更新の見張りです。画面（src/components/operator/LogsPanel.vue）は、src/operator/logs-state.js の状態から描かれます。
 import { LOGS_STATE_KEY } from "../constants.js";
-import { escapeHtml } from "../utils.js";
 import { normalizeLogEntry } from "../log-entry.js";
+import { logsState, setLogRows, LOGS_LOADER_STEPS } from "../../../src/operator/logs-state.js";
 import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../firebase.js";
 import { startAt } from "../../shared/firebase/sdk-database.js";
 import { LOGS_HISTORY_PATH } from "../../shared/rtdb-paths.js";
 
-const LOGS_LOADER_STEPS = [
-  { label: "初期化", message: "操作ログパネルを初期化しています…" },
-  { label: "取得", message: "操作ログを取得しています…" },
-  { label: "検索適用", message: "検索条件を適用しています…" },
-  { label: "描画", message: "ログ一覧を描画しています…" },
-  { label: "監視開始", message: "更新通知を監視しています…" },
-  { label: "完了", message: "準備が整いました！" }
-];
 const LOGS_FETCH_LIMIT = 2000;
 
-
-function ensureLogsLoader(app) {
-  if (!app) {
-    return;
-  }
-  if (typeof app.logsLoaderCurrentStep !== "number") {
-    app.logsLoaderCurrentStep = 0;
-  }
-  if (!app.logsLoaderSetup && app.dom.logsLoaderSteps) {
-    app.dom.logsLoaderSteps.innerHTML = LOGS_LOADER_STEPS.map(
-      ({ label }, index) => `<li data-step="${index}">${escapeHtml(label)}</li>`
-    ).join("");
-    app.logsLoaderSetup = true;
-  }
-}
 
 function isLogsPanelVisible(app) {
   const panel = app?.dom?.logsPanel;
   return !!(panel && !panel.hasAttribute("hidden"));
 }
 
-function showLogsLoader(app) {
-  if (app?.dom?.logsLoadingOverlay) {
-    app.dom.logsLoadingOverlay.removeAttribute("hidden");
-  }
+function showLogsLoader() {
+  logsState.loader.visible = true;
 }
 
-function hideLogsLoader(app) {
-  if (app?.dom?.logsLoadingOverlay) {
-    app.dom.logsLoadingOverlay.setAttribute("hidden", "");
-  }
+function hideLogsLoader() {
+  logsState.loader.visible = false;
 }
 
 function maybeShowLogsLoader(app) {
@@ -54,7 +27,7 @@ function maybeShowLogsLoader(app) {
     return;
   }
   if (isLogsPanelVisible(app)) {
-    showLogsLoader(app);
+    showLogsLoader();
   }
 }
 
@@ -62,25 +35,13 @@ function setLogsLoaderStep(app, stepIndex, { force = false } = {}) {
   if (!app) {
     return;
   }
-  ensureLogsLoader(app);
   const steps = LOGS_LOADER_STEPS;
   const normalized = Math.max(0, Math.min(stepIndex, steps.length - 1));
-  const current = typeof app.logsLoaderCurrentStep === "number" ? app.logsLoaderCurrentStep : 0;
+  const current = logsState.loader.step;
   if (!force && normalized < current) {
     return;
   }
-  app.logsLoaderCurrentStep = normalized;
-  const { message } = steps[normalized] || steps[0];
-  if (app.dom.logsLoadingText) {
-    app.dom.logsLoadingText.textContent = message;
-  }
-  const list = app.dom.logsLoaderSteps;
-  if (list) {
-    list.querySelectorAll("li").forEach((item, index) => {
-      item.classList.toggle("current", index === normalized);
-      item.classList.toggle("done", index < normalized);
-    });
-  }
+  logsState.loader.step = normalized;
   app.logsLoaderCompleted = normalized >= steps.length - 1;
   if (!app.logsLoaderCompleted) {
     maybeShowLogsLoader(app);
@@ -94,7 +55,7 @@ function completeLogsLoader(app) {
   setLogsLoaderStep(app, LOGS_LOADER_STEPS.length - 1, { force: true });
   app.logsLoaderCompleted = true;
   app.logsLoaded = true;
-  hideLogsLoader(app);
+  hideLogsLoader();
 }
 
 function completeLogsLoaderIfReady(app) {
@@ -113,16 +74,14 @@ export function resetLogsLoader(app) {
   if (!app) {
     return;
   }
-  ensureLogsLoader(app);
   app.logsLoaded = false;
   app.logsLoaderHasData = false;
   app.logsLoaderMonitorReady = false;
   app.logsLoaderCompleted = false;
   setLogsLoaderStep(app, 0, { force: true });
-  hideLogsLoader(app);
+  hideLogsLoader();
 }
 
-const LOGS_VIEW_LIMIT = 500;
 const LOGS_SEARCH_DELAY_MS = 150;
 
 function snapshotToRows(snapshot) {
@@ -141,19 +100,19 @@ export async function fetchLogs(app) {
   try {
     const logsQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild("timestamp"), limitToLast(LOGS_FETCH_LIMIT));
     const snapshot = await get(logsQuery);
-    app.state.allLogs = snapshotToRows(snapshot);
+    setLogRows(snapshotToRows(snapshot));
     app.logsStale = false;
     renderLogs(app);
   } catch (error) {
     console.error("ログの取得に失敗しました", error);
-    hideLogsLoader(app);
+    hideLogsLoader();
     app.toast?.("ログの取得に失敗: " + (error?.message || "不明なエラー"), "error");
   }
 }
 
 /** 持っている最後のログより新しいものだけを取り、一覧の後ろに足します（更新の通知を受けたとき）。 */
 export async function fetchNewLogs(app) {
-  const current = Array.isArray(app.state.allLogs) ? app.state.allLogs : [];
+  const current = logsState.rows;
   const lastTimestamp = current.length ? current[current.length - 1].timestamp || 0 : 0;
   if (!current.length || !lastTimestamp) {
     await fetchLogs(app);
@@ -161,70 +120,41 @@ export async function fetchNewLogs(app) {
   }
   try {
     const newQuery = query(ref(database, LOGS_HISTORY_PATH), orderByChild("timestamp"), startAt(lastTimestamp));
-    const known = new Set(current.slice(-LOGS_VIEW_LIMIT).map((row) => row.id));
+    const known = new Set(current.slice(-500).map((row) => row.id));
     const added = snapshotToRows(await get(newQuery)).filter((row) => !known.has(row.id));
     app.logsStale = false;
     if (!added.length) return;
     const merged = current.concat(added);
-    app.state.allLogs = merged.length > LOGS_FETCH_LIMIT ? merged.slice(-LOGS_FETCH_LIMIT) : merged;
-    if (searchQuery(app)) {
-      renderLogs(app);
-    } else {
-      appendLogsToStream(app, added);
-    }
+    setLogRows(merged.length > LOGS_FETCH_LIMIT ? merged.slice(-LOGS_FETCH_LIMIT) : merged);
   } catch (error) {
     console.error("ログの取得に失敗しました", error);
   }
 }
 
-function searchQuery(app) {
-  return (app.dom.logSearch?.value || "").trim().toLowerCase();
-}
-
+/** 一覧を描いた（Vue が状態から描く）ことを、読み込み中の表示に伝えます。 */
 export function renderLogs(app) {
   if (!app.logsLoaderHasData) {
     setLogsLoaderStep(app, 3);
   }
-  const rows = applyLogFilters(app, app.state.allLogs || []);
-  renderLogsStream(app, rows);
   app.logsLoaderHasData = true;
   completeLogsLoaderIfReady(app);
 }
 
 /** 検索欄の入力（打つたびではなく、少し止まってから絞り込む）。 */
-export function scheduleRenderLogs(app) {
+export function scheduleRenderLogs(app, text = logsState.query) {
+  logsState.query = text;
   if (app.logsSearchTimer) clearTimeout(app.logsSearchTimer);
   app.logsSearchTimer = setTimeout(() => {
     app.logsSearchTimer = null;
-    renderLogs(app);
+    logsState.appliedQuery = logsState.query;
   }, LOGS_SEARCH_DELAY_MS);
 }
 
-export function applyLogFilters(app, logs) {
-  const text = searchQuery(app);
-  if (!text) return logs;
-  return logs.filter((row) => (row.searchText ?? "").includes(text));
-}
-
-export function renderLogsStream(app, rows) {
-  const stream = app.dom.logStream;
-  if (!stream) return;
-  stream.innerHTML = rows.slice(-LOGS_VIEW_LIMIT).map((row) => row.html).join("");
-  if (app.state.autoScrollLogs) {
-    stream.scrollTop = stream.scrollHeight;
-  }
-}
-
-function appendLogsToStream(app, rows) {
-  const stream = app.dom.logStream;
-  if (!stream) return;
-  stream.insertAdjacentHTML("beforeend", rows.map((row) => row.html).join(""));
-  while (stream.childElementCount > LOGS_VIEW_LIMIT) {
-    stream.firstElementChild.remove();
-  }
-  if (app.state.autoScrollLogs) {
-    stream.scrollTop = stream.scrollHeight;
-  }
+/** ログアウトのときなどに、取ったログと検索を空にします。 */
+export function clearLogs() {
+  setLogRows([]);
+  logsState.query = "";
+  logsState.appliedQuery = "";
 }
 
 export function applyInitialLogsState(app) {
@@ -253,13 +183,8 @@ export function toggleLogsDrawer(app, force, persist = true) {
       app.dom.logsPanel.setAttribute("hidden", "");
     }
   }
-  if (app.dom.logsToggle) {
-    app.dom.logsToggle.setAttribute("aria-expanded", String(nextOpen));
-    app.dom.logsToggle.setAttribute("aria-label", nextOpen ? "操作ログを閉じる" : "操作ログを開く");
-    app.dom.logsToggle.setAttribute("title", nextOpen ? "操作ログを閉じる" : "操作ログを開く");
-  }
   if (!nextOpen) {
-    hideLogsLoader(app);
+    hideLogsLoader();
   } else if (!app.logsLoaded) {
     maybeShowLogsLoader(app);
   }
@@ -271,7 +196,7 @@ export function toggleLogsDrawer(app, force, persist = true) {
     }
     app.preferredLogsOpen = nextOpen;
   }
-  if (nextOpen && (!Array.isArray(app.state.allLogs) || app.state.allLogs.length === 0)) {
+  if (nextOpen && logsState.rows.length === 0) {
     fetchLogs(app).catch((error) => console.error("ログの読み込みに失敗しました", error));
   } else if (nextOpen && app.logsStale) {
     // 閉じている間に届いた更新の分だけ取る

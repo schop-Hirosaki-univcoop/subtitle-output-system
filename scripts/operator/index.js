@@ -4,6 +4,7 @@ import { mountQuestionList } from "../../src/mount-question-list.js";
 import { mountToolLists } from "../../src/mount-tool-lists.js";
 import { mountTelopControls } from "../../src/mount-telop-controls.js";
 import { mountSideTelop } from "../../src/mount-side-telop.js";
+import { mountLogs } from "../../src/mount-logs.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
 const app = new OperatorApp();
@@ -15,6 +16,8 @@ mountToolLists(app);
 // テロップ操作パネルの帯・操作のバー・全選択も Vue が描く
 mountTelopControls(app);
 mountSideTelop(app);
+// 操作ログのパネルも Vue が描く
+mountLogs(app);
 
 if (typeof window !== "undefined") {
   // 埋め込み先から操作できるよう operatorEmbed API を提供します。
