@@ -16,6 +16,8 @@ function copyrightYearsPlugin() {
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [vue(), copyrightYearsPlugin()],
+  // Vue の部品のフッターの年（HTML の %COPYRIGHT_YEARS% と同じ値）
+  define: { __COPYRIGHT_YEARS__: JSON.stringify(copyrightYears()) },
   
   // GitHub Pages 用のベースパス設定
   // リポジトリ名に合わせて設定
