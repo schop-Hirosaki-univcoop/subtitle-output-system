@@ -3,16 +3,16 @@
 // 状態の決め方は computeShellState（Vue も DOM も使わない純粋な関数）にまとめ、テストします。
 import { reactive } from "vue";
 import { shortcutKeyForPanel } from "../../scripts/events/config.js";
+import { ensureString } from "../../scripts/shared/text.js";
 
-const trimmed = (value) => String(value ?? "").trim();
 
 /**
  * 日程を確定しているか。確定した日程があり、いま選んでいる日程がそれと同じとき。
  * 別の旗として持つと、確定した日程や選んでいる日程と食い違うことがあるので、いつもこの2つから求める。
  */
 export function isScheduleSelectionCommitted(committedScheduleId, selectedScheduleId) {
-  const committed = trimmed(committedScheduleId);
-  return Boolean(committed) && committed === trimmed(selectedScheduleId);
+  const committed = ensureString(committedScheduleId);
+  return Boolean(committed) && committed === ensureString(selectedScheduleId);
 }
 
 /** イベントを選んでから使うツール（番号キーは config.js の SHORTCUT_KEY_TO_PANEL） */

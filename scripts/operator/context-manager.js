@@ -2,6 +2,7 @@
 import { parseChannelParams } from "../shared/channel-paths.js";
 import { auth } from "../shared/firebase/client.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { ensureString } from "../shared/text.js";
 
 /**
  * コンテキスト管理クラス
@@ -147,7 +148,6 @@ export class ContextManager {
    * @param {Record<string, any>} context
    */
   setExternalContext(context = {}) {
-    const ensureString = (value) => String(value ?? "").trim();
     const ownerUid = ensureString(context.ownerUid || context.operatorUid || context.uid);
     if (ownerUid) {
       const currentUid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");

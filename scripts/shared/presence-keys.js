@@ -1,6 +1,6 @@
 import { normalizeScheduleId, buildScheduleKey } from "./channel-paths.js";
+import { ensureString } from "./text.js";
 
-const normalizeString = (value) => String(value ?? "").trim();
 
 /**
  * Derive a stable presence schedule key used for operator/display coordination.
@@ -10,16 +10,16 @@ const normalizeString = (value) => String(value ?? "").trim();
  * @returns {string}
  */
 export function derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
-  const normalizedEvent = normalizeString(eventId);
-  const normalizedEntry = normalizeString(entryId);
+  const normalizedEvent = ensureString(eventId);
+  const normalizedEntry = ensureString(entryId);
   const source = payload && typeof payload === "object" ? payload : {};
 
-  const rawKey = normalizeString(source.scheduleKey);
+  const rawKey = ensureString(source.scheduleKey);
   if (rawKey) {
     return rawKey;
   }
 
-  const scheduleId = normalizeString(source.scheduleId);
+  const scheduleId = ensureString(source.scheduleId);
   if (normalizedEvent && scheduleId) {
     return buildScheduleKey(normalizedEvent, scheduleId);
   }
@@ -27,7 +27,7 @@ export function derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
     return normalizeScheduleId(scheduleId);
   }
 
-  const scheduleLabel = normalizeString(source.scheduleLabel);
+  const scheduleLabel = ensureString(source.scheduleLabel);
   if (scheduleLabel) {
     const sanitized = scheduleLabel.replace(/\s+/g, " ").trim().replace(/::/g, "／");
     if (normalizedEvent) {

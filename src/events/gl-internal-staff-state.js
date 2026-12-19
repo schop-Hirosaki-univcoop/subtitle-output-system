@@ -9,12 +9,12 @@ import {
   restoreAcademicState,
   collectAcademicPath
 } from "./academic-path.js";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const GL_INTERNAL_STAFF_KEY = Symbol("gl-internal-staff-actions");
 export const GENDER_OPTIONS = ["男性", "女性", "その他", "回答しない"];
 export { INTERNAL_GRADE_OPTIONS, ACADEMIC_CUSTOM_VALUE };
 
-const ensureString = (value) => (typeof value === "string" ? value.trim() : value == null ? "" : String(value).trim());
 
 /** 日程を日時の順に並べ、チェックの欄に出す形にします。 */
 export function buildShiftOptions(schedules) {

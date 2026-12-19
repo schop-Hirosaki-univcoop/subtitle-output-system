@@ -1,7 +1,7 @@
 // state-manager.js: イベント管理画面の状態管理を担当します。
 // イベント・日程の選択状態、リスナー管理、選択コンテキストの構築を管理します。
 
-import { ensureString } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { logError } from "../helpers.js";
 
 /**

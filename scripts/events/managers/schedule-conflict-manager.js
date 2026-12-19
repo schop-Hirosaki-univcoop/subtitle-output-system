@@ -12,7 +12,8 @@
 // ダイアログの中身は ScheduleConflictForm.vue が scheduleConflictState から描く。
 
 import { onValue, getActiveScheduleRef } from "../../shared/firebase/client.js";
-import { ensureString, logError } from "../helpers.js";
+import { logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import {
   evaluateScheduleConflict,
   parseActiveSchedule,

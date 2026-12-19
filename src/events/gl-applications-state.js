@@ -59,7 +59,8 @@ export const glApplicationsState = shallowReactive({
   matrix: { schedules: [], rows: [] }
 });
 
-const ensureString = (value) => (typeof value === "string" ? value : value == null ? "" : String(value));
+/** 文字列にする（前後の空白は残す。応募者が書いたままを出すため） */
+const toText = (value) => (typeof value === "string" ? value : value == null ? "" : String(value));
 
 /** 割り当ての値を、一覧の「どの列に入るか」に変えます。 */
 export function resolveAssignmentBucket(value, available) {
@@ -90,7 +91,7 @@ function resolveAssignmentStatusKey(value, available) {
   return "pending";
 }
 
-const scheduleTitle = (schedule) => ensureString(schedule.label) || ensureString(schedule.date) || schedule.id || "日程";
+const scheduleTitle = (schedule) => toText(schedule.label) || toText(schedule.date) || schedule.id || "日程";
 
 /**
  * 応募者1人・日程1つの割り当ての情報（日程別のカードと応募者別のマスで共通）。
@@ -115,22 +116,22 @@ function describeAssignment({ application, schedule, assignment, teams, matchesF
 }
 
 function describeApplicant(application) {
-  const grade = ensureString(application.grade).trim();
+  const grade = toText(application.grade).trim();
   const sourceType = application.sourceType === "internal" ? "internal" : "external";
   return {
     id: application.id,
     sourceType,
     sourceLabel: sourceType === "internal" ? "内部" : "外部",
-    name: ensureString(application.name) || "(無記入)",
-    phonetic: ensureString(application.phonetic),
+    name: toText(application.name) || "(無記入)",
+    phonetic: toText(application.phonetic),
     grade,
     gradeVariant: grade ? determineGradeBadgeVariant(grade) : "",
-    role: ensureString(application.role),
+    role: toText(application.role),
     academicPath: buildAcademicPathText(application),
-    gender: ensureString(application.gender),
-    email: ensureString(application.email),
-    club: ensureString(application.club),
-    note: ensureString(application.note)
+    gender: toText(application.gender),
+    email: toText(application.email),
+    club: toText(application.club),
+    note: toText(application.note)
   };
 }
 
@@ -168,7 +169,7 @@ export function computeGlApplications({
     if (!application) return;
     const sourceType = application.sourceType === "internal" ? "internal" : "external";
     if (sourceFilter !== "all" && sourceFilter !== sourceType) return;
-    if (roleFilter !== "all" && ensureString(application.role) !== roleFilter) return;
+    if (roleFilter !== "all" && toText(application.role) !== roleFilter) return;
     const cells = scheduleList.map((schedule) =>
       describeAssignment({
         application,
@@ -221,7 +222,7 @@ export function computeGlApplications({
       return {
         id: schedule.id,
         title: scheduleTitle(schedule),
-        date: ensureString(schedule.date),
+        date: toText(schedule.date),
         count,
         columns: Array.from(columns.values())
       };
@@ -233,7 +234,7 @@ export function computeGlApplications({
     result.matrix.schedules = scheduleList.map((schedule) => ({
       id: schedule.id,
       title: scheduleTitle(schedule),
-      date: ensureString(schedule.date)
+      date: toText(schedule.date)
     }));
     result.matrix.rows = visible.map(({ application, cells }) => {
       const applicant = describeApplicant(application);

@@ -2,16 +2,16 @@
 // 保存・購読・ディスプレイへの反映は scripts/operator/panels/side-telop-panel.js が行い、ここに中身を入れます。
 // たたんだときの1行・選択の表示・押せるボタンは、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const SIDE_TELOP_KEY = Symbol("side-telop-actions");
 
-const text = (value) => (typeof value === "string" ? value.trim() : String(value ?? "").trim());
 
 /** たたんだときの1行（表示中の文言） */
 export function sideTelopSummary(entries, activeIndex) {
   const list = Array.isArray(entries) ? entries : [];
   if (!list.length) return { text: "まだ文言がありません", onAir: false };
-  return { text: text(list[activeIndex]) || "（未設定）", onAir: true };
+  return { text: ensureString(list[activeIndex]) || "（未設定）", onAir: true };
 }
 
 /** 選んでいる文言の表示と、編集・削除を押せるか（削除は1件は残す） */

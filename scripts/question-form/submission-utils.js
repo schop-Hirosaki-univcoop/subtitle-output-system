@@ -1,5 +1,6 @@
 // submission-utils.js: 質問送信レコードの生成や端末メタデータ収集を担うユーティリティ群です。
-import { coalesceTrimmed, ensureTrimmedString } from "./string-utils.js";
+import { coalesceTrimmed } from "./string-utils.js";
+import { ensureString } from "../shared/text.js";
 
 export const ZERO_WIDTH_SPACE_PATTERN = /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g;
 
@@ -29,7 +30,7 @@ export function sanitizeSubmissionPayload(values) {
       return acc;
     }
 
-    const normalized = ensureTrimmedString(value).replace(ZERO_WIDTH_SPACE_PATTERN, "");
+    const normalized = ensureString(value).replace(ZERO_WIDTH_SPACE_PATTERN, "");
     acc[key] = normalized;
     return acc;
   }, /** @type {Record<string, string | number | boolean>} */ ({}));
@@ -48,15 +49,15 @@ export function collectClientMetadata({ navigator: navInput, document: docInput,
 
   const languages = Array.isArray(nav?.languages) ? nav.languages : [];
   const language = coalesceTrimmed(...languages, nav?.language);
-  const userAgent = ensureTrimmedString(nav?.userAgent);
-  const referrer = ensureTrimmedString(doc?.referrer);
+  const userAgent = ensureString(nav?.userAgent);
+  const referrer = ensureString(doc?.referrer);
 
   let origin = "";
   if (loc) {
-    origin = ensureTrimmedString(loc.origin);
+    origin = ensureString(loc.origin);
     if (!origin) {
-      const protocol = ensureTrimmedString(loc.protocol);
-      const host = ensureTrimmedString(loc.host);
+      const protocol = ensureString(loc.protocol);
+      const host = ensureString(loc.host);
       if (protocol && host) {
         origin = `${protocol}//${host}`;
       }
@@ -214,9 +215,9 @@ export function buildQuestionRecord({ uid, token, submission, context, timestamp
 
   const record = {
     uid,
-    token: ensureTrimmedString(token),
-    name: ensureTrimmedString(submission.radioName),
-    question: ensureTrimmedString(submission.question),
+    token: ensureString(token),
+    name: ensureString(submission.radioName),
+    question: ensureString(submission.question),
     genre: coalesceTrimmed(submission.genre) || "その他",
     ts: timestamp,
     updatedAt: timestamp,

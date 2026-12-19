@@ -2,10 +2,10 @@
 // 開くときの初めの値は EventAdminApp.openScheduleDialog が入れ、保存は handleScheduleFormSubmit が行います。
 // カレンダーの日付の並べ方・場所の候補・日付の形は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive } from "vue";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const SCHEDULE_DIALOG_KEY = Symbol("schedule-dialog-actions");
 
-const text = (value) => String(value ?? "").trim();
 
 function emptyScheduleForm() {
   return { label: "", location: "", date: "", start: "", end: "", recruitGl: true };
@@ -39,7 +39,7 @@ export function formatDateKey(date) {
  * 日付だけのときはその地域の日付、日時のときはその地域の時刻に直した日付になる。
  */
 export function normalizeDateInputValue(value) {
-  const raw = text(value);
+  const raw = ensureString(value);
   if (!raw) {
     return "";
   }
@@ -54,7 +54,7 @@ export function monthOf(dateKey) {
 }
 
 function parseMonth(monthKey) {
-  const match = /^(\d{4})-(\d{2})$/.exec(text(monthKey));
+  const match = /^(\d{4})-(\d{2})$/.exec(ensureString(monthKey));
   return match ? new Date(Number(match[1]), Number(match[2]) - 1, 1) : null;
 }
 
@@ -102,12 +102,12 @@ export function buildCalendarCells(monthKey, selectedDate = "", todayKey = forma
 export function collectLocationOptions(history, schedules, preferred = "") {
   const options = new Set();
   for (const value of history || []) {
-    if (text(value)) options.add(text(value));
+    if (ensureString(value)) options.add(ensureString(value));
   }
   for (const schedule of Array.isArray(schedules) ? schedules : []) {
-    if (text(schedule?.location)) options.add(text(schedule.location));
+    if (ensureString(schedule?.location)) options.add(ensureString(schedule.location));
   }
-  if (text(preferred)) options.add(text(preferred));
+  if (ensureString(preferred)) options.add(ensureString(preferred));
   return [...options].sort((a, b) => a.localeCompare(b, "ja", { numeric: true, sensitivity: "base" }));
 }
 
@@ -117,7 +117,7 @@ export function collectLocationOptions(history, schedules, preferred = "") {
  */
 export function pickScheduleDate(value) {
   const normalized = normalizeDateInputValue(value);
-  scheduleDialogState.form.date = normalized || text(value);
+  scheduleDialogState.form.date = normalized || ensureString(value);
   scheduleDialogState.lastPickedDate = normalized;
   scheduleDialogState.month = monthOf(normalized) || formatDateKey(new Date()).slice(0, 7);
 }
@@ -125,7 +125,7 @@ export function pickScheduleDate(value) {
 /** ダイアログを開く前に、中身を入れ直します。 */
 export function prepareScheduleDialog({ mode = "create", scheduleId = "", form = {}, locations = [] } = {}) {
   scheduleDialogState.mode = mode === "edit" ? "edit" : "create";
-  scheduleDialogState.scheduleId = text(scheduleId);
+  scheduleDialogState.scheduleId = ensureString(scheduleId);
   scheduleDialogState.form = { ...emptyScheduleForm(), ...form };
   scheduleDialogState.locations = locations;
   scheduleDialogState.error = "";

@@ -20,10 +20,10 @@ import {
   questionIntakeSubmissionsPath,
   normalQuestionPath
 } from "../../shared/rtdb-paths.js";
+import { ensureString } from "../../shared/text.js";
 
-const ensureKey = (value) => String(value ?? "").trim();
 const childKeys = (branch) =>
-  branch && typeof branch === "object" ? Object.keys(branch).map(ensureKey).filter(Boolean) : [];
+  branch && typeof branch === "object" ? Object.keys(branch).map(ensureString).filter(Boolean) : [];
 
 /**
  * イベントに紐づくデータ（GL・GL の割り当て・質問・質問の状態・表示用データ）の削除パスを返します。
@@ -50,7 +50,7 @@ export function buildEventCleanupUpdates({
   questionTokens = [],
   normalQuestions = null
 }) {
-  const eventKey = ensureKey(eventId);
+  const eventKey = ensureString(eventId);
   if (!eventKey) {
     throw new Error("イベントIDが不明です。");
   }
@@ -62,7 +62,7 @@ export function buildEventCleanupUpdates({
     [displayApprovalsPath(eventKey)]: null
   };
 
-  const slug = ensureKey(glConfig && typeof glConfig === "object" ? glConfig.slug : "");
+  const slug = ensureString(glConfig && typeof glConfig === "object" ? glConfig.slug : "");
   if (slug) {
     updates[glSlugIndexPath(slug)] = null;
   }
@@ -105,14 +105,14 @@ export function buildEventCleanupUpdates({
  * @param {Record<string, { token?: string }> | null} normalQuestions
  */
 function addQuestionCleanupUpdates(updates, questionTokens, normalQuestions) {
-  const tokens = new Set(Array.from(questionTokens || [], ensureKey).filter(Boolean));
+  const tokens = new Set(Array.from(questionTokens || [], ensureString).filter(Boolean));
   tokens.forEach((token) => {
     updates[questionIntakeSubmissionsPath(token)] = null;
   });
   if (tokens.size && normalQuestions && typeof normalQuestions === "object") {
     Object.entries(normalQuestions).forEach(([uid, question]) => {
-      const questionToken = ensureKey(question && typeof question === "object" ? question.token : "");
-      const uidKey = ensureKey(uid);
+      const questionToken = ensureString(question && typeof question === "object" ? question.token : "");
+      const uidKey = ensureString(uid);
       if (uidKey && tokens.has(questionToken)) {
         updates[normalQuestionPath(uidKey)] = null;
       }
@@ -142,8 +142,8 @@ export function buildScheduleCleanupUpdates({
   questionTokens = [],
   normalQuestions = null
 }) {
-  const eventKey = ensureKey(eventId);
-  const scheduleKey = ensureKey(scheduleId);
+  const eventKey = ensureString(eventId);
+  const scheduleKey = ensureString(scheduleId);
   if (!eventKey || !scheduleKey) {
     throw new Error("イベントIDまたは日程IDが不明です。");
   }
@@ -154,7 +154,7 @@ export function buildScheduleCleanupUpdates({
     [glEventScheduleTeamsPath(eventKey, scheduleKey)]: null
   };
 
-  const activeScheduleId = ensureKey(activeSchedule && typeof activeSchedule === "object" ? activeSchedule.scheduleId : "");
+  const activeScheduleId = ensureString(activeSchedule && typeof activeSchedule === "object" ? activeSchedule.scheduleId : "");
   if (activeScheduleId && activeScheduleId === scheduleKey) {
     updates[activeSchedulePath(eventKey)] = null;
   }
@@ -184,8 +184,8 @@ const LEGACY_ASSIGNMENT_FIELDS = ["status", "teamId", "updatedAt", "updatedByUid
  * @returns {Record<string, null>}
  */
 export function buildGlApplicationCleanupUpdates({ eventId, applicationId, assignmentEntry = null }) {
-  const eventKey = ensureKey(eventId);
-  const applicationKey = ensureKey(applicationId);
+  const eventKey = ensureString(eventId);
+  const applicationKey = ensureString(applicationId);
   if (!eventKey) {
     throw new Error("イベントIDが無効です。");
   }
@@ -196,7 +196,7 @@ export function buildGlApplicationCleanupUpdates({ eventId, applicationId, assig
     [glApplicationPath(eventKey, applicationKey)]: null
   };
   const scheduleKeys =
-    assignmentEntry?.schedules instanceof Map ? Array.from(assignmentEntry.schedules.keys(), ensureKey).filter(Boolean) : [];
+    assignmentEntry?.schedules instanceof Map ? Array.from(assignmentEntry.schedules.keys(), ensureString).filter(Boolean) : [];
   scheduleKeys.forEach((scheduleKey) => {
     updates[glAssignmentPath(eventKey, scheduleKey, applicationKey)] = null;
   });

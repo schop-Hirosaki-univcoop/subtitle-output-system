@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  ensureString,
-  formatDateTimeLocal,
-  buildContextDescription,
-  logError,
-  wait
-} from '../scripts/events/helpers.js';
+import { formatDateTimeLocal, buildContextDescription, logError, wait } from '../scripts/events/helpers.js';
+import { ensureString } from "../scripts/shared/text.js";
 
 test('ensureString normalizes values to trimmed strings', () => {
   assert.equal(ensureString('hello'), 'hello');

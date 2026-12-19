@@ -1,4 +1,5 @@
 // gl-form-utils.js: GLフォーム用のユーティリティ関数と定数
+import { ensureString } from "../shared/text.js";
 // gl-form/index.js から分離（フェーズ2 段階1）
 
 /**
@@ -6,14 +7,6 @@
  */
 export const CUSTOM_OPTION_VALUE = "__custom";
 
-/**
- * 文字列を正規化（空文字列の場合は空文字列を返す）
- * @param {*} value - 正規化する値
- * @returns {string} 正規化された文字列
- */
-export function ensureString(value) {
-  return String(value ?? "").trim();
-}
 
 /**
  * タイムスタンプをパース

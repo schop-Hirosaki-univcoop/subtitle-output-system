@@ -6,7 +6,8 @@ import {
   set,
   serverTimestamp
 } from "../../shared/firebase/client.js";
-import { ensureString, formatDateTimeLocal, logError } from "../helpers.js";
+import { formatDateTimeLocal, logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import { facultiesState } from "../../../src/events/faculties-state.js";
 import { toDraft, fromDraft } from "../../../src/events/faculty-draft.js";

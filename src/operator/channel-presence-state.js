@@ -2,13 +2,13 @@
 // 在席の購読は scripts/operator が行い、scripts/operator/ui-renderer.js の renderChannelPresenceList がここに中身を入れます。
 // 日程ごとのまとめ方は下の関数で決める（Vue も DOM も使わない）。
 import { reactive } from "vue";
+import { ensureString } from "../../scripts/shared/text.js";
 
 export const channelPresenceState = reactive({
   /** @type {Array<{key:string, label:string, active:boolean, members:Array<{key:string, name:string, isSelf:boolean}>}>} */
   groups: []
 });
 
-const text = (value) => String(value ?? "").trim();
 
 /**
  * 在席を、日程ごとにまとめて日程の名前の順に並べます。
@@ -28,30 +28,30 @@ export function buildChannelPresenceGroups({
   deriveKey,
   resolveLabel
 }) {
-  const targetEventId = text(eventId);
+  const targetEventId = ensureString(eventId);
   if (!targetEventId || !presence) {
     return [];
   }
   const groups = new Map();
   for (const [rawEntryId, value] of presence) {
     if (!value) continue;
-    const valueEventId = text(value.eventId);
+    const valueEventId = ensureString(value.eventId);
     if (valueEventId && valueEventId !== targetEventId) continue;
-    const entryId = text(rawEntryId);
-    const key = text(deriveKey(targetEventId, value, entryId));
+    const entryId = ensureString(rawEntryId);
+    const key = ensureString(deriveKey(targetEventId, value, entryId));
     if (!groups.has(key)) {
       groups.set(key, {
         key,
-        label: text(resolveLabel(key, value.scheduleLabel, value.scheduleId)) || "未選択",
-        active: Boolean(key && key === text(currentKey)),
+        label: ensureString(resolveLabel(key, value.scheduleLabel, value.scheduleId)) || "未選択",
+        active: Boolean(key && key === ensureString(currentKey)),
         members: []
       });
     }
-    const uid = text(value.uid);
+    const uid = ensureString(value.uid);
     groups.get(key).members.push({
       key: entryId || uid,
-      name: text(value.displayName) || text(value.email) || uid || entryId || "—",
-      isSelf: Boolean(uid && uid === text(selfUid))
+      name: ensureString(value.displayName) || ensureString(value.email) || uid || entryId || "—",
+      isSelf: Boolean(uid && uid === ensureString(selfUid))
     });
   }
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label, "ja"));

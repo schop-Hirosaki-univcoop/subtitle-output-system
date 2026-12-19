@@ -4,7 +4,8 @@ import {
   push,
   glIntakeFacultyCatalogRef
 } from "../../shared/firebase/client.js";
-import { ensureString, logError } from "../helpers.js";
+import { logError } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 
 import {

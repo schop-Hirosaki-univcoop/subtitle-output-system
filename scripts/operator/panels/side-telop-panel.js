@@ -4,6 +4,7 @@ import { getSideTelopsRef } from "../../shared/firebase/client.js";
 import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
 import { sideTelopState } from "../../../src/operator/side-telop-state.js";
+import { ensureString } from "../../shared/text.js";
 
 const DEFAULT_SIDE_TELOP_ITEMS = [
   "まずは自己紹介です…",
@@ -12,9 +13,6 @@ const DEFAULT_SIDE_TELOP_ITEMS = [
 ];
 const DEFAULT_SIDE_TELOP = DEFAULT_SIDE_TELOP_ITEMS[0];
 
-function ensureString(value) {
-  return typeof value === "string" ? value.trim() : String(value ?? "").trim();
-}
 
 function resolveSideTelopChannel(app) {
   const hasChannelAccessor = app && typeof app.getActiveChannel === "function";

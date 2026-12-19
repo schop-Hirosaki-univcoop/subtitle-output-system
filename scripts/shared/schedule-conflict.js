@@ -6,6 +6,7 @@
 //
 // このファイルは Firebase に依存しない純粋な関数だけを置く（node --test でテストできるようにするため）。
 import { normalizeEventId, normalizeScheduleId, buildScheduleKey } from "./channel-paths.js";
+import { ensureString } from "./text.js";
 
 /**
  * 競合判定の結果。
@@ -26,7 +27,6 @@ import { normalizeEventId, normalizeScheduleId, buildScheduleKey } from "./chann
  * @property {number} lockedAt
  */
 
-const ensureString = (value) => String(value ?? "").trim();
 
 /**
  * activeSchedule / assignment の生データを、境界で一度だけ解釈します。

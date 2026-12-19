@@ -4,6 +4,7 @@ import { isDisplayAssetMissing } from "./display-status.js";
 import { auth, onValue, getRenderRef } from "../shared/firebase/client.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
+import { ensureString } from "../shared/text.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;
@@ -37,7 +38,6 @@ export class ChannelManager {
    * @returns {{ eventId: string, scheduleId: string }}
    */
   getActiveChannel() {
-    const ensureString = (value) => String(value ?? "").trim();
     const context = this.app.pageContext || {};
     const contextConfirmed = context.selectionConfirmed === true;
     let eventId = ensureString(this.app.state?.activeEventId || (contextConfirmed ? context.eventId : ""));
@@ -110,7 +110,6 @@ export class ChannelManager {
    * @returns {string}
    */
   getCurrentScheduleKey() {
-    const ensureString = (value) => String(value ?? "").trim();
     const context = this.app.pageContext || {};
     const contextConfirmed = context.selectionConfirmed === true;
     const directKey = ensureString(this.app.state?.currentSchedule || (contextConfirmed ? context.scheduleKey : "") || "");

@@ -9,7 +9,7 @@ import {
   serverTimestamp,
   getGlAssignmentsRef
 } from "../../shared/firebase/client.js";
-import { ensureString } from "../helpers.js";
+import { ensureString } from "../../shared/text.js";
 import { glAssignmentPath } from "../../shared/rtdb-paths.js";
 import { normalizeAssignmentSnapshot, resolveAssignmentStatus } from "./gl-utils.js";
 
