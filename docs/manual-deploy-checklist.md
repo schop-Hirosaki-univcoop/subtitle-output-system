@@ -20,6 +20,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 | PR / ブランチ | 対象 | 内容 | 反映の前提 | 反映済み |
 | --- | --- | --- | --- | --- |
 | `chore/remove-unused-question-queue-actions` | code.gs | 使われていない質問のキューの処理（`submitQuestion`・`processQuestionQueue`・`processQuestionQueueForToken` と、その関数）を削除する。質問フォームは Firebase に直接書き込んでいて、これらを呼んでいない。すべての action でログインの確認をするようになる | GAS を反映すれば効く。画面からは呼んでいないので、順番の制約は無い。反映後、Apps Script の「実行数」に `Unknown action` が出ていないことを確かめる | |
+| `fix/rules-assignment-delete-only` | firebase.rules.json | ディスプレイの割り当て（`render/events/{eventId}/activeSchedule`）とローテーション（`rotationAssignments`）は GAS だけが書く。画面（オペレーター）からは、日程・イベントの削除のときの削除だけを許す | 反映すれば効く。画面がここに書くのは削除だけなので、順番の制約は無い。反映後、試し用の日程をディスプレイに表示させてから削除し、削除が成功することを確かめる | |
 | `perf/gas-cache` | code.gs | 呼ぶたびにしていた処理の結果を、CacheService で使い回す（Firebase のトークンは期限の5分前まで、users シートのメールアドレスの一覧は5分、ログインの確認の結果は同じ idToken で5分まで）。更新の通知（`notifyUpdate`）で鍵を取るのをやめる | GAS を反映すれば効く。順番の制約は無い。users シートから外した人は、最大5分は操作できる（ログインし直したとき・夜間の権限の整理では、使い回さずにシートを読む） | |
 | `perf/questions-by-event` | firebase.rules.json | 質問（`questions/normal`）に `token` の索引、質問フォームのリンク（`questionIntake/tokens`）に `eventId` の索引を足す。オペレーター画面は、選んでいるイベントのリンクとその質問だけを、この索引で絞って読む | 反映すれば効く。反映するまでも動くが、索引が無いので、絞り込みのたびに場所の全件が届いて遅い（ブラウザのコンソールに「Using an unspecified index」と出る）。反映後、オペレーター画面でイベントを選び、質問が出ることと、コンソールにこの警告が出ないことを確かめる | |
 | `feat/remove-operator-mode` | firebase.rules.json | オペレーターの在席情報（`operatorPresence`）から、テロップ操作なしモードの印 `skipTelop` を消す（モードをなくしたため） | 反映すれば効く。反映するまでも、新しい画面は `skipTelop` を書かないので問題ない | |
