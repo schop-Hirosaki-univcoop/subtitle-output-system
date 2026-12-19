@@ -49,6 +49,7 @@ import { PresenceManager } from "./presence-manager.js";
 import { ChannelManager } from "./channel-manager.js";
 import { UIRenderer } from "./ui-renderer.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
 // 状態管理
@@ -847,13 +848,8 @@ export class OperatorApp {
     document.body.classList.add("modal-open");
     this.confirmState.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.confirmState.keydownHandler = (event) => {
-      // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-      const activeElement = document.activeElement;
-      const isInputFocused = activeElement && (
-        activeElement.tagName === "INPUT" ||
-        activeElement.tagName === "TEXTAREA" ||
-        activeElement.isContentEditable
-      );
+      // 入力欄にいる間は、Esc 以外の1文字のキーは文字の入力として扱う
+      const isInputFocused = isTypingInField();
       
       // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
       if (event.key === "Escape") {
