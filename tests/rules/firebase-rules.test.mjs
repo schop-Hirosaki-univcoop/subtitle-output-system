@@ -33,9 +33,9 @@ const SEED = {
   questionIntake: {
     events: { ev: { name: "テストイベント" } },
     tokens: {
-      "tok-valid": { eventId: "ev", scheduleId: "s1" },
-      "tok-revoked": { eventId: "ev", scheduleId: "s1", revoked: true },
-      "tok-expired": { eventId: "ev", scheduleId: "s1", expiresAt: NOW - HOUR }
+      "tok-valid": { eventId: "ev", scheduleId: "s1", participantId: "", groupNumber: "" },
+      "tok-revoked": { eventId: "ev", scheduleId: "s1", participantId: "", groupNumber: "", revoked: true },
+      "tok-expired": { eventId: "ev", scheduleId: "s1", participantId: "", groupNumber: "", expiresAt: NOW - HOUR }
     }
   },
   questions: {
@@ -369,6 +369,7 @@ async function seedRenderData() {
       "render/events/ev/s1/state": { phase: "visible", updatedAt: NOW },
       "render/events/ev/s1/nowShowing": { uid: "q0" },
       "render/events/ev/activeSchedule": { eventId: "ev", scheduleId: "s1", lockedByUid: "admin1", lockedByEmail: "admin@example.com" },
+      "render/events/ev/rotationAssignments": { eventId: "ev", entries: [] },
       "render/events/ev/sessions/display1": { uid: "display1", sessionId: "x", status: "active" }
     });
   });
@@ -381,9 +382,14 @@ test("表示用データ: 日程ごとの表示データは誰でも読める（
   await assertSucceeds(get(ref(asApprovedDisplay(), "render/events/ev/s1/state")));
 });
 
-test("表示用データ: 割り当て・セッションとイベント全体は、オペレーターだけが読める", async () => {
+test("表示用データ: 割り当て・ローテーション・セッションとイベント全体は、オペレーターだけが読める", async () => {
   await seedRenderData();
-  for (const path of ["render/events/ev", "render/events/ev/activeSchedule", "render/events/ev/sessions"]) {
+  for (const path of [
+    "render/events/ev",
+    "render/events/ev/activeSchedule",
+    "render/events/ev/rotationAssignments",
+    "render/events/ev/sessions"
+  ]) {
     await assertFails(get(ref(asGuest(), path)));
     await assertFails(get(ref(asGoogleUser(), path)));
     await assertFails(get(ref(asUnapprovedDisplay(), path)));
@@ -397,9 +403,9 @@ test("表示用データ: ディスプレイは自分のセッションだけを
   await assertFails(get(ref(asUnapprovedDisplay(), "render/events/ev/sessions/display1")));
 });
 
-test("割り当て: 書くのは GAS だけ。オペレーターは削除だけできる（日程・イベントの削除のため）", async () => {
+test("割り当て・ローテーション: 書くのは GAS だけ。オペレーターは削除だけできる（日程・イベントの削除のため）", async () => {
   await seedRenderData();
-  for (const path of ["render/events/ev/activeSchedule"]) {
+  for (const path of ["render/events/ev/activeSchedule", "render/events/ev/rotationAssignments"]) {
     const value = { eventId: "ev", scheduleId: "s2" };
     await assertFails(set(ref(asAdmin(), path), value));
     await assertFails(update(ref(asAdmin(), path), { scheduleId: "s2" }));
@@ -457,22 +463,26 @@ test("GL 応募: オペレーターは内部スタッフを登録できる", asy
   );
 });
 
-test("内部スタッフの削除: 応募と日程ごとの割り当てをまとめて削除できる", async () => {
+test("内部スタッフの削除: 旧形式の割り当てがあっても、応募と割り当てをまとめて削除できる", async () => {
+  const legacy = { status: "assigned", teamId: "2", updatedAt: NOW, s2: { status: "assigned", teamId: "3", updatedAt: NOW } };
+  // 旧形式は今のルールでは書けないため、ルールを外して置く
   await env.withSecurityRulesDisabled(async (context) => {
     await update(ref(context.database()), {
       "glIntake/applications/ev/i1": glApplication("ev", { sourceType: "internal" }),
       "glAssignments/ev/s1/i1": { status: "assigned", teamId: "1", updatedAt: NOW },
-      "glAssignments/ev/s2/i1": { status: "assigned", teamId: "3", updatedAt: NOW }
+      "glAssignments/ev/i1": legacy
     });
   });
-  const assignments = normalizeAssignmentSnapshot({ s1: { i1: { status: "assigned", teamId: "1" } }, s2: { i1: { status: "assigned", teamId: "3" } } });
+  const assignments = normalizeAssignmentSnapshot({ s1: { i1: { status: "assigned", teamId: "1" } }, i1: legacy });
   const updates = buildGlApplicationCleanupUpdates({ eventId: "ev", applicationId: "i1", assignmentEntry: assignments.get("i1") });
+  // 旧形式を丸ごと消すパスはルールで拒まれる（以前の書き方）
+  await assertFails(update(ref(asAdmin()), { "glAssignments/ev/i1": null }));
   await assertSucceeds(update(ref(asAdmin()), updates));
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.database();
     assert.equal((await get(ref(db, "glIntake/applications/ev/i1"))).exists(), false);
     assert.equal((await get(ref(db, "glAssignments/ev/s1/i1"))).exists(), false);
-    assert.equal((await get(ref(db, "glAssignments/ev/s2/i1"))).exists(), false);
+    assert.equal((await get(ref(db, "glAssignments/ev/i1"))).exists(), false);
   });
 });
 
@@ -524,17 +534,11 @@ test("質問の状態: answered・selecting・updatedAt だけを書ける", asy
   await assertFails(set(ref(asAdmin(), base), { answered: true, selecting: false, updatedAt: NOW, extra: 1 }));
 });
 
-test("表示中の質問（nowShowing）と表示の報告には、質問の uid だけを書ける", async () => {
-  await assertSucceeds(set(ref(asAdmin(), nowShowingPath), { uid: "q0" }));
-  await assertFails(set(ref(asAdmin(), nowShowingPath), { uid: "q0", name: "古い形", question: "q" }));
-  await assertFails(update(ref(asAdmin(), nowShowingPath), { sideTelopRight: "右" }));
-  await assertFails(set(ref(asApprovedDisplay(), "render/events/ev/s1/state"), { phase: "visible", nowShowing: { uid: "q0", name: "x" } }));
-});
-
-test("古い形の場所・項目（ローテーション・送信エラーの記録・日程の参加者数・GL の teams）は書けない", async () => {
-  await assertFails(set(ref(asAdmin(), "render/events/ev/rotationAssignments/activeSchedule"), { eventId: "ev" }));
-  await assertFails(set(ref(asAdmin(), "questionIntake/submissionErrors/e1"), { message: "x" }));
-  await assertFails(set(ref(asAdmin(), "questionIntake/schedules/ev/s1"), { label: "1日目", participantCount: 3 }));
-  await assertFails(update(ref(asAdmin(), "glIntake/events/ev"), { teams: ["1班"] }));
-  await assertFails(update(ref(asAdmin(), "questionIntake/tokens/tok-valid"), { participantId: "p1" }));
+test("受付のエラー記録: 書き込みはできず、オペレーターが消すことだけできる", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "questionIntake/submissionErrors/e1"), { message: "old" });
+  });
+  await assertFails(set(ref(asAdmin(), "questionIntake/submissionErrors/e2"), { message: "x" }));
+  await assertFails(set(ref(asGoogleUser(), "questionIntake/submissionErrors/e1"), null));
+  await assertSucceeds(set(ref(asAdmin(), "questionIntake/submissionErrors/e1"), null));
 });

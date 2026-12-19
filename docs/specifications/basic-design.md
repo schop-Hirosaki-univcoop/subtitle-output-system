@@ -134,7 +134,7 @@ questionIntake/
 │           ├── location: string
 │           ├── startAt: string
 │           ├── endAt: string
-│           ├── recruitGl: boolean
+│           ├── participantCount: number
 │           ├── createdAt: number
 │           └── updatedAt: number
 ├── scheduleTokens/
@@ -144,19 +144,23 @@ questionIntake/
 │   └── {token}/
 │       ├── eventId: string
 │       ├── scheduleId: string
+│       ├── participantId: string
+│       ├── groupNumber: string
 │       ├── expiresAt: number
 │       ├── revoked: boolean
 │       └── ...
-└── submissions/
-    └── {token}/
-        └── {submissionId}/
-            ├── token: string
-            ├── radioName: string
-            ├── question: string
-            ├── questionLength: number
-            ├── genre: string
-            ├── submittedAt: number
-            └── ...
+├── submissions/
+│   └── {token}/
+│       └── {submissionId}/
+│           ├── token: string
+│           ├── radioName: string
+│           ├── question: string
+│           ├── questionLength: number
+│           ├── genre: string
+│           ├── submittedAt: number
+│           └── ...
+└── submissionErrors/
+    └── [任意のデータ構造]
 ```
 
 #### 2.1.3 表示制御関連データ
@@ -210,8 +214,7 @@ glIntake/
 │       ├── eventId: string
 │       ├── slug: string
 │       ├── faculties: [...]
-│       ├── defaultTeams: string[]
-│       ├── scheduleTeams: {...}
+│       ├── teams: string[]
 │       ├── schedules: {...}
 │       └── ...
 └── applications/

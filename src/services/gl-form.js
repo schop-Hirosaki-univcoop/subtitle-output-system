@@ -1,8 +1,7 @@
 // gl-form.js: GL 応募フォームの Realtime Database とのやり取りをまとめます。
 // 画面（GlForm.vue）は、ここが返す結果を表示するだけにします。
 // データベースの関数（ref・get・push・set）は引数で受け取るため、Firebase なしでテストできます。
-import { parseTimestamp, parseSchedules } from "../lib/gl-form-utils.js";
-import { normalizeFacultyList } from "../lib/gl-faculty-utils.js";
+import { parseTimestamp, parseFaculties, parseSchedules } from "../lib/gl-form-utils.js";
 import { ensureString } from "../lib/text.js";
 import {
   isUsableKey,
@@ -147,14 +146,20 @@ export async function loadGlFormContext({ database, slug, ops, now = Date.now(),
   try {
     const catalogSnap = await get(ref(database, GL_FACULTY_CATALOG_PATH));
     if (catalogSnap.exists()) {
-      catalogFaculties = normalizeFacultyList(catalogSnap.val()?.faculties);
+      catalogFaculties = parseFaculties(catalogSnap.val()?.faculties || []);
     }
   } catch (error) {
     logger.error("Failed to fetch faculty catalog:", error);
   }
-  const faculties = catalogFaculties.length > 0 ? catalogFaculties : normalizeFacultyList(config.faculties);
+  const faculties = catalogFaculties.length > 0 ? catalogFaculties : parseFaculties(config.faculties || []);
 
-  let schedules = parseSchedules(config.schedules);
+  let schedules = [];
+  for (const source of [config.schedules, config.scheduleSummary, config.scheduleOptions]) {
+    schedules = parseSchedules(source);
+    if (schedules.length) {
+      break;
+    }
+  }
   if (schedules.length > 0) {
     try {
       const schedulesSnap = await get(ref(database, questionIntakeSchedulesPath(eventId)));

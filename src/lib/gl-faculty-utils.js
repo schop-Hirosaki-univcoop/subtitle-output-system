@@ -4,8 +4,8 @@ function normalizeUnitOption(raw) {
   if (!raw || typeof raw !== "object") {
     return null;
   }
-  const value = ensureString(raw.value ?? raw.label ?? "");
-  const label = ensureString(raw.label ?? value);
+  const value = ensureString(raw.value ?? raw.id ?? raw.code ?? raw.label ?? raw.name ?? "");
+  const label = ensureString(raw.label ?? raw.name ?? raw.title ?? value);
   if (!label && !value) {
     return null;
   }
@@ -24,10 +24,16 @@ function normalizeUnitLevel(raw) {
   if (!raw || typeof raw !== "object") {
     return null;
   }
-  const label = ensureString(raw.label ?? "");
-  const placeholder = ensureString(raw.placeholder ?? "");
+  const label = ensureString(raw.label ?? raw.name ?? raw.title ?? "");
+  const placeholder = ensureString(raw.placeholder ?? raw.hint ?? "");
   const allowCustom = raw.allowCustom !== false;
-  const options = Array.isArray(raw.options) ? raw.options.map(normalizeUnitOption).filter(Boolean) : [];
+  const optionsSource = raw.options ?? raw.values ?? raw.items ?? raw.choices ?? raw.departments ?? raw.list ?? null;
+  let options = [];
+  if (Array.isArray(optionsSource)) {
+    options = optionsSource.map(normalizeUnitOption).filter(Boolean);
+  } else if (optionsSource && typeof optionsSource === "object") {
+    options = Object.values(optionsSource).map(normalizeUnitOption).filter(Boolean);
+  }
   if (!options.length) {
     return null;
   }
@@ -50,7 +56,7 @@ export function normalizeFacultyList(source) {
       if (!entry || typeof entry !== "object") {
         return null;
       }
-      const faculty = ensureString(entry.faculty ?? "");
+      const faculty = ensureString(entry.faculty ?? entry.name ?? "");
       if (!faculty) {
         return null;
       }

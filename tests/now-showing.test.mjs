@@ -9,7 +9,7 @@ test("表示の段階から、帯のランプと文字", () => {
   assert.deepEqual(lampOf(undefined), { lamp: "is-hidden", phase: "-" });
 });
 
-test("nowShowing は uid から質問を引く。uid が無ければ表示していないとする", () => {
+test("nowShowing は uid から質問を引く。uid の無い古いデータは、書かれているものを使う", () => {
   const questionsByUid = new Map([["q1", { name: " りんご ", question: "質問", genre: "学び" }]]);
   const allQuestions = [{ UID: "q1", ピックアップ: false }, { UID: "p1", ラジオネーム: "Pick Up Question", "質問・お悩み": "PQ", ピックアップ: true }];
   assert.deepEqual(normalizeNowShowing({ uid: "q1" }, { questionsByUid, allQuestions }), {
@@ -20,8 +20,7 @@ test("nowShowing は uid から質問を引く。uid が無ければ表示して
     pickup: false
   });
   assert.equal(normalizeNowShowing({ uid: "p1" }, { questionsByUid, allQuestions }).pickup, true);
-  assert.equal(normalizeNowShowing({ name: "古い", question: "q" }), null);
-  assert.deepEqual(normalizeNowShowing({ uid: "gone" }, { questionsByUid, allQuestions }), { uid: "gone", name: "", question: "" });
+  assert.deepEqual(normalizeNowShowing({ name: "古い", question: "q", sideRight: "右" }), { name: "古い", question: "q", sideTelopRight: "右" });
   assert.equal(normalizeNowShowing(null), null);
 });
 

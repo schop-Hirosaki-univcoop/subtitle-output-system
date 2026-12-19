@@ -1,7 +1,7 @@
 // question-links.js: 質問フォームの「日程ごとの共通リンク」に関する純粋な関数。
 //
 // 質問フォームのリンクは `question-form.html?token=…` の形で、token は
-// questionIntake/tokens/{token} に { eventId, scheduleId, createdAt, updatedAt } として保存する。
+// questionIntake/tokens/{token} に { eventId, scheduleId, participantId: "", groupNumber: "" } として保存する。
 // 日程ごとに1つだけ発行し、その token を questionIntake/scheduleTokens/{eventId}/{scheduleId} に記録する
 // （scheduleTokens は管理者だけが読める。schedules は誰でも読めるので、そこには置かない）。
 // 以前は参加者ごとにリンクを発行していたが、参加者リストの廃止に伴い日程ごとの共通リンクにした。
@@ -40,6 +40,8 @@ export function buildSharedTokenRecord({ eventId, scheduleId, now }) {
   return {
     eventId: String(eventId || "").trim(),
     scheduleId: String(scheduleId || "").trim(),
+    participantId: "",
+    groupNumber: "",
     createdAt: now,
     updatedAt: now
   };
@@ -57,7 +59,8 @@ export function isUsableSharedToken(record, { eventId, scheduleId, now }) {
   if (expiresAt && expiresAt < now) return false;
   return (
     String(record.eventId || "").trim() === String(eventId || "").trim() &&
-    String(record.scheduleId || "").trim() === String(scheduleId || "").trim()
+    String(record.scheduleId || "").trim() === String(scheduleId || "").trim() &&
+    !String(record.participantId || "").trim()
   );
 }
 
