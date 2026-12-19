@@ -174,26 +174,8 @@
                     </section>
                   </main>
 
-                  <BaseDialog id="op-edit-dialog" labelledby="op-edit-dialog-title">
-                    <div class="modal-header">
-                      <h2 id="op-edit-dialog-title">質問原稿の編集</h2>
-                    </div>
-                    <div class="modal-body">
-                      <div class="modal-field">
-                        <label for="op-edit-textarea">質問内容</label>
-                        <textarea id="op-edit-textarea" class="input" rows="8" data-autofocus></textarea>
-                      </div>
-                      <p class="modal-helper">送出前に内容を整えてください。更新するとディスプレイにも即座に反映されます。</p>
-                    </div>
-                    <div class="modal-footer">
-                      <button type="button" class="btn btn-ghost" id="op-edit-cancel-button">キャンセル</button>
-                      <button type="button" class="btn btn-primary" id="op-edit-save-button">更新</button>
-                    </div>
-                  </BaseDialog>
-
-                  <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
-                  <BaseDialog id="op-confirm-dialog" labelledby="op-confirm-dialog-title" panel-id="op-confirm-dialog-root">
-                  </BaseDialog>
+                  <!-- 質問の原稿を直すダイアログ（Vue: QuestionEditDialog.vue）。確認は events の画面の確認（flow-confirm-dialog）を使う -->
+                  <div id="op-edit-dialog-root" class="vue-contents"></div>
 
                 </div>
               </div>

@@ -8,6 +8,7 @@ import { formatOperatorName, resolveGenreLabel } from "./utils.js";
 import { isDisplayAssetMissing } from "./display-status.js";
 import { resolveScheduleContext, scheduleContextChanged } from "./schedule-context.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { confirmDialog } from "../../src/events/confirm.js";
 import {
   questionListState,
   setAllChecked,
@@ -387,7 +388,7 @@ export async function handleUnanswer(app) {
   }
   if (!app.state.selectedRowData || !app.state.selectedRowData.isAnswered) return;
   const displayLabel = formatOperatorName(app.state.selectedRowData.name) || app.state.selectedRowData.name;
-  const confirmed = await app.confirmAction({
+  const confirmed = await confirmDialog({
     title: "質問を未回答へ戻す",
     description: `「${displayLabel}」の質問を「未回答」に戻します。よろしいですか？`,
     confirmLabel: "未回答に戻す",
@@ -439,7 +440,7 @@ export async function handleBatchUnanswer(app) {
     return;
   }
   
-  const confirmed = await app.confirmAction({
+  const confirmed = await confirmDialog({
     title: "一括で未回答に戻す",
     description: `${answeredUids.length}件の質問を「未回答」に戻します。よろしいですか？`,
     confirmLabel: "未回答に戻す",

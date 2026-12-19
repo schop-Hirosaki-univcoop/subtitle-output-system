@@ -1,4 +1,5 @@
 // auth-manager.js: 認証管理とユーザー権限チェックを担当します。
+import { closeQuestionEdit } from "../../src/operator/question-edit.js";
 import { auth, signOut } from "../shared/firebase/client.js";
 import { questionIntakeEventsRef, questionIntakeSchedulesRef, get } from "../shared/firebase/client.js";
 import {
@@ -177,7 +178,7 @@ export class AuthManager {
     this.app.cleanupRealtime();
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
     UIHelpers.showLoader(this.app, "サインイン状態を確認しています…");
-    UIHelpers.closeEditDialog(this.app);
+    closeQuestionEdit();
     if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = true;
     telopControlsState.shown = false;
   }

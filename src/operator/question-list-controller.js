@@ -171,9 +171,9 @@ export function createQuestionListController(
     }
   }
 
-  // Esc で選択を外す
+  // Esc で選択を外す（ダイアログを閉じるのに使われた Esc は除く。events の画面のキー操作が先に受けて preventDefault する）
   function handleKeydown(event) {
-    if (event.key === "Escape" && state.selectedUid) {
+    if (event.key === "Escape" && !event.defaultPrevented && state.selectedUid) {
       clearSelection();
     }
   }

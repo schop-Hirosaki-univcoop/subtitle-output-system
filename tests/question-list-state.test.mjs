@@ -141,3 +141,24 @@ test("質問の一覧：絞り込みで見えなくなった質問のチェッ�
   keepVisibleChecks(state);
   assert.deepEqual([...state.checkedUids], ["q1"]);
 });
+
+test("質問の一覧：Esc で選択を外す。ほかで使われた Esc（preventDefault 済み）では外さない", () => {
+  const state = freshState();
+  const { app } = fakeApp({ allQuestions: [question("q1")] });
+  const listeners = {};
+  const doc = { addEventListener: (type, fn) => (listeners[type] = fn), removeEventListener: () => {} };
+  const controller = createQuestionListController(app, {
+    resolveNormalScheduleKey: () => "ev::s1",
+    loading: { uids: new Set(), states: new Map() },
+    state,
+    doc
+  });
+  controller.start();
+  controller.refresh();
+  controller.select("q1");
+  listeners.keydown({ key: "Escape", defaultPrevented: true });
+  assert.equal(state.selectedUid, "q1");
+  listeners.keydown({ key: "Escape", defaultPrevented: false });
+  assert.equal(state.selectedUid, "");
+  controller.stop();
+});

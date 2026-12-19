@@ -24,7 +24,6 @@ import { gasApi } from "../../src/services/gas-api.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DisplayMonitor } from "./display-monitor.js";
-import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { openDictionaryAddDialog, refreshDictionary, enabledDictionaryEntries } from "../../src/operator/dictionary.js";
 import { stopLogs } from "../../src/operator/logs.js";
@@ -44,7 +43,6 @@ import {
   questionSources
 } from "../../src/operator/operator-state.js";
 import { watch } from "vue";
-import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
 // 状態管理
@@ -56,8 +54,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "dictionaryOpenAddButton", type: "click", handler: () => openDictionaryAddDialog() },
   { element: "pickupOpenAddButton", type: "click", handler: () => openPickupAddDialog() },
   { element: "pickupRefreshButton", type: "click", handler: () => void refreshPickupQuestions() },
-  { element: "editCancelButton", type: "click", handler: UIHelpers.closeEditDialog },
-  { element: "editSaveButton", type: "click", handler: UIHelpers.handleEditSubmit },
 ];
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
@@ -161,18 +157,9 @@ export class OperatorApp {
     this.currentRenderPath = null;
     this.eventsUnsubscribe = null;
     this.schedulesUnsubscribe = null;
-    this.activeDialog = null;
-    this.dialogLastFocused = null;
-    this.pendingEditUid = null;
-    this.pendingEditOriginal = "";
-    this.editSubmitting = false;
-    this.confirmState = { resolver: null, keydownHandler: null, lastFocused: null };
-    this.confirmDialogState = createConfirmDialogState();
     this.preflightContext = null;
 
     this.toast = showToast;
-    // ダイアログのキー操作（開いている間だけ document に付け外しするので、同じ関数を使い続ける）
-    this.handleDialogKeydown = (event) => UIHelpers.handleDialogKeydown(this, event);
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
   }
@@ -209,19 +196,6 @@ export class OperatorApp {
 
 
 
-  /**
-   * 現在開いている任意のダイアログを閉じ、関連する状態をクリアします。
-   */
-  closeActiveDialog() {
-    if (!this.activeDialog) {
-      return;
-    }
-    if (this.activeDialog === this.dom.editDialog) {
-      UIHelpers.closeEditDialog(this);
-      return;
-    }
-    UIHelpers.closeDialog(this, this.activeDialog);
-  }
 
 
 
@@ -267,21 +241,6 @@ export class OperatorApp {
    */
   setupEventListeners() {
     bindDomEvents(this);
-    if (this.dom.editDialog) {
-      this.dom.editDialog.addEventListener("click", (event) => {
-        if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
-          event.preventDefault();
-          UIHelpers.closeEditDialog(this);
-        }
-      });
-    }
-    // 確認のダイアログの外側（背景）を押したらキャンセル。ボタンは ConfirmDialogContent.vue が受け持つ
-    this.dom.confirmDialog?.addEventListener("click", (event) => {
-      if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
-        event.preventDefault();
-        this.finishConfirm(false);
-      }
-    });
   }
 
   /**
@@ -298,91 +257,8 @@ export class OperatorApp {
     }
   }
 
-  /**
-   * 確認ダイアログを開き、フォーカスを初期ボタンへ移動します。
-   */
-  openConfirmDialog() {
-    const dialog = this.dom.confirmDialog;
-    if (!dialog) return;
-    dialog.removeAttribute("hidden");
-    this.confirmState.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    this.confirmState.keydownHandler = (event) => {
-      // 入力欄にいる間は、Esc 以外の1文字のキーは文字の入力として扱う
-      const isInputFocused = isTypingInField();
-      
-      // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.finishConfirm(false);
-        return;
-      }
-      
-      // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-      if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        return;
-      }
-      
-      // N で確認ダイアログをキャンセル（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-      if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.finishConfirm(false);
-      }
-    };
-    document.addEventListener("keydown", this.confirmState.keydownHandler, true);
-    const focusTarget = dialog.querySelector("[id$='confirm-accept-button']") || dialog.querySelector("button");
-    if (focusTarget instanceof HTMLElement) {
-      requestAnimationFrame(() => focusTarget.focus());
-    }
-  }
 
-  /**
-   * 確認ダイアログを閉じて結果を呼び出し元へ返します。
-   * @param {boolean} result
-   */
-  finishConfirm(result) {
-    const dialog = this.dom.confirmDialog;
-    if (!dialog) return;
-    if (!dialog.hasAttribute("hidden")) {
-      dialog.setAttribute("hidden", "");
-    }
-    if (this.confirmState.keydownHandler) {
-      document.removeEventListener("keydown", this.confirmState.keydownHandler, true);
-      this.confirmState.keydownHandler = null;
-    }
-    const resolver = this.confirmState.resolver;
-    this.confirmState.resolver = null;
-    const toFocus = this.confirmState.lastFocused;
-    this.confirmState.lastFocused = null;
-    if (toFocus && typeof toFocus.focus === "function") {
-      requestAnimationFrame(() => toFocus.focus());
-    }
-    if (typeof resolver === "function") {
-      resolver(result);
-    }
-  }
 
-  async confirmAction({
-    title = "確認",
-    description = "",
-    confirmLabel = "実行する",
-    cancelLabel = "キャンセル",
-    tone = "danger"
-  } = {}) {
-    if (!this.dom.confirmDialog) {
-      return false;
-    }
-    if (this.confirmState.resolver) {
-      this.finishConfirm(false);
-    }
-    // 中身は ConfirmDialogContent.vue が描く
-    applyConfirmOptions(this.confirmDialogState, { title, description, confirmLabel, cancelLabel, tone });
-    this.openConfirmDialog();
-    return await new Promise((resolve) => {
-      this.confirmState.resolver = resolve;
-    });
-  }
 
   /**
    * テロップ送出状態のFirebaseノードを監視し、UI更新に必要なハンドラを登録します。
