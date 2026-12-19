@@ -1,9 +1,14 @@
 // navigation-manager.js: イベント管理画面の画面遷移制御を担当します。
 // どのパネルを開くか（開けなければ選ぶよう促す）と、開いたときの準備を受け持つ。パネルの出し入れとボタンの押せる・押せないは部品が状態から決める（EventsWorkspace.vue）。
 
-import { PANEL_CONFIG } from "../config.js";
-import { logError } from "../helpers.js";
-import { selectionState, activeStage, canActivatePanelNow } from "../../../src/events/selection-state.js";
+import {
+  PANEL_CONFIG
+} from "../config.js";
+import {
+  selectionState,
+  activeStage,
+  canActivatePanelNow
+} from "../../../src/events/selection-state.js";
 
 /**
  * 画面遷移制御クラス
@@ -61,22 +66,6 @@ export class EventNavigationManager {
       return;
     }
     this.activePanel = normalized;
-    if (config.stage === "tabs") {
-      this.app.tools.prepareFrames();
-      const hasSelection = this.app.selectedEventId && this.app.selectedScheduleId;
-      if (config.requireSchedule && hasSelection) {
-        this.app.tools.setPendingSync(false);
-        this.app.tools
-          .syncEmbeddedTools({ reason: "panel-activation" })
-          .catch((error) => logError("Failed to sync tools", error));
-      } else if (this.app.tools.isPendingSync() && hasSelection) {
-        this.app.tools.setPendingSync(false);
-        this.app.tools
-          .syncEmbeddedTools({ reason: "pending-sync-flush" })
-          .catch((error) => logError("Failed to sync tools", error));
-      }
-    }
-    this.handlePanelSetup(normalized, config).catch((error) => logError("Failed to prepare panel", error));
     
     // パネル表示後にflow-stage-panelsにフォーカスを当てる
     if (this.app.dom.flowStagePanels) {
@@ -89,28 +78,6 @@ export class EventNavigationManager {
     }
   }
 
-  /**
-   * パネルセットアップを処理します。
-   * @param {string} panel
-   * @param {object} config
-   */
-  async handlePanelSetup(panel, config) {
-    if (config.stage !== "tabs") {
-      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
-      return;
-    }
-    if (config.requireSchedule) {
-      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
-      return;
-    }
-    if (panel === "dictionary") {
-      await this.app.tools.setToolPanelsActive({ dictionary: true, logs: false });
-    } else if (panel === "logs") {
-      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: true });
-    } else {
-      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
-    }
-  }
 
   /**
    * パネルを有効化できるかどうかを判定します。

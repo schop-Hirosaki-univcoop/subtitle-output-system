@@ -33,6 +33,7 @@ import { chatActions, initChat } from "../../events/chat.js";
 import { initFullscreen } from "../../events/fullscreen.js";
 import { initPrint } from "../../events/print.js";
 import { initLayout } from "../../events/layout.js";
+import { initOperatorEmbed } from "../../events/operator-embed.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -55,6 +56,8 @@ onBeforeUnmount(initFacultiesPanel());
 onBeforeUnmount(initChat());
 // 内部スタッフの登録のダイアログの学部の一覧
 onBeforeUnmount(initInternalStaffRegistration());
+// 埋め込みのテロップ操作に、選んでいるものを渡す
+onBeforeUnmount(initOperatorEmbed());
 // フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
 onBeforeUnmount(initFullscreen());
 // 印刷のプレビュー（描いたあとで、プレビューの要素を使う）。
