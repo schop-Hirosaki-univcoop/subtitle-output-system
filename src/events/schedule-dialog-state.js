@@ -1,10 +1,15 @@
 // schedule-dialog-state.js: 「日程を追加・編集」のダイアログ（ScheduleDialogForm.vue）の状態です。
 // 開くときの初めの値は EventAdminApp.openScheduleDialog が入れ、保存は handleScheduleFormSubmit が行います。
 // カレンダーの日付の並べ方・場所の候補・日付の形は、下の関数で決める（Vue も DOM も使わない）。
-import { reactive } from "vue";
+import { reactive, inject } from "vue";
 import { ensureString } from "../../scripts/shared/text.js";
 
 export const SCHEDULE_DIALOG_KEY = Symbol("schedule-dialog-actions");
+
+/** 日程の追加・編集のダイアログの操作（submit）。src/events/mount.js が渡す */
+export function useScheduleDialogActions() {
+  return inject(SCHEDULE_DIALOG_KEY);
+}
 
 
 function emptyScheduleForm() {

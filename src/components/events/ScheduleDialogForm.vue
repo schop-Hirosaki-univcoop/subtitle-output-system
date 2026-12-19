@@ -112,9 +112,9 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue";
+import { computed, ref } from "vue";
 import {
-  SCHEDULE_DIALOG_KEY,
+  useScheduleDialogActions,
   scheduleDialogState as state,
   buildCalendarCells,
   monthTitle,
@@ -124,7 +124,7 @@ import {
 
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 
-const actions = inject(SCHEDULE_DIALOG_KEY);
+const actions = useScheduleDialogActions();
 const form = computed(() => state.form);
 const isEdit = computed(() => state.mode === "edit");
 const cells = computed(() => buildCalendarCells(state.month, state.form.date));

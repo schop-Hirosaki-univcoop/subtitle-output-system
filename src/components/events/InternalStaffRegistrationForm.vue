@@ -110,9 +110,9 @@
 </template>
 
 <script setup>
-import { computed, inject } from "vue";
+import { computed } from "vue";
 import {
-  INTERNAL_STAFF_REGISTRATION_KEY,
+  useInternalStaffRegistrationActions,
   internalStaffRegistrationState as state
 } from "../../events/internal-staff-registration-state.js";
 import {
@@ -123,7 +123,7 @@ import {
 } from "../../events/gl-internal-staff-state.js";
 import { selectAcademicLevel } from "../../events/academic-path.js";
 
-const actions = inject(INTERNAL_STAFF_REGISTRATION_KEY);
+const actions = useInternalStaffRegistrationActions();
 const form = computed(() => state.form);
 
 /** 所属の段で選んだとき（その段より下を作り直す） */
