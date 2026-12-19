@@ -7,7 +7,7 @@ import {
   normalizeKey,
   normalizeMultiline,
   sanitizeRadioName
-} from '../scripts/question-form/string-utils.js';
+} from '../src/lib/question-form-text.js';
 
 test('countGraphemes counts basic characters correctly', () => {
   assert.equal(countGraphemes('hello'), 5);

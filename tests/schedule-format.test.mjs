@@ -6,7 +6,7 @@ import {
   formatDateDisplay,
   formatTimeDisplay,
   formatScheduleSummary
-} from '../scripts/question-form/schedule-format.js';
+} from '../src/lib/schedule-format.js';
 
 test('parseDateTimeValue parses date-only strings', () => {
   const date = parseDateTimeValue('2025-05-10');

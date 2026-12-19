@@ -10,7 +10,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import { ref, get, set, update, query, orderByChild, equalTo } from "firebase/database";
 
-import { buildSubmissionPayload, submitQuestionRecord } from "../../scripts/question-form/submission-service.js";
+import { buildSubmissionPayload, submitQuestionRecord } from "../../src/services/question-submission.js";
 import {
   buildEventCleanupUpdates,
   buildScheduleCleanupUpdates,

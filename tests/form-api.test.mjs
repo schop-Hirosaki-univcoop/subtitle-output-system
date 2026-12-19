@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { readGlFormSlug, buildGlApplicationPayload } from "../scripts/gl-form/gl-form-service.js";
-import { normalizeContextData } from "../scripts/question-form/context-data.js";
+import { readGlFormSlug, buildGlApplicationPayload } from "../src/services/gl-form.js";
+import { normalizeContextData } from "../src/lib/question-form-context.js";
 
 test("GL 応募フォーム：URL の ?evt= から slug を取り出す", () => {
   assert.equal(readGlFormSlug("?evt=%20open%20"), "open");

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ZERO_WIDTH_SPACE_PATTERN } from '../scripts/question-form/submission-utils.js';
+import { ZERO_WIDTH_SPACE_PATTERN } from '../src/lib/question-submission.js';
 
 test('ZERO_WIDTH_SPACE_PATTERN matches zero-width characters', () => {
   assert(ZERO_WIDTH_SPACE_PATTERN instanceof RegExp);
