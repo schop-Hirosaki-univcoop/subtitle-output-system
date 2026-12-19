@@ -1,6 +1,4 @@
 // ui-helpers.js: UI補助機能（ローダー、ダイアログ）をまとめたモジュールです。
-import { STEP_LABELS } from "./constants.js";
-import { escapeHtml } from "./utils.js";
 import { database, ref, update } from "./firebase.js";
 import { normalQuestionPath, pickupQuestionPath } from "../shared/rtdb-paths.js";
 
@@ -38,53 +36,22 @@ export function hideLoader(app) {
 }
 
 /**
- * ローダーのステップ表示を初期化します。
+ * 読み込み中の段階を進めます（文を入れ替える。段階の一覧は出さない）。
  * @param {object} app - OperatorAppインスタンス
- */
-export function initLoaderSteps(app) {
-  if (!app.dom.loaderSteps) return;
-  const labels = Array.isArray(app.loaderStepLabels) ? app.loaderStepLabels : STEP_LABELS;
-  if (!labels.length) {
-    app.dom.loaderSteps.innerHTML = "";
-    return;
-  }
-  app.dom.loaderSteps.innerHTML = labels
-    .map((label, index) => `<li data-step="${index}">${escapeHtml(label)}</li>`)
-    .join("");
-}
-
-/**
- * ローダーのステップを設定します。
- * @param {object} app - OperatorAppインスタンス
- * @param {number} stepIndex - ステップインデックス
+ * @param {number} _stepIndex - 段階の番号（呼び出し側の目印。表示には使わない）
  * @param {string} message - 表示するメッセージ
  */
-export function setLoaderStep(app, stepIndex, message) {
+export function setLoaderStep(app, _stepIndex, message) {
   updateLoader(app, message);
-  if (!app.dom.loaderSteps) return;
-  const labels = Array.isArray(app.loaderStepLabels) ? app.loaderStepLabels : STEP_LABELS;
-  if (!labels.length) {
-    return;
-  }
-  const items = app.dom.loaderSteps.querySelectorAll("li");
-  items.forEach((item, index) => {
-    item.classList.toggle("current", index === stepIndex);
-    item.classList.toggle("done", index < stepIndex);
-  });
 }
 
 /**
- * ローダーのステップを完了状態にします。
+ * 読み込みの段階を終えます。
  * @param {object} app - OperatorAppインスタンス
  * @param {string} message - 表示するメッセージ（デフォルト: "準備完了"）
  */
 export function finishLoaderSteps(app, message = "準備完了") {
-  const labels = Array.isArray(app.loaderStepLabels) ? app.loaderStepLabels : STEP_LABELS;
-  if (!labels.length) {
-    updateLoader(app, message);
-    return;
-  }
-  setLoaderStep(app, labels.length - 1, message);
+  updateLoader(app, message);
 }
 
 // ============================================================================

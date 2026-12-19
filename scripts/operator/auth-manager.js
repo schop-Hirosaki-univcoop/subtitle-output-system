@@ -99,7 +99,6 @@ export class AuthManager {
     const preflight = this.app.preflightContext;
     try {
       this.app.showLoader(this.app.isEmbedded ? "利用準備を確認しています…" : "権限を確認しています…");
-      this.app.initLoaderSteps();
       const loginEmail = String(user.email || "").trim().toLowerCase();
       if (!preflight) {
         this.app.setLoaderStep(0, this.app.isEmbedded ? "利用状態を確認しています…" : "認証OK。ユーザー情報を確認中…");

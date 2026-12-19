@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   GAS_API_URL,
-  STEP_LABELS,
   GENRE_ALL_VALUE,
   GENRE_OPTIONS,
   DICTIONARY_STATE_KEY,
@@ -15,17 +14,6 @@ test('GAS_API_URL is defined', () => {
   assert(typeof GAS_API_URL === 'string');
   assert(GAS_API_URL.startsWith('https://'));
   assert(!GAS_API_URL.includes(' ')); // 空白が除去されている
-});
-
-test('STEP_LABELS is defined', () => {
-  assert.deepEqual(STEP_LABELS, [
-    '認証',
-    '在籍チェック',
-    '管理者付与',
-    '初期ミラー',
-    '購読開始',
-    '準備完了'
-  ]);
 });
 
 test('GENRE_ALL_VALUE is defined', () => {

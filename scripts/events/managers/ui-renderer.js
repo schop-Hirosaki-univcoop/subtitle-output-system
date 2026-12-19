@@ -4,6 +4,7 @@
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import { chatState } from "../../../src/events/chat-state.js";
+import { setConsensusToast } from "../../../src/events/consensus-toast-state.js";
 
 const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
@@ -203,26 +204,7 @@ export class EventUIRenderer {
       timerHost.clearTimeout(this.app.scheduleConsensusHideTimer);
       this.app.scheduleConsensusHideTimer = 0;
     }
-    toast.innerHTML = "";
-    const title = document.createElement("div");
-    if (label) {
-      title.textContent = `テロップ操作は「${label}」で進行します`;
-    } else {
-      title.textContent = "テロップ操作の日程が確定しました";
-    }
-    toast.appendChild(title);
-    if (range) {
-      const rangeLine = document.createElement("div");
-      rangeLine.className = "flow-consensus-toast__range";
-      rangeLine.textContent = range;
-      toast.appendChild(rangeLine);
-    }
-    if (byline) {
-      const bylineLine = document.createElement("div");
-      bylineLine.className = "flow-consensus-toast__byline";
-      bylineLine.textContent = `確定: ${byline}`;
-      toast.appendChild(bylineLine);
-    }
+    setConsensusToast({ label, range, byline });
     toast.hidden = false;
     // force reflow for transition
     void toast.offsetWidth;
@@ -251,14 +233,14 @@ export class EventUIRenderer {
       this.app.scheduleConsensusHideTimer = 0;
     }
     if (toast.hidden) {
-      toast.textContent = "";
+      setConsensusToast();
       toast.classList.remove("is-visible");
       return;
     }
     toast.classList.remove("is-visible");
     this.app.scheduleConsensusHideTimer = timerHost.setTimeout(() => {
       toast.hidden = true;
-      toast.textContent = "";
+      setConsensusToast();
       this.app.scheduleConsensusHideTimer = 0;
     }, 220);
   }
