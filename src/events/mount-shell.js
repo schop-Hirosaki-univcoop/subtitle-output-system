@@ -12,6 +12,7 @@ import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import ChatPanel from "../components/events/ChatPanel.vue";
 import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
+import ScheduleDialogForm from "../components/events/ScheduleDialogForm.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -21,6 +22,7 @@ import { GL_CONFIG_KEY } from "./gl-config-state.js";
 import { CHAT_KEY } from "./chat-state.js";
 import { FACULTIES_KEY } from "./faculties-state.js";
 import { SCHEDULE_CONFLICT_KEY } from "./schedule-conflict-state.js";
+import { SCHEDULE_DIALOG_KEY } from "./schedule-dialog-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -89,6 +91,9 @@ export function mountEventsShell(app, doc = document) {
     save: () => void gl().saveConfig(),
     copyUrl: () => void gl().copyFormUrl()
   };
+  const scheduleDialogActions = {
+    submit: () => app.submitScheduleDialog()
+  };
   const scheduleConflictActions = {
     submit: () => void app.scheduleConflictManager.handleSubmit()
   };
@@ -103,7 +108,8 @@ export function mountEventsShell(app, doc = document) {
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
     ["keyboard-help-dialog-root", KeyboardHelpDialog],
     ["gl-faculties-root", FacultiesPanel],
-    ["flow-schedule-conflict-root", ScheduleConflictForm]
+    ["flow-schedule-conflict-root", ScheduleConflictForm],
+    ["flow-schedule-dialog-root", ScheduleDialogForm]
   ];
   const vueApps = mounts
     .map(([id, component]) => {
@@ -121,6 +127,7 @@ export function mountEventsShell(app, doc = document) {
       vueApp.provide(GL_CONFIG_KEY, glConfigActions);
       vueApp.provide(FACULTIES_KEY, app.tools.glFaculties.actions);
       vueApp.provide(SCHEDULE_CONFLICT_KEY, scheduleConflictActions);
+      vueApp.provide(SCHEDULE_DIALOG_KEY, scheduleDialogActions);
       vueApp.mount(container);
       return vueApp;
     })

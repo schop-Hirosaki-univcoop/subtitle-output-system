@@ -38,9 +38,12 @@ import { INTERNAL_GRADE_OPTIONS, INTERNAL_CUSTOM_OPTION_VALUE } from "./panels/g
 import { normalizeFacultyList } from "./tools/gl-faculty-utils.js";
 import { renderAcademicLevel, collectAcademicState, parseAcademicLevelChange } from "./tools/gl-academic-utils.js";
 import {
-  createScheduleDialogCalendarController,
-  normalizeDateInputValue
-} from "./schedule-calendar.js";
+  scheduleDialogState,
+  prepareScheduleDialog,
+  collectLocationOptions,
+  normalizeDateInputValue,
+  formatDateKey
+} from "../../src/events/schedule-dialog-state.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
 import { operatorChatReadPath } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
@@ -354,7 +357,6 @@ export class EventAdminApp {
 
   constructor() {
     this.dom = queryDom();
-    this.scheduleCalendar = createScheduleDialogCalendarController(this.dom);
     this.api = createApiClient(auth, onAuthStateChanged);
     this.auth = auth; // Firebase auth サービスをインスタンスにアタッチ（後方互換性のため保持）
     this.scheduleLocationHistory = new Set();
@@ -645,16 +647,6 @@ export class EventAdminApp {
         this.handleEventFormSubmit().catch((error) => {
           logError("Event form submit failed", error);
           this.setFormError(this.dom.eventError, error.message || "イベントの保存に失敗しました。");
-        });
-      });
-    }
-
-    if (this.dom.scheduleForm) {
-      this.dom.scheduleForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        this.handleScheduleFormSubmit().catch((error) => {
-          logError("Schedule form submit failed", error);
-          this.setFormError(this.dom.scheduleError, error.message || "日程の保存に失敗しました。");
         });
       });
     }
@@ -2954,156 +2946,79 @@ export class EventAdminApp {
   }
 
   openScheduleDialog({ mode = "create", schedule = null } = {}) {
-    if (!this.dom.scheduleDialog || !this.dom.scheduleForm) return;
+    if (!this.dom.scheduleDialog) return;
     if (!this.selectedEventId) {
       this.revealEventSelectionCue();
       return;
     }
-
-    this.dom.scheduleForm.reset();
-    this.dom.scheduleForm.dataset.mode = mode;
-    this.dom.scheduleForm.dataset.scheduleId = schedule?.id || "";
-    this.setFormError(this.dom.scheduleError, "");
+    const isEdit = mode === "edit" && schedule;
     const selectedSchedule = this.getSelectedSchedule();
-    const rememberedLocation = ensureString(this.lastScheduleLocation);
-    const initialLocation =
-      mode === "edit" && schedule
-        ? ensureString(schedule.location)
-        : rememberedLocation || ensureString(selectedSchedule?.location);
-    this.populateScheduleLocationOptions(initialLocation);
-    if (this.dom.scheduleLocationInput) {
-      this.dom.scheduleLocationInput.value = initialLocation;
-    }
-
-    if (this.dom.scheduleDialogTitle) {
-      this.dom.scheduleDialogTitle.textContent = mode === "edit" ? "日程を編集" : "日程を追加";
-    }
-    const submitButton = this.dom.scheduleForm.querySelector("button[type='submit']");
-    if (submitButton) {
-      submitButton.textContent = mode === "edit" ? "保存" : "追加";
-    }
-    const lastPickedDate = ensureString(this.scheduleCalendar?.calendarState?.pickedDate);
-    let initialDateValue = lastPickedDate;
-    if (mode === "edit" && schedule) {
-      if (this.dom.scheduleLabelInput) this.dom.scheduleLabelInput.value = schedule.label || "";
-      const scheduleDateSource = schedule?.startAt || schedule?.date || lastPickedDate;
-      const normalizedDate = normalizeDateInputValue(scheduleDateSource);
-      if (this.dom.scheduleDateInput) {
-        this.dom.scheduleDateInput.value = normalizedDate;
-      }
-      initialDateValue = normalizedDate || lastPickedDate;
-      if (this.dom.scheduleStartInput) {
-        this.dom.scheduleStartInput.value = extractTimePart(schedule.startAt);
-      }
-      if (this.dom.scheduleEndInput) {
-        this.dom.scheduleEndInput.value = extractTimePart(schedule.endAt);
-      }
-      if (this.dom.scheduleRecruitGlInput) {
-        this.dom.scheduleRecruitGlInput.checked = schedule.recruitGl !== false;
-      }
+    const lastPickedDate = normalizeDateInputValue(scheduleDialogState.lastPickedDate);
+    let form;
+    if (isEdit) {
+      form = {
+        label: schedule.label || "",
+        location: ensureString(schedule.location),
+        date: normalizeDateInputValue(schedule.startAt || schedule.date) || lastPickedDate,
+        start: extractTimePart(schedule.startAt),
+        end: extractTimePart(schedule.endAt),
+        recruitGl: schedule.recruitGl !== false
+      };
     } else {
-      let normalizedLastPicked = normalizeDateInputValue(lastPickedDate);
-      if (!normalizedLastPicked) {
-        const fallbackSource =
-          ensureString(selectedSchedule?.date) ||
-          ensureString(selectedSchedule?.startAt) ||
-          ensureString(selectedSchedule?.endAt) ||
-          new Date().toISOString();
-        normalizedLastPicked = normalizeDateInputValue(fallbackSource);
-      }
-      if (this.dom.scheduleDateInput) {
-        this.dom.scheduleDateInput.value = normalizedLastPicked;
-      }
-      initialDateValue = this.dom.scheduleDateInput?.value || normalizedLastPicked;
-      const startSeed = ensureString(this.lastScheduleStartTime) || extractTimePart(selectedSchedule?.startAt);
-      const endSeed = ensureString(this.lastScheduleEndTime) || extractTimePart(selectedSchedule?.endAt);
-      if (this.dom.scheduleStartInput) {
-        this.dom.scheduleStartInput.value = startSeed;
-      }
-      if (this.dom.scheduleEndInput) {
-        this.dom.scheduleEndInput.value = endSeed || startSeed;
-      }
+      // 前に使った場所・日付・時刻を初めの値にする（無ければ選んでいる日程から）
+      const start = ensureString(this.lastScheduleStartTime) || extractTimePart(selectedSchedule?.startAt);
+      const end = ensureString(this.lastScheduleEndTime) || extractTimePart(selectedSchedule?.endAt);
+      form = {
+        location: ensureString(this.lastScheduleLocation) || ensureString(selectedSchedule?.location),
+        date:
+          lastPickedDate ||
+          normalizeDateInputValue(selectedSchedule?.date || selectedSchedule?.startAt || selectedSchedule?.endAt) ||
+          formatDateKey(new Date()),
+        start,
+        end: end || start
+      };
     }
-
-    const normalizedInitialDate = normalizeDateInputValue(initialDateValue);
-    if (this.scheduleCalendar) {
-      this.scheduleCalendar.setCalendarPickedDate(normalizedInitialDate, { updateInput: true });
-      this.scheduleCalendar.prepareScheduleDialogCalendar(normalizedInitialDate);
-      this.scheduleCalendar.syncScheduleEndMin();
-    }
-
+    prepareScheduleDialog({
+      mode: isEdit ? "edit" : "create",
+      scheduleId: isEdit ? schedule.id : "",
+      form,
+      locations: collectLocationOptions(this.scheduleLocationHistory, this.schedules, form.location)
+    });
     this.openDialog(this.dom.scheduleDialog);
   }
 
-  populateScheduleLocationOptions(preferred = "") {
-    const list = this.dom.scheduleLocationList;
-    if (!list) {
-      return;
-    }
-    const normalize = (value) => ensureString(value).trim();
-    const options = new Set();
-    if (this.scheduleLocationHistory instanceof Set) {
-      this.scheduleLocationHistory.forEach((value) => {
-        const location = normalize(value);
-        if (location) {
-          options.add(location);
-        }
-      });
-    }
-    if (Array.isArray(this.schedules)) {
-      this.schedules.forEach((schedule) => {
-        const location = normalize(schedule?.location);
-        if (location) {
-          options.add(location);
-        }
-      });
-    }
-    const preferredLocation = normalize(preferred);
-    if (preferredLocation) {
-      options.add(preferredLocation);
-    }
-    list.innerHTML = "";
-    Array.from(options)
-      .sort((a, b) => a.localeCompare(b, "ja", { numeric: true, sensitivity: "base" }))
-      .forEach((value) => {
-        const option = document.createElement("option");
-        option.value = value;
-        list.appendChild(option);
-      });
+  /** 日程のダイアログの「追加」「保存」（ScheduleDialogForm.vue から）。失敗したらダイアログにエラーを出す。 */
+  submitScheduleDialog() {
+    if (scheduleDialogState.submitting) return;
+    this.handleScheduleFormSubmit().catch((error) => {
+      logError("Schedule form submit failed", error);
+      scheduleDialogState.error = error.message || "日程の保存に失敗しました。";
+    });
   }
 
   async handleScheduleFormSubmit() {
-    if (!this.dom.scheduleForm) return;
-    const submitButton = this.dom.scheduleForm.querySelector("button[type='submit']");
-    if (submitButton) submitButton.disabled = true;
-    this.setFormError(this.dom.scheduleError, "");
-
+    scheduleDialogState.submitting = true;
+    scheduleDialogState.error = "";
     try {
-      const mode = this.dom.scheduleForm.dataset.mode || "create";
-      const scheduleId = this.dom.scheduleForm.dataset.scheduleId || "";
-      const locationValue = ensureString(this.dom.scheduleLocationInput?.value).trim();
-      const recruitGl = this.dom.scheduleRecruitGlInput?.checked ?? true;
+      const { mode, scheduleId, form } = scheduleDialogState;
       const payload = {
-        label: this.dom.scheduleLabelInput?.value,
-        location: locationValue,
-        date: this.dom.scheduleDateInput?.value,
-        start: this.dom.scheduleStartInput?.value,
-        end: this.dom.scheduleEndInput?.value,
-        recruitGl
+        label: form.label,
+        location: ensureString(form.location).trim(),
+        date: form.date,
+        start: form.start,
+        end: form.end,
+        recruitGl: form.recruitGl !== false
       };
       if (mode === "edit") {
         await this.schedulePanel.updateSchedule(scheduleId, payload);
       } else {
         await this.schedulePanel.createSchedule(payload);
       }
-      this.rememberLastScheduleLocation(locationValue);
+      this.rememberLastScheduleLocation(payload.location);
       this.rememberLastScheduleTimeRange(payload.start, payload.end);
-      this.dom.scheduleForm.reset();
       this.closeDialog(this.dom.scheduleDialog);
-    } catch (error) {
-      throw error;
     } finally {
-      if (submitButton) submitButton.disabled = false;
+      scheduleDialogState.submitting = false;
     }
   }
 
