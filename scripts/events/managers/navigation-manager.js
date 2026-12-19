@@ -371,7 +371,7 @@ export class EventNavigationManager {
     this.updateStageIndicator();
     this.updatePanelVisibility();
     this.updatePanelNavigation();
-    this.app.updateChatLayoutMetrics();
+    this.app.layout.updateChatHeight();
   }
 
   /**
