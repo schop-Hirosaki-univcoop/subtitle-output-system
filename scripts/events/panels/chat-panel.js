@@ -104,7 +104,6 @@ export class EventChat {
       this.autoScroll = true;
       this.updateAvailability(false);
       this.updateStatus("disabled");
-      this.updateUnreadIndicator();
       return;
     }
     this.updateAvailability(true);
@@ -182,7 +181,6 @@ export class EventChat {
     this.autoScroll = atBottom;
     if (atBottom) {
       chatState.scrollUnread = 0;
-      this.updateUnreadIndicator();
     }
   }
 
@@ -195,7 +193,6 @@ export class EventChat {
         scroller.scrollTop = scroller.scrollHeight;
       }
       chatState.scrollUnread = 0;
-      this.updateUnreadIndicator();
       const input = this.getInput();
       if (focusInput && input && !input.disabled) {
         input.focus();
@@ -210,31 +207,16 @@ export class EventChat {
   renderMessages(messages = chatState.messages) {
     const list = Array.isArray(messages) ? messages : [];
     chatState.messages = list;
-    if (typeof this.app.handleChatMessagesChange === "function") {
-      const latestMessage = list.length > 0 ? list[list.length - 1] : null;
-      this.app.handleChatMessagesChange({
-        messages: list,
-        latestMessage,
-        latestMessageId: latestMessage && typeof latestMessage.id === "string" ? latestMessage.id : ""
-      });
-    }
+    this.app.chatReads?.setMessages(list);
     if (list.length === 0) {
       chatState.scrollUnread = 0;
-      this.updateUnreadIndicator();
     }
     const previousCount = this.lastMessageCount;
     if (list.length > previousCount) {
       const delta = list.length - previousCount;
-      const externalCount = list.slice(-delta).reduce((total, entry) => {
-        return total + (this.isMessageFromCurrentUser(entry) ? 0 : 1);
-      }, 0);
-      if (externalCount > 0 && typeof this.app.handleChatActivity === "function") {
-        this.app.handleChatActivity({ delta, total: list.length, externalCount });
-      }
       if (!this.autoScroll) {
         chatState.scrollUnread += delta;
-        this.updateUnreadIndicator();
-      }
+        }
     }
     if (this.autoScroll) {
       this.scrollToLatest(false);
@@ -378,12 +360,6 @@ export class EventChat {
       return null;
     }
     return { id: target.id, author: target.author || "", message };
-  }
-
-  updateUnreadIndicator() {
-    if (typeof this.app.handleChatUnreadCountChange === "function") {
-      this.app.handleChatUnreadCountChange(chatState.scrollUnread || 0);
-    }
   }
 
   dispose() {

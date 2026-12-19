@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildChatItems, chatStatusLabel, replyExcerpt, canSendChat, countLabel, REPLY_PREVIEW_LIMIT } from "../src/events/chat-state.js";
+import { buildChatItems, chatStatusLabel, replyExcerpt, canSendChat, countLabel, countUnreadMessages, REPLY_PREVIEW_LIMIT } from "../src/events/chat-state.js";
 
 const at = (day, hour) => new Date(2026, 11, day, hour, 5).getTime();
 const message = (id, uid, timestamp, extra = {}) => ({ id, uid, displayName: `名前${id}`, email: "", message: `本文${id}`, timestamp, replyTo: null, ...extra });
@@ -46,4 +46,20 @@ test("チャット：接続の表示・引用の抜き出し・送信できる�
   assert.equal(canSendChat({ enabled: false, sending: false, draft: "a" }), false);
   assert.equal(countLabel(100), "99+");
   assert.equal(countLabel(3), "3");
+});
+
+test("チャット：未読の数（読んだ位置より後ろ、自分のは数えない）", () => {
+  const messages = [
+    { id: "m1", uid: "other", timestamp: 100 },
+    { id: "m2", uid: "me", timestamp: 200 },
+    { id: "m3", uid: "other", timestamp: 300 },
+    { id: "m4", uid: "other", timestamp: 400 }
+  ];
+  const isOwn = (message) => message.uid === "me";
+  assert.equal(countUnreadMessages(messages, { isOwn }), 3);
+  assert.equal(countUnreadMessages(messages, { lastReadId: "m2", isOwn }), 2);
+  assert.equal(countUnreadMessages(messages, { lastReadId: "m4", isOwn }), 0);
+  // 読んだメッセージが一覧に無いときは、読んだときの時刻より新しいものを数える
+  assert.equal(countUnreadMessages(messages, { lastReadId: "gone", lastReadTimestamp: 250, isOwn }), 2);
+  assert.equal(countUnreadMessages([], { lastReadId: "m1" }), 0);
 });

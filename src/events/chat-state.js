@@ -1,6 +1,6 @@
 // chat-state.js: オペレーターチャット（ChatPanel.vue）の状態です。
 // 送受信・既読は scripts/events/panels/chat-panel.js（EventChat）が行い、ここに中身を入れます。
-// 日付の見出しの入れ方・接続の表示・引用の抜き出し・送信できるかは、下の関数で決める（Vue も DOM も使わない）。
+// 日付の見出しの入れ方・接続の表示・引用の抜き出し・送信できるか・未読の数は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
 
 export const CHAT_KEY = Symbol("chat-actions");
@@ -37,6 +37,27 @@ function formatDate(date) {
 
 function dateKey(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * まだ読んでいないメッセージの数（自分のメッセージは数えない）。
+ * 最後に読んだメッセージが一覧にあれば、それより後ろを数える。
+ * 無ければ（古くて一覧から外れたなど）、読んだときの時刻より新しいものを数える。
+ * @param {Array<{id?:string, timestamp?:number}>} messages
+ * @param {{ lastReadId?: string, lastReadTimestamp?: number, isOwn?: (message: object) => boolean }} read
+ */
+export function countUnreadMessages(messages, { lastReadId = "", lastReadTimestamp = 0, isOwn = () => false } = {}) {
+  const list = Array.isArray(messages) ? messages : [];
+  const readIndex = lastReadId ? list.findIndex((message) => message?.id === lastReadId) : -1;
+  const readAt = readIndex < 0 && Number.isFinite(lastReadTimestamp) ? lastReadTimestamp : 0;
+  return list.slice(readIndex + 1).filter((message) => {
+    if (!message) return false;
+    if (readAt > 0) {
+      const timestamp = Number.isFinite(message.timestamp) ? message.timestamp : 0;
+      if (timestamp > 0 && timestamp <= readAt) return false;
+    }
+    return !isOwn(message);
+  }).length;
 }
 
 /**

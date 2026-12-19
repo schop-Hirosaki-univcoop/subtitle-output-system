@@ -89,12 +89,12 @@ export class EventUIRenderer {
    */
   refreshDesktopChatIndicator() {
     const container = this.app.dom.chatContainer;
-    const hasAttention = this.app.hasChatAttention();
+    const hasAttention = this.app.chatReads.hasAttention();
     if (container) {
       container.toggleAttribute("data-has-updates", hasAttention);
     }
     // 見出しの「新着」は ChatPanel.vue が描く
-    chatState.attention = hasAttention ? this.app.chatUnreadCount || 0 : 0;
+    chatState.attention = hasAttention ? this.app.chatReads.unreadCount : 0;
   }
 
   /**
@@ -104,8 +104,8 @@ export class EventUIRenderer {
     const button = this.app.dom.chatMobileToggle;
     const badge = this.app.dom.chatMobileBadge;
     const srText = this.app.dom.chatMobileBadgeText;
-    const count = this.app.chatUnreadCount || 0;
-    const hasAttention = this.app.hasChatAttention();
+    const count = this.app.chatReads.unreadCount;
+    const hasAttention = this.app.chatReads.hasAttention();
     const isMobile = this.app.isMobileLayout();
     const isChatOpen = this.app.activeMobilePanel === "chat";
     const shouldShow = isMobile && !isChatOpen && hasAttention;
