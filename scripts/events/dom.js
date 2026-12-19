@@ -22,7 +22,6 @@ export function queryDom() {
     printPreviewCloseButton: document.getElementById("print-preview-close"),
     printSettingsForm: document.getElementById("print-settings-form"),
     printPaperSizeInput: document.getElementById("print-paper-size"),
-    printCustomSizeField: document.getElementById("print-custom-size"),
     printCustomWidthInput: document.getElementById("print-custom-width"),
     printCustomHeightInput: document.getElementById("print-custom-height"),
     printOrientationInput: document.getElementById("print-orientation"),
