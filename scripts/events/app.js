@@ -50,6 +50,7 @@ import {
 import { normalizeScheduleId } from "../shared/channel-paths.js";
 import { operatorChatReadPath, displayKeyPath } from "../shared/rtdb-paths.js";
 import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../shared/display-key.js";
+import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import { goToLogin } from "../shared/routes.js";
 import {
   PANEL_CONFIG,
@@ -218,6 +219,7 @@ export class EventAdminApp {
     this.activeDialog = null;
     this.lastFocused = null;
     this.confirmResolver = null;
+    this.confirmDialogState = createConfirmDialogState();
     this.redirectingToIndex = false;
     this.fullscreenPromptShown = false;
     this.eventsLoadingTracker = new LoadingTracker({
@@ -458,17 +460,6 @@ export class EventAdminApp {
     // 内部スタッフ登録モーダルは必須登録のため、バックドロップクリックで閉じない
     // this.bindDialogDismiss(this.dom.internalStaffRegistrationDialog);
     
-    if (this.dom.confirmAcceptButton) {
-      this.dom.confirmAcceptButton.addEventListener("click", () => {
-        this.resolveConfirm(true);
-      });
-    }
-
-    if (this.dom.confirmCancelButton) {
-      this.dom.confirmCancelButton.addEventListener("click", () => {
-        this.resolveConfirm(false);
-      });
-    }
 
     // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
 
@@ -3452,20 +3443,8 @@ export class EventAdminApp {
       this.resolveConfirm(false);
     }
 
-    if (this.dom.confirmDialogTitle) {
-      this.dom.confirmDialogTitle.textContent = title || "確認";
-    }
-    if (this.dom.confirmDialogMessage) {
-      this.dom.confirmDialogMessage.textContent = description || "";
-    }
-    if (this.dom.confirmAcceptButton) {
-      this.dom.confirmAcceptButton.textContent = confirmLabel || "実行する";
-      this.dom.confirmAcceptButton.classList.remove("btn-danger", "btn-primary");
-      this.dom.confirmAcceptButton.classList.add(tone === "danger" ? "btn-danger" : "btn-primary");
-    }
-    if (this.dom.confirmCancelButton) {
-      this.dom.confirmCancelButton.textContent = cancelLabel || "キャンセル";
-    }
+    // 中身は ConfirmDialogContent.vue が描く
+    applyConfirmOptions(this.confirmDialogState, { title, description, confirmLabel, cancelLabel, tone });
 
     this.openDialog(this.dom.confirmDialog);
 

@@ -31,6 +31,7 @@ import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
+import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
 import { resolveGenreLabel } from "./utils.js";
@@ -398,7 +399,8 @@ export class OperatorApp {
     this.pendingEditUid = null;
     this.pendingEditOriginal = "";
     this.editSubmitting = false;
-    this.confirmState = { resolver: null, keydownHandler: null, lastFocused: null, initialized: false };
+    this.confirmState = { resolver: null, keydownHandler: null, lastFocused: null };
+    this.confirmDialogState = createConfirmDialogState();
     this.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.pendingExternalContext = null;
     this.operatorPresenceEntryKey = "";
@@ -811,7 +813,13 @@ export class OperatorApp {
         }
       });
     }
-    this.setupConfirmDialog();
+    // 確認のダイアログの外側（背景）を押したらキャンセル。ボタンは ConfirmDialogContent.vue が受け持つ
+    this.dom.confirmDialog?.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
+        event.preventDefault();
+        this.finishConfirm(false);
+      }
+    });
   }
 
   /**
@@ -826,30 +834,6 @@ export class OperatorApp {
       this.refreshChannelSubscriptions();
       this.renderQuestions();
     }
-  }
-
-  /**
-   * 共通確認ダイアログのDOM参照とイベントを初期化します。
-   */
-  setupConfirmDialog() {
-    if (!this.dom.confirmDialog || this.confirmState.initialized) {
-      return;
-    }
-    this.confirmState.initialized = true;
-    this.dom.confirmDialog.addEventListener("click", (event) => {
-      if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
-        event.preventDefault();
-        this.finishConfirm(false);
-      }
-    });
-    this.dom.confirmCancelButton?.addEventListener("click", (event) => {
-      event.preventDefault();
-      this.finishConfirm(false);
-    });
-    this.dom.confirmAcceptButton?.addEventListener("click", (event) => {
-      event.preventDefault();
-      this.finishConfirm(true);
-    });
   }
 
   /**
@@ -891,7 +875,7 @@ export class OperatorApp {
       }
     };
     document.addEventListener("keydown", this.confirmState.keydownHandler, true);
-    const focusTarget = this.dom.confirmAcceptButton || dialog.querySelector("button");
+    const focusTarget = dialog.querySelector("[id$='confirm-accept-button']") || dialog.querySelector("button");
     if (focusTarget instanceof HTMLElement) {
       requestAnimationFrame(() => focusTarget.focus());
     }
@@ -934,24 +918,11 @@ export class OperatorApp {
     if (!this.dom.confirmDialog) {
       return false;
     }
-    this.setupConfirmDialog();
     if (this.confirmState.resolver) {
       this.finishConfirm(false);
     }
-    if (this.dom.confirmTitle) {
-      this.dom.confirmTitle.textContent = title || "確認";
-    }
-    if (this.dom.confirmMessage) {
-      this.dom.confirmMessage.textContent = description || "";
-    }
-    if (this.dom.confirmAcceptButton) {
-      this.dom.confirmAcceptButton.textContent = confirmLabel || "実行する";
-      this.dom.confirmAcceptButton.classList.remove("btn-danger", "btn-primary");
-      this.dom.confirmAcceptButton.classList.add(tone === "danger" ? "btn-danger" : "btn-primary");
-    }
-    if (this.dom.confirmCancelButton) {
-      this.dom.confirmCancelButton.textContent = cancelLabel || "キャンセル";
-    }
+    // 中身は ConfirmDialogContent.vue が描く
+    applyConfirmOptions(this.confirmDialogState, { title, description, confirmLabel, cancelLabel, tone });
     this.openConfirmDialog();
     return await new Promise((resolve) => {
       this.confirmState.resolver = resolve;

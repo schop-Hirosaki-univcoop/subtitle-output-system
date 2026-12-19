@@ -14,6 +14,7 @@ import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
 import ScheduleDialogForm from "../components/events/ScheduleDialogForm.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
+import { mountConfirmDialog } from "../mount-confirm-dialog.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -140,6 +141,16 @@ export function mountEventsShell(app, doc = document) {
     })
     .filter(Boolean);
   vueApps.push(...mountChat(app, doc));
+  const confirmApp = mountConfirmDialog(
+    {
+      idPrefix: "flow",
+      state: app.confirmDialogState,
+      accept: () => app.resolveConfirm(true),
+      cancel: () => app.resolveConfirm(false)
+    },
+    doc
+  );
+  if (confirmApp) vueApps.push(confirmApp);
   return vueApps;
 }
 
