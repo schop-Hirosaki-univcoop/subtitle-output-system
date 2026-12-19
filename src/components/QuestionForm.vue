@@ -163,11 +163,8 @@
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { createQuestionFormApi } from "../services/question-form-api.js";
 import { extractToken } from "../services/question-form-context.js";
-import {
-  GENRE_OPTIONS,
-  MAX_RADIO_NAME_LENGTH,
-  MAX_QUESTION_LENGTH,
-} from "../lib/question-form-constants.js";
+import { GENRE_OPTIONS, MAX_RADIO_NAME_LENGTH, MAX_QUESTION_LENGTH } from "../lib/question-form-constants.js";
+import { validateQuestionForm } from "../lib/form-validation.js";
 import {
   countGraphemes,
   normalizeMultiline,
@@ -194,26 +191,6 @@ import { useFormState } from "../composables/useFormState.js";
 import { useFormValidation } from "../composables/useFormValidation.js";
 import { useFormSubmission } from "../composables/useFormSubmission.js";
 import { useFormReset } from "../composables/useFormReset.js";
-
-/**
- * フォーム送信時のバリデーション失敗を表す独自エラー。
- */
-class FormValidationError extends Error {
-  constructor(message, { focus } = {}) {
-    super(message);
-    this.name = "FormValidationError";
-    this.focus = typeof focus === "function" ? focus : null;
-  }
-
-  invokeFocus() {
-    if (!this.focus) return;
-    try {
-      this.focus();
-    } catch (error) {
-      console.error("Failed to focus field after validation error", error);
-    }
-  }
-}
 
 // データベースとのやり取り（src/services/question-form-api.js）
 const api = createQuestionFormApi();
@@ -391,56 +368,23 @@ const hasValidContext = () => {
   return Boolean(context.value && token.value);
 };
 
+/**
+ * 入力を整えて確かめます。まちがいは各欄の下に出し、最初の欄にフォーカスを移す。
+ * @returns {null | { radioName: string, question: string, questionLength: number, genre: string }} 送れないときは null
+ */
 const getSanitizedFormData = () => {
+  const { values, errors } = validateQuestionForm({ radioName: radioName.value, question: question.value, genre: genre.value });
+  radioName.value = values.radioName;
+  question.value = values.question;
   clearAllFieldErrors();
-  let hasError = false;
-
-  const sanitizedName = sanitizeRadioName(radioName.value, MAX_RADIO_NAME_LENGTH);
-  if (radioName.value !== sanitizedName) {
-    radioName.value = sanitizedName;
+  Object.entries(errors).forEach(([key, message]) => setFieldError(key, message));
+  const inputs = { radioName: radioNameInputRef, question: questionInputRef, genre: genreSelectRef };
+  const [firstKey] = Object.keys(errors);
+  if (firstKey) {
+    inputs[firstKey].value?.focus();
+    return null;
   }
-  if (!sanitizedName) {
-    setFieldError('radioName', 'ラジオネームを入力してください。');
-    hasError = true;
-  }
-
-  const normalizedQuestion = normalizeMultiline(question.value).trim();
-  if (question.value !== normalizedQuestion) {
-    question.value = normalizedQuestion;
-  }
-
-  const qLength = countGraphemes(normalizedQuestion);
-
-  if (!qLength) {
-    setFieldError('question', '質問内容を入力してください。');
-    hasError = true;
-  } else if (qLength > MAX_QUESTION_LENGTH) {
-    setFieldError('question', `質問は${MAX_QUESTION_LENGTH}文字以内で入力してください。`);
-    hasError = true;
-  }
-
-  const selectedGenre = genre.value;
-  if (!selectedGenre) {
-    setFieldError('genre', 'ジャンルを選択してください。');
-    hasError = true;
-  } else if (!GENRE_OPTIONS.includes(selectedGenre)) {
-    setFieldError('genre', 'ジャンルの選択が正しくありません。');
-    hasError = true;
-  }
-
-  if (hasError) {
-    // 最初のエラーフィールドにフォーカス
-    if (fieldErrors.value.radioName) {
-      radioNameInputRef.value?.focus();
-    } else if (fieldErrors.value.question) {
-      questionInputRef.value?.focus();
-    } else if (fieldErrors.value.genre) {
-      genreSelectRef.value?.focus();
-    }
-    throw new FormValidationError("入力内容に誤りがあります。各項目を確認してください。");
-  }
-
-  return { radioName: sanitizedName, question: normalizedQuestion, questionLength: qLength, genre: selectedGenre };
+  return values;
 };
 
 const handleSubmit = async (event) => {
@@ -458,17 +402,9 @@ const handleSubmit = async (event) => {
     return;
   }
 
-  // カスタムバリデーションを先に実行（GLフォームと同様）
-  let formData;
-  try {
-    formData = getSanitizedFormData();
-  } catch (error) {
-    if (error instanceof FormValidationError) {
-      // エラーは各フィールドの下に表示されているため、フィードバックは不要
-      return;
-    }
-    throw error;
-  }
+  // まちがいは各欄の下に出ているので、知らせは出さない
+  const formData = getSanitizedFormData();
+  if (!formData) return;
 
   const controller = startSubmissionController();
   setBusy(true);
