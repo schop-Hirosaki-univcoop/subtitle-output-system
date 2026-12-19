@@ -162,7 +162,6 @@ export class AuthManager {
       this.app.contextManager.resetPageContextSelection();
       this.app.contextManager.applyContextToState();
       Questions.updateScheduleContext(this.app, { selectionConfirmed: false });
-      this.app.uiRenderer.renderChannelBanner();
       this.app.channelManager.evaluateScheduleConflict();
     }
     if (this.app.pendingExternalContext) {

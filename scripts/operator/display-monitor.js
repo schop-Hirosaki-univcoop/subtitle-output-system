@@ -2,8 +2,8 @@
 // - ページ（display.html）があるか（開いたときに1回確かめる）
 // - 選んでいるイベントのセッション（render/events/{eventId}/sessions）の購読
 // - 在席（render/displayPresence）の購読と、古い在席の片付け（30秒ごと）
-// 結果は app.state（displayAsset・displaySession・displaySessions・isDisplaySessionActive・channelAssignment）に入れ、
-// 変わったら送出の操作・バナー・質問の一覧を作り直す。答えの出し方は display-status.js。
+// 結果は app.state（displayAsset・displaySession・displaySessions・isDisplaySessionActive・channelAssignment）に入れる。
+// バナーと送出の操作は、その代入を見て描き直る（view-refresh.js）。答えの出し方は display-status.js。
 import { database, ref, onValue, remove, displayPresenceRootRef, getDisplayPresenceEntryRef } from "../shared/firebase/client.js";
 import { displaySessionsPath } from "../shared/rtdb-paths.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
@@ -96,8 +96,6 @@ export class DisplayMonitor {
       .then((available) => {
         this.state.displayAsset = displayAssetStatusFrom(available);
         this.assetProbe = null;
-        this.app.refreshActionPanel();
-        this.app.uiRenderer.renderChannelBanner();
         return available;
       });
     return this.assetProbe;
@@ -162,9 +160,7 @@ export class DisplayMonitor {
       eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
 
     this.app.updateScheduleContext();
-    this.app.refreshActionPanel();
     this.app.renderQuestions();
-    this.app.uiRenderer.renderChannelBanner();
     this.app.channelManager.evaluateScheduleConflict();
   }
 
@@ -208,7 +204,6 @@ export class DisplayMonitor {
   /** セッションと在席から、つながっているかを決め直し、変わったら知らせます */
   evaluate() {
     const state = this.state;
-    const previous = state.isDisplaySessionActive;
     const connected = hasDisplayConnection({
       sessions: state.displaySessions,
       presence: this.presence,
@@ -228,7 +223,6 @@ export class DisplayMonitor {
       );
     }
     state.displaySessionLastActive = next;
-    if (previous !== next) this.app.refreshActionPanel();
   }
 
   /** 購読とタイマーをすべて止めます（ログアウトなど） */
