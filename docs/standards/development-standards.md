@@ -955,10 +955,7 @@ try {
 export function createApiClient(authInstance, onAuthStateChanged) {
   // 実装
   return {
-    apiPost: async (endpoint, payload) => {
-      /* ... */
-    },
-    fireAndForgetApi: async (endpoint, payload) => {
+    apiPost: async (payload) => {
       /* ... */
     },
     logAction: async (action, details) => {
