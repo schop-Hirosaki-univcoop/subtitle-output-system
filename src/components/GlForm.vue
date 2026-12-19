@@ -312,9 +312,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { ref as dbRef, get, push, set, serverTimestamp } from '../../scripts/shared/firebase/sdk-database.js';
-import { getFirebaseDatabase } from '../../scripts/shared/firebase/app.js';
-import { loadGlFormContext, submitGlApplication } from '../../scripts/gl-form/gl-form-service.js';
+import { createGlFormApi } from '../../scripts/gl-form/gl-form-api.js';
 import {
   CUSTOM_OPTION_VALUE,
   ensureString,
@@ -337,8 +335,8 @@ import { useFormGuard } from '../composables/useFormGuard.js';
 import { useFormState } from '../composables/useFormState.js';
 import { useFormValidation } from '../composables/useFormValidation.js';
 
-// Firebase初期化
-const database = getFirebaseDatabase();
+// データベースとのやり取り（scripts/gl-form/gl-form-api.js）
+const api = createGlFormApi();
 
 // 定数
 const GRADE_OPTIONS = ['1年', '2年', '3年', '4年', '修士1年', '修士2年', '博士1年', '博士2年', '博士3年', 'その他（備考欄に記入してください）'];
@@ -563,12 +561,7 @@ const collectShifts = () => {
 
 const prepareForm = async () => {
   clearContextGuard();
-  const params = new URLSearchParams(window.location.search || '');
-  const context = await loadGlFormContext({
-    database,
-    slug: params.get('evt'),
-    ops: { ref: dbRef, get },
-  });
+  const context = await api.loadContext();
   if (context.status !== 'ready') {
     setContextGuard(context.message);
     return;
@@ -727,51 +720,23 @@ const handleSubmit = async (event) => {
     return;
   }
 
-  const facultyValue = ensureString(faculty.value);
-  const academic = collectAcademicPathState();
-  const departmentSegment = academic.path[academic.path.length - 1];
-  const department = ensureString(departmentSegment?.value);
-  const shifts = collectShifts();
-  const academicPath = academic.path
-    .map((segment) => ({
-      label: ensureString(segment.label),
-      value: ensureString(segment.value),
-      display: ensureString(segment.displayLabel ?? segment.value),
-      isCustom: Boolean(segment.isCustom),
-    }))
-    .filter((segment) => segment.value);
-  const nameValue = ensureString(name.value);
-  const emailValue = ensureString(email.value);
-  const payload = {
-    name: nameValue,
-    phonetic: ensureString(phonetic.value),
-    grade: ensureString(grade.value),
-    gender: ensureString(gender.value),
-    faculty: facultyValue,
-    department,
-    academicPath,
-    email: emailValue,
-    club: ensureString(club.value),
-    note: ensureString(note.value),
-    shifts,
-    eventId: eventId.value,
-    slug: slug.value,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+  const fields = {
+    name: name.value,
+    phonetic: phonetic.value,
+    grade: grade.value,
+    gender: gender.value,
+    faculty: faculty.value,
+    academicPath: collectAcademicPathState().path,
+    email: email.value,
+    club: club.value,
+    note: note.value,
+    shifts: collectShifts(),
+    privacyConsent: privacyConsent.value,
   };
-  if (privacyConsent.value) {
-    payload.privacyConsent = true;
-  }
-  if (!payload.note) {
-    delete payload.note;
-  }
-  if (!payload.gender) {
-    delete payload.gender;
-  }
   setSubmitting(true);
   setFeedback('送信しています…', 'progress');
   try {
-    await submitGlApplication({ database, eventId: eventId.value, payload, ops: { ref: dbRef, push, set } });
+    await api.submit({ eventId: eventId.value, slug: slug.value, fields });
     setFeedback('応募を受け付けました。ご協力ありがとうございます。', 'success');
     // フォームをリセット
     name.value = '';

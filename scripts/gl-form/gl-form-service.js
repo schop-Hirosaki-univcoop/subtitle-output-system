@@ -40,6 +40,64 @@ const UNAVAILABLE_MESSAGES = {
 
 const unavailable = (status) => ({ status, message: UNAVAILABLE_MESSAGES[status] });
 
+/** 募集 URL の ?evt= から slug を取り出します（無ければ空） */
+export function readGlFormSlug(search = "") {
+  return ensureString(new URLSearchParams(search || "").get("evt"));
+}
+
+/**
+ * 応募フォームの入力から、保存する中身を作ります。学部の下の所属は、いちばん下の段を department にする。
+ * 空の性別と備考は保存しない。作った日時・更新した日時は timestamp（serverTimestamp() など）を入れる。
+ * @param {{
+ *   eventId: string,
+ *   slug: string,
+ *   timestamp: unknown,
+ *   fields: {
+ *     name?: string, phonetic?: string, grade?: string, gender?: string, faculty?: string, email?: string,
+ *     club?: string, note?: string, shifts?: Record<string, boolean>, privacyConsent?: boolean,
+ *     academicPath?: Array<{ label?: string, value?: string, displayLabel?: string, isCustom?: boolean }>
+ *   }
+ * }} params
+ */
+export function buildGlApplicationPayload({ eventId, slug, timestamp, fields }) {
+  const path = Array.isArray(fields.academicPath) ? fields.academicPath : [];
+  const departmentSegment = path[path.length - 1];
+  const payload = {
+    name: ensureString(fields.name),
+    phonetic: ensureString(fields.phonetic),
+    grade: ensureString(fields.grade),
+    gender: ensureString(fields.gender),
+    faculty: ensureString(fields.faculty),
+    department: ensureString(departmentSegment?.value),
+    academicPath: path
+      .map((segment) => ({
+        label: ensureString(segment.label),
+        value: ensureString(segment.value),
+        display: ensureString(segment.displayLabel ?? segment.value),
+        isCustom: Boolean(segment.isCustom)
+      }))
+      .filter((segment) => segment.value),
+    email: ensureString(fields.email),
+    club: ensureString(fields.club),
+    note: ensureString(fields.note),
+    shifts: fields.shifts || {},
+    eventId,
+    slug,
+    createdAt: timestamp,
+    updatedAt: timestamp
+  };
+  if (fields.privacyConsent) {
+    payload.privacyConsent = true;
+  }
+  if (!payload.note) {
+    delete payload.note;
+  }
+  if (!payload.gender) {
+    delete payload.gender;
+  }
+  return payload;
+}
+
 /**
  * 募集 URL の slug から、フォームに必要な情報を読み込みます。
  * 受付期間外・リンクが無効などで応募できない場合は、理由（status）と案内（message）を返します。
