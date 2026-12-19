@@ -918,15 +918,19 @@ input[type="checkbox"]{
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:var(--space-item);
+  gap:var(--space-related);
+  container-type:inline-size;
 }
 
+/* 質問カード：1件1行。左からチェック（と班）・名前とジャンル・質問文。一覧が狭いときは質問文を次の行に回す（@container は rem で書く。em だと一覧の小さい字の大きさで測られる） */
 .q-card{
   position:relative;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  border-radius:var(--radius-surface);
+  display:grid;
+  grid-template-columns:auto 16rem minmax(0, 1fr);
+  grid-template-areas:"check head text";
+  align-items:start;
+  gap:var(--space-related) var(--space-item);
+  border-radius:var(--radius-control);
   --card-bg:linear-gradient(180deg, rgba(17,24,37,.9), rgba(11,16,26,.94));
   --card-border:rgba(46,68,96,.68);
   --card-hover-border:#3b5672;
@@ -939,7 +943,7 @@ input[type="checkbox"]{
   background:var(--card-bg);
   border:0.0625rem solid var(--card-border);
   box-shadow:var(--card-shadow);
-  padding:var(--padding-surface);
+  padding:var(--padding-control);
   color:var(--txt);
   transition:border-color .18s ease, box-shadow .18s ease;
   width:100%;
@@ -1059,8 +1063,16 @@ input[type="checkbox"]{
   transform:translate(-50%, -50%);
 }
 
-/* 上段：RN & 班・状態 */
+@container (max-width: 32rem){
+  .q-card{
+    grid-template-columns:auto minmax(0, 1fr);
+    grid-template-areas:"check head" "check text";
+  }
+}
+
+/* 名前・ジャンル・状態（STANDBY・ON AIR） */
 .q-head{
+  grid-area:head;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -1100,12 +1112,9 @@ input[type="checkbox"]{
   color:rgba(216,236,255,.92);
 }
 .q-corner{
-  position:absolute;
-  top:clamp(0.5rem, 1.3vw,1rem);
-  right:clamp(0.5rem, 1.5vw,1rem);
+  grid-area:check;
   display:flex;
   align-items:center;
-  justify-content:flex-end;
   gap:var(--space-related);
 }
 .q-group{
@@ -1144,15 +1153,16 @@ input[type="checkbox"]{
 .q-card.is-answered .q-check:hover{ box-shadow:0 0 0 0.0625rem rgba(148,163,184,.28) inset; }
 .q-card.is-answered .q-check:focus-within{ box-shadow:0 0 0 0.0625rem rgba(148,163,184,.35) inset; }
 
-/* 下段：質問文 */
+/* 質問文：カードでいちばん読むところなので、本文の大きさにする */
 .q-text{
-  font-size:0.75rem;
-  line-height:1.7;
+  grid-area:text;
+  font-size:0.875rem;
+  line-height:1.6;
   letter-spacing:0.0078125em;
   color:#f5f8ff;
 }
 
-/* 右上：チェックボックス（バッチ操作） */
+/* チェックボックス（バッチ操作） */
 .q-card input.row-checkbox{
   accent-color: var(--card-checkbox-accent);
 }
@@ -3776,11 +3786,18 @@ body.sidebar-overlay-open{
   background:var(--color-surface);
 }
 .op-band .status-bar{
-  flex:0 1 16rem;
+  flex:1 1 32rem;
   min-width:8rem;
   gap:var(--space-related);
 }
-.op-band .render-summary .text-soft{ -webkit-line-clamp:1; }
+/* 送出中も帯が高くならないよう、オンエアの題・質問・時刻を横に並べる */
+.op-band .render-summary{
+  flex-direction:row;
+  flex-wrap:wrap;
+  align-items:baseline;
+  column-gap:var(--space-related);
+}
+.op-band .render-summary .text-soft{ -webkit-line-clamp:1; flex:1 1 8rem; min-width:0; }
 .op-band .tab-group{
   flex-direction:row;
   align-items:center;
