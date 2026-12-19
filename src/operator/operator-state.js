@@ -63,7 +63,9 @@ export const questionSources = shallowReactive({
   eventsBranch: {},
   schedulesBranch: {},
   /** events の画面から受け取った文脈の日程（データベースに無いときだけ使う） */
-  contextSchedules: {}
+  contextSchedules: {},
+  /** Pick Up（questions/pickup）が1回でも届いたか */
+  pickupLoaded: false
 });
 
 export function resetQuestionSources() {
@@ -73,7 +75,8 @@ export function resetQuestionSources() {
     statusEvent: null,
     eventsBranch: {},
     schedulesBranch: {},
-    contextSchedules: {}
+    contextSchedules: {},
+    pickupLoaded: false
   });
 }
 

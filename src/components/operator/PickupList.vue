@@ -18,7 +18,8 @@
 
 <script setup>
 import EntityList from '../common/EntityList.vue';
-import { pickupListState as state, useToolListsActions } from '../../operator/tool-lists-state.js';
+import { useToolListsActions } from '../../operator/tool-lists-state.js';
+import { pickupView as state } from '../../operator/pickup.js';
 
 const actions = useToolListsActions().pickup;
 </script>

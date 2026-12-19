@@ -12,7 +12,8 @@
 
 <script setup>
 import EntityActionBar from '../common/EntityActionBar.vue';
-import { pickupListState as state, useToolListsActions } from '../../operator/tool-lists-state.js';
+import { useToolListsActions } from '../../operator/tool-lists-state.js';
+import { pickupView as state } from '../../operator/pickup.js';
 
 const actions = useToolListsActions().pickup;
 </script>
