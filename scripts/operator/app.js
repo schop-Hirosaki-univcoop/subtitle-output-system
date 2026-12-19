@@ -31,6 +31,7 @@ import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
+import { DISPLAY_ASSET, displayAssetStatusFrom, isDisplayAssetMissing } from "./display-asset.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
@@ -91,9 +92,8 @@ function createInitialState() {
     displaySessionLastActive: null,
     displayPresenceEntries: [],
     renderChannelOnline: null,
-    displayAssetAvailable: null,
-    isDisplayAssetChecked: false,
-    isDisplayAssetChecking: false,
+    /** display.html があるか（display-asset.js の DISPLAY_ASSET） */
+    displayAsset: DISPLAY_ASSET.UNCHECKED,
     autoLockAttemptKey: "",
     autoLockAttemptAt: 0,
     operatorPresenceEventId: "",
@@ -738,17 +738,13 @@ export class OperatorApp {
     }
     const finalize = (available) => {
       const normalized = available === true ? true : available === false ? false : null;
-      this.state.displayAssetAvailable = normalized;
-      this.state.isDisplayAssetChecked = true;
-      this.state.isDisplayAssetChecking = false;
+      this.state.displayAsset = displayAssetStatusFrom(normalized);
       this.displayAssetProbe = null;
       this.refreshActionPanel();
       this.renderChannelBanner();
       return normalized;
     };
-    if (!this.state.isDisplayAssetChecking) {
-      this.state.isDisplayAssetChecking = true;
-    }
+    this.state.displayAsset = DISPLAY_ASSET.CHECKING;
     if (typeof window === "undefined" || typeof fetch !== "function") {
       return Promise.resolve(finalize(true));
     }
@@ -1573,9 +1569,7 @@ export class OperatorApp {
       }
     }
     
-    const assetChecked = this.state.isDisplayAssetChecked === true;
-    const assetAvailable = this.state.displayAssetAvailable !== false;
-    const allowActive = !assetChecked || assetAvailable;
+    const allowActive = !isDisplayAssetMissing(this.state.displayAsset);
     const nextActive = allowActive && hasActiveConnection;
     this.state.isDisplaySessionActive = nextActive;
 

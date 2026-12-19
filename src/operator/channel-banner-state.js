@@ -16,8 +16,7 @@ export const channelBannerState = reactive({
  * バナーに出す文と「固定」のボタンを決めます。
  * @param {{
  *   shown: boolean,                // イベントを選んでいて、使える人か
- *   assetChecked: boolean,         // display.html があるか確かめ終わったか
- *   assetAvailable: boolean,       // display.html があるか
+ *   assetMissing: boolean,         // display.html が無いと分かっているか
  *   renderOnline: boolean,         // ディスプレイの画面との接続
  *   displaySessionActive: boolean, // ディスプレイのセッションがあるか
  *   displayActive: boolean,        // ディスプレイが動いているか
@@ -30,8 +29,7 @@ export const channelBannerState = reactive({
 export function computeChannelBanner(input) {
   const {
     shown,
-    assetChecked,
-    assetAvailable,
+    assetMissing,
     renderOnline,
     displaySessionActive,
     displayActive,
@@ -40,7 +38,6 @@ export function computeChannelBanner(input) {
     assignmentSummary = "",
     canLock
   } = input;
-  const assetMissing = assetChecked && !assetAvailable;
   let status;
   if (assetMissing) {
     status = { text: "ディスプレイのページ（display.html）が見つかりません。", alert: true };

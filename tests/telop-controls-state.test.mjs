@@ -6,8 +6,7 @@ import { sideTelopSummary, sideTelopSelection } from "../src/operator/side-telop
 
 // ディスプレイがつながっていて、日程も合っている状態
 const online = {
-  assetChecked: true,
-  assetAvailable: true,
+  assetMissing: false,
   renderOnline: true,
   sessionActive: true,
   displayOnline: true,
@@ -73,7 +72,7 @@ test("ディスプレイが使えないときは、送出も送出クリアも�
   assert.equal(notConnected.showClear, false);
   assert.equal(notConnected.editDisabled, true);
 
-  assert.equal(computeActionPanel({ ...online, assetAvailable: false }).info, "ディスプレイのページ（display.html）が見つかりません");
+  assert.equal(computeActionPanel({ ...online, assetMissing: true }).info, "ディスプレイのページ（display.html）が見つかりません");
   assert.equal(computeActionPanel({ ...online, renderOnline: false }).info, "ディスプレイの画面との接続が切れています");
 });
 

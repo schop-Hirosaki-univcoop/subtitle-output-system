@@ -1,5 +1,6 @@
 // channel-manager.js: チャンネルとスケジュール管理を担当します。
 import { normalizeScheduleId, getRenderStatePath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
+import { isDisplayAssetMissing } from "./display-asset.js";
 import { auth, onValue, getRenderRef } from "./firebase.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
@@ -533,9 +534,7 @@ export class ChannelManager {
     const label = String(scheduleLabel || "").trim();
     const silent = options?.silent === true;
     const takeover = options?.takeover === true;
-    const assetChecked = this.app.state.isDisplayAssetChecked === true;
-    const assetAvailable = this.app.state.displayAssetAvailable !== false;
-    if (assetChecked && !assetAvailable) {
+    if (isDisplayAssetMissing(this.app.state.displayAsset)) {
       const message = "ディスプレイのページ（display.html）が配置されていないため固定できません。";
       if (!silent) {
         this.app.toast(message, "error");
