@@ -1,4 +1,4 @@
-// operator-context.js: 埋め込みのテロップ操作（window.operatorEmbed.setContext）に渡す文脈を、選んでいるものから作ります。
+// operator-context.js: テロップ操作が扱う文脈（イベント・日程・確定した日程）を、events の画面で選んでいるものから作ります。
 // Vue にも DOM にも Firebase にも依存しない。
 import { ensureString } from "../../scripts/shared/text.js";
 import { derivePresenceScheduleKey } from "../../scripts/shared/presence-keys.js";

@@ -4,6 +4,9 @@ import { mountOperatorUi } from "../../src/operator/mount.js";
 import { setDictionaryPanelActive } from "./panels/dictionary-panel.js";
 import { setLogsPanelActive } from "./panels/logs-panel.js";
 import { toggleSideTelopPanel } from "./panels/side-telop-panel.js";
+import { watch } from "vue";
+import { operatorContext } from "../../src/events/operator-embed.js";
+import { operatorContextSignature } from "../../src/lib/operator-context.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
 const app = new OperatorApp();
@@ -12,13 +15,16 @@ app.init();
 // OperatorApp の生成直後にマウントするので、質問の一覧を取りこぼさない
 mountOperatorUi(app);
 
+// events の画面で選んでいるもの（文脈）が変わったら、テロップ操作の state に入れる
+watch(
+  () => operatorContextSignature(operatorContext.value),
+  () => app.contextManager.applyEventsContext(operatorContext.value)
+);
+
 if (typeof window !== "undefined") {
   // 埋め込み先から操作できるよう operatorEmbed API を提供します。
   window.operatorEmbed = {
     app,
-    setContext(context) {
-      return app.contextManager.setExternalContext(context);
-    },
     waitUntilReady() {
       return app.contextManager.waitUntilReady();
     },

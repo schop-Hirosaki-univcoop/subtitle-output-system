@@ -1,10 +1,10 @@
 // operator-embed.js: events の画面に埋め込んだテロップ操作（scripts/operator。window.operatorEmbed）とつなぎます。
-// - 選んでいるものから文脈を作り（src/lib/operator-context.js）、変わったら setContext で渡す
+// - 選んでいるものから文脈を作る（src/lib/operator-context.js）。テロップ操作は、これを見張って state に入れる
 // - ルビ辞書・操作ログのパネルを開いた・閉じたことを渡す（開いたときに読み込む）
 // - ログインしたら、先に読み込んでおく（テロップ操作のパネルを開いたときに待たないように）
 // テロップ操作を Vue のアプリに入れたら（第3段）、これはなくなる。
 import { computed, effectScope, watch } from "vue";
-import { buildOperatorContext, operatorContextSignature } from "../lib/operator-context.js";
+import { buildOperatorContext } from "../lib/operator-context.js";
 import { authState } from "./auth-state.js";
 import { selectionState, selectedEvent, eventSchedules, activePanel } from "./selection-state.js";
 import { isScheduleSelectionCommitted } from "./shell-state.js";
@@ -46,14 +46,6 @@ export const operatorContext = computed(() =>
   })
 );
 
-async function applyContext(context) {
-  const hasSelection = Boolean(context.eventId || context.scheduleId || context.eventName || context.scheduleLabel);
-  // 何も選んでいなくて、まだ読み込んでもいなければ、読み込まない
-  if (!hasSelection && !window.operatorEmbed?.app) return;
-  const embed = await ensureOperatorEmbed();
-  embed?.setContext?.(context);
-}
-
 /** ルビ辞書・操作ログのパネルを開いているか（開いたときに読み込む） */
 async function applyToolPanels(panel) {
   const state = { dictionary: panel === "dictionary", logs: panel === "logs" };
@@ -75,19 +67,6 @@ export function resetOperatorEmbed() {
 export function initOperatorEmbed() {
   const scope = effectScope(true);
   scope.run(() => {
-    let applied = "";
-    watch(
-      () => operatorContextSignature(operatorContext.value),
-      (signature) => {
-        if (signature === applied) return;
-        applied = signature;
-        applyContext(operatorContext.value).catch((error) => {
-          applied = "";
-          console.error("テロップ操作に文脈を渡せませんでした", error);
-        });
-      },
-      { immediate: true }
-    );
     watch(activePanel, (panel) => {
       applyToolPanels(panel).catch((error) => console.error("ルビ辞書・操作ログを開けませんでした", error));
     });

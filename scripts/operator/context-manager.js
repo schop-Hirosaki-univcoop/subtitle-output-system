@@ -1,6 +1,4 @@
-// context-manager.js: ページコンテキストと外部コンテキストの管理を担当します。
-import { parseChannelParams } from "../shared/channel-paths.js";
-import { auth } from "../shared/firebase/client.js";
+// context-manager.js: events の画面で選んでいるもの（文脈）を、テロップ操作の state に入れます。
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
@@ -8,20 +6,16 @@ import * as Questions from "./questions.js";
 
 /**
  * コンテキスト管理クラス
- * ページコンテキスト（URLパラメータ）と外部コンテキスト（埋め込み環境）の管理を行います。
+ * テロップ操作はいつも events の画面に埋め込まれていて、文脈は events の画面の選択の状態から来る。
  */
 export class ContextManager {
   constructor(app) {
     this.app = app;
   }
 
-  /**
-   * URLクエリや埋め込み設定からイベント/日程情報を解析し、ページコンテキストとして返却します。
-   * エラーに強い実装とし、欠落値には空文字を設定します。
-   * @returns {{ eventId: string, scheduleId: string, eventName: string, scheduleLabel: string, startAt: string, endAt: string, scheduleKey: string }}
-   */
-  extractPageContext() {
-    const context = {
+  /** 文脈が何も選ばれていないときの形 */
+  static emptyPageContext() {
+    return {
       eventId: "",
       scheduleId: "",
       eventName: "",
@@ -30,35 +24,6 @@ export class ContextManager {
       endAt: "",
       scheduleKey: ""
     };
-    if (typeof window === "undefined") {
-      return context;
-    }
-    try {
-      const params = new URLSearchParams(window.location.search || "");
-      const channel = parseChannelParams(params);
-      context.eventId = channel.eventId || "";
-      context.scheduleId = channel.scheduleId || "";
-      context.eventName = String(params.get("eventName") ?? "").trim();
-      context.scheduleLabel = String(params.get("scheduleLabel") ?? params.get("scheduleName") ?? "").trim();
-      context.startAt = String(params.get("startAt") ?? params.get("scheduleStart") ?? params.get("start") ?? "").trim();
-      context.endAt = String(params.get("endAt") ?? params.get("scheduleEnd") ?? params.get("end") ?? "").trim();
-      const rawScheduleKey = String(params.get("scheduleKey") ?? "").trim();
-      context.scheduleKey = derivePresenceScheduleKey(
-        context.eventId,
-        {
-          scheduleKey: rawScheduleKey,
-          scheduleId: context.scheduleId,
-          scheduleLabel: context.scheduleLabel
-        }
-      );
-      const hasInitialSelection = Boolean(context.eventId || context.scheduleId || context.scheduleKey);
-      if (hasInitialSelection) {
-        context.selectionConfirmed = false;
-      }
-    } catch (error) {
-      // Ignore malformed page context payloads.
-    }
-    return context;
   }
 
   /**
@@ -145,21 +110,13 @@ export class ContextManager {
   }
 
   /**
-   * 埋め込み環境などから渡された外部コンテキストをstateに適用します。
-   * 受領直後にpresence同期と表示の更新を実行します。
+   * events の画面で選んでいるもの（src/events/operator-embed.js の operatorContext）を、state に入れます。
+   * ログインの準備が済む前は入れない（済んだときに renderLoggedInUi が、その時の選択を入れる）。
    * @param {Record<string, any>} context
    */
-  setExternalContext(context = {}) {
-    const ownerUid = ensureString(context.ownerUid || context.operatorUid || context.uid);
-    if (ownerUid) {
-      const currentUid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");
-      if (!currentUid) {
-        this.app.pendingExternalContext = { ...context };
-        return;
-      }
-      if (ownerUid !== currentUid) {
-        return;
-      }
+  applyEventsContext(context = {}) {
+    if (!this.app.isAuthorized) {
+      return;
     }
     const eventId = ensureString(context.eventId);
     const scheduleId = ensureString(context.scheduleId);
