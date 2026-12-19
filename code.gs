@@ -616,67 +616,138 @@ function logAction_(principal, actionType, details) {
   return { ok: true, id: name };
 }
 
-// === RTDBバックアップ用シート(backups)を用意する =========
-// アクティブなスプレッドシート内に "backups" という名前のシートを確保し、
-// 存在しなければ新規作成する。
-// 1行目には [Timestamp, Data] というヘッダを自動で挿入する。
-// RTDB全体スナップショットをJSON文字列で保存するための置き場。
+// === RTDB のバックアップ ==========================================
+// DB 全体を JSON にして、スプレッドシートの "rtdbBackups" シートに保存する。
+// スプレッドシートの1つのセルは 50,000 文字までなので、JSON を区切って複数の行に分けて入れる。
+//   列: [Timestamp, BackupId, Part, Parts, Data]（同じ BackupId の行が1回分。Part は 1 から）
+// 以前の "backups" シート（[Timestamp, Data] の1行で1回分）は読むだけにする（新しいシートにまだ無いときの復元用）。
+const BACKUP_SHEET_NAME = "rtdbBackups";
+const LEGACY_BACKUP_SHEET_NAME = "backups";
+const BACKUP_HEADER = ["Timestamp", "BackupId", "Part", "Parts", "Data"];
+// セルの上限（50,000 文字）より小さくする
+const BACKUP_CHUNK_LENGTH = 40000;
+
 function ensureBackupSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheetName = "backups";
-  let sheet = ss.getSheetByName(sheetName);
+  let sheet = ss.getSheetByName(BACKUP_SHEET_NAME);
   if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
+    sheet = ss.insertSheet(BACKUP_SHEET_NAME);
   }
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Timestamp", "Data"]);
+    sheet.appendRow(BACKUP_HEADER);
   }
   return sheet;
 }
 
-// === RTDB全体のスナップショットをbackupsシートに保存する ===
-// Firebase Realtime Database のルート("/")を丸ごと取得し、
-// スプレッドシート "backups" の末尾に
-//   [取得時刻, JSON文字列化したスナップショット]
-// の形式で1行追記する。
-// rowCountは、ヘッダ行を除いたバックアップ件数。
+/** 文字列を size 文字ずつに区切る（空なら1つの空文字） */
+function splitIntoChunks_(text, size) {
+  const value = String(text || "");
+  if (!value) return [""];
+  const chunks = [];
+  for (let index = 0; index < value.length; index += size) {
+    chunks.push(value.slice(index, index + size));
+  }
+  return chunks;
+}
+
+/**
+ * 区切って保存したバックアップの行から、最新の1回分の JSON を組み立てる。
+ * rows は [Timestamp, BackupId, Part, Parts, Data] の配列（ヘッダを除いたシートの順）。
+ * 最新の1回分の行がそろっていなければ（途中で失敗した保存など）、その前の回を使う。
+ * @returns {{ timestamp: unknown, json: string } | null}
+ */
+function assembleLatestBackup_(rows) {
+  const groups = new Map();
+  const order = [];
+  rows.forEach((row) => {
+    const backupId = String(row[1] || "").trim();
+    if (!backupId) return;
+    if (!groups.has(backupId)) {
+      groups.set(backupId, { timestamp: row[0], parts: Number(row[3]) || 0, chunks: new Map() });
+      order.push(backupId);
+    }
+    groups.get(backupId).chunks.set(Number(row[2]) || 0, String(row[4] == null ? "" : row[4]));
+  });
+  for (let index = order.length - 1; index >= 0; index -= 1) {
+    const group = groups.get(order[index]);
+    if (!group.parts || group.chunks.size !== group.parts) continue;
+    const pieces = [];
+    for (let part = 1; part <= group.parts; part += 1) {
+      if (!group.chunks.has(part)) {
+        pieces.length = 0;
+        break;
+      }
+      pieces.push(group.chunks.get(part));
+    }
+    if (pieces.length === group.parts) {
+      return { timestamp: group.timestamp, json: pieces.join("") };
+    }
+  }
+  return null;
+}
+
+// === RTDB全体のスナップショットを保存する ===
 function backupRealtimeDatabase_() {
   const token = getFirebaseAccessToken_();
   const snapshot = fetchRtdb_("", token) || {};
   const sheet = ensureBackupSheet_();
   const now = new Date();
-  sheet.appendRow([now, JSON.stringify(snapshot)]);
+  const backupId = Utilities.getUuid();
+  const chunks = splitIntoChunks_(JSON.stringify(snapshot), BACKUP_CHUNK_LENGTH);
+  const rows = chunks.map((chunk, index) => [now, backupId, index + 1, chunks.length, chunk]);
+  const startRow = sheet.getLastRow() + 1;
+  // Data の列は書式なしテキストにする（"=" や数字で始まる区切りが、式や数値として読まれないように）
+  sheet.getRange(startRow, 5, rows.length, 1).setNumberFormat("@");
+  sheet.getRange(startRow, 1, rows.length, BACKUP_HEADER.length).setValues(rows);
   return {
     timestamp: toIsoJst_(now),
-    rowCount: Math.max(0, sheet.getLastRow() - 1),
+    parts: chunks.length,
   };
 }
 
-// === backupsシートの最新バックアップからRTDBを復元する ===
-// backupsシートの一番下の行(最新のバックアップ)を取得し、
-// JSONをパースしてRTDBのルート("/")にそのままputする。
+/** 最新のバックアップを読む。新しいシートに無ければ、以前の "backups" シートの最後の行を読む */
+function readLatestBackup_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(BACKUP_SHEET_NAME);
+  if (sheet && sheet.getLastRow() >= 2) {
+    const rows = sheet
+      .getRange(2, 1, sheet.getLastRow() - 1, BACKUP_HEADER.length)
+      .getValues();
+    const latest = assembleLatestBackup_(rows);
+    if (latest) return latest;
+  }
+  const legacy = ss.getSheetByName(LEGACY_BACKUP_SHEET_NAME);
+  if (legacy && legacy.getLastRow() >= 2) {
+    const [[rawTimestamp, rawPayload]] = legacy
+      .getRange(legacy.getLastRow(), 1, 1, 2)
+      .getValues();
+    if (rawPayload) {
+      return { timestamp: rawTimestamp, json: String(rawPayload) };
+    }
+  }
+  return null;
+}
+
+// === 最新のバックアップから RTDB を復元する ===
 // 誤操作などでデータが壊れたときに、直近の状態に巻き戻す用途。
-// バックアップが無い・壊れている場合はエラーを投げる。
+// バックアップが無い・壊れている場合はエラーを投げる（DB には何も書かない）。
 function restoreRealtimeDatabase_() {
-  const sheet = ensureBackupSheet_();
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) {
+  const latest = readLatestBackup_();
+  if (!latest) {
     throw new Error("バックアップが存在しません。");
   }
-  const [[rawTimestamp, rawPayload]] = sheet
-    .getRange(lastRow, 1, 1, 2)
-    .getValues();
-  if (!rawPayload) {
+  if (!latest.json) {
     throw new Error("バックアップデータが空です。");
   }
   let data;
   try {
-    data = JSON.parse(rawPayload);
+    data = JSON.parse(latest.json);
   } catch (error) {
     throw new Error("バックアップデータの解析に失敗しました。");
   }
   const token = getFirebaseAccessToken_();
   putRtdb_("", data, token);
+  const rawTimestamp = latest.timestamp;
   const timestamp =
     rawTimestamp instanceof Date
       ? toIsoJst_(rawTimestamp)
