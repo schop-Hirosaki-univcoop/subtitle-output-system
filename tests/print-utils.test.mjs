@@ -288,3 +288,20 @@ test('logPrint functions handle undefined console gracefully', () => {
   // エラーが発生しないことを確認
   assert(true);
 });
+
+test('buildEventSelectionPrintHtml は、日程の開始・終了の時刻を入れて作れる', () => {
+  // 時刻を文字にする関数が消えていて、日程のあるイベントを印刷しようとすると例外になっていた
+  const { html } = buildEventSelectionPrintHtml({
+    events: [
+      {
+        id: 'evt_1',
+        name: '春の説明会',
+        schedules: [{ id: 'sch_1', label: '1日目', startAt: '2027-01-05T10:00:00+09:00', endAt: '2027-01-05T12:30:00+09:00' }]
+      }
+    ],
+    generatedAt: new Date('2027-01-01T09:00:00+09:00')
+  });
+  assert.match(html, /春の説明会/);
+  assert.match(html, /10:00/);
+  assert.match(html, /12:30/);
+});
