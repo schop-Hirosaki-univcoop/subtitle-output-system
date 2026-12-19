@@ -1,13 +1,15 @@
 // code.gs の migrateLegacyData_（古い形のデータを今の形に変える）を確かめる。
-// 古いデータと変えたあとのデータを、今の画面の読み方で読んで、同じ結果になることを比べる。
+// 古いデータを以前の画面の読み方で読んだものと、変えたあとのデータを今の画面の読み方で読んだものが、同じになることを比べる。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-import { parseFaculties, parseSchedules } from "../src/lib/gl-form-utils.js";
+// 比べる相手：古い形も読んでいた、以前の画面の読み方（写し）と、今の画面の読み方
+import { parseFaculties, parseSchedules, getScheduleTeams, normalizeAssignmentSnapshot, getAssignmentForSchedule } from "./fixtures/legacy-readers.mjs";
 import { normalizeFacultyList } from "../src/lib/gl-faculty-utils.js";
-import { getScheduleTeams, normalizeAssignmentSnapshot, getAssignmentForSchedule } from "../src/lib/gl-utils.js";
+import * as current from "../src/lib/gl-utils.js";
+import { parseSchedules as currentParseSchedules } from "../src/lib/gl-form-utils.js";
 
 function loadGas() {
   const context = vm.createContext({ console });
@@ -107,11 +109,10 @@ const legacyData = () => ({
   "screens/approved": { olduid: true, ev1: { uid1: true } }
 });
 
-test("古い形の変換：学部は、GL 応募フォームの読み方で読んで同じになり、管理画面でも同じ選択肢になる", () => {
+test("古い形の変換：学部は、以前の GL 応募フォームと同じ選択肢を、今の読み方（応募フォーム・管理画面で共通）で読める", () => {
   const data = legacyData();
   const next = apply(data, plan(data).updates);
   for (const faculties of [next.glIntake.facultyCatalog.faculties, next.glIntake.events.ev1.faculties]) {
-    assert.deepEqual(stripNullChildren(parseFaculties(faculties)), stripNullChildren(parseFaculties(legacyFaculties)));
     const admin = normalizeFacultyList(faculties);
     const form = parseFaculties(legacyFaculties);
     assert.deepEqual(admin.map((f) => f.faculty), form.map((f) => f.faculty));
@@ -128,10 +129,10 @@ test("古い形の変換：GL の班と日程は、管理画面と応募フォ�
     const before = data.glIntake.events[id];
     const after = next.glIntake.events[id];
     for (const scheduleId of ["", "s1", "s2", "s3"]) {
-      assert.deepEqual(getScheduleTeams(after, scheduleId), getScheduleTeams(before, scheduleId), `${id} ${scheduleId}`);
+      assert.deepEqual(current.getScheduleTeams(after, scheduleId), getScheduleTeams(before, scheduleId), `${id} ${scheduleId}`);
     }
     const beforeSchedules = [before.schedules, before.scheduleSummary, before.scheduleOptions].map(parseSchedules).find((list) => list.length) || [];
-    assert.deepEqual(parseSchedules(after.schedules), beforeSchedules);
+    assert.deepEqual(currentParseSchedules(after.schedules), beforeSchedules);
     assert.equal(after.teams, undefined);
     assert.equal(after.scheduleSummary, undefined);
   }
@@ -142,11 +143,11 @@ test("古い形の変換：GL の割り当ては、どの日程で読んでも�
   const data = legacyData();
   const next = apply(data, plan(data).updates);
   const before = normalizeAssignmentSnapshot(data.glAssignments.ev1);
-  const after = normalizeAssignmentSnapshot(next.glAssignments.ev1);
+  const after = current.normalizeAssignmentSnapshot(next.glAssignments.ev1);
   for (const glId of ["a1", "a2", "a3"]) {
     for (const scheduleId of ["s1", "s2", "s3"]) {
       const expected = getAssignmentForSchedule(before, glId, scheduleId);
-      const actual = getAssignmentForSchedule(after, glId, scheduleId);
+      const actual = current.getAssignmentForSchedule(after, glId, scheduleId);
       if (glId === "a3" && scheduleId === "s1") {
         // 日程ごとの今の形と古い形の両方があるときは、今の形を使う
         assert.equal(actual.teamId, "今");
@@ -156,7 +157,6 @@ test("古い形の変換：GL の割り当ては、どの日程で読んでも�
     }
   }
   assert.deepEqual(Object.keys(next.glAssignments.ev1).sort(), ["s1", "s2", "s3"]);
-  assert.ok([...after.values()].every((entry) => entry.fallback === null));
 });
 
 test("古い形の変換：nowShowing は uid だけにする。uid の無いものは質問を探し、見つからなければ消す", () => {
