@@ -29,7 +29,7 @@
       </p>
     </ContextBanner>
     <!-- 利用制限表示: 認証エラーなどフォームを非表示にするガード -->
-    <ContextGuard :message="contextGuardMessage" id="context-guard" />
+    <ContextGuard :message="guardMessage" id="context-guard" />
 
       <!-- 質問フォーム: ラジオネームと質問本文をサーバーへ送信 -->
       <form
@@ -140,10 +140,10 @@
         </FormField>
 
         <FormActions
-          :is-busy="isBusy"
-          :disabled="isBusy || isLocked"
-          :feedback-message="feedbackMessage"
-          :feedback-type="feedbackType"
+          :is-busy="isSubmitting"
+          :disabled="isSubmitting || isLocked"
+          :feedback-message="feedback.message"
+          :feedback-type="feedback.type"
           button-id="submit-button"
           feedback-id="form-feedback"
         />
@@ -160,7 +160,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from "vue";
+import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
 import { createQuestionFormApi } from "../services/question-form-api.js";
 import { extractToken } from "../services/question-form-context.js";
 import { GENRE_OPTIONS, MAX_RADIO_NAME_LENGTH, MAX_QUESTION_LENGTH } from "../lib/question-form-constants.js";
@@ -184,13 +184,8 @@ import ContextBanner from "./ContextBanner.vue";
 import FormActions from "./FormActions.vue";
 import FormMeta from "./FormMeta.vue";
 import FormField from "./FormField.vue";
-import FormFieldError from "./FormFieldError.vue";
-import { useFormFeedback } from "../composables/useFormFeedback.js";
-import { useFormGuard } from "../composables/useFormGuard.js";
-import { useFormState } from "../composables/useFormState.js";
+import { useIntakeForm } from "../composables/useIntakeForm.js";
 import { useFormValidation } from "../composables/useFormValidation.js";
-import { useFormSubmission } from "../composables/useFormSubmission.js";
-import { useFormReset } from "../composables/useFormReset.js";
 
 // データベースとのやり取り（src/services/question-form-api.js）
 const api = createQuestionFormApi();
@@ -198,11 +193,16 @@ const api = createQuestionFormApi();
 // フォーム状態
 const token = ref("");
 
-// 共通Composables
-const { isLocked, isBusy, isDirty, setBusy, setDirty, unlockForm } = useFormState();
-const { submittingController, abortPendingSubmission, startSubmissionController, clearSubmissionController } = useFormSubmission({
-  createController: () => createSubmissionController(),
-});
+// フォームの段階（確かめている・使えない・入力できる・送信中）と知らせ
+const { phase, guardMessage, isLocked, isSubmitting, feedback, block, setFeedback, clearFeedback } = useIntakeForm({ guardId: "context-guard" });
+/** 何か書いたか（書きかけで閉じようとしたら確かめる） */
+const isDirty = ref(false);
+/** 送信中の送信（止めるため） */
+let pendingSubmission = null;
+const abortPendingSubmission = () => {
+  pendingSubmission?.abort();
+  pendingSubmission = null;
+};
 const { fieldErrors, setFieldError, clearFieldError, clearAllFieldErrors } = useFormValidation();
 
 // コンテキスト情報
@@ -213,15 +213,6 @@ const contextBanner = ref({
   scheduleText: "",
 });
 
-// 共通Composables
-const { feedbackMessage, feedbackType, setFeedback, clearFeedback } = useFormFeedback();
-const { contextGuardMessage, setContextGuard, clearContextGuard, } = useFormGuard({
-  onLock: () => {
-    isLocked.value = true;
-    isBusy.value = false;
-  },
-  guardElementId: 'context-guard',
-});
 const guidance = ref("");
 
 // Computed
@@ -253,10 +244,8 @@ const questionLength = computed(() => {
 // メソッド
 const lockFormWithMessage = (message) => {
   abortPendingSubmission();
-  setContextGuard(message);
+  block(message);
 };
-
-// 送信処理はuseFormSubmissionで管理
 
 const prepareContext = async () => {
   const extractedToken = extractToken();
@@ -305,25 +294,18 @@ const applyContext = (normalizedContext) => {
   };
 
   guidance.value = normalizedContext.guidance || "";
-  clearContextGuard();
-  unlockFormForContext();
-  setDirty(false);
+  phase.value = "ready";
 };
 
 const resetFormForContext = () => {
   // ラジオネームはリセットしない
   question.value = "";
   genre.value = "";
-  setDirty(false);
-};
-
-const unlockFormForContext = () => {
-  unlockForm();
-  setBusy(false);
+  isDirty.value = false;
 };
 
 const handleFormInput = () => {
-  setDirty(true);
+  isDirty.value = true;
 };
 
 const handleReset = () => {
@@ -359,7 +341,7 @@ const handleRadioNameInput = (event) => {
 };
 
 const handleGenreChange = () => {
-  setDirty(true);
+  isDirty.value = true;
   // 変更時にエラーをクリア
   clearFieldError('genre');
 };
@@ -391,7 +373,8 @@ const handleSubmit = async (event) => {
   event.preventDefault();
   clearFeedback();
 
-  // フォームがロックされている場合は送信しない
+  // 使えない・送信中のときは送らない
+  if (isSubmitting.value) return;
   if (isLocked.value) {
     setFeedback("フォームがロックされています。アクセス情報を確認してください。", "error");
     return;
@@ -406,9 +389,10 @@ const handleSubmit = async (event) => {
   const formData = getSanitizedFormData();
   if (!formData) return;
 
-  const controller = startSubmissionController();
-  setBusy(true);
-  setFeedback("送信中です…", "");
+  const controller = createSubmissionController();
+  pendingSubmission = controller;
+  phase.value = "submitting";
+  setFeedback("送信中です…", "progress");
 
   try {
     const { token: submissionToken, submission } = buildSubmissionPayload({
@@ -429,38 +413,23 @@ const handleSubmit = async (event) => {
     console.error(error);
     setFeedback(error.message || "送信時にエラーが発生しました。", "error");
   } finally {
-    clearSubmissionController(controller);
-    setBusy(false);
+    if (pendingSubmission === controller) pendingSubmission = null;
+    if (phase.value === "submitting") phase.value = "ready";
   }
 };
 
+/** 送れたら知らせを出し、質問とジャンルを空にして質問の欄に戻る（ラジオネームは残す） */
 const handleSubmitSuccess = (result) => {
-  if (result?.queueProcessed) {
-    setFeedback("送信しました。ありがとうございました！", "success");
-  } else {
-    setFeedback("送信しました。反映まで数秒かかる場合があります。", "success");
-  }
-  resetFormAfterSubmission();
+  setFeedback(
+    result?.queueProcessed ? "送信しました。ありがとうございました！" : "送信しました。反映まで数秒かかる場合があります。",
+    "success"
+  );
+  resetFormForContext();
+  void nextTick(() => questionInputRef.value?.focus());
 };
-
-// フォームリセット（ラジオネームはリセットしない）
-const { resetForm: resetFormAfterSubmission } = useFormReset({
-  fields: {
-    question,
-    genre,
-  },
-  excludeFields: ['radioName'], // ラジオネームはリセットしない
-  onReset: () => {
-    setDirty(false);
-    // フォーカスを質問入力欄に移動
-    setTimeout(() => {
-      questionInputRef.value?.focus();
-    }, 0);
-  },
-});
 
 const handleBeforeUnload = (event) => {
-  if (isDirty.value && !submittingController.value) {
+  if (isDirty.value && !isSubmitting.value) {
     event.preventDefault();
     event.returnValue = "";
   }
