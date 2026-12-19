@@ -455,7 +455,7 @@ operatorChat/
 ### 6.2 Google Apps Script (GAS)
 
 - **エンドポイント**: HTTPS POST
-- **認証**: ID Token による認証
+- **認証**: ID Token による認証（すべての action で確かめる。ログインなしで呼べる action は無い）
 - **CORS 対応**: 適切な CORS ヘッダー設定
 - **アクション**: `doPost()` で `action` パラメータにより振り分け
 - **スプレッドシート連携**: Google スプレッドシートへの読み書き機能
@@ -464,9 +464,6 @@ operatorChat/
 
 #### 主要アクション
 
-- `submitQuestion`: 質問投稿（非認証）
-- `processQuestionQueue`: 質問キュー処理
-- `processQuestionQueueForToken`: トークン単位のキュー処理（非認証）
 - `ensureAdmin`: 管理者権限の確認
 - `fetchSheet`: スプレッドシートデータの取得
 - `lockDisplaySchedule`: ディスプレイの日程ロック
