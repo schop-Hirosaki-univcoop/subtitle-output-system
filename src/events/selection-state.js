@@ -21,7 +21,9 @@ export const selectionState = shallowReactive({
   committedScheduleId: "",
   committedScheduleLabel: "",
   /** 開いているパネル（PANEL_CONFIG のキー） */
-  activePanel: "events"
+  activePanel: "events",
+  /** 日程を確定してテロップ操作へ進む途中の行き先（在席に選んでいる日程を書くため。進み終えると ""） */
+  pendingTarget: ""
 });
 
 /** 開いているパネル（PANEL_CONFIG に無ければイベント） */
@@ -101,6 +103,7 @@ export function resetSelection() {
     eventCommitted: false,
     committedScheduleId: "",
     committedScheduleLabel: "",
-    activePanel: "events"
+    activePanel: "events",
+    pendingTarget: ""
   });
 }

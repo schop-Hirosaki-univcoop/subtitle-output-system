@@ -19,6 +19,8 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { operatorPresenceEntries } from "../../src/events/presence-state.js";
+import { findAssignedSchedule, findScheduleByIdOrAlias } from "../../src/lib/presence-entries.js";
 import { createSchedule, updateSchedule, deleteSchedule } from "../../src/services/schedules-data.js";
 import { resolveScheduleFormValues } from "../../src/lib/schedule-form.js";
 import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../../src/services/events-data.js";
@@ -60,7 +62,6 @@ import { EventChat } from "./panels/chat-panel.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
-import { EventFirebaseManager } from "./managers/firebase-manager.js";
 import { EventScheduleConflictManager } from "./managers/schedule-conflict-manager.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventChatReadManager } from "./managers/chat-read-manager.js";
@@ -225,8 +226,6 @@ export class EventAdminApp {
     this.uiRenderer = new EventUIRenderer(this);
     // メタノートを適用（uiRenderer初期化後）
     this.uiRenderer.applyMetaNote();
-    // Firebase操作を初期化
-    this.firebaseManager = new EventFirebaseManager(this);
     // 日程の競合処理（ディスプレイの割り当てを正解として判定する）を初期化
     this.scheduleConflictManager = new EventScheduleConflictManager(this);
     // auth のアタッチ後に ToolCoordinator を初期化する
@@ -236,13 +235,13 @@ export class EventAdminApp {
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
     this.print = new EventPrintManager(this);
-    // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
-    // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     this.chatReads = new EventChatReadManager(this);
     this.layout = new EventLayoutManager(this);
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
+    // 在席が届いたら、競合のダイアログに出す「誰がどの日程を開いているか」を新しくする
+    watch(operatorPresenceEntries, () => this.scheduleConflictManager.refresh());
     watch(activePanel, (panel) => {
       this.tools.gl.setPanelActive(panel === "gl");
       this.layout.updateChatHeight();
@@ -370,7 +369,6 @@ export class EventAdminApp {
     this.chat.handleAuthChange(null);
     this.chatReads.startListener(null);
     this.fullscreen.promptShown = false;
-    this.firebaseManager.clearHostPresence();
     this.events = [];
     this.renderEvents();
     this.stateManager.notifyEventListeners();
@@ -412,7 +410,6 @@ export class EventAdminApp {
     } finally {
       this.eventsLoadingTracker.end();
       this.clearLoadingIndicators();
-      this.firebaseManager.syncHostPresence("auth-refresh");
     }
   }
 
@@ -593,9 +590,6 @@ export class EventAdminApp {
       this.stateManager.notifySelectionListeners("host");
     }
     this.stateManager.notifyEventListeners();
-    this.firebaseManager.syncHostPresence(
-      eventChanged ? "event-change" : scheduleChanged ? "schedule-change" : "events-sync"
-    );
 
     return this.events;
   }
@@ -706,11 +700,10 @@ export class EventAdminApp {
     const changed = previous !== normalized;
     if (changed) {
       this.eventSelectionCommitted = false;
-      this.firebaseManager.clearHostPresence();
     }
     if (changed) {
       this.tools.resetContext({ reason: "event-change" });
-      this.setHostCommittedSchedule("", { reason: "event-change", sync: false, updateContext: false, force: true });
+      this.setHostCommittedSchedule("", { updateContext: false });
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -728,7 +721,6 @@ export class EventAdminApp {
     this.renderEvents();
     // 日程一覧・日程のまとめ・見出し・フローボタン・選択の注記・パネル・ツールの文脈・競合の表示を更新する
     this.updateScheduleStateFromSelection(preferredScheduleId);
-    this.firebaseManager.syncOperatorPresenceSubscription();
     this.scheduleConflictManager.syncSubscription();
   }
 
@@ -739,10 +731,7 @@ export class EventAdminApp {
     }
     if (!this.eventSelectionCommitted) {
       this.eventSelectionCommitted = true;
-      // 前と同じ中身でも、在席を必ず送り直す（比べているのは firebaseManager の署名）
-      this.firebaseManager.hostPresenceLastSignature = "";
     }
-    this.firebaseManager.syncHostPresence(reason);
     
     // イベント選択確定後に内部スタッフ登録チェック
     this.promptInternalStaffRegistration(eventId);
@@ -760,12 +749,7 @@ export class EventAdminApp {
       this.selectedScheduleId = "";
       this.tools.resetContext({ clearDataset: true });
       if (previousScheduleId && previousScheduleId === this.hostCommittedScheduleId) {
-        this.setHostCommittedSchedule("", {
-          reason: "schedule-unavailable",
-          sync: true,
-          updateContext: false,
-          force: true
-        });
+        this.setHostCommittedSchedule("", { updateContext: false });
       }
     }
   }
@@ -887,12 +871,12 @@ export class EventAdminApp {
       return;
     }
 
-    const assignment = this.firebaseManager.getAssignedScheduleFromPresence();
+    const assignment = findAssignedSchedule(operatorPresenceEntries.value, this.schedules, this.currentUser?.uid, this.selectedEventId);
     const committedId = this.hostCommittedScheduleId;
     let targetScheduleId = committedId;
 
     if (!targetScheduleId && assignment?.scheduleId) {
-      const assignedSchedule = assignment.schedule || this.firebaseManager.findScheduleByIdOrAlias(assignment.scheduleId);
+      const assignedSchedule = assignment.schedule || findScheduleByIdOrAlias(this.schedules, assignment.scheduleId);
       if (assignedSchedule) {
         targetScheduleId = ensureString(assignedSchedule.id);
       }
@@ -906,7 +890,7 @@ export class EventAdminApp {
       return;
     }
 
-    const schedule = this.firebaseManager.findScheduleByIdOrAlias(targetScheduleId);
+    const schedule = findScheduleByIdOrAlias(this.schedules, targetScheduleId);
     if (!schedule) {
       const fallbackPanel = this.navigationManager.getOperatorPanelFallbackTarget({ preferSchedules: true });
       const normalizedTarget = fallbackPanel === "operator" ? "schedules" : fallbackPanel;
@@ -959,9 +943,6 @@ export class EventAdminApp {
     this.navigationManager.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
     this.scheduleConflictManager.refresh();
-    if (this.eventSelectionCommitted) {
-      this.firebaseManager.syncHostPresence("schedule-sync");
-    }
   }
 
   renderScheduleList() {
@@ -1240,43 +1221,28 @@ export class EventAdminApp {
 
 
 
-  setHostCommittedSchedule(
-    scheduleId,
-    {
-      schedule = null,
-      reason = "state-change",
-      sync = true,
-      updateContext = true,
-      force = false
-    } = {}
-  ) {
-    // EventFirebaseManager に委譲（Firebase関連の処理）
-    const changed = this.firebaseManager.setHostCommittedSchedule(scheduleId, {
-      schedule,
-      reason,
-      sync,
-      force
-    });
-    
-    const normalizedId = ensureString(scheduleId);
-    
-    // UI関連の処理
+  /**
+   * テロップ操作に使う日程を確定します（"" で外す）。在席は、確定した日程から自動で書き直される（useHostPresence.js）。
+   * ディスプレイの割り当ては、ここでは変えない（日程を確定して進むときの scheduleConflictManager.claimForNavigation だけが GAS に頼む）。
+   * @param {string} scheduleId
+   * @param {{ schedule?: object | null, updateContext?: boolean }} [options] updateContext：競合の判定をし直す
+   * @returns {boolean} 変わったか
+   */
+  setHostCommittedSchedule(scheduleId, { schedule = null, updateContext = true } = {}) {
+    const id = ensureString(scheduleId);
+    const resolved = id && schedule?.id === id ? schedule : findScheduleByIdOrAlias(this.schedules, id);
+    const label = id ? ensureString(resolved?.label) || id : "";
+    const changed = this.hostCommittedScheduleId !== id || this.hostCommittedScheduleLabel !== label;
+    this.hostCommittedScheduleId = id;
+    this.hostCommittedScheduleLabel = label;
     if (updateContext) {
       this.uiRenderer.updateScheduleConflictState();
     }
-    if (changed) {
-      this.renderScheduleList();
-    }
-    // ディスプレイの割り当ての変更は、ここでは行わない。
-    // 日程確定時の handleFlowNavigation → scheduleConflictManager.claimForNavigation だけが GAS に頼む。
     return changed;
   }
 
 
   clearOperatorPresenceState() {
-    // EventFirebaseManager に委譲
-    this.firebaseManager.clearOperatorPresenceState();
-    // app固有のプロパティをクリア
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
@@ -1297,13 +1263,7 @@ export class EventAdminApp {
       return false;
     }
     const schedule = this.getSelectedSchedule();
-    const changed = this.setHostCommittedSchedule(scheduleId, {
-      schedule,
-      reason,
-      sync: true,
-      updateContext: false,
-      force: true
-    });
+    const changed = this.setHostCommittedSchedule(scheduleId, { schedule, updateContext: false });
     if (this.tools?.syncOperatorContext) {
       this.tools
         .syncOperatorContext({ force: true, reason: "schedule-commit" })

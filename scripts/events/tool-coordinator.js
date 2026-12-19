@@ -1,4 +1,5 @@
 // tool-coordinator.js: イベント向けツール同期のハブとなるコーディネーターモジュールです。
+import { presenceState } from "../../src/events/presence-state.js";
 import { logError } from "./helpers.js";
 import { OperatorToolManager } from "./panels/operator-panel.js";
 import { PANEL_CONFIG } from "./config.js";
@@ -201,7 +202,7 @@ export class ToolCoordinator {
           scheduleId: committedScheduleId,
           scheduleLabel: baseContext.committedScheduleLabel
         },
-        ensureString(this.app?.firebaseManager?.hostPresenceSessionId)
+        presenceState.sessionId
       );
     }
 
@@ -213,7 +214,7 @@ export class ToolCoordinator {
         baseContext.scheduleKey = derivePresenceScheduleKey(
           eventIdForKey,
           { scheduleId: scheduleIdForKey, scheduleLabel: scheduleLabelForKey },
-          ensureString(this.app?.firebaseManager?.hostPresenceSessionId)
+          presenceState.sessionId
         );
       }
     }

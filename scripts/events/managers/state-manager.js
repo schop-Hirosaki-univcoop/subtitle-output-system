@@ -1,6 +1,7 @@
 // state-manager.js: イベント管理画面の状態管理を担当します。
 // 選んでいるものの正本は src/events/selection-state.js。ここは、選択が変わったことを埋め込みのツールに知らせるリスナーと、その文脈を作る。
 
+import { presenceState } from "../../../src/events/presence-state.js";
 import { ensureString } from "../../shared/text.js";
 import { logError } from "../helpers.js";
 import { derivePresenceScheduleKey } from "../../shared/presence-keys.js";
@@ -179,13 +180,13 @@ export class EventStateManager {
       ? derivePresenceScheduleKey(
           ensureString(event?.id || ""),
           { scheduleId: committedScheduleId, scheduleLabel: committedScheduleLabel },
-          ensureString(this.app.firebaseManager?.hostPresenceSessionId)
+          presenceState.sessionId
         )
       : "";
     const scheduleKey = derivePresenceScheduleKey(
       ensureString(event?.id || ""),
       { scheduleId, scheduleLabel },
-      ensureString(this.app.firebaseManager?.hostPresenceSessionId)
+      presenceState.sessionId
     );
     return {
       eventId: event?.id || "",
