@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { toastState, showToast, dismissToast, removeToast, TOAST_DEFAULT_DURATION } from "../src/operator/toast-state.js";
-import { consensusToastTitle, setConsensusToast, consensusToastState } from "../src/events/consensus-toast-state.js";
+import { consensusToastTitle, showConsensusToast, hideConsensusToast, consensusToastState } from "../src/events/consensus-toast-state.js";
 
 test("知らせ：足すと一覧に入る。種類は success・warning・error（知らないものは success）。時間を決めなければ4秒", () => {
   toastState.items.splice(0);
@@ -36,8 +36,10 @@ test("知らせ：空の文は出さない。dismiss で消え始め、removeToa
 test("日程の確定の知らせ：日程の名前があれば「○○で進行します」", () => {
   assert.equal(consensusToastTitle("1日目"), "テロップ操作は「1日目」で進行します");
   assert.equal(consensusToastTitle(""), "テロップ操作の日程が確定しました");
-  setConsensusToast({ label: " 1日目 ", byline: "山田" });
-  assert.deepEqual({ ...consensusToastState }, { label: "1日目", range: "", byline: "山田" });
-  setConsensusToast();
-  assert.deepEqual({ ...consensusToastState }, { label: "", range: "", byline: "" });
+  showConsensusToast({ label: " 1日目 ", byline: "山田" });
+  assert.deepEqual({ ...consensusToastState }, { visible: true, label: "1日目", range: "", byline: "山田" });
+  hideConsensusToast();
+  assert.equal(consensusToastState.visible, false);
+  // 中身は、消える動きの間も残す
+  assert.equal(consensusToastState.label, "1日目");
 });

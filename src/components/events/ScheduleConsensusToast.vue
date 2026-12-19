@@ -1,5 +1,5 @@
-<!-- ScheduleConsensusToast.vue: 「テロップ操作は○○で進行します」の知らせの中身（#flow-schedule-consensus-toast にマウントする）。
-     出し入れは scripts/events/managers/ui-renderer.js の showScheduleConsensusToast・hideScheduleConsensusToast -->
+<!-- ScheduleConsensusToast.vue: 「テロップ操作は○○で進行します」の知らせの中身（AppDialogs.vue の #flow-schedule-consensus-toast の中に置く）。
+     出し入れは consensus-toast-state.js の showConsensusToast（3秒で消える） -->
 <template>
   <template v-if="state.label || state.range || state.byline">
     <div>{{ consensusToastTitle(state.label) }}</div>

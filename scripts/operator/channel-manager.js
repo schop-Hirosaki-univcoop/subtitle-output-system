@@ -654,7 +654,7 @@ export class ChannelManager {
    * presence情報と割当を照合し、衝突ダイアログの表示や自動ロックを制御します。
    */
   evaluateScheduleConflict() {
-    // 日程の競合の判断とダイアログは、イベント管理画面（scripts/events/managers/schedule-conflict-manager.js）が担当する。
+    // 日程の競合の判断とダイアログは、イベント管理画面（src/events/schedule-conflict.js）が担当する。
     // ここでは「ディスプレイに割り当てが無いとき、自分の日程を設定する」ことだけを行う。
     // GAS には「割り当て無し」を前提として送るので、先に誰かが設定していたら上書きしない（docs/schedule-conflict.md）。
     if (this.app.state?.selectionConfirmed !== true) {

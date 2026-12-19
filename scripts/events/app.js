@@ -19,6 +19,7 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { initScheduleConflict, claimForNavigation, resetConflict } from "../../src/events/schedule-conflict.js";
 import { operatorPresenceEntries } from "../../src/events/presence-state.js";
 import { findAssignedSchedule, findScheduleByIdOrAlias } from "../../src/lib/presence-entries.js";
 import { createSchedule, updateSchedule, deleteSchedule } from "../../src/services/schedules-data.js";
@@ -62,7 +63,6 @@ import { EventChat } from "./panels/chat-panel.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
-import { EventScheduleConflictManager } from "./managers/schedule-conflict-manager.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventChatReadManager } from "./managers/chat-read-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
@@ -226,8 +226,6 @@ export class EventAdminApp {
     this.uiRenderer = new EventUIRenderer(this);
     // メタノートを適用（uiRenderer初期化後）
     this.uiRenderer.applyMetaNote();
-    // 日程の競合処理（ディスプレイの割り当てを正解として判定する）を初期化
-    this.scheduleConflictManager = new EventScheduleConflictManager(this);
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
@@ -235,13 +233,18 @@ export class EventAdminApp {
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
     this.print = new EventPrintManager(this);
-    this.scheduleConsensusToastTimer = 0;
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     this.chatReads = new EventChatReadManager(this);
     this.layout = new EventLayoutManager(this);
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
-    // 在席が届いたら、競合のダイアログに出す「誰がどの日程を開いているか」を新しくする
-    watch(operatorPresenceEntries, () => this.scheduleConflictManager.refresh());
+    // 日程の競合（ディスプレイの割り当ての購読と判定。src/events/schedule-conflict.js）
+    this.stopScheduleConflict = initScheduleConflict({
+      api: this.api,
+      openDialog: (id) => this.openDialog(document.getElementById(id)),
+      showPanel: (panel) => this.navigationManager.showPanel(panel),
+      setCommittedSchedule: (scheduleId) => this.setHostCommittedSchedule(scheduleId),
+      followSchedule: (schedule) => this.followDisplaySchedule(schedule)
+    });
     watch(activePanel, (panel) => {
       this.tools.gl.setPanelActive(panel === "gl");
       this.layout.updateChatHeight();
@@ -703,7 +706,7 @@ export class EventAdminApp {
     }
     if (changed) {
       this.tools.resetContext({ reason: "event-change" });
-      this.setHostCommittedSchedule("", { updateContext: false });
+      this.setHostCommittedSchedule("");
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -721,7 +724,6 @@ export class EventAdminApp {
     this.renderEvents();
     // 日程一覧・日程のまとめ・見出し・フローボタン・選択の注記・パネル・ツールの文脈・競合の表示を更新する
     this.updateScheduleStateFromSelection(preferredScheduleId);
-    this.scheduleConflictManager.syncSubscription();
   }
 
   confirmEventSelection({ reason = "event-confirm" } = {}) {
@@ -749,7 +751,7 @@ export class EventAdminApp {
       this.selectedScheduleId = "";
       this.tools.resetContext({ clearDataset: true });
       if (previousScheduleId && previousScheduleId === this.hostCommittedScheduleId) {
-        this.setHostCommittedSchedule("", { updateContext: false });
+        this.setHostCommittedSchedule("");
       }
     }
   }
@@ -942,7 +944,6 @@ export class EventAdminApp {
     this.renderScheduleList();
     this.navigationManager.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
-    this.scheduleConflictManager.refresh();
   }
 
   renderScheduleList() {
@@ -1194,7 +1195,7 @@ export class EventAdminApp {
       // ディスプレイの割り当てを自分の日程にするよう GAS に頼む。
       // 他の人が別の日程を表示中なら、ダイアログで判断してもらってから遷移する（遷移は manager が続ける）
       this.navigationManager.clearPendingNavigationTimer();
-      const canProceed = await this.scheduleConflictManager.claimForNavigation({
+      const canProceed = await claimForNavigation({
         target: normalized,
         originPanel
       });
@@ -1214,30 +1215,42 @@ export class EventAdminApp {
 
 
 
-  clearScheduleConsensusState({ reason = "" } = {}) {
-    this.scheduleConflictManager.reset();
-    this.uiRenderer.hideScheduleConsensusToast();
-  }
 
 
 
   /**
+   * 競合のダイアログで「ディスプレイの日程に合わせる」を選んだとき：その日程を選んで確定し、テロップ操作の文脈を合わせる。
+   * @param {{ id: string }} schedule
+   */
+  followDisplaySchedule(schedule) {
+    if (this.selectedScheduleId !== schedule.id) {
+      this.selectSchedule(schedule.id);
+    }
+    this.setHostCommittedSchedule(schedule.id, { schedule });
+    const tools = this.tools;
+    tools.prepareContextForSelection();
+    const sync =
+      tools.isPendingSync() || this.activePanel === "operator"
+        ? tools.syncEmbeddedTools({ reason: "conflict-follow" })
+        : tools.syncOperatorContext({ force: true, reason: "conflict-follow" });
+    sync?.catch?.((error) => logError("Failed to sync tools after following display schedule", error));
+  }
+
+  /**
    * テロップ操作に使う日程を確定します（"" で外す）。在席は、確定した日程から自動で書き直される（useHostPresence.js）。
-   * ディスプレイの割り当ては、ここでは変えない（日程を確定して進むときの scheduleConflictManager.claimForNavigation だけが GAS に頼む）。
+   * 競合の判定は、確定した日程の変化を見張ってし直す（schedule-conflict.js）。
+   * ディスプレイの割り当ては、ここでは変えない（日程を確定して進むときの claimForNavigation だけが GAS に頼む）。
    * @param {string} scheduleId
-   * @param {{ schedule?: object | null, updateContext?: boolean }} [options] updateContext：競合の判定をし直す
+   * @param {{ schedule?: object | null }} [options]
    * @returns {boolean} 変わったか
    */
-  setHostCommittedSchedule(scheduleId, { schedule = null, updateContext = true } = {}) {
+  setHostCommittedSchedule(scheduleId, { schedule = null } = {}) {
     const id = ensureString(scheduleId);
     const resolved = id && schedule?.id === id ? schedule : findScheduleByIdOrAlias(this.schedules, id);
     const label = id ? ensureString(resolved?.label) || id : "";
     const changed = this.hostCommittedScheduleId !== id || this.hostCommittedScheduleLabel !== label;
     this.hostCommittedScheduleId = id;
     this.hostCommittedScheduleLabel = label;
-    if (updateContext) {
-      this.uiRenderer.updateScheduleConflictState();
-    }
     return changed;
   }
 
@@ -1248,13 +1261,7 @@ export class EventAdminApp {
     this.eventSelectionCommitted = false;
     this.pendingNavigationTarget = "";
     this.navigationManager.clearPendingNavigationTimer();
-    this.scheduleConflictManager.setSubmitting(false);
-    this.scheduleConflictManager.setError("");
-    if (this.dom.scheduleConflictDialog) {
-      this.closeDialog(this.dom.scheduleConflictDialog);
-    }
-    this.clearScheduleConsensusState({ reason: "presence-reset" });
-    this.scheduleConflictManager.refresh();
+    resetConflict();
   }
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
@@ -1263,7 +1270,7 @@ export class EventAdminApp {
       return false;
     }
     const schedule = this.getSelectedSchedule();
-    const changed = this.setHostCommittedSchedule(scheduleId, { schedule, updateContext: false });
+    const changed = this.setHostCommittedSchedule(scheduleId, { schedule });
     if (this.tools?.syncOperatorContext) {
       this.tools
         .syncOperatorContext({ force: true, reason: "schedule-commit" })
@@ -1297,10 +1304,8 @@ export class EventAdminApp {
     if (this.stateManager) {
       this.stateManager.cleanup();
     }
-    // 日程の競合処理（割り当ての購読）のクリーンアップ
-    if (this.scheduleConflictManager) {
-      this.scheduleConflictManager.cleanup();
-    }
+    // 日程の競合処理（割り当ての購読）を止める
+    this.stopScheduleConflict?.();
     this.layout.unobserve();
     this.chatReads.stopListener();
     this.chat.dispose();
@@ -1559,15 +1564,8 @@ export class EventAdminApp {
   closeDialog(element) {
     if (!element) return;
     if (this.activeDialog === element) {
+      // 閉じたあとの後始末（保留していた競合のダイアログを出すなど）は、schedule-conflict.js が閉じたことを見張って行う
       closeDialogState(element.id);
-      // 他のダイアログ表示中に保留していた日程の競合ダイアログを、ここで出す
-      if (element !== this.dom.scheduleConflictDialog && this.scheduleConflictManager) {
-        queueMicrotask(() => this.scheduleConflictManager.refresh());
-      }
-    }
-    if (element === this.dom.scheduleConflictDialog) {
-      this.scheduleConflictManager.setError("");
-      this.pendingNavigationTarget = "";
     }
   }
 

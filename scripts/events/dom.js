@@ -41,7 +41,6 @@ export function queryDom() {
     eventDialog: document.getElementById("flow-event-dialog"),
     scheduleDialog: document.getElementById("flow-schedule-dialog"),
     scheduleConflictDialog: document.getElementById("flow-schedule-conflict-dialog"),
-    scheduleConsensusToast: document.getElementById("flow-schedule-consensus-toast"),
     confirmDialog: document.getElementById("flow-confirm-dialog"),
     internalStaffRegistrationDialog: document.getElementById("flow-internal-staff-registration-dialog"),
     glPanel: document.getElementById("flow-panel-gl"),
