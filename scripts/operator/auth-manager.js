@@ -13,6 +13,7 @@ import * as Logs from "./panels/logs-panel.js";
 import * as Pickup from "./panels/pickup-panel.js";
 import * as SideTelop from "./panels/side-telop-panel.js";
 import * as UIHelpers from "./ui-helpers.js";
+import { operatorContext } from "../../src/events/operator-embed.js";
 
 /**
  * 認証管理クラス
@@ -169,11 +170,8 @@ export class AuthManager {
       Questions.updateScheduleContext(this.app, { selectionConfirmed: false });
       this.app.channelManager.evaluateScheduleConflict();
     }
-    if (this.app.pendingExternalContext) {
-      const pendingContext = this.app.pendingExternalContext;
-      this.app.pendingExternalContext = null;
-      this.app.contextManager.setExternalContext(pendingContext);
-    }
+    // events の画面でいま選んでいるものを入れる（ログインの準備が済むまでは入れていない）
+    this.app.contextManager.applyEventsContext(operatorContext.value);
     this.app.applyPreferredSubTab();
   }
 

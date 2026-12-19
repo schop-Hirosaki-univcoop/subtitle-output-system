@@ -149,8 +149,8 @@ export class OperatorApp {
     
     // コンテキスト管理の初期化
     this.contextManager = new ContextManager(this);
-    this.pageContext = this.contextManager.extractPageContext();
-    this.initialPageContext = { ...(this.pageContext || {}) };
+    this.pageContext = ContextManager.emptyPageContext();
+    this.initialPageContext = ContextManager.emptyPageContext();
     this.contextManager.applyContextToState();
     
     // チャンネル管理の初期化
@@ -210,7 +210,6 @@ export class OperatorApp {
     this.confirmState = { resolver: null, keydownHandler: null, lastFocused: null };
     this.confirmDialogState = createConfirmDialogState();
     this.operatorIdentity = { uid: "", email: "", displayName: "" };
-    this.pendingExternalContext = null;
     this.preflightContext = null;
 
     this.toast = showToast;
