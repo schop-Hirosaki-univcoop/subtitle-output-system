@@ -23,7 +23,6 @@ import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
-import { DISPLAY_ASSET } from "./display-status.js";
 import { DisplayMonitor } from "./display-monitor.js";
 import { startViewRefresh } from "./view-refresh.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
@@ -42,63 +41,12 @@ import { PresenceManager } from "./presence-manager.js";
 import { ChannelManager } from "./channel-manager.js";
 import { UIRenderer } from "./ui-renderer.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { operatorState, operatorSession, resetOperatorState } from "../../src/operator/operator-state.js";
 import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
 // 状態管理
 // ============================================================================
-
-/**
- * オペレーター画面の初期状態を生成します。
- * @returns {object} 初期状態オブジェクト
- */
-function createInitialState() {
-  return {
-    questionsByUid: new Map(),
-    // 購読している質問の状態（questionStatus/{eventId}）。読み方は question-list-model.js の selectQuestionStatus
-    questionStatusEvent: null,
-    allQuestions: [],
-    currentSubTab: "all",
-    currentGenre: "",
-    currentSchedule: "",
-    lastNormalSchedule: "",
-    availableSchedules: [],
-    scheduleDetails: new Map(),
-    scheduleMetadata: new Map(),
-    activeEventId: "",
-    activeScheduleId: "",
-    activeEventName: "",
-    activeScheduleLabel: "",
-    committedScheduleId: "",
-    committedScheduleLabel: "",
-    committedScheduleKey: "",
-    selectionConfirmed: false,
-    eventsById: new Map(),
-    tokensByToken: new Map(),
-    selectedRowData: null,
-    lastDisplayedUid: null,
-    renderState: null,
-    displaySession: null,
-    displaySessions: [], // 複数display.htmlの同時表示に対応
-    isDisplaySessionActive: false,
-    displaySessionLastActive: null,
-    renderChannelOnline: null,
-    /** display.html があるか（display-status.js の DISPLAY_ASSET） */
-    displayAsset: DISPLAY_ASSET.UNCHECKED,
-    autoLockAttemptKey: "",
-    autoLockAttemptAt: 0,
-    operatorPresenceEventId: "",
-    operatorPresenceByUser: new Map(),
-    channelAssignment: null,
-    isChannelLocking: false,
-    sideTelopChannelKey: "",
-    sideTelopLastPushedText: "",
-    sideTelopEntries: [],
-    sideTelopActiveIndex: 0,
-    sideTelopEditingIndex: null,
-    sideTelopSelectedIndex: null
-  };
-}
 
 /** HTML に置いたボタンと、押したときに呼ぶ処理（パネルのファイルの関数。第1引数は app） */
 const DOM_EVENT_BINDINGS = [
@@ -132,13 +80,41 @@ function bindDomEvents(app) {
 }
 
 export class OperatorApp {
+  /** テロップ操作の状態（src/operator/operator-state.js） */
+  get state() {
+    return operatorState;
+  }
+
+  get isAuthorized() {
+    return operatorSession.isAuthorized;
+  }
+
+  set isAuthorized(value) {
+    operatorSession.isAuthorized = Boolean(value);
+  }
+
+  get pageContext() {
+    return operatorSession.pageContext;
+  }
+
+  set pageContext(value) {
+    operatorSession.pageContext = value && typeof value === "object" ? value : {};
+  }
+
+  get operatorIdentity() {
+    return operatorSession.operatorIdentity;
+  }
+
+  set operatorIdentity(value) {
+    operatorSession.operatorIdentity = value;
+  }
+
   /**
    * 画面構築時にDOMキャッシュと初期状態を準備し、埋め込みモードなどの文脈情報を読み取ります。
    * 重い初期化処理はinitで遅延実行するため、ここでは純粋な状態生成に留めます。
    */
   constructor() {
     this.dom = queryDom();
-    this.state = createInitialState();
     this.api = createApiClient(auth, onAuthStateChanged);
     
     // 認証管理の初期化
@@ -196,7 +172,6 @@ export class OperatorApp {
     this.sideTelopUnsubscribe = null;
     this.eventsBranch = {};
     this.schedulesBranch = {};
-    this.isAuthorized = false;
     this.dictionaryLoaded = false;
     this.logsLoaded = false;
     this.logsLoaderCompleted = false;
@@ -209,7 +184,6 @@ export class OperatorApp {
     this.editSubmitting = false;
     this.confirmState = { resolver: null, keydownHandler: null, lastFocused: null };
     this.confirmDialogState = createConfirmDialogState();
-    this.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.preflightContext = null;
 
     this.toast = showToast;
@@ -470,9 +444,7 @@ export class OperatorApp {
       this.logsUpdateTimer = null;
     }
     this.presenceManager.stopSubscription();
-    this.state.channelAssignment = null;
-    this.state.isChannelLocking = false;
-    this.state = createInitialState();
+    resetOperatorState();
     this.contextManager.resetPageContextSelection();
     this.contextManager.applyContextToState();
     // 帯の絞り込みと全選択を、初めの状態に戻す

@@ -1,19 +1,18 @@
 // question-list-controller.js: OperatorApp の state から、質問の一覧の状態（question-list-state.js）に中身を入れます。
 // OperatorApp は Vue の外で state を書き換えるため、次の2つをきっかけに state を読み直します。
 // - app.questionListRefresh（questions.js の renderQuestions から呼ばれる）
-// - 一覧が読むプロパティへの代入（state-observer.js で検知。ログアウト時の state の作り直しも含む）
+// - 一覧が読む状態の変化（src/operator/operator-state.js を見張る。ログアウトで初めに戻したときも含む）
 // 選んだ質問は state.selectedRowData に書き戻し、操作のバー（refreshActionPanel）を新しくします。
-import { nextTick, markRaw } from "vue";
+import { nextTick, markRaw, watch } from "vue";
 import {
   buildSelectedRowData,
   normalizeLiveReference,
   resolveDisplayScheduleKey
 } from "../../scripts/operator/question-list-model.js";
-import { observeProperties } from "../../scripts/operator/state-observer.js";
+import { operatorState, operatorSession } from "./operator-state.js";
 import { questionListState, visibleQuestions, setChecked, keepVisibleChecks } from "./question-list-state.js";
 
-// 一覧に使う OperatorApp のプロパティ。代入されたら読み直す（resolveNormalScheduleKey・getCurrentScheduleKey が読むものも含む）
-const OBSERVED_APP_KEYS = ["state", "pageContext"];
+// 一覧に使う状態。変わったら読み直す（resolveNormalScheduleKey・getCurrentScheduleKey が読むものも含む）
 const OBSERVED_STATE_KEYS = [
   "allQuestions",
   "selectedRowData",
@@ -76,8 +75,7 @@ export function createQuestionListController(
   { resolveNormalScheduleKey, loading, refreshActionPanel = () => {}, state = questionListState, doc = globalThis.document ?? null }
 ) {
   let refreshQueued = false;
-  let stopObservingApp = null;
-  let stopObservingState = null;
+  let stopWatching = null;
 
   /** 選んでいる質問を最新の内容で state.selectedRowData に書き戻す（絞り込みで見えなくなったら選択を外す） */
   function syncSelection() {
@@ -184,29 +182,21 @@ export function createQuestionListController(
     }
   }
 
-  function observeState(appState) {
-    stopObservingState?.();
-    stopObservingState = observeProperties(appState, OBSERVED_STATE_KEYS, requestRefresh);
-  }
-
   function start() {
     app.questionListRefresh = requestRefresh;
-    // renderQuestions を呼ばずに state を変える経路もあるので、プロパティへの代入も検知する
-    observeState(app.state);
-    stopObservingApp = observeProperties(app, OBSERVED_APP_KEYS, (key, value) => {
-      if (key === "state") observeState(value);
-      requestRefresh();
-    });
+    // renderQuestions を呼ばずに状態を変える経路もあるので、状態の変化も見張る
+    stopWatching = watch(
+      () => [...OBSERVED_STATE_KEYS.map((key) => operatorState[key]), operatorSession.pageContext],
+      requestRefresh
+    );
     refresh();
     app.dom?.cardsContainer?.addEventListener("click", handleContainerClick);
     doc?.addEventListener("keydown", handleKeydown);
   }
 
   function stop() {
-    stopObservingApp?.();
-    stopObservingApp = null;
-    stopObservingState?.();
-    stopObservingState = null;
+    stopWatching?.();
+    stopWatching = null;
     if (app.questionListRefresh === requestRefresh) app.questionListRefresh = null;
     app.dom?.cardsContainer?.removeEventListener("click", handleContainerClick);
     doc?.removeEventListener("keydown", handleKeydown);
