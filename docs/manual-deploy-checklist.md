@@ -48,7 +48,8 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 | `fix/multi-display-assignment` | code.gs | ディスプレイが2台以上あるとき、日程の設定で「現在の割り当て」を `activeSchedule` から読むようにする（再接続したディスプレイのセッションが先に並ぶと、誤って競合になり、承認し直しもできなかった）。ローテーションの保存・解除も日程の設定と同じ排他制御の中で行う | GAS を反映すれば効く。画面の変更は無いので順番の制約は無い。反映後、ディスプレイを2台つないで1台を再読み込みし、オペレーター画面のバナーの「固定」で承認し直せることを確認する | |
 | `fix/gl-intake-period` | Firebase ルール | GL 応募の受付期間（`glIntake/events/$eventId/startAt`・`endAt`）を数値で保存し、ログインしていない応募者が書き込むときに、受付期間内かをルールで確かめる | ① PR をマージ → ② ルールを反映 → ③ GL の募集を使うイベントごとに、管理画面の「GL」で募集設定を開いて **保存** し直す（保存済みの文字列の日時が数値に変わる。保存し直すまでは、そのイベントの期間はルールで確かめられない）。①〜②の間は、本番のルールが数値を受け付けないため **募集設定の保存が失敗する** | |
 | `fix/participants-read-rules` | Firebase ルール | 参加者データ（`questionIntake/participants/$eventId/$scheduleId` と `$participantId`）の `".read": true` を削除し、ログインしていない人が電話番号・メールアドレス・トークンなどを読めないようにする | **先に** このブランチを `main` にマージし、GitHub Pages のデプロイ完了を確認すること（質問フォームが名前だけを読む形に変わっている必要がある） | |
-| `gas/remove-event-acl` | code.gs | イベント単位の権限（スクリプトプロパティ `EVENT_OPERATOR_ACL`）の処理を消す。users シートのオペレーターは、どのイベントも操作できる（今の本番と同じ。本番ではこのプロパティを設定していない） | GAS を反映すれば効く（画面の変更は無い） |
+| `gas/remove-event-acl` | code.gs | イベント単位の権限（スクリプトプロパティ `EVENT_OPERATOR_ACL`）の処理を消す。users シートのオペレーターは、どのイベントも操作できる（今の本番と同じ。本番ではこのプロパティを設定していない） | GAS を反映すれば効く（画面の変更は無い） | |
+| `gas/migrate-legacy-data` | code.gs・データの変換 | 古い形のデータ（学部・GL の班と日程と割り当て・表示中の質問）を今の形に変え、名残（古い形のディスプレイの承認・応募の学籍番号など）を消す関数を追加する | code.gs を反映したあとで、C-7 の手順を1回だけ実行する（C-5・C-6 より後）。古い形を読む画面の処理を消す PR は、これを実行してからマージする | |
 
 ---
 
@@ -164,6 +165,23 @@ B-1 の手順3で保存したルールを、同じ手順で貼り付けて公開
   2. 実行ログの `summary` を確認します（`deletedFlatRecords`: 削除する古い状態の数、`deletedStrayFields`: 日程のノードに混ざった余分な値の数、`keptScheduleNodes`: 残す日程のノードの数）。
   3. 問題なければ `cleanupFlatQuestionStatus` を選んで **実行** します。
   4. もう一度 `cleanupFlatQuestionStatusDryRun` を実行し、`deletedFlatRecords` と `deletedStrayFields` が 0 になっていれば完了です。
+
+
+### C-7. 古い形のデータを今の形に変える（1回だけ）
+
+`gas/migrate-legacy-data` を反映したあとで、1回だけ実行します（C-5・C-6 より後に実行してください）。
+
+- 何をするか（変え方は、今の画面が古い形を読むときと同じなので、画面に出るものは変わりません）:
+  - 学部の一覧（`glIntake/facultyCatalog` と GL の募集設定）を、今の形（`unitTree`）にします。
+  - GL の募集設定の班（`teams` → `defaultTeams`、日程ごとの班）と日程（`scheduleSummary`・`scheduleOptions` → `schedules`）を、今の形にします。
+  - GL の割り当てのうち、日程を問わない古い形（`glAssignments/{イベントID}/{応募ID}`）を、日程ごとの形にします。
+  - 表示中の質問（`render/events/…/nowShowing`）を、質問の uid だけにします。uid の無い古い形は、名前と質問文から質問を探し、見つからなければ消します。
+  - 名残を消します：日程のローテーション、日程の参加者数・班、質問フォームのリンクの空の参加者の項目、送信エラーの記録、応募の学籍番号（#767）、古い形のディスプレイの承認（`screens/approved` の直下で値が `true` のもの。#835）。
+- 手順:
+  1. Apps Script エディタ上部の関数の選択欄で `migrateLegacyDataDryRun` を選び、**実行** します。何も書き換えずに、件数を「実行ログ」に表示します。
+  2. 実行ログの `summary` を確認します（`converted…`: 今の形に変えるものの数、`cleared…`・`removed…`: 消すものの数）。
+  3. 問題なければ `migrateLegacyData` を選んで **実行** します。
+  4. もう一度 `migrateLegacyDataDryRun` を実行し、すべての件数が 0 になっていれば完了です。
 
 ---
 
