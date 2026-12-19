@@ -447,7 +447,7 @@ export async function handleBatchUnanswer(app) {
   });
   
   if (answeredUids.length === 0) {
-    app.toast("選択された質問の中に、未回答に戻す対象（回答済みの質問）がありません。", "info");
+    app.toast("選択された質問の中に、未回答に戻す対象（回答済みの質問）がありません。", "warning");
     return;
   }
   
@@ -794,7 +794,7 @@ function exportNormalQuestionsCsv(app, { answered }) {
     .sort((a, b) => Number(b.__ts || 0) - Number(a.__ts || 0));
 
   if (filtered.length === 0) {
-    app.toast("出力対象の通常質問がありません。", "info");
+    app.toast("出力対象の通常質問がありません。", "warning");
     return;
   }
 
