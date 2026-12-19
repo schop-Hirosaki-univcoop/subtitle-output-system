@@ -120,9 +120,6 @@ function doPost(e) {
       case "updateTerm":
         assertOperator_(principal);
         return ok(updateDictionaryTerm(req.uid, req.term, req.ruby));
-      case "deleteTerm":
-        assertOperator_(principal);
-        return ok(deleteDictionaryTerm(req.uid, req.term));
       case "toggleTerm":
         assertOperator_(principal);
         return ok(toggleDictionaryTerm(req.uid, req.enabled, req.term));
@@ -144,26 +141,6 @@ function doPost(e) {
             { expectedScheduleKey: req.expectedScheduleKey }
           )
         );
-      case "saveScheduleRotation":
-        assertOperator_(principal);
-        return ok(
-          saveScheduleRotation_(
-            principal,
-            req.eventId,
-            req.entries != null
-              ? req.entries
-              : (req.rotation && req.rotation.entries) || req.rotation,
-            {
-              operatorName: req.operatorName,
-              defaultDwellMs: req.defaultDwellMs,
-              defaultDurationMs: req.defaultDurationMs,
-              entries: req.rotation && req.rotation.entries,
-            }
-          )
-        );
-      case "clearScheduleRotation":
-        assertOperator_(principal);
-        return ok(clearScheduleRotation_(principal, req.eventId));
       case "logAction":
         assertOperator_(principal);
         return ok(logAction_(principal, req.action_type, req.details));
@@ -175,9 +152,6 @@ function doPost(e) {
         assertOperator_(principal);
         assertSuperAdmin_(principal);
         return ok(restoreRealtimeDatabase_());
-      case "whoami":
-        // デバッグ用途: 現在のprincipal情報（認証されたユーザー）を返す。
-        return ok({ principal });
       default:
         // 未知のactionが来たらエラー扱いにする。
         throw new Error("Unknown action: " + action);
@@ -1143,17 +1117,6 @@ function normalizeScheduleId_(scheduleId) {
   return normalized || DEFAULT_SCHEDULE_KEY;
 }
 
-function toPositiveInteger_(value) {
-  if (value == null || value === "") {
-    return null;
-  }
-  const number = Number(value);
-  if (!isFinite(number) || number <= 0) {
-    return null;
-  }
-  return Math.round(number);
-}
-
 function buildScheduleKey_(eventId, scheduleId) {
   const eventKey = normalizeEventId_(eventId);
   if (!eventKey) {
@@ -1402,16 +1365,6 @@ function readLockedAssignment_(eventId, token) {
   };
 }
 
-function saveScheduleRotation_(principal, rawEventId, rawRotationEntries, rawOptions) {
-  return withDisplayLock_(() =>
-    saveScheduleRotationLocked_(principal, rawEventId, rawRotationEntries, rawOptions)
-  );
-}
-
-function clearScheduleRotation_(principal, rawEventId) {
-  return withDisplayLock_(() => clearScheduleRotationLocked_(principal, rawEventId));
-}
-
 // === ディスプレイの表示日程（assignment）を設定する =================
 // イベントごとの「ディスプレイがどの日程を表示するか」は、この関数が書く
 // render/events/{eventId}/activeSchedule が唯一の正解（各セッションの assignment はその写し）。
@@ -1464,7 +1417,6 @@ function lockDisplayScheduleLocked_(
     throw new Error("eventId is required.");
   }
   const scheduleId = normalizeKey_(rawScheduleId);
-  const scheduleLabel = String(rawScheduleLabel || "").trim();
   const operatorName = String(rawOperatorName || "").trim();
   const operatorUid = normalizeKey_(principal && principal.uid);
   if (!operatorUid) {
@@ -1562,10 +1514,6 @@ function lockDisplayScheduleLocked_(
       throw new Error("他のオペレーターがディスプレイを固定しています。");
     }
   }
-  const fallbackLabel =
-    normalizedScheduleId === DEFAULT_SCHEDULE_KEY
-      ? "未選択"
-      : normalizedScheduleId || eventId;
   // 完全正規化: scheduleLabelは削除（scheduleIdから取得可能）
   const assignment = {
     eventId,
@@ -1612,221 +1560,6 @@ function lockDisplayScheduleLocked_(
   }
   patchRtdb_(updates, token);
   return { assignment };
-}
-
-// === ローテーション設定(entries)を正規化する ================
-// saveScheduleRotation_ に渡される entries 配列をチェックし、
-// 1. scheduleId を正規化して無効なエントリを除外
-// 2. 同じscheduleIdが重複している場合は最初の1件だけ残す
-// 3. 表示時間(dwellMs)やdurationMsなどが未指定の場合はデフォルト値を補う
-// といった正規化を行い、「サーバー側で扱いやすい形」に整えて返す。
-function normalizeRotationEntries_(eventId, rawEntries) {
-  const list = Array.isArray(rawEntries) ? rawEntries : [];
-  const seenKeys = new Set();
-  const normalized = [];
-  list.forEach((entry) => {
-    if (!entry || typeof entry !== "object") {
-      return;
-    }
-    const scheduleId = normalizeScheduleId_(entry.scheduleId);
-    const scheduleKey = buildScheduleKey_(eventId, scheduleId);
-    if (!scheduleKey) {
-      return;
-    }
-    if (seenKeys.has(scheduleKey)) {
-      return;
-    }
-    seenKeys.add(scheduleKey);
-    const label = String(entry.scheduleLabel || entry.label || "").trim();
-    const dwellMs =
-      toPositiveInteger_(entry.dwellMs) ||
-      toPositiveInteger_(entry.durationMs) ||
-      (toPositiveInteger_(entry.dwellSeconds)
-        ? toPositiveInteger_(entry.dwellSeconds) * 1000
-        : null) ||
-      (toPositiveInteger_(entry.durationSeconds)
-        ? toPositiveInteger_(entry.durationSeconds) * 1000
-        : null);
-    // 完全正規化: scheduleLabelは削除（scheduleIdから取得可能）
-    const record = {
-      eventId,
-      scheduleId,
-      scheduleKey,
-      dwellMs: dwellMs || null,
-      order: normalized.length,
-    };
-    if (record.dwellMs != null) {
-      record.dwellSeconds = Math.round(record.dwellMs / 100) / 10;
-    }
-    normalized.push(record);
-  });
-  return normalized;
-}
-
-function buildRotationActiveScheduleRecord_(
-  eventId,
-  rotationRecord,
-  timestamp
-) {
-  const eventKey = normalizeEventId_(eventId);
-  if (!eventKey) {
-    return null;
-  }
-  const now =
-    Number(timestamp || (rotationRecord && rotationRecord.updatedAt)) ||
-    Date.now();
-  const updatedByUid = normalizeKey_(
-    rotationRecord && rotationRecord.updatedByUid
-  );
-  const updatedByEmail = String(
-    (rotationRecord && rotationRecord.updatedByEmail) || ""
-  ).trim();
-  let updatedByName = String(
-    (rotationRecord && rotationRecord.updatedByName) || ""
-  ).trim();
-  if (!updatedByName) {
-    updatedByName = updatedByEmail || updatedByUid || "";
-  }
-  const dwellDefault =
-    toPositiveInteger_(rotationRecord && rotationRecord.dwellMsDefault) || null;
-  const entries = Array.isArray(rotationRecord && rotationRecord.entries)
-    ? rotationRecord.entries
-    : [];
-  return {
-    eventId: eventKey,
-    mode: "rotation",
-    type: "rotation",
-    scheduleId: null,
-    scheduleKey: null,
-    // 完全正規化: scheduleLabelは削除（mode: "rotation"から判断可能）
-    lockedAt: now,
-    lockedByUid: updatedByUid,
-    lockedByEmail: updatedByEmail,
-    lockedByName: updatedByName,
-    sessionUid: null,
-    sessionId: null,
-    expiresAt: null,
-    rotation: {
-      entries,
-      dwellMsDefault: dwellDefault,
-    },
-    updatedAt: now,
-  };
-}
-
-// === スケジュールのローテーション設定を保存する ===================
-// オペレーターが設定した「◯◯→△△→□□ と自動で切り替える」ルールを、
-// screens/rotations/{eventId} に保存し、
-// さらに現在の時刻を元に「今どのスケジュールを表示すべきか」を
-// buildRotationActiveScheduleRecord_ で計算して render/activeSchedules に反映する。
-function saveScheduleRotationLocked_(
-  principal,
-  rawEventId,
-  rawRotationEntries,
-  rawOptions
-) {
-  const eventId = normalizeEventId_(rawEventId);
-  if (!eventId) {
-    throw new Error("eventId is required.");
-  }
-  assertOperatorForEvent_(principal, eventId);
-
-  let entriesSource = rawRotationEntries;
-  if (
-    entriesSource &&
-    typeof entriesSource === "object" &&
-    !Array.isArray(entriesSource)
-  ) {
-    entriesSource = entriesSource.entries;
-  }
-  if (
-    !Array.isArray(entriesSource) &&
-    rawOptions &&
-    Array.isArray(rawOptions.entries)
-  ) {
-    entriesSource = rawOptions.entries;
-  }
-
-  const entries = normalizeRotationEntries_(eventId, entriesSource);
-  if (!entries.length) {
-    throw new Error("ローテーションに設定する日程を1件以上指定してください。");
-  }
-
-  const operatorUid = normalizeKey_(principal && principal.uid);
-  const operatorEmail = String((principal && principal.email) || "").trim();
-  const operatorName = String(
-    (rawOptions && rawOptions.operatorName) || ""
-  ).trim();
-  const defaultDwell =
-    toPositiveInteger_(
-      rawOptions && (rawOptions.defaultDwellMs || rawOptions.defaultDurationMs)
-    ) || null;
-  const now = Date.now();
-  const rotationRecord = {
-    eventId,
-    entries,
-    dwellMsDefault: defaultDwell,
-    updatedAt: now,
-    updatedByUid: operatorUid,
-    updatedByEmail: operatorEmail,
-    updatedByName: operatorName || operatorEmail || operatorUid || "",
-  };
-
-  const token = getFirebaseAccessToken_();
-  const updates = {};
-  const rotationPath = getEventRotationPath_(eventId);
-  if (rotationPath) {
-    updates[rotationPath] = rotationRecord;
-  }
-  const activePath = getEventActiveSchedulePath_(eventId);
-  const activeRecord = buildRotationActiveScheduleRecord_(
-    eventId,
-    rotationRecord,
-    now
-  );
-  if (activePath && activeRecord) {
-    updates[activePath] = activeRecord;
-  }
-  patchRtdb_(updates, token);
-  return { rotation: rotationRecord, active: activeRecord };
-}
-
-// === スケジュールローテーション設定を解除する ======================
-// 指定イベントの screens/rotations/{eventId} を削除し、
-// activeSchedules 側にもローテーション由来のレコードがあればクリアする。
-// 手動操作に戻したいときに使う。
-function clearScheduleRotationLocked_(principal, rawEventId) {
-  const eventId = normalizeEventId_(rawEventId);
-  if (!eventId) {
-    throw new Error("eventId is required.");
-  }
-  assertOperatorForEvent_(principal, eventId);
-  const token = getFirebaseAccessToken_();
-  const updates = {};
-  const rotationPath = getEventRotationPath_(eventId);
-  if (rotationPath) {
-    updates[rotationPath] = null;
-  }
-  const activePath = getEventActiveSchedulePath_(eventId);
-  if (activePath) {
-    let currentActive = null;
-    try {
-      currentActive = fetchRtdb_(activePath, token);
-    } catch (error) {
-      currentActive = null;
-    }
-    const mode = String(
-      (currentActive && (currentActive.mode || currentActive.type)) || ""
-    ).toLowerCase();
-    if (!currentActive || mode === "rotation") {
-      updates[activePath] = null;
-    }
-  }
-  if (!Object.keys(updates).length) {
-    return { cleared: false };
-  }
-  patchRtdb_(updates, token);
-  return { cleared: true };
 }
 
 let eventOperatorAclCache_ = null;
@@ -2139,25 +1872,6 @@ function updateDictionaryTerm(uid, term, ruby) {
   };
   patchRtdb_(updates, token);
   return { success: true, message: `UID: ${normalizedUid} updated.` };
-}
-
-// === 辞書エントリを削除する =====================================
-// 指定uidの辞書エントリを RTDB から削除する。
-// 一括削除(batchDeleteDictionaryTerms)では、複数uidをまとめてnullにする。
-function deleteDictionaryTerm(uid, term) {
-  const normalizedUid = String(uid || "").trim();
-  if (!normalizedUid) {
-    throw new Error("uid is required.");
-  }
-  const { token, branch } = loadDictionaryBranch_();
-  const current = resolveDictionaryEntry_(branch, normalizedUid);
-  if (!current) {
-    throw new Error(`UID: ${normalizedUid} not found.`);
-  }
-  const updates = {};
-  updates[`dictionary/${normalizedUid}`] = null;
-  patchRtdb_(updates, token);
-  return { success: true, message: `UID: ${normalizedUid} deleted.` };
 }
 
 function toggleDictionaryTerm(uid, enabled, term) {
