@@ -22,3 +22,18 @@
 import HeaderUser from "./HeaderUser.vue";
 import HeaderActions from "../HeaderActions.vue";
 </script>
+
+<style scoped>
+.header-controls{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:var(--space-item);
+}
+@media (max-width: 32em) {
+  .header-controls{
+      flex:1 1 auto;
+    }
+}
+</style>

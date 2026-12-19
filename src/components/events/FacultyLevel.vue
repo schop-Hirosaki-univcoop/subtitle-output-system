@@ -65,3 +65,69 @@ function addChild(option) {
   focusByKey(option.child.key);
 }
 </script>
+
+<style scoped>
+.gl-faculty-checkbox{
+  display:inline-flex;
+  align-items:center;
+  gap:var(--space-related);
+  font-size:0.75rem;
+  color:rgba(200, 225, 255, .74);
+}
+.gl-faculty-level{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  border:0.0625rem solid rgba(115, 155, 205, .2);
+  border-radius:var(--radius-control);
+  padding:var(--padding-control);
+  background:rgba(10, 26, 46, .65);
+}
+.gl-faculty-level-header{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  align-items:center;
+  justify-content:space-between;
+}
+.gl-faculty-options{
+  display:grid;
+  gap:var(--space-item);
+}
+.gl-faculty-level-footer{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+}
+.gl-faculty-option{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  border:0.0625rem solid rgba(110, 150, 210, .22);
+  border-radius:var(--radius-control);
+  padding:var(--padding-control);
+  background:rgba(6, 18, 32, .7);
+}
+.gl-faculty-option-header{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  align-items:flex-start;
+  justify-content:space-between;
+}
+.gl-faculty-option-footer{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+}
+.gl-faculty-option-children{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  border-left:0.125rem solid rgba(90, 140, 200, .45);
+  padding:0;
+  margin-inline-start:var(--space-item);
+}
+.gl-faculty-option-children .gl-faculty-level{
+}
+</style>

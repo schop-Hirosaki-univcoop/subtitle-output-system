@@ -165,3 +165,189 @@ function moveTab(index, direction) {
   tabButtons[next]?.focus();
 }
 </script>
+
+<style scoped>
+.gl-panel-switcher{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  flex:1 1 auto;
+  min-height:0;
+}
+.gl-panel-tabs{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:0.0625rem solid rgba(58, 104, 162, .45);
+  background:linear-gradient(135deg, rgba(12, 32, 52, .85), rgba(10, 24, 44, .88));
+  box-shadow:0 1rem 2rem rgba(4, 12, 30, .4), inset 0 0.0625rem 0 rgba(255, 255, 255, .05);
+}
+.gl-panel-tabs__label{
+  display:inline-flex;
+  align-items:center;
+  font-size:0.75rem;
+  letter-spacing:0.125em;
+  text-transform:uppercase;
+  color:rgba(168, 208, 255, .85);
+  font-weight:700;
+}
+.gl-panel-tabs__buttons{
+  display:flex;
+  flex:1 1 auto;
+  flex-wrap:wrap;
+  gap:var(--space-related);
+}
+.gl-panel-tab{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-inner);
+  padding:var(--padding-control);
+  border-radius:64rem;
+  border:0.0625rem solid rgba(56, 120, 186, .45);
+  background:rgba(12, 26, 44, .7);
+  color:rgba(202, 220, 244, .88);
+  font-size:0.75rem;
+  font-weight:600;
+  letter-spacing:0.015625em;
+  cursor:pointer;
+  transition:transform .18s ease, border-color .18s ease, background .18s ease, color .18s ease;
+}
+.gl-panel-tab__label{
+  display:inline-flex;
+  align-items:center;
+  gap:var(--space-inner);
+}
+.gl-panel-tab:hover{
+  transform:translateY(-0.0625rem);
+  border-color:rgba(30, 200, 255, .55);
+  color:#e6f6ff;
+}
+.gl-panel-tab[aria-selected="true"]{
+  background:linear-gradient(135deg, rgba(46, 141, 255, .42), rgba(30, 200, 255, .28));
+  border-color:rgba(30, 200, 255, .7);
+  color:#f5fbff;
+  box-shadow:0 0 0 0.0625rem rgba(14, 160, 230, .35);
+}
+.gl-panel-tab[disabled]{
+  cursor:not-allowed;
+  opacity:.55;
+}
+.gl-panel-tab:focus-visible{
+  outline:0.125rem solid rgba(110, 200, 255, .8);
+  outline-offset:0.125rem;
+}
+.gl-panel-surfaces{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+}
+.gl-panel-tabpanel{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
+.gl-panel-scroll{
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+.gl-config-content{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+.gl-config-row{
+  display:grid;
+  gap:var(--space-related);
+  grid-template-columns:minmax(4rem, 8rem) minmax(0, 1fr);
+}
+.gl-config-label{
+  font-weight:600;
+  font-size:0.75rem;
+  color:rgba(210, 232, 255, .85);
+}
+.gl-config-control{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.gl-config-row--schedule-teams{
+  align-items:flex-start;
+}
+.gl-config-control--schedule-teams{
+  gap:var(--space-related);
+}
+.gl-schedule-teams{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.gl-schedule-teams__empty{
+  margin:0;
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  border:0.0625rem dashed rgba(120, 160, 200, .4);
+  background:rgba(12, 24, 42, .55);
+  color:rgba(200, 225, 255, .7);
+}
+.gl-schedule-teams__list{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.gl-schedule-team{
+  border:0.0625rem solid rgba(120, 160, 200, .28);
+  border-radius:var(--radius-control);
+  background:rgba(12, 28, 48, .58);
+  padding:var(--padding-control);
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.gl-schedule-team__header{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:var(--space-related);
+}
+.gl-schedule-team__title{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+}
+.gl-schedule-team__label{
+  font-weight:600;
+  color:rgba(215, 235, 255, .92);
+}
+.gl-schedule-team__date{
+  font-size:0.75rem;
+  color:rgba(195, 220, 250, .65);
+}
+.gl-schedule-team__field{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+}
+.gl-schedule-team__field-label{
+  font-size:0.75rem;
+  color:rgba(200, 225, 255, .75);
+  white-space:nowrap;
+}
+.gl-schedule-team__input{
+  max-width:8rem;
+}
+.gl-schedule-team__note{
+  margin:0;
+  font-size:0.75rem;
+  color:rgba(200, 225, 255, .68);
+}
+</style>

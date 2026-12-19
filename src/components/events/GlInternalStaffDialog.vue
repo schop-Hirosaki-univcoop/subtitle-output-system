@@ -125,3 +125,18 @@ const actions = useGlInternalStaffActions();
 const form = computed(() => state.form);
 const isEdit = computed(() => state.mode === 'edit');
 </script>
+
+<style scoped>
+.modal-footer__start{margin-right:auto;}
+.gl-internal-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));gap:var(--space-item);}
+.gl-input{display:flex;flex-direction:column;gap:var(--space-related);}
+.gl-input--full{grid-column:1/-1;}
+.gl-internal-shifts{border:0.0625rem solid rgba(120, 160, 200, .28);border-radius:var(--radius-control);padding:var(--padding-control);display:flex;flex-direction:column;gap:var(--space-related);background:rgba(12, 30, 50, .55);}
+.gl-internal-shifts__title{margin:0;font-size:0.75rem;font-weight:700;color:#dbe8ff;}
+.gl-internal-shifts__note{margin:0;color:rgba(200, 225, 255, .7);font-size:0.75rem;}
+.gl-internal-shifts__list{display:grid;grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));gap:var(--space-related);}
+.gl-internal-shifts__item{display:flex;align-items:flex-start;gap:var(--space-related);border:0.0625rem solid rgba(120, 160, 200, .2);border-radius:var(--radius-control);padding:var(--padding-control);background:rgba(10, 26, 42, .65);color:#e5f0ff;}
+.gl-internal-shifts__label{font-size:0.75rem;color:rgba(220, 234, 255, .9);}
+.gl-internal-shifts__meta{font-size:0.75rem;color:rgba(200, 220, 245, .7);}
+.gl-internal-shifts__empty{margin:0;color:rgba(200, 220, 245, .8);}
+</style>

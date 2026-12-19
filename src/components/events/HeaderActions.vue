@@ -50,3 +50,11 @@ const fullscreenTitle = computed(() => {
   return header.fullscreenActive ? 'フルスクリーンを終了します' : '画面をフルスクリーン表示します';
 });
 </script>
+
+<style scoped>
+.flow-header-actions{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+}
+</style>

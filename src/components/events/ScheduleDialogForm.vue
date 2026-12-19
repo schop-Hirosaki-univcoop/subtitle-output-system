@@ -135,3 +135,112 @@ function pick(key) {
   dateInput.value?.focus();
 }
 </script>
+
+<style scoped>
+.schedule-label{
+  font-weight:600;
+  letter-spacing:0.0625em;
+}
+.dialog-calendar{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.dialog-calendar-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-related);
+}
+.dialog-calendar-title{
+  flex:1 1 auto;
+  text-align:center;
+  font-weight:600;
+  letter-spacing:0.03125em;
+}
+.dialog-calendar-nav{
+  flex:0 0 auto;
+  width:2rem;
+  height:2rem;
+  display:grid;
+  place-items:center;
+  border-radius:64rem;
+  border:0.0625rem solid rgba(72,102,140,.6);
+  background:linear-gradient(180deg, rgba(24,36,54,.95), rgba(16,24,38,.9));
+  color:inherit;
+  font-size:1rem;
+  cursor:pointer;
+  transition:background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.dialog-calendar-nav:hover:not(:disabled){
+  border-color:rgba(30,200,255,.6);
+  background:linear-gradient(180deg, rgba(32,52,78,.95), rgba(20,32,50,.9));
+  transform:translateY(-0.0625rem);
+}
+.dialog-calendar-nav:active:not(:disabled){
+  transform:translateY(0);
+}
+.dialog-calendar-nav:disabled{
+  opacity:.35;
+  cursor:not-allowed;
+}
+.dialog-calendar-weekdays{
+  display:grid;
+  grid-template-columns:repeat(7, minmax(2rem, 1fr));
+  gap:var(--space-inner);
+  font-size:0.75rem;
+  color:var(--muted);
+  text-align:center;
+}
+.dialog-calendar-grid{
+  display:grid;
+  grid-template-columns:repeat(7, minmax(2rem, 1fr));
+  gap:var(--space-inner);
+}
+.dialog-calendar-date{
+  position:relative;
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-end;
+  min-height:2rem;
+  padding:var(--padding-chip);
+  border-radius:var(--radius-chip);
+  border:0.0625rem solid rgba(58,84,120,.5);
+  background:rgba(12,18,30,.85);
+  color:inherit;
+  font:inherit;
+  text-align:right;
+  cursor:pointer;
+  transition:background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.dialog-calendar-date:hover,
+.dialog-calendar-date:focus-visible{
+  border-color:rgba(30,200,255,.6);
+  background:rgba(30,200,255,.14);
+  color:var(--accent);
+  outline:none;
+  transform:translateY(-0.0625rem);
+}
+.dialog-calendar-date:focus-visible{
+  box-shadow:0 0 0 0.125rem rgba(30,200,255,.45);
+}
+.dialog-calendar-date.is-outside{
+  background:rgba(10,16,26,.6);
+  color:rgba(160,180,204,.7);
+}
+.dialog-calendar-date.is-today{
+  border-color:rgba(30,200,255,.75);
+  box-shadow:0 0 0 0.0625rem rgba(30,200,255,.35) inset;
+}
+@media (max-width: 32em) {
+  .dialog-calendar-weekdays,
+    .dialog-calendar-grid{
+      gap:var(--space-inner);
+    }
+  .dialog-calendar-date{
+      padding:var(--padding-chip);
+      border-radius:var(--radius-chip);
+      min-height:2rem;
+    }
+}
+</style>
