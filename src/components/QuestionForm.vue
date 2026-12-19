@@ -161,8 +161,8 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-import { getDatabaseInstance } from "../../scripts/question-form/firebase.js";
-import { fetchContextFromToken, extractToken } from "../../scripts/question-form/context-service.js";
+import { createQuestionFormApi } from "../../scripts/question-form/question-form-api.js";
+import { extractToken } from "../../scripts/question-form/context-service.js";
 import {
   GENRE_OPTIONS,
   MAX_RADIO_NAME_LENGTH,
@@ -174,16 +174,13 @@ import {
   sanitizeRadioName,
   truncateGraphemes,
 } from "../../scripts/question-form/string-utils.js";
-import { ensureTrimmedString } from "../../scripts/question-form/value-utils.js";
 import { formatScheduleSummary } from "../../scripts/question-form/schedule-format.js";
 import { buildContextDescription } from "../../scripts/question-form/context-copy.js";
 import {
   createSubmissionController,
   isSubmissionAbortError,
   buildSubmissionPayload,
-  submitQuestionRecord,
 } from "../../scripts/question-form/submission-service.js";
-import { ref as firebaseRef, update } from "../../scripts/shared/firebase/sdk-database.js";
 import IntakeFormLayout from "./IntakeFormLayout.vue";
 import ContextGuard from "./ContextGuard.vue";
 import ContextBanner from "./ContextBanner.vue";
@@ -218,28 +215,8 @@ class FormValidationError extends Error {
   }
 }
 
-/**
- * トークンAPIから取得した文脈オブジェクトを整形し、空文字を排除します。
- */
-function normalizeContextData(rawContext) {
-  if (!rawContext || typeof rawContext !== "object") {
-    return null;
-  }
-  return {
-    eventId: ensureTrimmedString(rawContext.eventId),
-    eventName: ensureTrimmedString(rawContext.eventName),
-    scheduleId: ensureTrimmedString(rawContext.scheduleId),
-    scheduleLabel: ensureTrimmedString(rawContext.scheduleLabel),
-    scheduleDate: ensureTrimmedString(rawContext.scheduleDate),
-    scheduleLocation: ensureTrimmedString(rawContext.scheduleLocation),
-    scheduleStart: ensureTrimmedString(rawContext.scheduleStart),
-    scheduleEnd: ensureTrimmedString(rawContext.scheduleEnd),
-    guidance: ensureTrimmedString(rawContext.guidance),
-  };
-}
-
-// Firebase Database インスタンス
-const database = getDatabaseInstance();
+// データベースとのやり取り（scripts/question-form/question-form-api.js）
+const api = createQuestionFormApi();
 
 // フォーム状態
 const token = ref("");
@@ -314,8 +291,7 @@ const prepareContext = async () => {
   token.value = extractedToken;
 
   try {
-    const rawContext = await fetchContextFromToken(database, extractedToken);
-    applyContext(rawContext);
+    applyContext(await api.loadContext(extractedToken));
   } catch (error) {
     console.error(error);
     lockFormWithMessage(error.message || "アクセスに必要な情報が不足しています。");
@@ -323,8 +299,7 @@ const prepareContext = async () => {
   }
 };
 
-const applyContext = (rawContext) => {
-  const normalizedContext = normalizeContextData(rawContext);
+const applyContext = (normalizedContext) => {
   context.value = normalizedContext;
   if (!normalizedContext) {
     lockFormWithMessage("アクセス情報を確認できませんでした。運営までお問い合わせください。");
@@ -504,13 +479,11 @@ const handleSubmit = async (event) => {
       token: token.value,
       formData,
     });
-    const result = await submitQuestionRecord({
-      database,
+    const result = await api.submit({
       controller,
       token: submissionToken,
       submission,
       context: context.value,
-      databaseOps: { ref: firebaseRef, update },
     });
     handleSubmitSuccess(result);
   } catch (error) {
