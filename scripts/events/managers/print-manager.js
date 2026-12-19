@@ -55,10 +55,6 @@ export class EventPrintManager {
       dom.printRepeatHeaderInput.disabled = !enabled;
       if (!enabled) dom.printRepeatHeaderInput.checked = false;
     };
-    const syncCustomSizeVisibility = () => {
-      if (!dom.printPaperSizeInput || !dom.printCustomSizeField) return;
-      dom.printCustomSizeField.hidden = dom.printPaperSizeInput.value !== "Custom";
-    };
 
     this.controller = createPrintPreviewController({
       previewContainer: dom.printPreview,
@@ -76,9 +72,7 @@ export class EventPrintManager {
     });
 
     syncHeaderControls();
-    syncCustomSizeVisibility();
     dom.printShowHeaderInput?.addEventListener("change", syncHeaderControls);
-    dom.printPaperSizeInput?.addEventListener("change", syncCustomSizeVisibility);
     dom.printSettingsForm?.addEventListener("change", () => {
       this.updatePreview({ forceReveal: true, quiet: true });
     });

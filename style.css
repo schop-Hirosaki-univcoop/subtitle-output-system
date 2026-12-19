@@ -602,6 +602,8 @@ body.events-page::after{ display:none; }
 .print-settings-form__fields{ display:flex; flex-direction:column; gap:var(--space-related); }
 .print-settings-form__footer{ display:flex; justify-content:flex-end; }
 .print-settings__custom{ display:flex; flex-direction:column; gap:var(--space-related); }
+/* 任意の大きさの入力は、用紙サイズで「任意」（Custom）を選んでいるときだけ出す */
+.print-settings-form:not(:has(#print-paper-size option[value="Custom"]:checked)) .print-settings__custom{ display:none; }
 .print-settings__custom-inputs{ display:flex; align-items:center; gap:var(--space-related); flex-wrap:wrap; }
 .print-settings__custom-field{ display:flex; align-items:center; gap:var(--space-inner); }
 .print-settings__custom-field-label{ font-weight:600; color:#e7f1ff; font-size:0.75rem; }
