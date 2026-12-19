@@ -13,7 +13,7 @@
     </button>
     <!-- 復元は DB 全体を上書きする危険な操作なので、権限のある人だけに、削除と同じ見た目（赤の文字と枠）で出す -->
     <button
-      v-if="header.canRestore"
+      v-if="auth.isSuperAdmin"
       class="btn btn-danger btn-sm"
       type="button"
       :disabled="busy"
@@ -40,6 +40,7 @@
 import { computed } from 'vue';
 import { shellState } from '../../events/shell-state.js';
 import { useShellActions } from '../../events/shell-actions.js';
+import { authState as auth } from '../../events/auth-state.js';
 
 const actions = useShellActions();
 const header = shellState.header;

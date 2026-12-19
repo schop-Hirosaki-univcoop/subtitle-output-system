@@ -115,8 +115,6 @@ export const shellState = reactive({
   header: {
     backupBusy: false,
     restoreBusy: false,
-    /** 「復元」（DB 全体の上書き）を出すか。GAS の SUPER_ADMIN_EMAILS に載っている人だけ */
-    canRestore: false,
     fullscreenSupported: false,
     fullscreenActive: false
   }

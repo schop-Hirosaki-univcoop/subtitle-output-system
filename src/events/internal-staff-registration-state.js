@@ -70,3 +70,20 @@ export function buildInternalStaffRegistration({ eventId, form }) {
     }
   };
 }
+
+/**
+ * そのメールの人が、内部スタッフ（sourceType が internal の応募）として登録されているか。大文字と小文字は区別しない
+ * @param {Record<string, { email?: string, sourceType?: string }> | null} applications glIntake/applications/{eventId}
+ * @param {string} email
+ */
+export function isRegisteredInternalStaff(applications, email) {
+  const target = ensureString(email).trim().toLowerCase();
+  if (!target || !applications || typeof applications !== "object") return false;
+  return Object.values(applications).some(
+    (application) =>
+      application &&
+      typeof application === "object" &&
+      ensureString(application.sourceType).trim() === "internal" &&
+      ensureString(application.email).trim().toLowerCase() === target
+  );
+}

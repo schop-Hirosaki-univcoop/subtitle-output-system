@@ -8,6 +8,8 @@
 //   4. どこでも使えるキー（?・番号キー・Alt+T・L・F・/）
 //   5. フォーカスのある場所のキー（右サイドテロップ・チャット・パネルの一覧の上下）
 //   6. 開いているパネルのキー（イベント・日程の A・R・E・Delete・Enter など）
+import { authState } from "../../../src/events/auth-state.js";
+import { logoutFromEvents } from "../../../src/composables/useEventsAuth.js";
 import { SHORTCUT_KEY_TO_PANEL } from "../config.js";
 import { logError } from "../helpers.js";
 import { shellState } from "../../../src/events/shell-state.js";
@@ -151,10 +153,9 @@ export class EventKeyboardManager {
     }
     // L でログアウト
     if (isLetterKey(event, "l")) {
-      const button = app.dom.logoutButton;
-      if (button && !button.disabled && !button.hidden) {
+      if (authState.user && !authState.signingOut) {
         event.preventDefault();
-        app.handleLogoutClick().catch((error) => logError("Failed to handle logout", error));
+        void logoutFromEvents();
         return true;
       }
     }
