@@ -174,7 +174,6 @@ export class EventNavigationManager {
   setModuleVisibility(module, isVisible) {
     if (!module) return;
     module.hidden = !isVisible;
-    module.classList.toggle("is-active", isVisible);
     this.setModuleAccessibility(module, isVisible);
   }
 

@@ -2180,15 +2180,12 @@ fieldset{
   width:100%;
 }
 
+/* パネルは1つだけを出す（出し入れは hidden。scripts/events/managers/navigation-manager.js） */
 .flow-panels>[data-panel]{
-  display:none;
-}
-
-.flow-panels>[data-panel].is-active{
   display:flex;
 }
 
-.flow-panels>[data-panel].is-active.flow-tool-panel:not(.module){
+.flow-panels>[data-panel].flow-tool-panel:not(.module){
   display:block;
 }
 
@@ -2358,7 +2355,7 @@ body.events-page .flow-panels{
   height:100%;
 }
 
-body.events-page .flow-panels>[data-panel].is-active{
+body.events-page .flow-panels>[data-panel]{
   flex:1 1 auto;
   min-height:0;
 }
