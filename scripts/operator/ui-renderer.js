@@ -2,7 +2,7 @@
 import { auth } from "./firebase.js";
 import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
 import { channelBannerState, computeChannelBanner } from "../../src/operator/channel-banner-state.js";
-import { isDisplayAssetMissing } from "./display-asset.js";
+import { isDisplayAssetMissing } from "./display-status.js";
 
 /**
  * UI描画クラス
@@ -28,7 +28,7 @@ export class UIRenderer {
     const rawAssignment = this.app.state?.channelAssignment || this.app.getDisplayAssignment();
     const assignment =
       rawAssignment && String(rawAssignment.eventId || "").trim() === eventId && rawAssignment.eventId ? rawAssignment : null;
-    const displayActive = this.app.isDisplayOnline();
+    const displayActive = this.app.displayMonitor.isOnline();
     const { eventId: activeEventId, scheduleId } = this.app.getActiveChannel();
     Object.assign(
       channelBannerState,
@@ -76,7 +76,7 @@ export class UIRenderer {
       return;
     }
     const sessionActive = this.app.state.isDisplaySessionActive === true;
-    const snapshotActive = this.app.hasActiveDisplaySession();
+    const snapshotActive = this.app.displayMonitor.hasActiveSession();
     let normalized = status === true ? true : status === false ? false : null;
     if (normalized === false && (sessionActive || snapshotActive)) {
       normalized = null;

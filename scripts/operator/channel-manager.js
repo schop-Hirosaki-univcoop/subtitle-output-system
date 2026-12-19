@@ -1,6 +1,6 @@
 // channel-manager.js: チャンネルとスケジュール管理を担当します。
 import { normalizeScheduleId, getRenderStatePath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
-import { isDisplayAssetMissing } from "./display-asset.js";
+import { isDisplayAssetMissing } from "./display-status.js";
 import { auth, onValue, getRenderRef } from "./firebase.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
@@ -675,7 +675,7 @@ export class ChannelManager {
     if (assignment && assignment.eventId === eventId) {
       return;
     }
-    if (typeof this.app.isDisplayOnline === "function" && !this.app.isDisplayOnline()) {
+    if (!this.app.displayMonitor.isOnline()) {
       return;
     }
     const scheduleKey = this.getCurrentScheduleKey();
@@ -729,11 +729,7 @@ export class ChannelManager {
       return;
     }
     // イベントが変わった場合、セッション監視も更新する（複数イベントの同時操作に対応）
-    const activeEventId = String(this.app.state?.activeEventId || "").trim();
-    if (this.app.displaySessionSubscribedEventId !== activeEventId) {
-      this.app.displaySessionSubscribedEventId = activeEventId;
-      this.app.startDisplaySessionMonitor();
-    }
+    this.app.displayMonitor.followActiveEvent();
     if (this.app.currentRenderPath !== path) {
       const normalizedEvent = String(eventId || "").trim();
       const normalizedSchedule = normalizeScheduleId(scheduleId || "");

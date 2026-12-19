@@ -63,9 +63,9 @@ function getActiveSideTelopText(app) {
 }
 
 async function pushActiveSideTelopToDisplay(app, expectedChannelKey = null) {
-  if (!app || typeof app.isDisplayOnline !== "function") return;
+  if (!app?.displayMonitor) return;
   const renderOnline = app.state?.renderChannelOnline !== false;
-  const displayOnline = app.isDisplayOnline();
+  const displayOnline = app.displayMonitor.isOnline();
   if (!renderOnline || !displayOnline) return;
 
   // チャンネルが変更されていないか確認
