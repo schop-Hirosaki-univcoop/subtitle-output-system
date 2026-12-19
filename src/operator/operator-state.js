@@ -10,7 +10,7 @@ import {
   buildQuestionList
 } from "../lib/operator-questions.js";
 import { resolveActiveChannel } from "../lib/operator-channel.js";
-import { DISPLAY_ASSET } from "../../scripts/operator/display-status.js";
+import { DISPLAY_ASSET } from "../lib/display-status.js";
 
 /** 初めの状態 */
 export function createInitialState() {

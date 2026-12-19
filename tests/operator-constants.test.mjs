@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { GAS_API_URL } from '../src/services/gas-url.js';
 import {
-  GAS_API_URL,
   GENRE_ALL_VALUE,
   GENRE_OPTIONS,
   QUESTIONS_SUBTAB_KEY
-} from '../scripts/operator/constants.js';
+} from '../src/lib/operator-constants.js';
 
 test('GAS_API_URL is defined', () => {
   assert(typeof GAS_API_URL === 'string');

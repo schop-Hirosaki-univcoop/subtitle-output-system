@@ -1,6 +1,6 @@
 // channel-manager.js: チャンネルとスケジュール管理を担当します。
 import { normalizeScheduleId, getRenderStatePath, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
-import { isDisplayAssetMissing } from "./display-status.js";
+import { isDisplayAssetMissing } from "../../src/lib/display-status.js";
 import { auth, onValue, getRenderRef } from "../shared/firebase/client.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";

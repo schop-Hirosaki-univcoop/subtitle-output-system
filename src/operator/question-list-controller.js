@@ -8,7 +8,7 @@ import {
   buildSelectedRowData,
   normalizeLiveReference,
   resolveDisplayScheduleKey
-} from "../../scripts/operator/question-list-model.js";
+} from "../lib/question-list-model.js";
 import { operatorState, operatorSession } from "./operator-state.js";
 import { questionListState, visibleQuestions, setChecked, keepVisibleChecks } from "./question-list-state.js";
 

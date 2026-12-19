@@ -7,7 +7,7 @@ import {
   splitRubySegments,
   renderRubyHtml
 } from "../scripts/shared/ruby-dictionary.js";
-import { renderRubyHtml as renderOperatorRubyHtml } from "../scripts/operator/utils.js";
+import { renderRubyHtml as renderOperatorRubyHtml } from "../src/lib/operator-format.js";
 
 test("normalizeDictionaryEntries: 同じ語は1件にし、有効なもの・後のものを優先する", () => {
   const entries = normalizeDictionaryEntries({

@@ -3,7 +3,7 @@
 // OperatorApp（questions.js・display.js）が中身を入れ、Vue（TelopBand.vue・TelopActionBar.vue・TelopSelectAll.vue）が描きます。
 // どのボタンを出し、押せるようにするかは computeActionPanel で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
-import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../../scripts/operator/constants.js";
+import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../lib/operator-constants.js";
 
 export const TELOP_CONTROLS_KEY = Symbol("telop-controls-actions");
 

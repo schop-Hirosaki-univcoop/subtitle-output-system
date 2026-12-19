@@ -25,7 +25,7 @@
 <script setup>
 import { computed } from "vue";
 import QuestionCard from "./QuestionCard.vue";
-import { isLiveQuestion } from "../../scripts/operator/question-list-model.js";
+import { isLiveQuestion } from "../lib/question-list-model.js";
 import {
   questionListState as state,
   visibleQuestions,

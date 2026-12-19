@@ -11,7 +11,7 @@ import {
   selectAllStateOf
 } from "../src/operator/question-list-state.js";
 import { createQuestionListController, settleLoadingUids } from "../src/operator/question-list-controller.js";
-import { normalizeLiveReference } from "../scripts/operator/question-list-model.js";
+import { normalizeLiveReference } from "../src/lib/question-list-model.js";
 
 const question = (uid, extra = {}) => ({
   UID: uid,

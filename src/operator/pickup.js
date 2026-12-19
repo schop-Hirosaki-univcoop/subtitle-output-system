@@ -17,9 +17,9 @@ import {
   createPickupRecord,
   pickupLogDetails
 } from "../lib/pickup.js";
-import { selectQuestionStatus } from "../../scripts/operator/question-list-model.js";
-import { formatRelative } from "../../scripts/operator/utils.js";
-import { GENRE_ALL_VALUE } from "../../scripts/operator/constants.js";
+import { selectQuestionStatus } from "../lib/question-list-model.js";
+import { formatRelative } from "../lib/operator-format.js";
+import { GENRE_ALL_VALUE } from "../lib/operator-constants.js";
 
 /** 閉じたときにフォーカスを戻す要素（追加・編集・削除の確認） */
 const lastFocused = { add: null, edit: null, confirm: null };

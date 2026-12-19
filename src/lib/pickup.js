@@ -1,6 +1,6 @@
 // pickup.js: Pick Up Question の一覧・絞り込み・保存する形を決める関数です（Vue も DOM も Firebase も使わない）。
-import { GENRE_ALL_VALUE } from "../../scripts/operator/constants.js";
-import { resolveGenreLabel } from "../../scripts/operator/utils.js";
+import { GENRE_ALL_VALUE } from "./operator-constants.js";
+import { resolveGenreLabel } from "./operator-format.js";
 
 /** ジャンル（無い・知らないものは、そのまま。空なら「その他」） */
 export function normalizePickupGenre(value) {

@@ -13,7 +13,7 @@ import {
   belongsToChannelEvent,
   findQuestionForNowShowing,
   addQuestionStatusUpdates
-} from "../scripts/operator/question-list-model.js";
+} from "../src/lib/question-list-model.js";
 
 const q = (overrides = {}) => ({
   UID: "u1",

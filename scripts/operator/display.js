@@ -1,7 +1,7 @@
 // display.js: テロップ表示画面への状態配信やレンダリング制御を担います。
 import { enabledDictionaryEntries } from "../../src/operator/dictionary.js";
-import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
-import { isPickUpQuestion } from "./question-list-model.js";
+import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "../../src/lib/operator-format.js";
+import { isPickUpQuestion } from "../../src/lib/question-list-model.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import * as Questions from "./questions.js";
 
