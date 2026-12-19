@@ -14,7 +14,7 @@
 
 <script setup>
 import { useTelopControlsActions } from '../../operator/telop-controls-state.js';
-import { selectAllState as selectAll } from '../../operator/telop-view.js';
+import { selectAllState as selectAll } from '../../operator/question-list.js';
 
 const actions = useTelopControlsActions();
 </script>

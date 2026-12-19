@@ -3,8 +3,7 @@
 // 状態と nowShowing は1回の multi-path update でまとめて書く（途中で失敗しても、状態だけが変わったまま残らない）。
 import { operatorState, operatorSession } from "./operator-state.js";
 import { telopControlsState } from "./telop-controls-state.js";
-import { questionListState, setAllChecked, setChecked } from "./question-list-state.js";
-import { refreshQuestionList } from "./question-list-controller.js";
+import { selectedRow, checkedVisibleUids, setAllChecked, setChecked, flashQuestion, markLoading } from "./question-list.js";
 import { showToast } from "./toast-state.js";
 import { isDisplayOnline } from "./display-monitor.js";
 import { applyAssignmentLocally, lockDisplayToSchedule } from "./display-lock.js";
@@ -31,14 +30,6 @@ import {
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../lib/channel-paths.js";
 import { serverTimestamp } from "../services/firebase/client.js";
 import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
-
-/** 未回答に戻す操作の反映を待っている質問（一覧が読み込み中の印を付ける） */
-export const loadingUids = new Set();
-/** 反映を待ち始めたときの状態 */
-export const loadingUidStates = new Map();
-
-/** 反映を待つ印を、反映が届かなくても消すまでの時間 */
-const LOADING_FALLBACK_MS = 5000;
 
 const view = () => ({ state: operatorState, pageContext: operatorSession.pageContext });
 const findQuestion = (uid) => operatorState.allQuestions.find((q) => String(q.UID) === uid);
@@ -123,7 +114,7 @@ function channelStillIs(channel, verb) {
 async function display() {
   if (!requireDisplay() || !(await ensureChannelAligned())) return;
   // 送出する質問は、ここで1回だけ読む。以降の await の間にオペレーターが選択を変えても、送出を始めた時点の質問のまま処理する
-  const selected = operatorState.selectedRowData;
+  const selected = selectedRow.value;
   if (!selected || selected.isAnswered) return;
   const channel = sendChannel();
   if (!channel.eventId || !channel.scheduleId) {
@@ -150,7 +141,7 @@ async function display() {
     // nowShowing は uid だけを書く（名前や質問は uid から引ける）
     updates[`${getNowShowingPath(channel.eventId, channel.scheduleId)}/uid`] = selected.uid;
     await writeRootUpdates(updates);
-    operatorState.lastDisplayedUid = selected.uid;
+    flashQuestion(selected.uid);
     gasApi.logAction("DISPLAY", `RN: ${selected.name}`);
     showToast(`「${formatOperatorName(selected.name) || selected.name}」の質問を送出しました。`, "success");
   } catch (error) {
@@ -210,8 +201,7 @@ async function clear() {
 }
 
 /**
- * 質問を未回答に戻します（1回で書く）。反映を待つ間は読み込み中の印を出し、反映が届くと一覧が外す
- * （届かなくても LOADING_FALLBACK_MS 後に外す）。
+ * 質問を未回答に戻します（1回で書く）。反映を待つ間は読み込み中の印を出す（反映が届くと消え、届かなくても時間で外す。question-list.js の markLoading）。
  * @returns {Promise<boolean>} 書き込めたら true
  */
 async function revertToUnanswered(questions) {
@@ -220,27 +210,12 @@ async function revertToUnanswered(questions) {
     return false;
   }
   const channel = sendChannel();
-  const uids = questions.map((q) => String(q.UID));
-  const clearLoading = () => {
-    uids.forEach((uid) => {
-      loadingUids.delete(uid);
-      loadingUidStates.delete(uid);
-    });
-    refreshQuestionList();
-  };
-  questions.forEach((q) => {
-    loadingUids.add(String(q.UID));
-    loadingUidStates.set(String(q.UID), { expectedAnswered: false, previousAnswered: !!q["回答済"] });
-  });
-  refreshQuestionList();
+  const clearLoading = markLoading(questions);
   const updates = {};
   const now = serverTimestamp();
   questions.forEach((q) => addQuestionStatusUpdates(updates, q, channel, { answered: false, updatedAt: now }));
   try {
     await writeRootUpdates(updates);
-    setTimeout(() => {
-      if (uids.some((uid) => loadingUids.has(uid))) clearLoading();
-    }, LOADING_FALLBACK_MS);
     return true;
   } catch (error) {
     console.error("Failed to revert questions to unanswered", error);
@@ -253,7 +228,7 @@ async function revertToUnanswered(questions) {
 /** 「未回答へ戻す」：選んでいる回答済みの質問を（確かめてから）未回答にする */
 async function unanswer() {
   if (!requireDisplay() || !(await ensureChannelAligned())) return;
-  const selected = operatorState.selectedRowData;
+  const selected = selectedRow.value;
   if (!selected?.isAnswered) return;
   const displayLabel = formatOperatorName(selected.name) || selected.name;
   const confirmed = await confirmDialog({
@@ -271,7 +246,7 @@ async function unanswer() {
 /** 「選択項目を未回答へ戻す」：チェックした質問のうち回答済みのものを（確かめてから）未回答にする */
 async function batchUnanswer() {
   if (!requireDisplay() || !(await ensureChannelAligned())) return;
-  const checkedUids = [...questionListState.checkedUids];
+  const checkedUids = [...checkedVisibleUids.value];
   if (!checkedUids.length) return;
   const questions = checkedUids.map(findQuestion).filter((item) => Boolean(item?.["回答済"]));
   if (!questions.length) {

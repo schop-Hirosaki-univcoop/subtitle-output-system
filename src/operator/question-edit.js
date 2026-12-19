@@ -1,7 +1,7 @@
 // question-edit.js: 選んでいる質問の原稿を直すダイアログ（QuestionEditDialog.vue）の状態と動きです。
 // 開閉は events の画面と同じ dialog-state.js（N・Esc で閉じる）。書き込みは src/services/question-edit.js。
 import { reactive } from "vue";
-import { operatorState } from "./operator-state.js";
+import { selectedRow } from "./question-list.js";
 import { showToast } from "./toast-state.js";
 import { openDialog, closeDialog } from "../events/dialog-state.js";
 import { gasApi } from "../services/gas-api.js";
@@ -21,7 +21,7 @@ export const questionEditState = reactive({
 
 /** 「原稿修正」：選んでいる質問の原稿でダイアログを開く */
 export function openQuestionEdit() {
-  const selected = operatorState.selectedRowData;
+  const selected = selectedRow.value;
   if (!selected) return;
   const original = String(selected.question || "");
   Object.assign(questionEditState, { uid: selected.uid, isPickup: Boolean(selected.isPickup), original, text: original, submitting: false });

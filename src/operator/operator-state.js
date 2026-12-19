@@ -29,8 +29,6 @@ export function createInitialState() {
     committedScheduleLabel: "",
     committedScheduleKey: "",
     selectionConfirmed: false,
-    selectedRowData: null,
-    lastDisplayedUid: null,
     renderState: null,
     displaySession: null,
     displaySessions: [], // 複数display.htmlの同時表示に対応

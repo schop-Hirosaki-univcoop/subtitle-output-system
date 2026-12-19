@@ -3,7 +3,7 @@
 // ログアウトしたら：購読を止め、状態を初めに戻す。
 import { operatorState, operatorSession, questionSources, resetOperatorState } from "./operator-state.js";
 import { telopControlsState } from "./telop-controls-state.js";
-import { setAllChecked } from "./question-list-state.js";
+import { resetQuestionList } from "./question-list.js";
 import { showToast } from "./toast-state.js";
 import { showTelopLoader, updateTelopLoader, hideTelopLoader } from "./loader-state.js";
 import { startLogs, stopLogs } from "./logs.js";
@@ -125,10 +125,10 @@ function cleanupRealtime() {
   resetOperatorState();
   resetPageContextSelection();
   applyContextToState();
-  // 帯の絞り込みと全選択を、初めの状態に戻す
+  // 帯の絞り込みと、質問の選択・チェックを初めの状態に戻す
   telopControlsState.subTab = "all";
   telopControlsState.genre = "";
-  setAllChecked(false);
+  resetQuestionList();
   // 操作ログの見張りを止め、取ったログを空にする
   stopLogs();
   // Pick Up の選択・絞り込み・ダイアログを初めに戻す（一覧は購読のデータから求めるので、上で空になっている）

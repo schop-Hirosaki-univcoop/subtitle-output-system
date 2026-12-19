@@ -1,37 +1,21 @@
-// question-list-state.js: テロップ操作パネルの質問の一覧（QuestionList.vue）の状態です。
-// テロップ操作の状態（operator-state.js）から中身を入れるのは question-list-controller.js、カードに渡す形を作るのは下の関数（Vue も DOM も使わない）。
+// question-list-state.js: テロップ操作パネルの質問の一覧（QuestionList.vue）の、画面だけが持つ状態と、形を作る関数です。
+// 一覧に出す質問・絞り込み・選んでいる質問などは、テロップ操作の状態から question-list.js が computed で求める。
 import { reactive, markRaw, inject } from "vue";
 import { formatOperatorName, resolveGenreLabel } from "../lib/operator-format.js";
-import {
-  filterQuestionList,
-  isPickUpQuestion,
-  isViewingAllGenres,
-  normalizeLiveReference
-} from "../lib/question-list-model.js";
+import { isPickUpQuestion, isViewingAllGenres } from "../lib/question-list-model.js";
 
 export const QUESTION_LIST_KEY = Symbol("question-list-actions");
 
 export const questionListState = reactive({
-  /** 質問（数が多いので Vue に深く見張らせない。読み直すたびに配列ごと入れ替える） */
-  questions: markRaw([]),
-  /** 絞り込み（タブ・ジャンル・日程のキー） */
-  filter: { subTab: "all", genre: "", scheduleKey: "" },
-  /** 選んでいる質問の UID */
+  /** 選んでいる質問の UID（絞り込みで見えなくなったら、選んでいないことになる） */
   selectedUid: "",
-  /** ディスプレイに出ている質問 */
-  live: normalizeLiveReference(null),
+  /** チェックした質問の UID（見えている質問のチェックだけが効く） */
+  checkedUids: markRaw(new Set()),
   /** 送出した直後に1回だけ光らせる質問の UID */
   flashUid: "",
-  /** 未回答に戻す操作の反映を待っている質問の UID */
-  loadingUids: markRaw(new Set()),
-  /** チェックした質問の UID（まとめて未回答に戻す・全選択に使う。見えている質問だけ） */
-  checkedUids: markRaw(new Set())
+  /** 未回答に戻す操作の反映を待っている質問（UID → 戻す前に回答済みだったか） */
+  loading: markRaw(new Map())
 });
-
-/** 絞り込んだあとの質問 */
-export function visibleQuestions(state = questionListState) {
-  return filterQuestionList(state.questions, state.filter);
-}
 
 /**
  * カードに渡す値（文字列と真偽だけ。同じ値ならカードは描き直さない）。
@@ -52,33 +36,20 @@ export function buildQuestionCards(questions, genreFilter = "") {
   }));
 }
 
-/** チェックを付け外しします（Set は入れ替えて Vue に伝える） */
-export function setChecked(uid, checked, state = questionListState) {
-  const next = new Set(state.checkedUids);
-  if (checked) next.add(uid);
-  else next.delete(uid);
-  state.checkedUids = markRaw(next);
-}
-
-/** 見えている質問すべてのチェックを付け外しします（全選択） */
-export function setAllChecked(checked, state = questionListState) {
-  state.checkedUids = markRaw(checked ? new Set(visibleQuestions(state).map((item) => String(item.UID))) : new Set());
-}
-
-/** 見えなくなった質問のチェックを外します（絞り込みを変えたとき） */
-export function keepVisibleChecks(state = questionListState) {
-  const visible = new Set(visibleQuestions(state).map((item) => String(item.UID)));
-  const next = new Set([...state.checkedUids].filter((uid) => visible.has(uid)));
-  if (next.size !== state.checkedUids.size) {
-    state.checkedUids = markRaw(next);
-  }
+/**
+ * 反映を待っている質問のうち、まだ反映されていないもの（未回答に戻したのに、まだ回答済みのもの）。
+ * @param {Map<string, boolean>} loading UID → 戻す前に回答済みだったか
+ * @param {object[]} questions
+ * @returns {Set<string>}
+ */
+export function pendingLoadingUids(loading, questions) {
+  const byUid = new Map((Array.isArray(questions) ? questions : []).map((q) => [String(q.UID), q]));
+  return new Set([...loading].filter(([uid, wasAnswered]) => !(wasAnswered && byUid.has(uid) && !byUid.get(uid)["回答済"])).map(([uid]) => uid));
 }
 
 /** 全選択のチェックの形（すべて・一部） */
-export function selectAllStateOf(state = questionListState) {
-  const total = visibleQuestions(state).length;
-  const checked = state.checkedUids.size;
-  return { checked: total > 0 && checked === total, indeterminate: checked > 0 && checked < total };
+export function selectAllStateOf(visibleCount, checkedCount) {
+  return { checked: visibleCount > 0 && checkedCount === visibleCount, indeterminate: checkedCount > 0 && checkedCount < visibleCount };
 }
 
 /** @returns {{ select: (uid: string) => void, check: (uid: string, checked: boolean) => void }} */

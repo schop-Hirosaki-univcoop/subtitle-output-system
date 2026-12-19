@@ -1,9 +1,11 @@
-// telop-view.js: テロップ操作の画面に出すもの（バナー・操作のバー・全選択・オペレーターの選択状況）を、状態から computed で求めます。
+// telop-view.js: テロップ操作の画面に出すもの（バナー・操作のバー・帯の送出の状況・オペレーターの選択状況）を、状態から computed で求めます。
 // 決め方は channel-banner-state.js の computeChannelBanner・telop-controls-state.js の computeActionPanel などの純粋な関数。
 import { computed } from "vue";
 import { authState } from "../events/auth-state.js";
 import { operatorState, operatorSession } from "./operator-state.js";
-import { questionListState, selectAllStateOf } from "./question-list-state.js";
+import { selectedRow, checkedVisibleUids } from "./question-list.js";
+import { enabledDictionaryEntries } from "./dictionary.js";
+import { renderClock } from "./render-monitor.js";
 import { computeChannelBanner } from "./channel-banner-state.js";
 import { computeActionPanel } from "./telop-controls-state.js";
 import { buildChannelPresenceGroups } from "./channel-presence-state.js";
@@ -16,7 +18,8 @@ import {
   hasChannelMismatch
 } from "../lib/operator-channel.js";
 import { isDisplayAssetMissing } from "../lib/display-status.js";
-import { formatOperatorName } from "../lib/operator-format.js";
+import { formatOperatorName, formatRelative, normalizeUpdatedAt } from "../lib/operator-format.js";
+import { lampOf, normalizeNowShowing, nowShowingSummary } from "../lib/now-showing.js";
 
 /** チャンネルの関数に渡すもの（読むたびに状態を見張る） */
 const view = () => ({ state: operatorState, pageContext: operatorSession.pageContext });
@@ -66,10 +69,33 @@ export const channelPresenceGroups = computed(() =>
   })
 );
 
+/** 更新が無いと、帯のランプを少し古く見せるまでの時間 */
+const STALE_AFTER_MS = 30_000;
+
+const questionMaps = () => ({ questionsByUid: operatorState.questionsByUid, allQuestions: operatorState.allQuestions });
+/** ディスプレイの表示の状態に出ている質問（名前と質問は、uid から質問を引く） */
+const renderNowShowing = computed(() => normalizeNowShowing(operatorState.renderState?.nowShowing || null, questionMaps()));
+/** ディスプレイに出ている質問（表示の状態が無ければ、セッションのもの） */
+export const nowShowing = computed(
+  () => renderNowShowing.value || normalizeNowShowing(operatorState.displaySession?.nowShowing || null, questionMaps())
+);
+
+/** 帯の送出の状況（TelopBand.vue）：ランプ・段階・オンエアの題と質問（ルビの HTML）・最後に更新した時刻 */
+export const telopBand = computed(() => {
+  const updatedAt = normalizeUpdatedAt(operatorState.renderState?.updatedAt) || 0;
+  const age = updatedAt ? renderClock.value - updatedAt : 0;
+  return {
+    ...lampOf(operatorState.renderState?.phase),
+    ...nowShowingSummary(renderNowShowing.value, enabledDictionaryEntries.value),
+    updated: updatedAt ? `${new Date(updatedAt).toLocaleTimeString("ja-JP", { hour12: false })}（${formatRelative(updatedAt)}）` : "—",
+    stale: Boolean(updatedAt) && Number.isFinite(age) && age >= STALE_AFTER_MS
+  };
+});
+
 /** 操作のバー（TelopActionBar.vue）に出すもの・押せるもの */
 export const actionPanel = computed(() => {
-  const selection = operatorState.selectedRowData;
-  const nowShowing = operatorState.renderState?.nowShowing || operatorState.displaySession?.nowShowing || null;
+  const selection = selectedRow.value;
+  const showing = nowShowing.value;
   return computeActionPanel({
     assetMissing: isDisplayAssetMissing(operatorState.displayAsset),
     renderOnline: operatorState.renderChannelOnline !== false,
@@ -77,13 +103,10 @@ export const actionPanel = computed(() => {
     displayOnline: displayOnline.value,
     channelAligned: !channelMismatch.value,
     channelSummary: channelMismatch.value ? describeChannelAssignment(view()) : "",
-    checkedCount: questionListState.checkedUids.size,
+    checkedCount: checkedVisibleUids.value.length,
     selection: selection
       ? { uid: String(selection.uid || "").trim(), name: formatOperatorName(selection.name) || "—", isAnswered: !!selection.isAnswered }
       : null,
-    nowShowingUid: nowShowing && typeof nowShowing.uid !== "undefined" ? String(nowShowing.uid || "").trim() : ""
+    nowShowingUid: showing && typeof showing.uid !== "undefined" ? String(showing.uid || "").trim() : ""
   });
 });
-
-/** 全選択のチェック（TelopSelectAll.vue） */
-export const selectAllState = computed(() => selectAllStateOf());

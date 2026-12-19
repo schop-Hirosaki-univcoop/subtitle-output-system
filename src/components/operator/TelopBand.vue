@@ -2,18 +2,18 @@
 <template>
   <div id="op-controls-panel" class="op-band" role="group" aria-label="送出の状況と絞り込み">
     <div class="status-bar" role="group" aria-label="送出状況">
-      <div class="render-indicator" :class="{ 'is-stale': state.stale, 'is-updated': state.flash }" title="OnAir 状態">
-        <span class="lamp" :class="state.lamp" aria-hidden="true"></span>
-        <span class="lamp-label">{{ state.phase }}</span>
+      <div class="render-indicator" :class="{ 'is-stale': band.stale, 'is-updated': state.flash }" title="OnAir 状態">
+        <span class="lamp" :class="band.lamp" aria-hidden="true"></span>
+        <span class="lamp-label">{{ band.phase }}</span>
       </div>
       <div class="render-summary" :class="{ 'is-updated': state.flash }">
         <div class="render-line">
           <span class="label">オンエア:</span>
-          <!-- 文字は display.js で整えてある（ルビの HTML、または escape 済みの文字） -->
-          <span class="text-strong" v-html="state.titleHtml"></span>
+          <!-- 文字は telop-view.js の telopBand で整えてある（ルビの HTML、または escape 済みの文字） -->
+          <span class="text-strong" v-html="band.titleHtml"></span>
         </div>
-        <div class="text-soft" v-html="state.questionHtml"></div>
-        <div class="text-meta">{{ state.updated }}</div>
+        <div class="text-soft" v-html="band.questionHtml"></div>
+        <div class="text-meta">{{ band.updated }}</div>
       </div>
     </div>
     <div class="tab-group tab-group--genre">
@@ -65,6 +65,7 @@
 
 <script setup>
 import { telopControlsState as state, useTelopControlsActions, GENRE_TABS, SUB_TABS } from '../../operator/telop-controls-state.js';
+import { telopBand as band } from '../../operator/telop-view.js';
 
 const actions = useTelopControlsActions();
 // state.genre は「すべて」のとき ""
