@@ -61,7 +61,6 @@ export class UIRenderer {
       eventId: this.app.state?.activeEventId,
       selfUid: this.app.operatorIdentity?.uid || auth.currentUser?.uid,
       currentKey: this.app.getCurrentScheduleKey(),
-      deriveKey: (eventId, value, entryId) => this.app.derivePresenceScheduleKey(eventId, value, entryId),
       resolveLabel: (key, label, scheduleId) => this.app.resolveScheduleLabel(key, label, scheduleId)
     });
   }

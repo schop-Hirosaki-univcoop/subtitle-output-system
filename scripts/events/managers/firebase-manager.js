@@ -17,7 +17,7 @@ import {
 import { logError } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
-import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";
+import { derivePresenceScheduleKey, readPresenceEntry } from "../../shared/presence-keys.js";
 import { formatScheduleRange } from "../../shared/schedule-range.js";
 import { generateShortId } from "../../shared/admin-utils.js";
 
@@ -129,13 +129,6 @@ export class EventFirebaseManager {
   }
 
   /**
-   * プレゼンススケジュールキーを導出します。
-   */
-  derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
-  }
-
-  /**
    * プレゼンスエントリからスケジュールを解決します。
    */
   resolveScheduleFromPresenceEntry(entry = null) {
@@ -163,23 +156,6 @@ export class EventFirebaseManager {
   }
 
   /**
-   * プレゼンスソースの優先度を取得します。
-   */
-  getPresenceSourcePriority(entry = null) {
-    const source = ensureString(entry?.source).toLowerCase();
-    if (!source) {
-      return 0;
-    }
-    if (source.includes("operator")) {
-      return 3;
-    }
-    if (source === "events") {
-      return 2;
-    }
-    return 1;
-  }
-
-  /**
    * プレゼンスから割り当てられたスケジュールを取得します。
    */
   getAssignedScheduleFromPresence() {
@@ -202,7 +178,6 @@ export class EventFirebaseManager {
         scheduleId,
         schedule,
         hasSchedule: Boolean(scheduleId),
-        priority: this.getPresenceSourcePriority(entry),
         updatedAt: Number(entry?.updatedAt || 0) || 0
       };
     });
@@ -215,9 +190,6 @@ export class EventFirebaseManager {
     pool.sort((a, b) => {
       if (b.updatedAt !== a.updatedAt) {
         return b.updatedAt - a.updatedAt;
-      }
-      if (b.priority !== a.priority) {
-        return b.priority - a.priority;
       }
       const aId = ensureString(a.entry?.entryId);
       const bId = ensureString(b.entry?.entryId);
@@ -268,7 +240,7 @@ export class EventFirebaseManager {
     const scheduleRange = schedule ? formatScheduleRange(schedule.startAt, schedule.endAt) : "";
     const scheduleLocation = schedule ? ensureString(schedule.location) : "";
     const scheduleKey = resolvedScheduleId
-      ? this.derivePresenceScheduleKey(
+      ? derivePresenceScheduleKey(
           normalizedEventId,
           { scheduleId: resolvedScheduleId, scheduleLabel },
           this.hostPresenceSessionId
@@ -605,57 +577,25 @@ export class EventFirebaseManager {
    * オペレータープレゼンスエントリを正規化します。
    */
   normalizeOperatorPresenceEntries(raw = {}, eventId = "") {
-    const entries = [];
     if (!raw || typeof raw !== "object") {
-      return entries;
+      return [];
     }
     const selfUid = ensureString(this.app.currentUser?.uid);
-    Object.entries(raw).forEach(([entryId, payload]) => {
-      if (!payload || typeof payload !== "object") {
-        return;
-      }
-      const normalizedId = ensureString(entryId) || generateShortId("presence-");
-      const scheduleKey = this.buildPresenceScheduleKey(eventId, payload, normalizedId);
-      const scheduleId = ensureString(payload.scheduleId) || ensureString(payload.selectedScheduleId);
-      let scheduleLabel = "";
-      if (scheduleId && Array.isArray(this.app.schedules)) {
-        const schedule = this.app.schedules.find((s) => ensureString(s?.id) === scheduleId);
-        if (schedule) {
-          scheduleLabel = ensureString(schedule.label || "");
-        }
-      }
-      if (!scheduleLabel) {
-        scheduleLabel = ensureString(payload.scheduleLabel) || ensureString(payload.selectedScheduleLabel) || "";
-      }
-      const displayName = ensureString(payload.displayName) || ensureString(payload.email) || ensureString(payload.uid) || normalizedId;
-      const uid = ensureString(payload.uid);
-      const updatedAt = Number(payload.clientTimestamp || payload.updatedAt || 0) || 0;
-      const sessionId = ensureString(payload.sessionId) || normalizedId;
-      const source = ensureString(payload.source);
-      entries.push({
-        entryId: normalizedId,
-        sessionId,
-        source,
-        uid,
-        displayName,
-        scheduleId,
-        scheduleLabel,
-        scheduleKey,
-        selectedScheduleId: ensureString(payload.selectedScheduleId),
-        selectedScheduleLabel: ensureString(payload.selectedScheduleLabel),
-        updatedAt,
-        isSelf: Boolean(selfUid && uid && uid === selfUid)
+    const schedules = Array.isArray(this.app.schedules) ? this.app.schedules : [];
+    const entries = Object.entries(raw)
+      .filter(([, payload]) => payload && typeof payload === "object")
+      .map(([entryId, payload]) => {
+        const entry = readPresenceEntry(eventId, ensureString(entryId) || generateShortId("presence-"), payload);
+        // 日程の名前は、日程の一覧にあればそちらを使う（名前が変わっていても新しい方を出す）
+        const schedule = entry.scheduleId ? schedules.find((item) => ensureString(item?.id) === entry.scheduleId) : null;
+        return {
+          ...entry,
+          scheduleLabel: ensureString(schedule?.label) || entry.scheduleLabel,
+          isSelf: Boolean(selfUid && entry.uid && entry.uid === selfUid)
+        };
       });
-    });
     entries.sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));
     return entries;
-  }
-
-  /**
-   * プレゼンススケジュールキーを構築します。
-   */
-  buildPresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    return this.derivePresenceScheduleKey(eventId, payload, entryId);
   }
 
   /**
@@ -709,7 +649,7 @@ export class EventFirebaseManager {
       const scheduleKey = ensureString(
         entry.scheduleKey ||
           (resolvedScheduleId
-            ? this.derivePresenceScheduleKey(
+            ? derivePresenceScheduleKey(
                 normalizedEventId,
                 { scheduleId: resolvedScheduleId, scheduleLabel },
                 ensureString(entry.entryId)

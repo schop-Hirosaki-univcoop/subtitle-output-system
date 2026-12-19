@@ -6,7 +6,6 @@ import { buildChannelPresenceGroups } from "../src/operator/channel-presence-sta
 const options = (presence, extra = {}) => ({
   presence: new Map(presence),
   eventId: "evt",
-  deriveKey: (eventId, value) => (value.scheduleId ? `${eventId}::${value.scheduleId}` : `${eventId}::`),
   resolveLabel: (key, label, scheduleId) => label || scheduleId,
   ...extra
 });

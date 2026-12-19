@@ -13,7 +13,6 @@ import {
 import { equalTo } from "../shared/firebase/sdk-database.js";
 import { createEventQuestionSource } from "./event-question-source.js";
 import { normalizeScheduleId, normalizeEventId, buildScheduleKey } from "../shared/channel-paths.js";
-import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
   questionStatusEventPath,
   QUESTION_INTAKE_TOKENS_PATH,
@@ -408,24 +407,6 @@ export class OperatorApp {
    */
   getCurrentScheduleKey() {
     return this.channelManager.getCurrentScheduleKey();
-  }
-
-  /**
-   * presenceデータから比較・集計に利用する一意のキーを導出します。
-   * @param {string} eventId
-   * @param {object} payload
-   * @param {string} entryId
-   * @returns {string}
-   */
-  derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
-    if (
-      this.presenceManager &&
-      typeof this.presenceManager.derivePresenceScheduleKey === "function"
-    ) {
-      return this.presenceManager.derivePresenceScheduleKey(eventId, payload, entryId);
-    }
-
-    return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
   }
 
   /**

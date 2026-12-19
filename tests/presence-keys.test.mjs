@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { derivePresenceScheduleKey } from '../scripts/shared/presence-keys.js';
+import { derivePresenceScheduleKey, readPresenceEntry } from '../scripts/shared/presence-keys.js';
 
 test('derivePresenceScheduleKey returns scheduleKey when provided', () => {
   const result = derivePresenceScheduleKey('event-1', { scheduleKey: 'custom-key' });
@@ -84,4 +84,33 @@ test('derivePresenceScheduleKey prioritizes scheduleId over scheduleLabel', () =
     scheduleLabel: '昼の部'
   });
   assert.equal(result, 'event-1::schedule-1');
+});
+
+test('readPresenceEntry は、在席を読む側で使う形にする', () => {
+  const entry = readPresenceEntry('evt', 'sess-1', {
+    uid: 'u1',
+    email: 'a@example.com',
+    eventId: 'evt',
+    selectedScheduleId: 's2',
+    selectedScheduleLabel: '2日目',
+    clientTimestamp: 100,
+    source: 'events'
+  });
+  assert.deepEqual(entry, {
+    entryId: 'sess-1',
+    sessionId: 'sess-1',
+    uid: 'u1',
+    displayName: 'a@example.com',
+    eventId: 'evt',
+    // 確定した日程が無ければ、選んでいる日程
+    scheduleId: 's2',
+    scheduleLabel: '2日目',
+    scheduleKey: 'evt::s2',
+    selectedScheduleId: 's2',
+    selectedScheduleLabel: '2日目',
+    updatedAt: 100,
+    source: 'events'
+  });
+  // 日程が何も無ければ、在席ごとに別のキー
+  assert.equal(readPresenceEntry('evt', 'sess-2', { uid: 'u2' }).scheduleKey, 'evt::session::sess-2');
 });
