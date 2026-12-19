@@ -9,6 +9,7 @@ import InternalStaffRegistrationForm from "../components/events/InternalStaffReg
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { provideActions } from "./app-actions.js";
+import { toggleFullscreen } from "./fullscreen.js";
 import { copySelectedScheduleQuestionLink } from "./question-link-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -30,7 +31,7 @@ export function mountEventsUi(app, doc = document) {
     backup: () => void app.handleBackupClick(),
     restore: () => void app.handleRestoreClick(),
     toggleFullscreen: () => {
-      app.fullscreen.toggle().catch(() => {});
+      toggleFullscreen().catch(() => {});
     },
     openKeyboardHelp: () => app.openKeyboardHelp(),
     registerKeyboardHelp: (element) => app.registerKeyboardHelp(element)

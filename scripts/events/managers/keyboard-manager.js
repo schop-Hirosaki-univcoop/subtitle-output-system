@@ -16,7 +16,7 @@ import { shellState } from "../../../src/events/shell-state.js";
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../../shared/key-utils.js";
-import { isFullscreenActive } from "./fullscreen-manager.js";
+import { isFullscreenActive, isFullscreenPromptOpen, chooseFullscreen, chooseNormal, toggleFullscreen } from "../../../src/events/fullscreen.js";
 
 /** 要素そのものか、その中にフォーカスがあるか */
 function contains(element, active) {
@@ -52,19 +52,15 @@ export class EventKeyboardManager {
     const app = this.app;
     const { dom } = app;
     // 表示モードの確認：F でフルスクリーンで続ける、N で通常表示のまま
-    if (app.activeDialog === dom.fullscreenPromptDialog && !isEditableElement(event.target) && isPlainKey(event)) {
+    if (isFullscreenPromptOpen(app.activeDialog?.id) && !isEditableElement(event.target) && isPlainKey(event)) {
       if (isLetterKey(event, "f")) {
         event.preventDefault();
-        if (dom.fullscreenPromptEnterButton && !dom.fullscreenPromptEnterButton.disabled) {
-          app.fullscreen.choosePromptFullscreen().catch((error) => logError("Failed to handle fullscreen prompt", error));
-        }
+        void chooseFullscreen();
         return true;
       }
       if (isLetterKey(event, "n")) {
         event.preventDefault();
-        if (dom.fullscreenPromptStayButton && !dom.fullscreenPromptStayButton.disabled) {
-          app.fullscreen.choosePromptNormal();
-        }
+        chooseNormal();
         return true;
       }
     }
@@ -162,7 +158,7 @@ export class EventKeyboardManager {
     // F でフルスクリーンの切り替え
     if (isLetterKey(event, "f") && shellState.header.fullscreenSupported) {
       event.preventDefault();
-      app.fullscreen.toggle().catch((error) => logError("Failed to toggle fullscreen", error));
+      toggleFullscreen().catch((error) => logError("Failed to toggle fullscreen", error));
       return true;
     }
     return event.key === "/" && this.focusChatInput(event);

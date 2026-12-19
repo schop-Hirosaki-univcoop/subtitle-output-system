@@ -19,6 +19,7 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { promptFullscreenOnLogin } from "../../src/events/fullscreen.js";
 import { chatUnreadCount, handleChatInteraction } from "../../src/events/chat.js";
 import { markSessionReady } from "../../src/events/auth-state.js";
 import { initGlPanel } from "../../src/events/gl-panel.js";
@@ -68,7 +69,6 @@ import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
 import { EventPrintManager } from "./managers/print-manager.js";
-import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
@@ -204,7 +204,6 @@ export class EventAdminApp {
     this.confirmResolver = null;
     this.confirmDialogState = createConfirmDialogState();
     this.redirectingToIndex = false;
-    this.fullscreen = new EventFullscreenManager(this);
     this.eventsLoadingTracker = new LoadingTracker({
       onChange: (state) => this.applyEventsLoadingState(state)
     });
@@ -323,8 +322,6 @@ export class EventAdminApp {
 
     // GL リストの印刷のボタンは Vue（GlApplications.vue）。押したときの処理は src/events/mount.js から呼ぶ
 
-    // バックアップ・復元・フルスクリーンのボタンは Vue（HeaderActions.vue）。ここでは状態だけを最初に合わせる
-    this.fullscreen.bind();
 
     (this.dom.navigationButtons || []).forEach((button) => {
       button.addEventListener("click", () => {
@@ -341,7 +338,6 @@ export class EventAdminApp {
 
     this.bindDialogDismiss(this.dom.confirmDialog);
     this.bindDialogDismiss(this.dom.scheduleConflictDialog);
-    this.bindDialogDismiss(this.dom.fullscreenPromptDialog);
     // 内部スタッフ登録モーダルは必須登録のため、バックドロップクリックで閉じない
     // this.bindDialogDismiss(this.dom.internalStaffRegistrationDialog);
     
@@ -365,7 +361,6 @@ export class EventAdminApp {
    * @param {{ wasSignedIn: boolean }} options wasSignedIn：このページでログインしていた（ログアウトした）。ログイン画面へ戻す
    */
   handleSignedOut({ wasSignedIn }) {
-    this.fullscreen.promptShown = false;
     this.events = [];
     this.renderEvents();
     this.stateManager.notifyEventListeners();
@@ -384,7 +379,7 @@ export class EventAdminApp {
    */
   async handleSignedIn(user) {
     this.clearAlert();
-    this.fullscreen.promptOnLogin();
+    promptFullscreenOnLogin();
     try {
       this.eventsLoadingTracker.begin("権限を確認しています…");
       await ensureEventsAdmin(this.api, user);
@@ -1266,7 +1261,6 @@ export class EventAdminApp {
     this.stopAuthSession?.();
     this.stopAuthSession = null;
     this.clearOperatorPresenceState();
-    this.fullscreen.unbind();
     if (typeof document !== "undefined") {
       document.removeEventListener("keydown", this.keyboardManager.handle, true);
     }
