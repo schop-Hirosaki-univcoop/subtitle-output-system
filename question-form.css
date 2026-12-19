@@ -17,10 +17,6 @@ body.question-form-page::after{
   block-size:4rem;
 }
 
-.question-form-page [hidden]{
-  display:none !important;
-}
-
 .single-main{
   width:min(64rem, 94vw);
   margin-inline:auto;
