@@ -473,7 +473,7 @@ export class EventScheduleConflictManager {
       sync?.catch?.((error) => logError("Failed to sync tools after following display schedule", error));
     }
     const lockedBy = ensureString(assignment.lockedByName);
-    this.app.showScheduleConsensusToast({
+    this.app.uiRenderer.showScheduleConsensusToast({
       label: ensureString(schedule.label) || schedule.id,
       range: formatScheduleRange(schedule.startAt, schedule.endAt),
       byline: lockedBy
@@ -492,7 +492,7 @@ export class EventScheduleConflictManager {
     }
     // 競合しなかったとき（handleFlowNavigation の showPanel）と同じ遷移にそろえる
     if (navigation.target) {
-      this.app.showPanel(navigation.target);
+      this.app.navigationManager.showPanel(navigation.target);
     }
   }
 

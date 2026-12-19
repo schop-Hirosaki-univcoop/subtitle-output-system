@@ -34,7 +34,7 @@ import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-s
  */
 export function mountEventsUi(app, doc = document) {
   const actions = {
-    showPanel: (panelId) => app.showPanel(panelId),
+    showPanel: (panelId) => app.navigationManager.showPanel(panelId),
     copyDisplayUrl: () => {
       app.handleDisplayUrlCopy().catch(() => app.announceDisplayUrlCopy(false));
     },

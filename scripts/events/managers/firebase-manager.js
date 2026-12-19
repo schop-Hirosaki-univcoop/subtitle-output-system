@@ -544,7 +544,7 @@ export class EventFirebaseManager {
   syncOperatorPresenceSubscription() {
     const eventId = ensureString(this.app.selectedEventId);
     if (this.operatorPresenceEventId === eventId) {
-      this.app.updateScheduleConflictState();
+      this.app.scheduleConflictManager.refresh();
       return;
     }
     if (this.operatorPresenceUnsubscribe) {
@@ -554,7 +554,7 @@ export class EventFirebaseManager {
     this.operatorPresenceEventId = "";
     this.operatorPresenceEntries = [];
     if (!eventId) {
-      this.app.updateScheduleConflictState();
+      this.app.scheduleConflictManager.refresh();
       return;
     }
     // テロップ操作画面と同じ購読を使う（operator-presence-store.js）
@@ -562,7 +562,7 @@ export class EventFirebaseManager {
       eventId,
       (raw) => {
         this.operatorPresenceEntries = this.normalizeOperatorPresenceEntries(raw, eventId);
-        this.app.updateScheduleConflictState();
+        this.app.scheduleConflictManager.refresh();
       },
       (error) => {
         console.error("Failed to monitor operator presence:", error);
@@ -570,7 +570,7 @@ export class EventFirebaseManager {
     );
     // 購読しているイベントを覚える（以前は覚えておらず、呼ばれるたびに購読をやめて張り直していた）
     this.operatorPresenceEventId = eventId;
-    this.app.updateScheduleConflictState();
+    this.app.scheduleConflictManager.refresh();
   }
 
   /**

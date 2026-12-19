@@ -155,7 +155,7 @@ export class EventPanelManager {
     }
 
     const now = Date.now();
-    this.app.beginEventsLoading("イベントを追加しています…");
+    this.app.eventsLoadingTracker.begin("イベントを追加しています…");
     try {
       await set(ref(database, questionIntakeEventPath(eventId)), {
         name: trimmed,
@@ -165,7 +165,7 @@ export class EventPanelManager {
       await this.app.loadEvents();
       this.app.selectEvent(eventId);
     } finally {
-      this.app.endEventsLoading();
+      this.app.eventsLoadingTracker.end();
     }
     return eventId;
   }
@@ -185,7 +185,7 @@ export class EventPanelManager {
     }
 
     const now = Date.now();
-    this.app.beginEventsLoading("イベントを更新しています…");
+    this.app.eventsLoadingTracker.begin("イベントを更新しています…");
     try {
       await update(ref(database), {
         [`${questionIntakeEventPath(eventId)}/name`]: trimmed,
@@ -194,7 +194,7 @@ export class EventPanelManager {
       await this.app.loadEvents();
       this.app.selectEvent(eventId);
     } finally {
-      this.app.endEventsLoading();
+      this.app.eventsLoadingTracker.end();
     }
   }
 
@@ -230,7 +230,7 @@ export class EventPanelManager {
     }
 
     try {
-      this.app.beginEventsLoading(`イベント「${label}」を削除しています…`);
+      this.app.eventsLoadingTracker.begin(`イベント「${label}」を削除しています…`);
       
       // 日程と、日程ごとの質問フォーム共通リンクの token を取得
       const [schedulesSnapshot, scheduleTokensSnapshot] = await Promise.all([
@@ -284,7 +284,7 @@ export class EventPanelManager {
     } catch (error) {
       throw new Error(error?.message || "イベントの削除に失敗しました。");
     } finally {
-      this.app.endEventsLoading();
+      this.app.eventsLoadingTracker.end();
     }
   }
 
@@ -327,7 +327,7 @@ export class EventPanelManager {
    * app.js に委譲（段階的移行のため）
    */
   updateEventActionPanelState() {
-    this.app.updateEventActionPanelState();
+    this.app.uiRenderer.updateEventActionPanelState();
   }
 
   /**

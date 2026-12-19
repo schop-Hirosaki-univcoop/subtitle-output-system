@@ -263,11 +263,11 @@ export class EventAuthManager {
       if (this.hasSeenAuthenticatedUser) {
         appendAuthDebugLog("events:handle-auth-state:signed-out");
         this.cancelAuthResumeFallback("signed-out");
-        this.app.clearHostPresence();
+        this.app.firebaseManager.clearHostPresence();
         this.app.events = [];
         this.app.renderEvents();
-        this.app.notifyEventListeners();
-        this.app.notifySelectionListeners("host");
+        this.app.stateManager.notifyEventListeners();
+        this.app.stateManager.notifySelectionListeners("host");
         this.app.clearAlert();
         this.app.showLoggedOutState();
         return;
@@ -277,11 +277,11 @@ export class EventAuthManager {
         return;
       }
       this.scheduleAuthResumeFallback("initial-null-user");
-      this.app.clearHostPresence();
+      this.app.firebaseManager.clearHostPresence();
       this.app.events = [];
       this.app.renderEvents();
-      this.app.notifyEventListeners();
-      this.app.notifySelectionListeners("host");
+      this.app.stateManager.notifyEventListeners();
+      this.app.stateManager.notifySelectionListeners("host");
       this.app.clearAlert();
       return;
     }
@@ -297,15 +297,15 @@ export class EventAuthManager {
     this.app.fullscreen.promptOnLogin();
 
     try {
-      this.app.beginEventsLoading("権限を確認しています…");
+      this.app.eventsLoadingTracker.begin("権限を確認しています…");
       await this.ensureAdminAccess();
       this.startChatForUser(user);
-      this.app.updateEventsLoadingMessage("イベント情報を読み込んでいます…");
+      this.app.eventsLoadingTracker.updateMessage("イベント情報を読み込んでいます…");
       await this.app.loadEvents();
-      this.app.updateEventSummary();
-      this.app.updateScheduleSummary();
-      this.app.updateStageHeader();
-      this.app.updateSelectionNotes();
+      this.app.uiRenderer.updateEventSummary();
+      this.app.uiRenderer.updateScheduleSummary();
+      this.app.navigationManager.updateStageHeader();
+      this.app.uiRenderer.updateSelectionNotes();
       this.app.tools.preloadOperatorGlobals();
     } catch (error) {
       logError("Event admin initialization failed", error);
@@ -323,10 +323,10 @@ export class EventAuthManager {
       // 権限の確認が一時的に失敗しただけなら、以前のログインで管理者になっていれば読める
       this.startChatForUser(user);
     } finally {
-      this.app.endEventsLoading();
+      this.app.eventsLoadingTracker.end();
       this.app.clearLoadingIndicators();
       if (user) {
-        this.app.syncHostPresence("auth-refresh");
+        this.app.firebaseManager.syncHostPresence("auth-refresh");
       }
     }
   }

@@ -39,7 +39,7 @@ export class EventUIRenderer {
    * イベントサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
    */
   updateEventSummary() {
-    this.app.updateStageHeader();
+    this.app.navigationManager.updateStageHeader();
     this.app.syncShellView();
   }
 
@@ -47,7 +47,7 @@ export class EventUIRenderer {
    * スケジュールサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
    */
   updateScheduleSummary() {
-    this.app.updateStageHeader();
+    this.app.navigationManager.updateStageHeader();
     this.app.syncShellView();
   }
 

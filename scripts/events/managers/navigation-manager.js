@@ -37,9 +37,9 @@ export class EventNavigationManager {
     }
     this.stage = stage;
     this.stageHistory.add(stage);
-    this.app.updateStageUi();
+    this.updateStageUi();
     this.updateFlowButtons();
-    this.app.updateSelectionNotes();
+    this.app.uiRenderer.updateSelectionNotes();
   }
 
   /**
@@ -50,7 +50,7 @@ export class EventNavigationManager {
     const normalized = PANEL_CONFIG[panel] ? panel : "events";
     const config = PANEL_CONFIG[normalized] || PANEL_CONFIG.events;
     if (config.requireEvent && !this.app.selectedEventId) {
-      this.app.revealEventSelectionCue();
+      this.app.uiRenderer.revealEventSelectionCue();
       this.activePanel = "events";
       this.setStage("events");
       this.updatePanelVisibility();
@@ -58,7 +58,7 @@ export class EventNavigationManager {
       return;
     }
     if (config.requireSchedule && !this.app.selectedScheduleId) {
-      this.app.revealScheduleSelectionCue();
+      this.app.uiRenderer.revealScheduleSelectionCue();
       this.activePanel = this.app.selectedEventId ? "schedules" : "events";
       this.setStage(this.activePanel);
       this.updatePanelVisibility();
@@ -335,7 +335,7 @@ export class EventNavigationManager {
     }
 
     this.app.stageNote = (baseText || "").trim();
-    this.app.applyMetaNote();
+    this.app.uiRenderer.applyMetaNote();
   }
 
   /**

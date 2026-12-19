@@ -74,8 +74,8 @@ export class GlToolManager {
     this.panelActive = false;
     this.sharedCatalogUnsubscribe = null;
     this.activeTab = "config";
-    this.selectionUnsubscribe = this.app.addSelectionListener((detail) => this.handleSelection(detail));
-    this.eventsUnsubscribe = this.app.addEventListener((events) => this.handleEvents(events));
+    this.selectionUnsubscribe = this.app.stateManager.addSelectionListener((detail) => this.handleSelection(detail));
+    this.eventsUnsubscribe = this.app.stateManager.addEventListener((events) => this.handleEvents(events));
     
     
     // GlApplicationManagerのインスタンスを作成（フェーズ2 段階3）
@@ -136,11 +136,8 @@ export class GlToolManager {
       }
     }
 
-    if (
-      !scheduleSource.length &&
-      typeof this.app?.getParticipantEventsSnapshot === "function"
-    ) {
-      const snapshot = this.app.getParticipantEventsSnapshot();
+    if (!scheduleSource.length && this.app?.stateManager) {
+      const snapshot = this.app.stateManager.getParticipantEventsSnapshot();
       const match = Array.isArray(snapshot)
         ? snapshot.find((entry) => ensureString(entry?.id) === eventId)
         : null;
