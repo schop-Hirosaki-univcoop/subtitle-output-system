@@ -1,5 +1,5 @@
 // consensus-toast-state.js: 「テロップ操作は○○で進行します」の知らせ（ScheduleConsensusToast.vue）の中身です。
-// 出し入れ（hidden と .is-visible、時間）は scripts/events/managers/ui-renderer.js が行い、ここに中身を入れます。
+// 出し入れ（hidden と時間）は scripts/events/managers/ui-renderer.js が行い、ここに中身を入れます。
 import { reactive } from "vue";
 
 export const consensusToastState = reactive({
