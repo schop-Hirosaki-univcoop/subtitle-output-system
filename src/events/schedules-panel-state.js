@@ -1,6 +1,8 @@
 // schedules-panel-state.js: 日程の管理パネル（SchedulesPanel.vue）の状態です。
-// EventAdminApp が syncSchedulesPanel で合わせ、Vue が描きます。読み込み中は app が直接書きます。
-import { reactive, inject } from "vue";
+// 一覧と選択の表示は、選んでいるもの（selection-state.js）から computed で求める。読み込み中・再読み込み中・コピーは app が書く。
+import { reactive, inject, computed } from "vue";
+import { selectionState, eventSchedules } from "./selection-state.js";
+import { authState } from "./auth-state.js";
 import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
 import { selectionIds } from "./list-selection.js";
 
@@ -9,22 +11,43 @@ export const SCHEDULES_PANEL_KEY = Symbol("schedules-panel-actions");
 export const schedulesPanelState = reactive({
   /** 一覧を一度描いたか（読み込む前に「まだ登録されていません」を出さないため） */
   ready: false,
-  items: [],
+  get items() {
+    return schedulesPanelView.value.items;
+  },
   /** 選択中（サイドバーや次のステップが使う） */
-  selectedId: "",
+  get selectedId() {
+    return schedulesPanelView.value.selectedId;
+  },
   /** 選ばれているものすべて（選択中を先頭に。list-selection.js） */
-  selectedIds: [],
-  selectedLabel: "",
-  canAdd: false,
-  canRefresh: false,
+  get selectedIds() {
+    return schedulesPanelView.value.selectedIds;
+  },
+  get selectedLabel() {
+    return schedulesPanelView.value.selectedLabel;
+  },
+  get canAdd() {
+    return schedulesPanelView.value.canAdd;
+  },
+  get canRefresh() {
+    return schedulesPanelView.value.canRefresh;
+  },
   refreshing: false,
   /** テロップ操作に使っている日程の名前（なければ空） */
-  committedLabel: "",
-  selectionNote: { visible: false, highlight: false },
+  get committedLabel() {
+    return schedulesPanelView.value.committedLabel;
+  },
+  /** 「日程を選んでください」の案内。highlight は選ぶよう促したとき（ui-renderer.js）に少しの間だけ光らせる */
+  selectionNote: {
+    get visible() {
+      return schedulesPanelView.value.selectionNoteVisible;
+    },
+    highlight: false
+  },
   loading: { active: false, message: "" },
   /** 質問フォームの URL のコピー */
   linkCopy: { busy: false, copied: false }
 });
+
 
 const toTime = (schedule) => {
   const start = schedule.startAt || (schedule.date ? Date.parse(schedule.date) : 0) || 0;
@@ -89,3 +112,15 @@ export function computeSchedulesPanel({
 export function useSchedulesPanelActions() {
   return inject(SCHEDULES_PANEL_KEY);
 }
+
+const schedulesPanelView = computed(() =>
+  computeSchedulesPanel({
+    schedules: eventSchedules.value,
+    selectedScheduleId: selectionState.selectedScheduleId,
+    batchIds: selectionState.scheduleBatch,
+    signedIn: Boolean(authState.user),
+    hasEvent: Boolean(selectionState.selectedEventId),
+    committedId: selectionState.committedScheduleId,
+    committedLabel: selectionState.committedScheduleLabel
+  })
+);

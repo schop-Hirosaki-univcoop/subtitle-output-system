@@ -3,22 +3,13 @@ import assert from 'node:assert/strict';
 
 import {
   STAGE_SEQUENCE,
-  STAGE_INFO,
   PANEL_CONFIG,
   SHORTCUT_KEY_TO_PANEL,
-  PANEL_STAGE_INFO,
   FOCUSABLE_SELECTOR
 } from '../scripts/events/config.js';
 
 test('STAGE_SEQUENCE is defined', () => {
   assert.deepEqual(STAGE_SEQUENCE, ['events', 'schedules', 'tabs']);
-});
-
-test('STAGE_INFO contains events and schedules', () => {
-  assert('events' in STAGE_INFO);
-  assert('schedules' in STAGE_INFO);
-  assert.equal(STAGE_INFO.events.title, 'イベントの管理');
-  assert.equal(STAGE_INFO.schedules.title, '日程の管理');
 });
 
 test('PANEL_CONFIG contains all panel configurations', () => {
@@ -45,18 +36,6 @@ test('SHORTCUT_KEY_TO_PANEL は画面に並ぶ順に 1〜8 を割り当てる', 
     7: 'pickup',
     8: 'logs'
   });
-});
-
-test('PANEL_STAGE_INFO contains all panel stage info', () => {
-  assert('events' in PANEL_STAGE_INFO);
-  assert('schedules' in PANEL_STAGE_INFO);
-  assert(!('participants' in PANEL_STAGE_INFO));
-  assert('gl' in PANEL_STAGE_INFO);
-  assert('gl-faculties' in PANEL_STAGE_INFO);
-  assert('operator' in PANEL_STAGE_INFO);
-  assert('dictionary' in PANEL_STAGE_INFO);
-  assert('pickup' in PANEL_STAGE_INFO);
-  assert('logs' in PANEL_STAGE_INFO);
 });
 
 test('FOCUSABLE_SELECTOR is defined', () => {

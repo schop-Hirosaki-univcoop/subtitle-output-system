@@ -17,46 +17,10 @@ export class EventUIRenderer {
     this.app = app;
   }
 
-  /**
-   * イベントサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
-   */
-  updateEventSummary() {
-    this.app.navigationManager.updateStageHeader();
-    this.app.syncShellView();
-  }
 
-  /**
-   * スケジュールサマリーを更新します（サイドバーのカードは Vue が shellState から描く）。
-   */
-  updateScheduleSummary() {
-    this.app.navigationManager.updateStageHeader();
-    this.app.syncShellView();
-  }
 
-  /**
-   * 選択ノートを更新します。
-   */
-  updateSelectionNotes() {
-    // イベントの案内は Vue（EventsPanel.vue）
-    this.app.syncEventsPanel();
-    this.app.syncSchedulesPanel();
-  }
 
-  /**
-   * イベントアクションパネルの状態を更新します。
-   */
-  updateEventActionPanelState() {
-    // 下の操作バーは Vue（EntityActionBar.vue）
-    this.app.syncEventsPanel();
-  }
 
-  /**
-   * スケジュールアクションパネルの状態を更新します。
-   */
-  updateScheduleActionPanelState() {
-    // 下の操作バーは Vue（EntityActionBar.vue）
-    this.app.syncSchedulesPanel();
-  }
 
   /**
    * チャットインジケーターを更新します。
@@ -141,7 +105,6 @@ export class EventUIRenderer {
    * イベント選択キューを表示します。
    */
   revealEventSelectionCue() {
-    eventsPanelState.selectionNote.visible = true;
     eventsPanelState.selectionNote.highlight = true;
     setTimeout(() => {
       eventsPanelState.selectionNote.highlight = false;
@@ -153,7 +116,6 @@ export class EventUIRenderer {
    * スケジュール選択キューを表示します。
    */
   revealScheduleSelectionCue() {
-    schedulesPanelState.selectionNote.visible = true;
     schedulesPanelState.selectionNote.highlight = true;
     setTimeout(() => {
       schedulesPanelState.selectionNote.highlight = false;

@@ -3,19 +3,34 @@
 
 import {
   STAGE_SEQUENCE,
-  STAGE_INFO,
   PANEL_CONFIG,
-  PANEL_STAGE_INFO,
   FOCUSABLE_SELECTOR
 } from "../config.js";
-import { buildContextDescription } from "../helpers.js";
 import { logError } from "../helpers.js";
+import { selectionState, canActivatePanelNow } from "../../../src/events/selection-state.js";
 
 /**
  * 画面遷移制御クラス
  * EventAdminApp から画面遷移制御機能を分離したモジュール
  */
 export class EventNavigationManager {
+  // 開いているパネルと進み具合の正本は src/events/selection-state.js
+  get stage() {
+    return selectionState.stage;
+  }
+
+  set stage(value) {
+    selectionState.stage = value;
+  }
+
+  get activePanel() {
+    return selectionState.activePanel;
+  }
+
+  set activePanel(value) {
+    selectionState.activePanel = value;
+  }
+
   constructor(app) {
     this.app = app;
     
@@ -39,7 +54,6 @@ export class EventNavigationManager {
     this.stageHistory.add(stage);
     this.updateStageUi();
     this.updateFlowButtons();
-    this.app.uiRenderer.updateSelectionNotes();
   }
 
   /**
@@ -126,15 +140,8 @@ export class EventNavigationManager {
    * @param {object} config
    * @returns {boolean}
    */
-  canActivatePanel(panel, config = PANEL_CONFIG[panel]) {
-    const rules = config || PANEL_CONFIG.events;
-    if (rules.requireEvent && !this.app.selectedEventId) {
-      return false;
-    }
-    if (rules.requireSchedule && (!this.app.selectedScheduleId || !this.app.currentUser)) {
-      return false;
-    }
-    return true;
+  canActivatePanel(panel) {
+    return canActivatePanelNow(panel);
   }
 
   /**
@@ -245,12 +252,6 @@ export class EventNavigationManager {
     });
   }
 
-  /**
-   * サイドバーのツールのボタンを更新します（Vue が shellState から描く）。
-   */
-  updateSidebarButtons() {
-    this.app.syncShellView();
-  }
 
   /**
    * モジュールのアクセシビリティを設定します。
@@ -297,45 +298,7 @@ export class EventNavigationManager {
     });
   }
 
-  /**
-   * ステップ表示を更新します（Vue が shellState から描く）。
-   */
-  updateStageIndicator() {
-    this.app.syncShellView();
-  }
 
-  /**
-   * ステージヘッダーを更新します。
-   */
-  updateStageHeader() {
-    const activePanel = PANEL_CONFIG[this.activePanel] ? this.activePanel : "events";
-    const panelConfig = PANEL_CONFIG[activePanel] || PANEL_CONFIG.events;
-    const stageInfo = PANEL_STAGE_INFO[activePanel] || STAGE_INFO[panelConfig.stage] || null;
-
-    const title = stageInfo?.title ? String(stageInfo.title).trim() : "";
-    const description = stageInfo?.description ? String(stageInfo.description).trim() : "";
-    let baseText = "";
-    if (title && description) {
-      baseText = `${title} — ${description}`;
-    } else if (description) {
-      baseText = description;
-    } else if (title) {
-      baseText = title;
-    }
-
-    const needsEvent = Boolean(panelConfig.requireEvent || panelConfig.requireSchedule);
-    const needsSchedule = Boolean(panelConfig.requireSchedule);
-    const event = needsEvent ? this.app.getSelectedEvent() : null;
-    const schedule = needsSchedule ? this.app.getSelectedSchedule() : null;
-
-    if (needsEvent || needsSchedule) {
-      const prefix = baseText || title || "選択対象";
-      baseText = buildContextDescription(prefix, event, needsSchedule ? schedule : null);
-    }
-
-    this.app.stageNote = (baseText || "").trim();
-    this.app.uiRenderer.applyMetaNote();
-  }
 
   /**
    * フローボタンを更新します。
@@ -345,18 +308,13 @@ export class EventNavigationManager {
     const hasEvent = Boolean(this.app.selectedEventId);
     const hasSchedule = Boolean(this.app.selectedScheduleId);
 
-    // イベントの管理パネルのボタンは Vue（EventsPanel.vue）
-    this.app.syncEventsPanel();
     if (this.app.dom.nextButton) {
       this.app.dom.nextButton.disabled = !signedIn || !hasEvent;
     }
-    // 日程の管理パネルのボタンは Vue（SchedulesPanel.vue）
-    this.app.syncSchedulesPanel();
     if (this.app.dom.scheduleNextButton) {
       this.app.dom.scheduleNextButton.disabled = !signedIn || !hasSchedule;
     }
     this.updateNavigationButtons();
-    this.updateSidebarButtons();
   }
 
   /**
@@ -366,8 +324,6 @@ export class EventNavigationManager {
     if (this.app.dom.main) {
       this.app.dom.main.dataset.stage = this.stage;
     }
-    this.updateStageHeader();
-    this.updateStageIndicator();
     this.updatePanelVisibility();
     this.updatePanelNavigation();
     this.app.layout.updateChatHeight();

@@ -1,46 +1,74 @@
 // state-manager.js: イベント管理画面の状態管理を担当します。
-// イベント・日程の選択状態、リスナー管理、選択コンテキストの構築を管理します。
+// 選んでいるものの正本は src/events/selection-state.js。ここは、選択が変わったことを埋め込みのツールに知らせるリスナーと、その文脈を作る。
 
 import { ensureString } from "../../shared/text.js";
 import { logError } from "../helpers.js";
 import { derivePresenceScheduleKey } from "../../shared/presence-keys.js";
+import {
+  selectionState,
+  eventSchedules,
+  setSelectedEventId,
+  setSelectedScheduleId,
+  resetSelection
+} from "../../../src/events/selection-state.js";
 
 /**
  * 状態管理クラス
  * EventAdminApp から状態管理機能を分離したモジュール
  */
 export class EventStateManager {
-  #selectedEventId = "";
-  #selectedScheduleId = "";
+  // 選んでいるものの正本は src/events/selection-state.js。ここは同じ値を読み書きする窓口（書き写しはしない）
+
+  get events() {
+    return selectionState.events;
+  }
+
+  set events(value) {
+    selectionState.events = Array.isArray(value) ? value : [];
+  }
 
   /** 選んでいるイベント。入れるときに前後の空白を除くので、読む所で整え直さない */
   get selectedEventId() {
-    return this.#selectedEventId;
+    return selectionState.selectedEventId;
   }
 
   set selectedEventId(value) {
-    this.#selectedEventId = ensureString(value);
+    setSelectedEventId(value);
+  }
+
+  get eventBatchSet() {
+    return selectionState.eventBatch;
+  }
+
+  set eventBatchSet(value) {
+    selectionState.eventBatch = new Set(value);
+  }
+
+  /** 選んでいるイベントの日程の一覧（イベントの一覧から求める） */
+  get schedules() {
+    return eventSchedules.value;
   }
 
   /** 選んでいる日程。入れるときに前後の空白を除くので、読む所で整え直さない */
   get selectedScheduleId() {
-    return this.#selectedScheduleId;
+    return selectionState.selectedScheduleId;
   }
 
   set selectedScheduleId(value) {
-    this.#selectedScheduleId = ensureString(value);
+    setSelectedScheduleId(value);
+  }
+
+  get scheduleBatchSet() {
+    return selectionState.scheduleBatch;
+  }
+
+  set scheduleBatchSet(value) {
+    selectionState.scheduleBatch = new Set(value);
   }
 
   constructor(app) {
     this.app = app;
     
-    // 状態管理関連のプロパティ
-    this.events = [];
-    this.selectedEventId = "";
-    this.eventBatchSet = new Set();
-    this.schedules = [];
-    this.selectedScheduleId = "";
-    this.scheduleBatchSet = new Set();
     this.selectionListeners = new Set();
     this.eventListeners = new Set();
     this.suppressSelectionNotifications = false;
@@ -191,12 +219,7 @@ export class EventStateManager {
    * 状態をリセットします。
    */
   resetState() {
-    this.events = [];
-    this.selectedEventId = "";
-    this.eventBatchSet.clear();
-    this.schedules = [];
-    this.selectedScheduleId = "";
-    this.scheduleBatchSet.clear();
+    resetSelection();
     this.forceSelectionBroadcast = true;
     this.suppressSelectionNotifications = false;
     this.lastSelectionSignature = "";

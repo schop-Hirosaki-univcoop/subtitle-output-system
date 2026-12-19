@@ -1,6 +1,4 @@
 // helpers.js: イベント管理機能で共有するフォーマットやバリデーションの補助関数集です。
-import { formatScheduleRange } from "../shared/schedule-range.js";
-import { ensureString } from "../shared/text.js";
 
 /**
  * Dateオブジェクトから input[type="datetime-local"] 用の文字列表現を作ります。
@@ -15,35 +13,6 @@ export const formatDateTimeLocal = (date) => {
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 };
-
-/**
- * イベント/日程情報を組み合わせたアクセシビリティ向け説明を生成します。
- * @param {string} baseDescription
- * @param {{ id: string, name?: string }|null|undefined} event
- * @param {{ id: string, label?: string, startAt?: unknown, endAt?: unknown }|null|undefined} schedule
- * @returns {string}
- */
-export function buildContextDescription(baseDescription, event, schedule) {
-  const segments = [];
-  if (event) {
-    segments.push(`イベント: ${event.name || event.id}`);
-  }
-  if (schedule) {
-    segments.push(`日程: ${schedule.label || schedule.id}`);
-    const range = formatScheduleRange(schedule.startAt, schedule.endAt);
-    if (range) {
-      segments.push(`時間: ${range}`);
-    }
-    const location = String(schedule.location || "").trim();
-    if (location) {
-      segments.push(`場所: ${location}`);
-    }
-  }
-  if (!segments.length) {
-    return baseDescription;
-  }
-  return `${baseDescription} 選択中 — ${segments.join(" / ")}`;
-}
 
 /**
  * エラーメッセージをコンソールに整形して出力します。

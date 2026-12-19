@@ -32,7 +32,7 @@ import {
  * EventAdminApp からイベント管理機能を分離したモジュール
  */
 export class EventPanelManager {
-  // 選択状態の正本は EventStateManager（app.stateManager）。ここでは同じ値を読み書きするだけ。
+  // 選択状態の正本は src/events/selection-state.js（app.stateManager が窓口）。ここでは同じ値を読み書きするだけ。
   get events() {
     return this.app.stateManager.events;
   }
@@ -322,13 +322,6 @@ export class EventPanelManager {
     }
   }
 
-  /**
-   * イベントアクションパネルの状態を更新する
-   * app.js に委譲（段階的移行のため）
-   */
-  updateEventActionPanelState() {
-    this.app.uiRenderer.updateEventActionPanelState();
-  }
 
   /**
    * 選択されたイベントを取得する

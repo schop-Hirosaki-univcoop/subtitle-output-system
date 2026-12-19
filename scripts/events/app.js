@@ -17,10 +17,10 @@ import {
 } from "../shared/firebase/client.js";
 import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
-import { formatScheduleRange } from "../shared/schedule-range.js";
-import { shellState, syncShellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
-import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
-import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
+import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
+import { selectionState, selectedEvent, selectedSchedule } from "../../src/events/selection-state.js";
+import { eventsPanelState } from "../../src/events/events-panel-state.js";
+import { schedulesPanelState } from "../../src/events/schedules-panel-state.js";
 import { showFlowAlert, clearFlowAlert } from "../../src/events/flow-alert.js";
 import { authState } from "../../src/events/auth-state.js";
 import { startEventsAuthSession, ensureEventsAdmin, signOutQuietly } from "../../src/services/events-auth.js";
@@ -103,6 +103,32 @@ export class EventAdminApp {
     this.navigationManager.pendingNavigationTarget = value;
   }
 
+  /** イベントを確定したか（src/events/selection-state.js） */
+  get eventSelectionCommitted() {
+    return selectionState.eventCommitted;
+  }
+
+  set eventSelectionCommitted(value) {
+    selectionState.eventCommitted = Boolean(value);
+  }
+
+  /** テロップ操作に使うと確定した日程（src/events/selection-state.js） */
+  get hostCommittedScheduleId() {
+    return selectionState.committedScheduleId;
+  }
+
+  set hostCommittedScheduleId(value) {
+    selectionState.committedScheduleId = ensureString(value);
+  }
+
+  get hostCommittedScheduleLabel() {
+    return selectionState.committedScheduleLabel;
+  }
+
+  set hostCommittedScheduleLabel(value) {
+    selectionState.committedScheduleLabel = ensureString(value);
+  }
+
   /** 日程を確定しているか（確定した日程と選んでいる日程から求める。別に持たない） */
   get scheduleSelectionCommitted() {
     return isScheduleSelectionCommitted(this.hostCommittedScheduleId, this.selectedScheduleId);
@@ -113,7 +139,7 @@ export class EventAdminApp {
     return authState.user;
   }
 
-  // 選択状態とリスナーの正本は EventStateManager に1つだけ置く。
+  // 選んでいるものの正本は src/events/selection-state.js。app.stateManager が窓口になる。
   // app・eventPanel・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
   get events() {
     return this.stateManager.events;
@@ -139,12 +165,9 @@ export class EventAdminApp {
     this.stateManager.eventBatchSet = value;
   }
 
+  /** 選んでいるイベントの日程の一覧（イベントの一覧から求める。書き換えない） */
   get schedules() {
     return this.stateManager.schedules;
-  }
-
-  set schedules(value) {
-    this.stateManager.schedules = value;
   }
 
   get selectedScheduleId() {
@@ -186,7 +209,6 @@ export class EventAdminApp {
     this.keyboardManager = new EventKeyboardManager(this);
     this.cleanup = this.cleanup.bind(this);
     this.eventCountNote = "";
-    this.stageNote = "";
     this.chat = new EventChat(this);
     // ログインの見張りを止める関数（init で始める）
     this.stopAuthSession = null;
@@ -216,9 +238,6 @@ export class EventAdminApp {
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
     this.print = new EventPrintManager(this);
-    this.hostCommittedScheduleId = "";
-    this.hostCommittedScheduleLabel = "";
-    this.eventSelectionCommitted = false;
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
@@ -245,12 +264,8 @@ export class EventAdminApp {
     this.applyScheduleLoadingState();
     this.navigationManager.updateStageUi();
     this.navigationManager.updateFlowButtons();
-    this.uiRenderer.updateEventSummary();
-    this.uiRenderer.updateScheduleSummary();
-    this.navigationManager.updateStageHeader();
     this.navigationManager.updatePanelVisibility();
     this.navigationManager.updatePanelNavigation();
-    this.uiRenderer.updateSelectionNotes();
     this.uiRenderer.applyMetaNote();
     this.chat.init();
     this.uiRenderer.refreshChatIndicators();
@@ -294,7 +309,6 @@ export class EventAdminApp {
     this.scheduleLoadingTracker.reset();
     this.clearOperatorPresenceState();
     this.eventCountNote = "";
-    this.stageNote = "";
     this.tools.resetFlowState();
     this.chatReads.reset();
     this.uiRenderer.applyMetaNote();
@@ -302,14 +316,10 @@ export class EventAdminApp {
     this.applyScheduleLoadingState();
     this.renderEvents();
     this.renderScheduleList();
-    this.uiRenderer.updateScheduleSummary();
-    this.uiRenderer.updateEventSummary();
-    this.navigationManager.updateStageHeader();
     this.navigationManager.updateStageUi();
     this.navigationManager.updateFlowButtons();
     this.navigationManager.updatePanelVisibility();
     this.navigationManager.updatePanelNavigation();
-    this.uiRenderer.updateSelectionNotes();
     this.uiRenderer.refreshChatIndicators();
     this.applyBackupRestoreState();
   }
@@ -384,7 +394,6 @@ export class EventAdminApp {
     this.chat.handleAuthChange(null);
     this.chatReads.startListener(null);
     this.fullscreen.promptShown = false;
-    this.syncShellView();
     this.firebaseManager.clearHostPresence();
     this.events = [];
     this.renderEvents();
@@ -403,7 +412,6 @@ export class EventAdminApp {
    * @param {import("firebase/auth").User} user
    */
   async handleSignedIn(user) {
-    this.syncShellView();
     this.showLoggedInState();
     this.clearAlert();
     this.fullscreen.promptOnLogin();
@@ -413,10 +421,6 @@ export class EventAdminApp {
       this.startChatForUser(user);
       this.eventsLoadingTracker.updateMessage("イベント情報を読み込んでいます…");
       await this.loadEvents();
-      this.uiRenderer.updateEventSummary();
-      this.uiRenderer.updateScheduleSummary();
-      this.navigationManager.updateStageHeader();
-      this.uiRenderer.updateSelectionNotes();
       this.tools.preloadOperatorGlobals();
     } catch (error) {
       logError("Event admin initialization failed", error);
@@ -541,7 +545,6 @@ export class EventAdminApp {
     appendAuthDebugLog("events:redirect:login");
     this.resetFlowState();
     this.eventsLoadingTracker.end();
-    this.syncShellView();
     if (typeof window !== "undefined") {
       this.redirectingToIndex = true;
       goToLogin();
@@ -554,7 +557,6 @@ export class EventAdminApp {
     }
     this.navigationManager.updateStageUi();
     this.navigationManager.updateFlowButtons();
-    this.uiRenderer.updateSelectionNotes();
   }
 
 
@@ -634,28 +636,8 @@ export class EventAdminApp {
   renderEvents() {
     // 一覧は Vue（EventsPanel.vue）が描く。読み込みが済んだので、空なら「まだ登録されていません」を出してよい
     eventsPanelState.ready = true;
-    this.syncEventsPanel();
   }
 
-  /**
-   * イベントの管理パネル（Vue）の状態を、app の状態に合わせます。
-   */
-  syncEventsPanel() {
-    const next = computeEventsPanel({
-      events: this.events,
-      selectedEventId: this.selectedEventId,
-      batchIds: this.eventBatchSet,
-      signedIn: Boolean(this.currentUser)
-    });
-    eventsPanelState.items = next.items;
-    eventsPanelState.selectedId = next.selectedId;
-    eventsPanelState.selectedLabel = next.selectedLabel;
-    eventsPanelState.selectedIds = next.selectedIds;
-    eventsPanelState.canAdd = next.canAdd;
-    eventsPanelState.canPrint = next.canPrint;
-    eventsPanelState.canRefresh = next.canRefresh;
-    eventsPanelState.selectionNote.visible = next.selectionNoteVisible;
-  }
 
   async refreshEvents() {
     if (eventsPanelState.refreshing || !eventsPanelState.canRefresh) return;
@@ -674,9 +656,8 @@ export class EventAdminApp {
 
   /** 一覧で行を押したとき・↑↓ で動かしたとき：そのイベントだけを選ぶ */
   selectOnlyEvent(eventId) {
-    this.eventBatchSet.clear();
+    this.eventBatchSet = new Set();
     this.selectEvent(eventId);
-    this.uiRenderer.updateEventActionPanelState();
   }
 
   /** チェック・Ctrl/⌘+クリック・Space：選択に足す／外す（list-selection.js） */
@@ -691,7 +672,6 @@ export class EventAdminApp {
     if (next.selectedId !== this.selectedEventId) {
       this.selectEvent(next.selectedId);
     }
-    this.uiRenderer.updateEventActionPanelState();
     this.navigationManager.updateFlowButtons();
   }
 
@@ -746,8 +726,7 @@ export class EventAdminApp {
   }
 
   getSelectedEvent() {
-    if (!this.selectedEventId) return null;
-    return this.events.find((event) => event.id === this.selectedEventId) || null;
+    return selectedEvent.value;
   }
 
   selectEvent(eventId) {
@@ -783,12 +762,8 @@ export class EventAdminApp {
     this.renderEvents();
     // 日程一覧・日程のまとめ・見出し・フローボタン・選択の注記・パネル・ツールの文脈・競合の表示を更新する
     this.updateScheduleStateFromSelection(preferredScheduleId);
-    this.uiRenderer.updateEventSummary();
-    this.navigationManager.updateSidebarButtons();
     this.firebaseManager.syncOperatorPresenceSubscription();
     this.scheduleConflictManager.syncSubscription();
-    this.uiRenderer.updateEventActionPanelState();
-    this.uiRenderer.updateScheduleActionPanelState();
   }
 
   confirmEventSelection({ reason = "event-confirm" } = {}) {
@@ -830,8 +805,7 @@ export class EventAdminApp {
   }
 
   getSelectedSchedule() {
-    if (!this.selectedScheduleId) return null;
-    return this.schedules.find((schedule) => schedule.id === this.selectedScheduleId) || null;
+    return selectedSchedule.value;
   }
 
   getCommittedSchedule() {
@@ -926,29 +900,19 @@ export class EventAdminApp {
       clearTimeout(this.displayUrlCopyTimer);
       this.displayUrlCopyTimer = 0;
     }
-    shellState.copyStatus = success ? "success" : "error";
-    shellState.copyMessage = success
+    shellState.copyResult = success ? "success" : "error";
+    shellState.copyResultMessage = success
       ? "ディスプレイURLをコピーしました。"
       : url
         ? `コピーに失敗しました。URL: ${url}`
         : "コピーに失敗しました。";
     this.displayUrlCopyTimer = window.setTimeout(() => {
-      shellState.copyStatus = "idle";
-      shellState.copyMessage = "";
+      shellState.copyResult = "idle";
+      shellState.copyResultMessage = "";
       this.displayUrlCopyTimer = 0;
     }, 3200);
   }
 
-  /**
-   * 外枠（ステップ表示・サイドバー）の状態を計算し直します。描くのは Vue（src/components/events/）。
-   */
-  syncShellView() {
-    syncShellState(this, formatScheduleRange);
-    if (!this.selectedEventId && shellState.copyStatus !== "idle") {
-      shellState.copyStatus = "idle";
-      shellState.copyMessage = "";
-    }
-  }
 
   navigateToTelopSchedule() {
     if (!this.selectedEventId) {
@@ -1022,15 +986,11 @@ export class EventAdminApp {
 
   updateScheduleStateFromSelection(preferredScheduleId = "") {
     const event = this.getSelectedEvent();
-    this.schedules = event ? [...event.schedules] : [];
     this.ensureSelectedSchedule(preferredScheduleId);
     const selectedSchedule = this.getSelectedSchedule();
     this.rememberLastScheduleLocation(selectedSchedule?.location);
     this.renderScheduleList();
-    this.uiRenderer.updateScheduleSummary();
-    this.navigationManager.updateStageHeader();
     this.navigationManager.updateFlowButtons();
-    this.uiRenderer.updateSelectionNotes();
     this.navigationManager.showPanel(this.activePanel);
     this.tools.prepareContextForSelection();
     this.scheduleConflictManager.refresh();
@@ -1042,31 +1002,8 @@ export class EventAdminApp {
   renderScheduleList() {
     // 一覧は Vue（SchedulesPanel.vue）が描く。読み込みが済んだので、空なら「まだ登録されていません」を出してよい
     schedulesPanelState.ready = true;
-    this.syncSchedulesPanel();
   }
 
-  /**
-   * 日程の管理パネル（Vue）の状態を、app の状態に合わせます。
-   */
-  syncSchedulesPanel() {
-    const next = computeSchedulesPanel({
-      schedules: this.schedules,
-      selectedScheduleId: this.selectedScheduleId,
-      batchIds: this.scheduleBatchSet,
-      signedIn: Boolean(this.currentUser),
-      hasEvent: Boolean(this.selectedEventId),
-      committedId: this.hostCommittedScheduleId,
-      committedLabel: this.hostCommittedScheduleLabel
-    });
-    schedulesPanelState.items = next.items;
-    schedulesPanelState.selectedId = next.selectedId;
-    schedulesPanelState.selectedLabel = next.selectedLabel;
-    schedulesPanelState.selectedIds = next.selectedIds;
-    schedulesPanelState.canAdd = next.canAdd;
-    schedulesPanelState.canRefresh = next.canRefresh;
-    schedulesPanelState.committedLabel = next.committedLabel;
-    schedulesPanelState.selectionNote.visible = next.selectionNoteVisible;
-  }
 
   async refreshSchedules() {
     if (schedulesPanelState.refreshing || !schedulesPanelState.canRefresh) return;
@@ -1085,9 +1022,8 @@ export class EventAdminApp {
 
   /** 一覧で行を押したとき・↑↓ で動かしたとき：その日程だけを選ぶ */
   selectOnlySchedule(scheduleId) {
-    this.scheduleBatchSet.clear();
+    this.scheduleBatchSet = new Set();
     this.selectSchedule(scheduleId);
-    this.uiRenderer.updateScheduleActionPanelState();
   }
 
   /** チェック・Ctrl/⌘+クリック・Space：選択に足す／外す（list-selection.js） */
@@ -1102,7 +1038,6 @@ export class EventAdminApp {
     if (next.selectedId !== this.selectedScheduleId) {
       this.selectSchedule(next.selectedId);
     }
-    this.uiRenderer.updateScheduleActionPanelState();
     this.navigationManager.updateFlowButtons();
   }
 
@@ -1165,11 +1100,10 @@ export class EventAdminApp {
     if (!confirmed) {
       return;
     }
-    this.eventBatchSet.clear();
+    this.eventBatchSet = new Set();
     // 選択中のイベントが削除対象でも、ここでは選択を外さない。削除後の loadEvents が、
     // 一覧から消えたことを「選択の変更」として扱い、通知と購読の切り替えまで行うため
     // （先に外すと、loadEvents が変更に気づかず、通知と購読の切り替えが抜けていた）
-    this.uiRenderer.updateEventActionPanelState();
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
     const failures = [];
@@ -1214,10 +1148,9 @@ export class EventAdminApp {
     if (!confirmed) {
       return;
     }
-    this.scheduleBatchSet.clear();
+    this.scheduleBatchSet = new Set();
     // 選択中の日程が削除対象でも、ここでは選択を外さない（イベントの一括削除と同じ理由。
     // 削除後の loadEvents が、一覧から消えたことを選択の変更として扱い、通知まで行う）
-    this.uiRenderer.updateScheduleActionPanelState();
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
     const failures = [];
@@ -1326,9 +1259,6 @@ export class EventAdminApp {
     }
     if (changed) {
       this.renderScheduleList();
-      this.uiRenderer.updateScheduleSummary();
-      this.navigationManager.updateStageHeader();
-      this.uiRenderer.updateSelectionNotes();
     }
     // ディスプレイの割り当ての変更は、ここでは行わない。
     // 日程確定時の handleFlowNavigation → scheduleConflictManager.claimForNavigation だけが GAS に頼む。
