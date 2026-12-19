@@ -10,7 +10,6 @@
   <!-- 主要フォントを先読み（同一オリジン想定） -->
   <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-Regular.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-Bold.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="font" href="assets/fonts/rounded-mgenplus-2pp/rounded-mgenplus-2pp-medium.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-H-KL.woff2" type="font/woff2" crossorigin>
   <style>
     /* === GenEi Gothic P / H-KL を登録（アップ済みの woff2 を使用） === */
@@ -23,12 +22,6 @@
       font-family: "源暎ゴシックP";
       src: url("assets/fonts/genei-gothic/GenEiGothicP-Bold.woff2") format("woff2");
       font-weight: 700; font-style: normal; font-display: swap;
-    }
-    /* === Rounded Mplus 2p（右サイドテロップ用） === */
-    @font-face{
-      font-family: "Rounded Mgen+ 2pp";
-      src: url("assets/fonts/rounded-mgenplus-2pp/rounded-mgenplus-2pp-medium.woff2") format("woff2");
-      font-weight: 500; font-style: normal; font-display: swap;
     }
     /* H-KL（質問本文用）
        → 日本語だけを担当させ、英数字は通常の P にフォールバックさせる */
@@ -70,6 +63,10 @@
       --side-telop-right-shadow: 0 0.55vw 1.35vw rgba(0, 0, 0, 0.5);
       --side-telop-right-accent: #114ba8;
       --side-telop-right-highlight: linear-gradient(120deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
+      /* 文字の色と縁取り：どの文字も同じものを使う */
+      --telop-text: #f5f7ff;
+      --telop-outline: rgba(0,0,0,.6);
+      --telop-outline-diagonal: rgba(0,0,0,.5);
     }
     /* 低負荷モード（?lowgpu=1 で body.low-gpu を付与） */
     .low-gpu {
@@ -119,14 +116,14 @@
       box-shadow: var(--side-telop-shadow);
       backdrop-filter: blur(0.8vw) saturate(140%);
       -webkit-backdrop-filter: blur(0.8vw) saturate(140%);
-      color: #f5f7ff;
+      color: var(--telop-text);
       font-size: calc((90vw / 42) * var(--side-telop-scale));
       letter-spacing: .02em;
       line-height: 1.2;
       text-align: center;
       text-shadow:
-        0.2vw 0 0 rgba(0,0,0,.45), -0.2vw 0 0 rgba(0,0,0,.45),
-        0 0.2vw 0 rgba(0,0,0,.45),  0 -0.2vw 0 rgba(0,0,0,.45),
+        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
+        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline),
         0 0 1vw rgba(0,234,255,.15);
       transition: opacity .18s ease, transform .18s ease;
       transform-origin: center;
@@ -174,14 +171,6 @@
       opacity: 0;
       transform: translateY(-0.6vw) scale(.985);
     }
-    .side-telop__label {
-      display: block;
-      font-size: calc((90vw / 60) * var(--side-telop-scale));
-      font-weight: 500;
-      opacity: .78;
-      letter-spacing: .08em;
-      margin-bottom: 0.18vw;
-    }
     .side-telop__body {
       display: flex;
       flex-direction: column;
@@ -200,7 +189,8 @@
       display: none;
     }
 
-    /* --- 右サイド専用デザイン（文字のみ＋ドロップシャドウ＆グロー） --- */
+    /* --- 右サイド専用デザイン：囲いは付けず、文字はほかと同じ書体・縁取り・光。
+       後ろに、枠と同じネオンの帯を左下（文字の下端）から右上（文字の上端）へ斜めに敷く --- */
     #side-telop-right {
       background: none;
       border: none;
@@ -210,29 +200,42 @@
       min-width: auto;
       max-width: 70vw;
       font-size: calc(90vw / 35);
-      font-weight: 500;
+      font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
+      font-weight: 700;
       letter-spacing: .01em;
-      font-family: "Rounded Mgen+ 2pp", system-ui, sans-serif;
       text-shadow:
-        min(0.08vw, calc(0.08vh * 16 / 9)) min(0.08vw, calc(0.08vh * 16 / 9)) min(0.1vw, calc(0.1vh * 16 / 9)) rgba(30, 100, 225, 1),
-        0 0 min(0.2vw, calc(0.2vh * 16 / 9)) rgba(30, 100, 225, 1),
-        0 0 min(0.4vw, calc(0.4vh * 16 / 9)) rgba(38, 152, 255, 1),
-        0 0 min(0.8vw, calc(0.8vh * 16 / 9)) rgba(38, 152, 255, 0.25), 
-        0 0 min(1.2vw, calc(1.2vh * 16 / 9)) rgba(38, 152, 255, 0.1111), 
-        0 0 min(1.6vw, calc(1.6vh * 16 / 9)) rgba(38, 152, 255, 0.0625);
+        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
+        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline),
+        0.15vw 0.15vw 0 var(--telop-outline-diagonal), 0.15vw -0.15vw 0 var(--telop-outline-diagonal),
+        -0.15vw 0.15vw 0 var(--telop-outline-diagonal), -0.15vw -0.15vw 0 var(--telop-outline-diagonal),
+        0 0 1vw rgba(0,234,255,.22),
+        0 0 1.5vw rgba(255,42,109,.16);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-      color: #eaf5ff;
+      color: var(--telop-text);
       transform: scaleX(0.9);
       transform-origin: top right;
     }
     #side-telop-right::before,
     #side-telop-right::after { content: none; }
-    #side-telop-right .side-telop__label { display: none; }
     #side-telop-right .side-telop__body {
+      position: relative;
+      z-index: 0;
       align-items: center;
       gap: 0.08vw;
       text-align: center;
+    }
+    /* 斜めのネオンの帯（文字の後ろ）。文字を囲む箱の左下から右上へ、太さ 0.3em */
+    #side-telop-right .side-telop__body::after {
+      content: "";
+      position: absolute;
+      left: -0.1em;
+      right: -0.1em;
+      top: 0.08em;       /* 文字の上端 */
+      bottom: 0.08em;    /* 文字の下端 */
+      z-index: -1;
+      background: linear-gradient(90deg, var(--neon-a), var(--neon-b));
+      clip-path: polygon(0 100%, 0 calc(100% - 0.3em), 100% 0, 100% 0.3em);
     }
     #side-telop-right .side-telop__line--primary {
       font-size: 1em;
@@ -382,7 +385,7 @@
 
     /* 見出し（任意） */
     #radio-name {
-      color: #ffffff;
+      color: var(--telop-text);
       width: fit-content;
       max-width: 95%;
       /* ラジオネーム本文＝Bold */
@@ -402,7 +405,7 @@
       content: "ラジオネーム:";
       font-size: calc(90vw / 36); /* 小さめ */
       margin-right: .5em;
-      color: #ffffff;
+      color: var(--telop-text);
       opacity: .95;
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       font-weight: 400;
@@ -414,7 +417,10 @@
       grid-template-columns: auto 1fr;
       align-items: start;
     }
+    /* ジャンル：枠のネオンの光（.telop-box::after）より上に出す（質問文と同じ）。光の色の上でも読めるよう縁取りを付ける */
     .genre-panel {
+      position: relative;
+      z-index: 1;
       display: flex;
       height:100%;
       flex-direction: column;
@@ -423,19 +429,21 @@
       padding-right: 1vw;
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       border-right: 0.18vw solid rgba(255,255,255,.16);
-      text-shadow: none;
+      text-shadow:
+        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
+        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline);
       margin-block: auto;
     }
     .genre-panel__label {
       font-size: calc(90vw / 44);
       font-weight: 500;
       letter-spacing: .08em;
-      color: rgba(255,255,255,.72);
+      color: rgba(255,255,255,.92);
     }
     .genre-panel__value {
       font-size: calc(90vw / 34);
       font-weight: 700;
-      color: #ffffff;
+      color: var(--telop-text);
       line-height: 1.1;
       letter-spacing: .02em;
       white-space: normal;
@@ -461,7 +469,7 @@
       white-space: normal;
       line-break: strict;           /* 日本語の禁則寄り */
       overflow-wrap: anywhere;      /* 英数や句読点が続いても崩れにくく */
-      color: #eef;
+      color: var(--telop-text);
       text-shadow:
         0.3vw 0 0 rgba(0,0,0,.70),  -0.3vw 0 0 rgba(0,0,0,.70),
         0 0.3vw 0 rgba(0,0,0,.70),   0 -0.3vw 0 rgba(0,0,0,.70),
