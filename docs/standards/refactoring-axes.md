@@ -3,7 +3,7 @@
 このドキュメントは、リファクタリングの要否と方向を判断するための **評価軸（十干：甲〜癸）** を定義します。
 別プロジェクト（Rust / Vue.js）で使っている評価軸を、本プロジェクトの構成に合わせて読み替えたものです。
 
-- **画面（クライアント）**: GitHub Pages で配信する静的サイト。Vanilla JS（`scripts/`）と Vue 3 + Vite（`src/`）が混在しています
+- **画面（クライアント）**: GitHub Pages で配信する静的サイト。Vue 3 + Vite（`src/`）。ディスプレイだけは Vue を使わない（`scripts/display/`）
 - **サーバー処理**: Google Apps Script（`code.gs`）。`doGet` / `doPost` が `action` ごとに処理を振り分けます
 - **データ**: Firebase Realtime Database と、それを守るセキュリティルール（`firebase.rules.json`）
 
@@ -23,7 +23,7 @@
 
 ## 評価軸の一覧
 
-適用対象の略記: **JS** = Vanilla JS（`scripts/`）、**Vue** = Vue コンポーネント・composable（`src/`）、**GAS** = `code.gs`、**Rules** = `firebase.rules.json`
+適用対象の略記: **JS** = JavaScript（`src/` の状態・動き・service・lib と `scripts/display/`）、**Vue** = Vue の部品・composable（`src/components/`・`src/composables/`）、**GAS** = `code.gs`、**Rules** = `firebase.rules.json`
 
 | 軸 | 識別子 | 適用対象 | 問い |
 | :---: | --- | :---: | --- |
@@ -71,13 +71,13 @@
 **確認方法**
 ```sh
 # 行数の多い JS ファイル
-wc -l scripts/*/*.js scripts/*/*/*.js src/**/*.{js,vue} | sort -n | tail -10
-# 1ファイルが import している領域の数（firebase / dom / api が同居していないか）
-grep -l "firebase" scripts/*/app.js | xargs grep -l "document\." | xargs grep -l "fetch("
+find src scripts -name "*.js" -o -name "*.vue" | xargs wc -l | sort -n | tail -10
+# Firebase の SDK を、services 以外が直接読んでいないか（ディスプレイを除く）
+grep -rln "firebase/sdk-\|gstatic.com/firebasejs" src | grep -v "^src/services/"
 ```
 
 **改善の方向**
-- 責務ごとに `managers/` や `panels/`（既存の分け方）に切り出す
+- 責務ごとに、状態（`…-state.js`）・動き（`src/<画面>/<領域>.js`）・service・lib に切り出す（[Vue の作りの決まり](./vue-architecture.md)）
 - GAS は「`action` の振り分け」「認可」「業務処理」「シート操作」を別関数にする
 
 **やりすぎ注意**: 数十行のために新しいファイルを作ると、丙（薄いラッパー）が増えます。「別々の理由で変更されるか」で判断してください。
@@ -92,19 +92,19 @@ grep -l "firebase" scripts/*/app.js | xargs grep -l "document\." | xargs grep -l
 - RTDB のデータ構造を1か所変えると、複数の画面・GAS・`firebase.rules.json` を同時に直す必要がある
 - GAS のレスポンスの形を変えると、呼び出し元の画面すべてを直す必要がある
 - `window` やモジュールのグローバル変数を経由して、画面同士が互いの内部状態を読んでいる
-- `scripts/operator/` が `scripts/events/` の内部ファイルを直接 import している（`shared/` を経由していない）
+- 画面の部品が、Firebase や GAS を直接呼んでいる（service を通していない）
 
 **確認方法**
 ```sh
-# 機能ディレクトリをまたいだ import（shared 以外）
-grep -rn "from \"\.\./\(operator\|events\|question-admin\|question-form\)/" scripts src
+# 部品が Firebase・GAS を直接 import していないか
+grep -rn "services/firebase\|gas-api" src/components
 # グローバル変数への書き込み
 grep -rn "window\.[a-zA-Z_]* *=" scripts src
 ```
 
 **改善の方向**
-- 複数の場所が知る必要があるもの（DB パス、API の入出力の形）は `scripts/shared/` に一本化する
-- 機能ディレクトリ同士は、`shared/` か明示的な公開関数だけを通じてやり取りする
+- 複数の場所が知る必要があるもの（DB パス、API の入出力の形）は `src/lib/`（パス）と `src/services/`（読み書き）に一本化する
+- 領域同士（`src/events/`・`src/operator/`）は、公開した状態と関数だけを通じてやり取りする
 
 **やりすぎ注意**: 結合をゼロにはできません。「一緒に変わるべきものが一緒にある」状態なら問題ありません。
 

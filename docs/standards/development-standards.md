@@ -12,54 +12,55 @@
 6. [CSS](#css)
 7. [JavaScript](#javascript)
 8. [Google Apps Script](#google-apps-script)
-9. [Firebase 設定](#firebase設定)
+9. [Firebase 設定](#firebase-設定)
 10. [コメント規則](#コメント規則)
 11. [モジュール設計](#モジュール設計)
 12. [エラーハンドリング](#エラーハンドリング)
 13. [カスタムエラー](#カスタムエラー)
-14. [Web Components](#web-components)
+14. [ヘッダーとフッター](#ヘッダーとフッター)
 15. [テスト](#テスト)
-16. [メールテンプレート](#メールテンプレート)
-17. [アクセシビリティ](#アクセシビリティ)
-18. [パフォーマンス](#パフォーマンス)
+16. [アクセシビリティ](#アクセシビリティ)
+17. [パフォーマンス](#パフォーマンス)
+18. [チェックリスト](#チェックリスト)
 
 ---
 
 ## プロジェクト構造
 
+置き場所と、部品・状態・service・lib の分け方は [Vue の作りの決まり](./vue-architecture.md) にまとめている。ここは大まかな一覧。
+
 ### ディレクトリ構成
 
 ```
-subtitle-output-system-1/
-├── assets/              # 静的アセット（フォント、画像、ファビコンなど）
-│   ├── fonts/          # フォントファイル
-│   └── favicon.svg     # ファビコン
-├── docs/               # プロジェクトドキュメント
-├── scripts/            # JavaScriptモジュール
-│   ├── shared/        # 共有モジュール
-│   ├── operator/      # オペレーター機能
-│   ├── question-admin/ # 質問管理機能
-│   ├── question-form/  # 質問フォーム機能
-│   └── ...
-├── tests/             # テストファイル（*.test.mjs）
-├── 参考資料/          # 参考資料（プロジェクト固有の参考資料）
-├── *.html             # HTMLページ
-│   ├── email-*.html   # メールテンプレート（email-*-body.html, email-*-shell.html）
-│   └── ...
-├── *.css              # スタイルシート
+subtitle-output-system/
+├── *.html             # 画面の入口（index・404・login・operator・question-form・gl-form・display）
+├── src/               # ディスプレイ以外の画面（Vue 3）
+│   ├── main-*.js      # 画面ごとの入口
+│   ├── components/    # Vue の部品（*.vue）
+│   ├── composables/   # use…
+│   ├── events/        # events の画面の状態と動き
+│   ├── operator/      # テロップ操作の状態と動き
+│   ├── services/      # Firebase と GAS
+│   └── lib/           # Vue・DOM・Firebase に依存しない関数（ディスプレイも読む）
+├── scripts/display/   # ディスプレイ（Vue を使わない）
+├── assets/            # フォント・ファビコン
+├── tests/             # テスト（*.test.mjs。rules/ はルールのテスト）
+├── tools/             # 手元の確認環境・CSS のルールの道具
+├── docs/              # ドキュメント
+├── 参考資料/          # プロジェクト固有の参考資料
+├── style.css・question-form.css
 ├── code.gs            # Google Apps Script
-└── firebase.rules.json # Firebaseセキュリティルール
+└── firebase.rules.json
 ```
 
 ### ファイル配置の原則
 
-1. **ルートディレクトリ**: エントリーポイントとなる HTML ファイルを配置
-2. **scripts/**: 機能別にディレクトリを分割し、責務を明確化
-3. **assets/**: 静的リソースは種類別に整理
-4. **docs/**: プロジェクトドキュメントはすべてここに集約
-5. **tests/**: テストファイルはすべてここに集約
-6. **メールテンプレート**: `email-*-body.html`, `email-*-shell.html` はルートに配置
-7. **参考資料**: プロジェクト固有の参考資料は `参考資料/` に配置
+1. **ルートディレクトリ**: 画面の入口の HTML と、全体の CSS・`code.gs`・`firebase.rules.json`
+2. **src/**: 部品・状態・動き・service・lib に分ける（[Vue の作りの決まり](./vue-architecture.md)）
+3. **scripts/display/**: ディスプレイだけ（[ディスプレイの決まり](./display-rules.md)）
+4. **assets/**: 静的リソースは種類別に整理
+5. **docs/**・**tests/**: ドキュメントとテストはそれぞれここに集約
+6. **参考資料**: プロジェクト固有の参考資料は `参考資料/` に配置
 
 ---
 
@@ -73,10 +74,7 @@ subtitle-output-system-1/
 - **拡張子**: `.html`
 - **例**:
   - ✅ `question-form.html`
-  - ✅ `participant-mail-view.html`
   - ✅ `404.html`
-  - ✅ `email-participant-body.html`（メールテンプレート）
-  - ✅ `email-participant-shell.html`（メールテンプレート）
   - ❌ `QuestionForm.html`（PascalCase は使用しない）
   - ❌ `question_form.html`（スネークケースは使用しない）
 
@@ -94,18 +92,25 @@ subtitle-output-system-1/
 - **形式**: `kebab-case`
 - **拡張子**: `.js`
 - **例**:
-  - ✅ `context-manager.js`
-  - ✅ `auth-manager.js`
-  - ❌ `ContextManager.js`（PascalCase は使用しない）
+  - ✅ `telop-context.js`
+  - ✅ `question-list-state.js`
+  - ❌ `TelopContext.js`（PascalCase は使用しない）
+
+#### Vue の部品（*.vue）
+
+- **形式**: `PascalCase`（部品の名前と同じ）
+- **例**:
+  - ✅ `QuestionForm.vue`・`ChannelBanner.vue`
+  - ❌ `question-form.vue`
 
 #### テストファイル
 
 - **形式**: `kebab-case` + `.test.mjs`
 - **拡張子**: `.test.mjs`
 - **例**:
-  - ✅ `participant-tokens.test.mjs`
+  - ✅ `question-links.test.mjs`
   - ✅ `question-form-utils.test.mjs`
-  - ❌ `participantTokens.test.mjs`（camelCase は使用しない）
+  - ❌ `questionLinks.test.mjs`（camelCase は使用しない）
 
 #### Google Apps Script ファイル
 
@@ -119,9 +124,8 @@ subtitle-output-system-1/
 
 - **形式**: `kebab-case`
 - **例**:
-  - ✅ `question-admin/`
-  - ✅ `participant-mail-view/`
-  - ❌ `QuestionAdmin/`（PascalCase は使用しない）
+  - ✅ `src/operator/`・`scripts/display/`
+  - ❌ `src/Operator/`（PascalCase は使用しない）
 
 #### ドキュメントファイル
 
@@ -285,11 +289,10 @@ export const DICTIONARY_STATE_KEY = "telop-ops-dictionary-open";
 
 ### ユーティリティファイルの配置
 
-- **dom.js**: DOM 操作のユーティリティ（各機能ディレクトリに配置）
-- **utils.js**: 汎用的なユーティリティ関数
-- **helpers.js**: 機能固有のヘルパー関数
-- **constants.js**: 定数の集約
-- **config.js**: 設定オブジェクトの定義
+- **src/lib/**: Vue・DOM・Firebase に依存しない関数（純粋な関数。テストしやすくする）
+- **src/services/**: Firebase と GAS の読み書き・購読
+- **src/<画面>/…-state.js**: 状態（`reactive` のモジュール）と、状態から表示を決める関数
+- **constants**: 決まった値は、その値を使う領域の `src/lib/…-constants.js` などにまとめる
 
 ---
 
@@ -417,14 +420,11 @@ switch (action) {
 
 ### インラインスタイル
 
-- **原則**: インラインスタイルは使用しない
-- **例外**: 動的に生成されるスタイルや、特定のページ固有のスタイルのみ
+- **原則**: `style` 属性は書かない（テストで確かめる）。Vue で変数を渡すのは、位置など CSS で決められないものだけ（`:style`）
 
 ### スクリプトの読み込み
 
-- **type 属性**: ES モジュールの場合は `type="module"` を指定
-- **defer/async**: 適切な属性を使用
-- **位置**: 通常は `</body>` の直前に配置
+- **入口**: 画面ごとに `src/main-*.js` を `type="module"` で読む（Vite がビルドする）
 
 ---
 
@@ -598,40 +598,34 @@ function internalFunction() {
 export { processData, CONSTANT_VALUE, MyClass };
 
 // ✅ 再エクスポート（他のモジュールからエクスポートを再公開）
-export { collectParticipantTokens } from "../shared/participant-tokens.js";
-export { formatScheduleRange } from "../operator/utils.js";
+export { GENRE_OPTIONS } from "./operator-constants.js";
 ```
 
 ### インポート順序
 
-1. 外部ライブラリ（Firebase など）
-2. 共有モジュール（`../shared/`）
-3. 同一ディレクトリのモジュール（`./`）
+1. 外部ライブラリ（`vue` など。Firebase の SDK は `src/services/firebase/` を通す）
+2. 同じ領域のモジュール（`./`）
+3. ほかの領域・service・lib（`../services/`・`../lib/` など）
 4. **インポートのグループ化**: 関連するインポートをグループ化し、空行で区切る
 
 **インポート順序のパターン**:
 
 ```javascript
 // 1. 外部ライブラリ
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  ref,
-  set,
-  onValue,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { computed, watch } from "vue";
 
-// 2. 共有モジュール（shared/）
-import { goToLogin } from "../shared/routes.js";
-import { normalizeScheduleId } from "../shared/channel-paths.js";
-import { OPERATOR_MODE_TELOP } from "../shared/operator-modes.js";
+// 2. 同じ領域
+import { operatorState } from "./operator-state.js";
+import { showToast } from "./toast-state.js";
 
-// 3. 相対パス（同一ディレクトリまたは親ディレクトリ）
-import { queryDom } from "./dom.js";
-import { createApiClient } from "./api-client.js";
-import { formatScheduleRange } from "../operator/utils.js";
+// 3. ほかの領域・service・lib
+import { gasApi } from "../services/gas-api.js";
+import { normalizeScheduleId } from "../lib/channel-paths.js";
 ```
 
 ### クラス設計原則
+
+画面の状態と動きは、クラスではなく、`reactive` の状態のモジュールと関数で書く（[Vue の作りの決まり](./vue-architecture.md)）。クラスは、エラーの種類（`AuthPreflightError` など）や、キー操作のように1つの入口にまとまる処理（`EventsKeyboard`）など、限られたところで使う。
 
 1. **単一責任の原則**: 1 つのクラスは 1 つの責務のみを持つ
 2. **依存性の注入**: 必要な依存関係はコンストラクタで受け取る
@@ -1600,64 +1594,10 @@ handleBeforeUnload(event) {
 
 ### ダイアログ管理とフォーカス管理
 
-- **アクティブダイアログ**: 現在開いているダイアログを追跡
-- **フォーカス管理**: ダイアログを開く際にフォーカスを保存し、閉じる際に復元
-- **フォーカストラップ**: ダイアログ内でフォーカスを閉じ込める
-- **ESC キー**: ESC キーでダイアログを閉じる
-
-**ダイアログ管理のパターン**:
-
-```javascript
-const dialogState = {
-  active: null,
-  lastFocused: null,
-};
-
-// ダイアログを開く
-function openDialog(element) {
-  if (!element) return;
-  if (dialogState.active && dialogState.active !== element) {
-    closeDialog(dialogState.active);
-  }
-  dialogState.active = element;
-  dialogState.lastFocused =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-  element.removeAttribute("hidden");
-  document.body.classList.add("modal-open");
-
-  // フォーカスをダイアログ内の要素に移動
-  const focusTarget =
-    element.querySelector("[data-autofocus]") ||
-    element.querySelector("input, select, textarea, button");
-  if (focusTarget instanceof HTMLElement) {
-    requestAnimationFrame(() => focusTarget.focus());
-  }
-}
-
-// ダイアログを閉じる
-function closeDialog(element, options = {}) {
-  if (!element) return;
-  element.setAttribute("hidden", "");
-  document.body.classList.remove("modal-open");
-
-  // フォーカスを元の要素に復元
-  if (dialogState.lastFocused && dialogState.lastFocused.focus) {
-    requestAnimationFrame(() => dialogState.lastFocused.focus());
-  }
-  dialogState.active = null;
-  dialogState.lastFocused = null;
-}
-
-// ESC キーでダイアログを閉じる
-function handleDialogKeydown(event) {
-  if (event.key === "Escape" && dialogState.active) {
-    event.preventDefault();
-    closeDialog(dialogState.active);
-  }
-}
-```
+- ダイアログは `BaseDialog.vue` を使う。開いているダイアログは1つだけで、`src/events/dialog-state.js` の `openDialog(id)`・`closeDialog(id)` で開け閉めする（`managed`）
+- 開いたら `[data-autofocus]` か最初の入力にフォーカスを入れ、閉じたら開く前の場所に戻す（`BaseDialog.vue` が行う）
+- キー：**N** で閉じる（入力欄にいるときは文字の入力）。**Esc** はフルスクリーンの解除に使うので、確認のダイアログだけをキャンセルにする（`src/events/keyboard.js`）
+- 確かめるときは `src/events/confirm.js` の `confirmDialog(options)`（答えを返す）
 
 ### ブラウザ API の使用
 
@@ -2157,86 +2097,9 @@ export const FIREBASE_CONFIG = Object.freeze({
 
 ### DOM 操作
 
-- **DOM 要素の取得**: `dom.js` ファイルで `queryDom()` 関数を提供し、DOM 要素を一括取得
-- **埋め込みプレフィックス**: 埋め込みモードでは ID プレフィックスを考慮した要素取得を行う
-- **要素の命名**: `queryDom()` で返されるオブジェクトのプロパティ名は `camelCase` を使用
-
-**DOM 操作のパターン**:
-
-```javascript
-// dom.js: オペレーター画面のDOM参照取得やテンプレート生成をまとめたユーティリティです。
-function resolve(id) {
-  const prefix = getPrefix();
-  if (prefix) {
-    const prefixed = document.getElementById(`${prefix}${id}`);
-    if (prefixed) return prefixed;
-  }
-  return document.getElementById(id);
-}
-
-export function queryDom() {
-  return {
-    loginButton: resolve("login-button"),
-    mainContainer: resolve("main-container"),
-    // ...
-  };
-}
-```
-
-**埋め込みプレフィックスの処理**:
-
-- 埋め込みモードでは `data-*-embed-prefix` 属性からプレフィックスを取得
-- プレフィックス付き ID と通常の ID の両方を試行して要素を取得
-- フォールバック処理を実装して、プレフィックスが外れている環境でも動作するようにする
-
-### DOM 要素の作成と操作
-
-- **要素の作成**: `document.createElement()` を使用
-- **テンプレート要素のクローン**: `<template>` 要素の `content.cloneNode(true)` を使用
-- **DocumentFragment**: 複数の要素を一度に追加する場合は `document.createDocumentFragment()` を使用
-- **classList 操作**: `classList.add()`, `classList.remove()`, `classList.toggle()`, `classList.contains()` を使用
-- **dataset 操作**: `dataset.*` プロパティを使用して data 属性にアクセス
-- **属性操作**: `setAttribute()`, `getAttribute()`, `removeAttribute()` を使用
-
-**DOM 要素の作成と操作のパターン**:
-
-```javascript
-// 要素の作成
-const card = document.createElement("article");
-card.className = "q-card";
-
-// テンプレート要素のクローン
-const fragment = this.facultyTemplate.content.cloneNode(true);
-const card = fragment.querySelector("[data-faculty-card]");
-
-// DocumentFragment の使用（複数要素を一度に追加）
-const frag = document.createDocumentFragment();
-while (condition) {
-  const element = document.createElement("div");
-  frag.appendChild(element);
-}
-container.appendChild(frag);
-
-// classList 操作
-card.classList.add("is-answered");
-card.classList.remove("is-loading");
-card.classList.toggle("is-active", condition);
-if (card.classList.contains("is-selecting")) {
-  // 処理
-}
-
-// dataset 操作
-element.dataset.uid = uid;
-element.dataset.initialized = "true";
-if (element.dataset.prepared === "true") {
-  // 処理
-}
-
-// 属性操作
-element.setAttribute("aria-label", label);
-const value = element.getAttribute("data-value");
-element.removeAttribute("hidden");
-```
+- 要素は Vue のテンプレートで作り、表示の切り替えも状態とテンプレートで行う。JS で要素を作ったり（`createElement`）、`innerHTML` に組み立てた HTML を入れたりしない（[CSS のルール](./css-rules.md) ④）
+- 要素を直接触るのは、フォーカス・スクロール・大きさを読むときだけ（テンプレートの `ref` を使う）
+- 例外：ディスプレイ（`scripts/display/`）と、印刷の HTML（`src/lib/print-utils.js`。iframe に描く）
 
 ### ストレージ操作（localStorage/sessionStorage）
 
@@ -2651,18 +2514,10 @@ function bindDomEvents() {
 
 ### 再利用性
 
-- **共有モジュール**: `scripts/shared/` に配置
-- **機能固有モジュール**: 各機能ディレクトリに配置
-- **ユーティリティ関数**: 汎用的な関数は独立したモジュールに
-
-**共有モジュールの配置規則**:
-
-- **`scripts/shared/`**: 複数の機能で使用される共通機能を配置
-  - 例: `routes.js`, `print-utils.js`, `auth-debug-log.js`, `channel-paths.js`
-- **機能固有のユーティリティ**: 各機能ディレクトリ内の `utils.js`, `helpers.js` に配置
-  - 例: `scripts/question-admin/utils.js`, `scripts/events/helpers.js`
-- **定数と設定**: 各機能ディレクトリの `constants.js`, `config.js` に配置
-  - 共有定数は `scripts/shared/` に配置（例: `firebase-config.js`）
+- **src/lib/**: いくつもの画面で使う、Vue・DOM・Firebase に依存しない関数（例: `routes.js`・`channel-paths.js`・`rtdb-paths.js`・`ruby-dictionary.js`）
+- **src/services/**: Firebase と GAS（例: `gas-api.js`・`firebase/client.js`）
+- **領域ごとのもの**: `src/events/`・`src/operator/` の中に置く
+- **決まった値**: 使う領域の lib（例: `src/lib/operator-constants.js`）。Firebase の接続設定は `src/services/firebase/config.js`
 
 ### 循環依存の回避
 
@@ -2955,7 +2810,7 @@ class FormValidationError extends Error {
 
 - **命名**: `*.test.mjs`（テスト対象ファイル名 + `.test.mjs`）
 - **場所**: `tests/` ディレクトリに配置
-- **例**: `participant-tokens.test.mjs`, `question-form-utils.test.mjs`
+- **例**: `question-links.test.mjs`, `question-form-utils.test.mjs`
 
 ### テストフレームワーク
 
@@ -2968,16 +2823,11 @@ class FormValidationError extends Error {
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { collectParticipantTokens } from "../scripts/shared/participant-tokens.js";
+import { isUsableSharedToken } from "../src/lib/question-links.js";
 
-test("collectParticipantTokens gathers unique tokens across schedules", () => {
-  const branch = {
-    scheduleA: { alice: { token: "abc" }, bob: { token: "def" } },
-    scheduleB: { charlie: { token: "abc" }, delta: { token: "ghi" } },
-  };
-
-  const tokens = collectParticipantTokens(branch);
-  assert.deepEqual([...tokens].sort(), ["abc", "def", "ghi"]);
+test("取り消したリンクは使わない", () => {
+  const record = { eventId: "ev", scheduleId: "s1", revoked: true };
+  assert.equal(isUsableSharedToken(record, { eventId: "ev", scheduleId: "s1", now: Date.now() }), false);
 });
 ```
 
@@ -2992,42 +2842,6 @@ test("collectParticipantTokens gathers unique tokens across schedules", () => {
 
 - **目標**: 重要なビジネスロジックはテストでカバー
 - **優先順位**: ユーティリティ関数、データ変換、バリデーションなど
-
----
-
-## メールテンプレート
-
-### テンプレートファイル
-
-- **命名**: `email-*-body.html`, `email-*-shell.html`
-- **場所**: プロジェクトルートに配置
-- **例**: `email-participant-body.html`, `email-participant-shell.html`
-
-### テンプレート構文
-
-- **サーバーサイドスクリプト**: Google Apps Script の HTML サービス構文を使用
-- **変数展開**: `<?= variable ?>` 形式
-- **条件分岐**: `<? if (condition) { ?> ... <? } ?>` 形式
-- **エスケープ**: HTML エスケープを適切に実施
-
-### テンプレートの構造
-
-- **shell**: 外枠テンプレート（`email-*-shell.html`）
-- **body**: 本文テンプレート（`email-*-body.html`）
-- **モード**: `email` と `preview`（Web 表示）をサポート
-
-### テンプレートの使用
-
-- **読み込み**: Google Apps Script から `HtmlService` を使用して読み込み
-- **キャッシュ**: テンプレートはキャッシュして再利用
-- **名前空間**: 複数のテンプレートを組み合わせる場合は名前空間を考慮
-
-### メールテンプレートのベストプラクティス
-
-1. **インラインスタイル**: メールクライアント互換性のためインラインスタイルを使用
-2. **テーブルレイアウト**: レイアウトにはテーブルを使用（一部メールクライアントの制限のため）
-3. **フォールバック**: 画像が表示されない場合の代替テキストを提供
-4. **プレビュー**: Web 表示用のプレビューモードを用意
 
 ---
 
@@ -3122,9 +2936,9 @@ test("collectParticipantTokens gathers unique tokens across schedules", () => {
 - [ ] 早期リターンを使用してネストを減らしているか？
 - [ ] カスタムエラーを使用する場合は適切に定義されているか？
 - [ ] 定数は `constants.js` に集約されているか？
-- [ ] 共有設定は `scripts/shared/` に配置されているか？
+- [ ] 共有の値・関数は `src/lib`、Firebase と GAS は `src/services` に置いているか？
 - [ ] ストレージキーは適切なプレフィックスを使用しているか？
-- [ ] DOM 操作は `dom.js` の `queryDom()` を使用しているか？
+- [ ] 要素は Vue のテンプレートで作っているか（JS で作っていないか）？
 - [ ] 非同期処理は `async/await` を使用しているか？
 - [ ] イベントリスナーは適切にクリーンアップされているか？
 - [ ] ログ出力は統一されたフォーマットを使用しているか？
@@ -3143,7 +2957,6 @@ test("collectParticipantTokens gathers unique tokens across schedules", () => {
 - [ ] オブジェクト操作は適切なメソッド（Object.keys/values/entries）を使用しているか？
 - [ ] ログ出力は統一されたフォーマットとプレフィックスを使用しているか？
 - [ ] ループ処理は適切な方法（for...of/while/配列メソッド）を使用しているか？
-- [ ] 共有機能は `scripts/shared/` に配置されているか？
 - [ ] 循環依存が発生していないか？
 - [ ] マジックナンバーは定数として定義されているか？
 - [ ] 定数の命名は `UPPER_SNAKE_CASE` を使用しているか？
@@ -3221,5 +3034,5 @@ test("collectParticipantTokens gathers unique tokens across schedules", () => {
 
 ---
 
-**最終更新**: 2025 年
+**最終更新**: 2026-12-19（Vue に移し終えたあとの形に合わせた）
 **バージョン**: 2.0.0

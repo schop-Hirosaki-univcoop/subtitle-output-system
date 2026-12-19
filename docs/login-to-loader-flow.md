@@ -1,46 +1,24 @@
-# ログインからローダー起動までのフロー
+# ログインから画面が使えるようになるまで
 
-このドキュメントは、ログイン画面からオペレーター画面のローダー起動までの処理フローを説明します。
+ログイン画面（`login.html`）から、イベント管理とテロップ操作の画面（`operator.html`）が使えるようになるまでの流れです。
 
-## 処理シーケンス概要
+## 流れ
 
-1. **LoginPage.init** がログイン画面のイベント登録と認証状態監視を開始します。
-2. 利用者がログインボタンを押すと **handleLoginClick → performLogin** がポップアップ認証を実行し、資格情報を `sessionStorage` に移送します。
-3. `onAuthStateChanged` のコールバック **handleAuthStateChanged** がサインイン済みを検知するとプリフライト完了を待ってからイベント一覧ページへ遷移させます。資格情報の転送データはイベント画面で消費されるまで保持されます。
-4. イベント一覧の **EventAdminApp.init** が UI 初期化後に再び `onAuthStateChanged` を購読します。
-5. サインインコールバック **handleAuthState** は未ログイン時に `consumeAuthTransfer` で資格情報を復元し、欠落していればプリフライトキャッシュ（`runAuthPreflight` の `credential`）から再構成して Firebase 認証を再開します。
-6. 認証済みの場合、同メソッドがローディングインジケーターを開始し、`ensureAdminAccess` → `loadEvents` を通じて権限とイベント情報を同期します。
-7. イベント管理アプリは権限確認とイベント読み込み完了後に **tools.preloadOperatorGlobals** を呼び、埋め込みオペレーターのモジュールを事前読み込みします。内部で `OperatorToolManager.ensureReady` が `scripts/operator/index.js` を動的 import し、`OperatorApp.init` を起動して認証監視を始めます。
-8. ログインダイアログまたは転送済み認証で **OperatorApp.handleAuthState**（`AuthManager.handleAuthState`）が呼ばれ、ローダーを段階的に更新しながらユーザー表確認、権限同期、Realtime Database の初期読み込みを順に実行します。
-9. 必要な購読が揃うとローダーを完了表示に切り替え、辞書・ログの初期取得と UI の最終調整を行います。
+1. **ログイン画面**（`src/components/LoginPage.vue`・`src/composables/useLoginFlow.js`）
+   1. 「Google アカウントでログイン」で、ポップアップのログインをする（`signInWithPopup`）
+   2. プリフライト（`src/services/auth-preflight.js` の `runAuthPreflight`）：GAS の `ensureAdmin` で、利用できるアカウント（`users` シートに載っている）かを確かめる。結果は sessionStorage に保存する（オペレーターの画面で `ensureAdmin` をもう一度呼ばないため）。使えないアカウントならログアウトする
+   3. Google の資格情報を sessionStorage（`sos:operatorAuthTransfer`）に保存し（`src/services/auth-transfer.js` の `storeAuthTransfer`）、`operator.html` へ移る
+2. **operator.html の events の画面**（`src/events/flow.js`・`src/services/events-auth.js`）
+   1. ページごとに Firebase Auth の状態が別なので、引き継いだ資格情報でログインし直す（`consumeAuthTransfer` → `signInWithCredential`。資格情報が無ければ、プリフライトの結果から補う）。しばらく待ってもログインしていなければ、ログイン画面へ戻す
+   2. ログインしたら、管理者の確認（プリフライトで済んでいれば省く）と、イベントの読み込みをする
+3. **テロップ操作**（`src/operator/telop-session.js`）
+   - `EventsApp.vue` が描いたあとで `initTelop`（`src/operator/telop.js`）を呼び、テロップ操作も `onAuthStateChanged` を見張る
+   - ログインしたら：管理者の確認（プリフライトで済んでいれば省く）→ events の画面で選んでいるものを入れる → 質問・ディスプレイ・在席・ルビ辞書・右サイドテロップ・操作ログの購読を始める。準備の間は読み込み中の表示（`src/operator/loader-state.js`）を出す
+   - ログアウトしたら：購読を止め、状態を初めに戻す
 
-## 主要関数の責務と呼び出し元
+## 前提
 
-| フェーズ         | 呼び出し元                        | 関数                                                           | 主な責務                                                                                                    |
-| ---------------- | --------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| ログイン画面     | `page.init()`                     | `LoginPage.bindEvents` / `observeAuthState`                    | ボタンイベント登録と Firebase 認証状態の監視を開始する                                                      |
-| ログイン画面     | `loginButton.click`               | `LoginPage.performLogin`                                       | Google ポップアップで認証し、資格情報を `storeAuthTransfer` に渡す                                          |
-| ログイン画面     | `onAuthStateChanged`              | `LoginPage.handleAuthStateChanged`                             | サインイン済みを検出し、プリフライト完了後にイベント一覧へ遷移する                                          |
-| イベント一覧     | `app.init()`                      | `EventAdminApp.observeAuthState`                               | 認証コールバックをセットし、状態変化ごとに `handleAuthState` を実行する                                     |
-| イベント一覧     | `onAuthStateChanged`              | `EventAdminApp.handleAuthState`                                | 資格情報の復元（プリフライトキャッシュを含む）、権限チェック、イベント読み込み、Presence 同期を逐次処理する |
-| イベント一覧     | `handleAuthState`                 | `EventAdminApp.ensureAdminAccess` / `loadEvents`               | Sheets 経由の権限保証と Realtime Database からのイベント一覧取得を行う                                      |
-| オペレーター画面 | `app.init()`                      | `OperatorApp.setupEventListeners` / `onAuthStateChanged`       | 画面イベントとモジュール初期化、認証監視を整える                                                            |
-| オペレーター画面 | `login()` or `onAuthStateChanged` | `OperatorApp.handleAuthState`（`AuthManager.handleAuthState`） | ローダーの各ステップを更新しながらユーザー表検証、権限同期、初期データ購読を完了させる                      |
-
-## 後続タスク向け共有前提条件
-
-- Google 認証資格情報は `storeAuthTransfer` / `consumeAuthTransfer` を介して `sessionStorage` に保存・復元され、欠落時はプリフライトキャッシュの `credential` から補完されて `signInWithCredential` へ供給される。
-- API 呼び出しには各画面の `createApiClient(auth, onAuthStateChanged)` で生成したクライアントを使用し、Sheets 操作や権限付与を担う（`fetchSheet`, `ensureAdmin` など）。
-- オペレーター画面のローダーは `UIHelpers` モジュールのステップ管理 API（`initLoaderSteps`, `setLoaderStep`, `finishLoaderSteps`）を前提とし、UI DOM が利用可能であることが必要。
-- Firebase Realtime Database 参照（`questionsRef`, `getQuestionStatusRef` など）と Presence 用参照ユーティリティが初期同期の必須依存であり、`get`/`onValue` が利用可能な環境であること。
-- 画面間遷移は `routes.goToEvents` / `routes.goToLogin` の `window.location.replace` に依存するため、ブラウザ環境で `window` が利用可能であること。
-
-## 関連ドキュメント
-
-- `scripts/login.js`: ログイン画面の実装
-- `scripts/events/app.js`: イベント管理画面の実装
-- `scripts/operator/app.js`: オペレーター画面の実装
-- `scripts/operator/auth-manager.js`: 認証管理の実装
-- `scripts/operator/ui-helpers.js`: ローダー機能の実装
-- `src/services/auth-preflight.js`: 認証プリフライトの実装
-- `docs/operator-shared-storage-and-fallback.md`: 共有ストレージとフォールバックの説明
+- 資格情報の引き継ぎは sessionStorage（同じタブの中だけ）。新しいタブで `operator.html` を開いたときは、ログイン画面に戻る
+- GAS は `src/services/gas-api.js` の `gasApi` だけを通して呼ぶ（[GAS の窓口](./api-client.md)）
+- 画面の移り先は `src/lib/routes.js`（`login.html`・`operator.html`）
+- 手元の確認環境では、ポップアップの代わりに資格情報を直接入れてログインできる（[ローカルの確認環境](./local-emulator.md)）

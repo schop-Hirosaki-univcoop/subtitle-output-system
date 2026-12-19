@@ -1,6 +1,6 @@
 # Firebase Realtime Database データ構造ドキュメント
 
-このドキュメントは、`firebase.rules.json`から抽出した全てのデータ構造と各ノードの説明を記載しています。
+このドキュメントは、`firebase.rules.json` のデータ構造と各ノードの説明です（ルールを変えたら、ここも直す）。
 
 ## データ正規化について
 
@@ -8,7 +8,7 @@
 
 ### 正規化の原則
 
-- **ID のみを保存**: `eventId`, `scheduleId`, `participantId`などの ID のみを保存
+- **ID のみを保存**: `eventId`, `scheduleId` などの ID のみを保存
 - **参照時に取得**: イベント名、スケジュールラベルなどの情報は、正規化された場所から参照時に取得
 - **単一の情報源**: 各情報は 1 箇所にのみ保存され、更新時も 1 箇所のみを更新すれば良い
 
@@ -16,7 +16,8 @@
 
 - **イベント名**: `questionIntake/events/{eventId}/name`
 - **スケジュール情報**: `questionIntake/schedules/{eventId}/{scheduleId}/` (label, location, date, startAt, endAt)
-- **参加者名**: `questionIntake/participants/{eventId}/{scheduleId}/{participantId}/name`
+
+参加者リスト（`questionIntake/participants`）とメール送信は廃止した。参加者の個人情報は保持しない。
 
 ### メリット
 
@@ -31,15 +32,16 @@
 3. [glIntake](#glintake)
 4. [glAssignments](#glassignments)
 5. [operatorPresence](#operatorpresence)
-6. [operatorPresenceConsensus](#operatorpresenceconsensus)
-7. [questions](#questions)
-8. [questionStatus](#questionstatus)
-9. [dictionary](#dictionary)
-10. [logs](#logs)
-11. [questionIntake](#questionintake)
-12. [signals](#signals)
-13. [admins](#admins)
-14. [screens](#screens)
+6. [questions](#questions)
+7. [questionStatus](#questionstatus)
+8. [dictionary](#dictionary)
+9. [logs](#logs)
+10. [questionIntake](#questionintake)
+11. [signals](#signals)
+12. [admins](#admins)
+13. [adminDirectory](#admindirectory)
+14. [displayKeys](#displaykeys)
+15. [screens](#screens)
 
 ---
 
@@ -63,7 +65,7 @@
 **書き込み権限:**
 
 - 管理者
-- 匿名認証ユーザーで、自分の uid の場合
+- 匿名認証ユーザーで、自分の uid の場合（合言葉 `displayKey` がイベントの合言葉と同じときだけ）
 
 **データ構造:**
 
@@ -82,7 +84,8 @@
   - `lockedByName` (string, 任意): ロックしたユーザーの名前
 - `startedAt` (number, 任意): セッション開始時刻（タイムスタンプ）
 - `lastSeenAt` (number, 任意): 最終確認時刻（タイムスタンプ）
-- `expiresAt` (number, 任意): セッション有効期限（タイムスタンプ）
+- `expiresAt` (number, 任意): セッション有効期限（タイムスタンプ。いまから1時間以内）
+- `displayKey` (string, 匿名のときは必須): 表示 URL の合言葉。`displayKeys/{eventId}` と同じでなければ書けない
 - `endedAt` (number, 任意): セッション終了時刻（タイムスタンプ、現在の実装では使用されていない）
 - `endedReason` (string, 任意): セッション終了理由（現在の実装では使用されていない）
 - `grantedBy` (string, 任意): セッションを付与したユーザー（実際のコードでは`'client'`が使用される）
@@ -95,6 +98,16 @@
 
 - `scheduleLabel` → スケジュールラベルは`questionIntake/schedules/{eventId}/{scheduleId}/label`から取得（`resolveScheduleLabel`関数を使用）
 - `assignment.scheduleLabel` → `assignment.scheduleId`から取得（`resolveScheduleLabel`関数を使用）
+
+#### render/events/{eventId}/activeSchedule
+
+ディスプレイの日程の割り当て（どの日程を表示するか）。日程の競合を決める唯一の正解（[日程の競合処理](./schedule-conflict.md)）。
+
+**書き込み権限:** GAS（`lockDisplaySchedule`）が書く。画面からは、管理者が消すことだけができる
+
+#### render/events/{eventId}/rotationAssignments
+
+以前の日程のローテーション（廃止）の名残。GAS がイベントを消すときに一緒に消すだけで、画面は使わない。
 
 #### render/events/{eventId}/{scheduleId}
 
@@ -471,38 +484,6 @@ GL の割り当て情報を管理。
 
 ---
 
-## operatorPresenceConsensus
-
-オペレータの存在状態の合意（コンフリクト解決）を管理。
-
-**読み取り権限:** 管理者のみ
-
-**書き込み権限:** 管理者のみ
-
-### operatorPresenceConsensus/{eventId}
-
-イベントごとの合意情報。
-
-**データ構造:**
-
-- `conflictSignature` (string, 必須): コンフリクト署名（空文字列不可）
-- `scheduleKey` (string, 任意): スケジュールキー
-- `scheduleId` (string, 任意): スケジュール ID
-- `scheduleLabel` (string, 任意): スケジュールラベル
-- `scheduleRange` (string, 任意): スケジュール範囲
-- `status` (string, 任意): ステータス。`pending`または`resolved`
-- `requestedByUid` (string, 任意): リクエストしたユーザーの UID
-- `requestedByDisplayName` (string, 任意): リクエストしたユーザーの表示名
-- `requestedBySessionId` (string, 任意): リクエストしたセッション ID
-- `requestedAt` (number, 任意): リクエスト時刻（タイムスタンプ、または`now`）
-- `resolvedByUid` (string, 任意): 解決したユーザーの UID
-- `resolvedByDisplayName` (string, 任意): 解決したユーザーの表示名
-- `resolvedBySessionId` (string, 任意): 解決したセッション ID
-- `resolvedAt` (number, 任意): 解決時刻（タイムスタンプ、または`now`）
-- `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
-
----
-
 ## questions
 
 質問データを管理。
@@ -550,43 +531,25 @@ GL の割り当て情報を管理。
 
 質問の状態を管理。
 
-### questionStatus/{eventId}/{uid}
-
-通常質問の状態。
-
-**読み取り権限:** 認証済みユーザー
-
-**書き込み権限:**
-
-- 匿名認証ユーザー以外、または管理者
-- 匿名認証ユーザーで、screens/approved に登録されている場合
-- 新規作成時で、questions/normal または questions/pickup に該当する質問が存在する場合
-
-**データ構造:**
-
-- `answered` (boolean, 任意): 回答済みかどうか（新規作成時は false のみ許可）
-- `selecting` (boolean, 任意): 選択中かどうか（新規作成時は false のみ許可）
-- `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
-
 ### questionStatus/{eventId}/{scheduleId}/{uid}
 
-Pick Up Question の状態（日程毎に管理）。
+質問の状態。通常質問も Pick Up Question も、日程の下に置く（同じ Pick Up Question を、日程ごとに送出・回答済みにできるように）。置き場所は `src/lib/question-list-model.js` の `addQuestionStatusUpdates` が決める。
+
+日程の無い古い形（`questionStatus/{eventId}/{uid}`）は使わない（残っているものは [手動デプロイ チェックリスト](./manual-deploy-checklist.md) の C-6 節で消す）。ルールは `questionStatus/{eventId}/{key}/{uid}` の形で受け付ける。
 
 **読み取り権限:** 認証済みユーザー
 
 **書き込み権限:**
 
-- 匿名認証ユーザー以外、または管理者
-- 匿名認証ユーザーで、screens/approved に登録されている場合
-- 新規作成時で、questions/pickup に該当する質問が存在する場合
+- 管理者
+- 新規作成で、`answered`・`selecting` が false で、`questions/pickup/{uid}` がある場合（Pick Up Question の状態を作る）
 
 **データ構造:**
 
-- `answered` (boolean, 任意): 回答済みかどうか（新規作成時は false のみ許可）
-- `selecting` (boolean, 任意): 選択中かどうか（新規作成時は false のみ許可）
+- `answered` (boolean, 任意): 回答済みかどうか
+- `selecting` (boolean, 任意): 選択中（送出中）かどうか
 - `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
-
-**注意:** Pick Up Question は日程に関係なく同じ UID を使用するため、日程毎に状態を管理する必要があります。同じ Pick Up Question でも、異なる日程では別々の状態として管理されます。
+- ほかの欄は置けない（`$other` は拒否。以前の `pickup` の欄も置けない）
 
 ---
 
@@ -678,50 +641,15 @@ Pick Up Question の状態（日程毎に管理）。
 - `teams` (array, 任意): チーム情報の配列
   - `$teamIndex` (string): チーム名
 
-### questionIntake/participants/{eventId}/{scheduleId}/{participantId}
+### questionIntake/scheduleTokens/{eventId}/{scheduleId}
 
-参加者情報。
+日程ごとの質問フォームの共通リンクの token（12〜128文字の英数字・`_`・`-`）。リンクの仕組みは `src/lib/question-links.js`。
 
-**読み取り権限:** 管理者のみ
-
-**書き込み権限:** 管理者のみ
-
-**データ構造:**
-
-- `participantId` (string, 必須): 参加者 ID
-- `uid` (string, 任意): ユーザー ID
-- `legacyParticipantId` (string, 任意): レガシー参加者 ID
-- `name` (string, 必須): 名前
-- `phonetic` (string, 任意): ふりがな
-- `furigana` (string, 任意): ふりがな（別形式）
-- `gender` (string, 任意): 性別
-- `department` (string, 任意): 学科
-- `phone` (string, 任意): 電話番号
-- `email` (string, 任意): メールアドレス
-- `groupNumber` (string, 必須): グループ番号
-- `token` (string, 必須): トークン
-- `guidance` (string, 任意): ガイダンス
-- `status` (string, 任意): ステータス
-- `isCancelled` (boolean, 任意): キャンセル済みかどうか
-- `isRelocated` (boolean, 任意): 移動済みかどうか
-- `relocationSourceScheduleId` (string, 任意): 移動元スケジュール ID
-- `relocationSourceScheduleLabel` (string, 任意): 移動元スケジュールラベル
-- `relocationDestinationScheduleId` (string, 任意): 移動先スケジュール ID
-- `relocationDestinationScheduleLabel` (string, 任意): 移動先スケジュールラベル
-- `relocationDestinationTeamNumber` (string, 任意): 移動先チーム番号
-- `mailStatus` (string, 任意): メール送信ステータス
-- `mailSentAt` (number, 任意): メール送信時刻
-- `mailError` (string, 任意): メール送信エラー
-- `mailLastSubject` (string, 任意): 最後に送信したメールの件名
-- `mailLastMessageId` (string, 任意): 最後に送信したメールのメッセージ ID
-- `mailSentBy` (string, 任意): メール送信者
-- `mailLastAttemptAt` (number, 任意): 最後のメール送信試行時刻
-- `mailLastAttemptBy` (string, 任意): 最後のメール送信試行者
-- `updatedAt` (number, 任意): 更新時刻（タイムスタンプ、または`now`）
+**読み取り権限・書き込み権限:** 管理者のみ
 
 ### questionIntake/tokens/{token}
 
-トークン情報。
+トークン情報。日程ごとの共通リンクの token は `participantId`・`groupNumber` を空にする。
 
 **読み取り権限:** 全員（true）
 
@@ -731,7 +659,7 @@ Pick Up Question の状態（日程毎に管理）。
 
 - `eventId` (string, 必須): イベント ID（正規化された場所: `questionIntake/events/{eventId}/name` からイベント名を取得可能）
 - `scheduleId` (string, 必須): スケジュール ID（正規化された場所: `questionIntake/schedules/{eventId}/{scheduleId}/label` からスケジュールラベルを取得可能）
-- `participantId` (string, 必須): 参加者 ID（正規化された場所: `questionIntake/participants/{eventId}/{scheduleId}/{participantId}/name` から参加者名を取得可能）
+- `participantId` (string, 必須): 以前の参加者ごとのリンクの名残。共通リンクでは空
 - `participantUid` (string, 任意): 参加者のユーザー ID（participantId と同じ値）
 - `groupNumber` (string, 必須): グループ番号
 - `guidance` (string, 任意): ガイダンス
@@ -750,7 +678,6 @@ Pick Up Question の状態（日程毎に管理）。
 - `scheduleDate` → `questionIntake/schedules/{eventId}/{scheduleId}/date` から取得
 - `scheduleStart` → `questionIntake/schedules/{eventId}/{scheduleId}/startAt` から取得
 - `scheduleEnd` → `questionIntake/schedules/{eventId}/{scheduleId}/endAt` から取得
-- `displayName` → `questionIntake/participants/{eventId}/{scheduleId}/{participantId}/name` から取得
 
 ### questionIntake/submissions/{token}/{submissionId}
 
@@ -822,19 +749,37 @@ Pick Up Question の状態（日程毎に管理）。
 
 ---
 
+## adminDirectory
+
+`admins/{uid}` を付けた相手（メールアドレス・付与時刻）。GAS の `pruneAdmins_`（定期実行）が「誰の権限か」を知るために使う。
+
+**読み取り権限・書き込み権限:** なし（GAS だけが書く）
+
+---
+
+## displayKeys
+
+### displayKeys/{eventId}
+
+イベントごとの表示 URL の合言葉（32〜128文字の英数字・`_`・`-`）。「表示URLをコピー」で出す URL に入る。合言葉を持つディスプレイだけが、そのイベントのセッションを書け、承認される。
+
+**読み取り権限・書き込み権限:** 管理者のみ
+
+---
+
 ## screens
 
 スクリーン（ディスプレイ）の承認情報を管理。
 
-### screens/approved/{uid}
+### screens/approved/{eventId}/{uid}
 
-承認されたスクリーンの UID。
+そのイベントで承認されたディスプレイ（匿名の uid）。オペレーターが日程を設定したとき、GAS が合言葉の合う有効なセッションを承認する（設定するたびに入れ替える）。
 
 **読み取り権限:** 匿名認証ユーザーで、自分の uid の場合
 
-**書き込み権限:** false（書き込み不可）
+**書き込み権限:** 画面からは、管理者が消すことだけができる（承認を付けるのは GAS）
 
-**データ構造:** 任意（ルールで制限なし。通常は`true`の値）
+**データ構造:** `true`
 
 ---
 

@@ -157,7 +157,7 @@ Apps Script エディタで本番のプロジェクトを開き、次の3つを�
 | 値 | 場所 | 使い道 |
 | --- | --- | --- |
 | スクリプト ID | 左の歯車（**プロジェクトの設定**）→ **ID** | GitHub の Secrets に登録する |
-| デプロイ ID | **デプロイ → デプロイを管理** → 本番のデプロイ（`AKfy…` で始まる ID） | GitHub の Secrets に登録する。画面が呼んでいる URL（`scripts/operator/constants.js`）の `/s/` と `/exec` の間と同じ値のはず |
+| デプロイ ID | **デプロイ → デプロイを管理** → 本番のデプロイ（`AKfy…` で始まる ID） | GitHub の Secrets に登録する。画面が呼んでいる URL（`src/services/gas-url.js`）の `/s/` と `/exec` の間と同じ値のはず |
 | マニフェスト（`appsscript.json`） | **プロジェクトの設定** → **「appsscript.json」マニフェスト ファイルをエディタで表示する** をオン → 左のファイル一覧に出る `appsscript.json` の中身 | リポジトリに追加する（Claude に渡してください） |
 
 > **マニフェストは必ず本番からコピーしてください。** `clasp push` はマニフェストも上書きします。中の `webapp`（実行するユーザー、アクセスできるユーザー）や `oauthScopes` が本番と違うと、GAS の動き方や権限が変わってしまいます。

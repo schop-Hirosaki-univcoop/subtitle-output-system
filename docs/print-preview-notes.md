@@ -6,7 +6,7 @@
 - 既存の `print-surface` クラスは、プレビューと実際の印刷の両方で同じ HTML/CSS をそのまま利用する設計のため、追加の描画レイヤーが不要です。
 
 ## 現状の方針
-- `app.js` で生成している印刷用 HTML に `print-surface` を付与し、@media print のスタイルを統合して再利用しています。
+- 印刷用の HTML（イベント一覧は `src/lib/print-utils.js`、GL のシフト表とスタッフリストは `src/events/gl-panel.js` が作る）に `print-surface` を付与し、@media print のスタイルを統合して再利用しています。
 - ブラウザが提供するページ分割やカウンター、余白指定をそのまま活用できるため、canvas を介さずにプレビューと印刷の見た目を一致させられます。
 - 追加の拡大縮小が必要な場合は、`print-surface` にスケール用のラッパーを付けるなど、DOM/CSS ベースで拡張する方が安全です。
 - `print-surface` 自体をページサイズに合わせてセンタリングし（A3/A4/Letter を mm で指定）、`--preview-scale` で拡大率を統一できるようにしました。印刷時は box-shadow やスケールを無効化し、@page の余白だけを適用します。
