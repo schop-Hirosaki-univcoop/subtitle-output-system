@@ -14,7 +14,6 @@ export function createCsvContent(rows) {
 
 const COLUMNS = [
   ["UID", (item) => item.UID],
-  ["参加者ID", (item) => item["参加者ID"]],
   ["ラジオネーム", (item) => item["ラジオネーム"]],
   ["質問・お悩み", (item) => item["質問・お悩み"]],
   ["ジャンル", (item) => item["ジャンル"]],

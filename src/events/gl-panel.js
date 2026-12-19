@@ -100,7 +100,7 @@ function resetApplicationFilters() {
 /** 読み込んだ設定を、募集設定のフォームに入れる（設定が無ければ空にする） */
 function fillConfigForm(config) {
   glConfigState.form = config ? configFormFromConfig(config) : emptyConfigForm();
-  glConfigState.defaultTeamCount = deriveTeamCountFromConfig(config?.defaultTeams || config?.teams || []);
+  glConfigState.defaultTeamCount = deriveTeamCountFromConfig(config?.defaultTeams || []);
 }
 
 /** 設定を少し変えたもの（保存する前の班の数を、応募一覧の班の選び方に映すため） */
@@ -122,7 +122,7 @@ export function handleDefaultTeamCountChange() {
     return;
   }
   const teams = buildSequentialTeams(count);
-  patchConfig({ defaultTeams: teams, teams });
+  patchConfig({ defaultTeams: teams });
   glConfigState.defaultTeamCount = count;
 }
 
@@ -186,7 +186,7 @@ export async function saveConfig() {
       schedules: currentSchedules.value,
       current: glData.config
     });
-    patchConfig({ faculties, defaultTeams: teams, teams, scheduleTeams });
+    patchConfig({ faculties, defaultTeams: teams, scheduleTeams });
     setStatus("募集設定を保存しました。", "success");
   } catch (error) {
     console.error("GL の募集設定を保存できませんでした", error);

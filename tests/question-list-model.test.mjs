@@ -43,12 +43,11 @@ test("isViewingAllGenres: 空と all は「すべて」", () => {
 });
 
 test("buildSelectedRowData: 操作パネル用の選択情報を作る", () => {
-  assert.deepEqual(buildSelectedRowData(q({ UID: 5, "回答済": true, "参加者ID": " p1 ", "ジャンル": "" })), {
+  assert.deepEqual(buildSelectedRowData(q({ UID: 5, "回答済": true, "ジャンル": "" })), {
     uid: "5",
     name: "たろう",
     question: "質問です",
     isAnswered: true,
-    participantId: "p1",
     genre: "その他",
     isPickup: false
   });
@@ -91,14 +90,8 @@ test("isLiveQuestion: uid があれば uid だけで照合する", () => {
   assert.equal(isLiveQuestion(q({ UID: "u2" }), live), false);
 });
 
-test("isLiveQuestion: uid が無ければ参加者IDまたはラジオネームと質問文で照合する", () => {
-  assert.equal(isLiveQuestion(q(), normalizeLiveReference({ name: "たろう", question: "質問です" })), true);
-  assert.equal(
-    isLiveQuestion(q({ "参加者ID": "p1", "ラジオネーム": "" }), normalizeLiveReference({ participantId: "p1", question: "質問です" })),
-    true
-  );
-  assert.equal(isLiveQuestion(q(), normalizeLiveReference({ name: "たろう", question: "違う質問" })), false);
-  assert.equal(isLiveQuestion(q({ "ラジオネーム": "" }), normalizeLiveReference({ name: "", question: "質問です" })), false);
+test("isLiveQuestion: uid が無ければ、どの質問も表示中ではない", () => {
+  assert.equal(isLiveQuestion(q(), normalizeLiveReference({ name: "たろう", question: "質問です" })), false);
   assert.equal(isLiveQuestion(q(), normalizeLiveReference(null)), false);
 });
 
@@ -116,14 +109,14 @@ test("belongsToChannelEvent: 同じイベントの質問と Pick Up Question だ
   assert.equal(belongsToChannelEvent({ "イベントID": "", "ピックアップ": true }, channel), true);
 });
 
-test("findQuestionForNowShowing: uid で探し、uid の無い古いデータはラジオネームと質問文で探す", () => {
+test("findQuestionForNowShowing: uid で探す（uid が無ければ null）", () => {
   const questions = [
     { UID: "a", "ラジオネーム": "A", "質問・お悩み": "qa" },
     { UID: "b", "ラジオネーム": "B", "質問・お悩み": "qb" }
   ];
   assert.equal(findQuestionForNowShowing(questions, { uid: "b" }).UID, "b");
   assert.equal(findQuestionForNowShowing(questions, { uid: "zzz" }), null);
-  assert.equal(findQuestionForNowShowing(questions, { name: "A", question: "qa" }).UID, "a");
+  assert.equal(findQuestionForNowShowing(questions, { name: "A", question: "qa" }), null);
   assert.equal(findQuestionForNowShowing(questions, { uid: "" }), null);
   assert.equal(findQuestionForNowShowing(questions, null), null);
 });

@@ -50,6 +50,7 @@ GitHub Pages（`scripts/`、`src/`、HTML）は、`main` にマージすると G
 | `fix/participants-read-rules` | Firebase ルール | 参加者データ（`questionIntake/participants/$eventId/$scheduleId` と `$participantId`）の `".read": true` を削除し、ログインしていない人が電話番号・メールアドレス・トークンなどを読めないようにする | **先に** このブランチを `main` にマージし、GitHub Pages のデプロイ完了を確認すること（質問フォームが名前だけを読む形に変わっている必要がある） | |
 | `gas/remove-event-acl` | code.gs | イベント単位の権限（スクリプトプロパティ `EVENT_OPERATOR_ACL`）の処理を消す。users シートのオペレーターは、どのイベントも操作できる（今の本番と同じ。本番ではこのプロパティを設定していない） | GAS を反映すれば効く（画面の変更は無い） | |
 | `gas/migrate-legacy-data` | code.gs・データの変換 | 古い形のデータ（学部・GL の班と日程と割り当て・表示中の質問）を今の形に変え、名残（古い形のディスプレイの承認・応募の学籍番号など）を消す関数を追加する | code.gs を反映したあとで、C-7 の手順を1回だけ実行する（C-5・C-6 より後）。古い形を読む画面の処理を消す PR は、これを実行してからマージする | |
+| `refactor/drop-legacy-readers` | 画面・Firebase ルール | 古い形のデータを読む処理と、名残の書き込みをやめ、ルールでも今の形だけを書けるようにする（表示中の質問は uid だけ、日程の下は state・sideTelops・nowShowing だけ、質問フォームのリンクは参加者の項目なし、GL の設定は teams なし、ローテーション・送信エラーの記録・日程の参加者数と班をなくす） | **先に** C-7（`gas/migrate-legacy-data`）を本番で実行してから PR をマージし、GitHub Pages のデプロイ完了を確認して、**すぐに**ルールを反映する（マージからルールの反映までの間は、新しい質問フォームのリンクを作れない）。反映後、テロップの送出・送出クリア、GL の募集設定の保存、日程を足して「質問フォームのURLをコピー」ができることを確かめる | |
 
 ---
 

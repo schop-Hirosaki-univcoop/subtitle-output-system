@@ -305,14 +305,6 @@ function buildEventSelectionPrintHtml(
   const generatedDateText = generatedDateFormatter.format(generatedAtDate);
   const generatedTimeText = generatedTimeFormatter.format(generatedAtDate);
 
-  const formatParticipantTotal = (value) => {
-    if (value == null || value === "") {
-      return "—";
-    }
-    const num = Number(value);
-    return Number.isFinite(num) ? `${num}名` : `${value}`;
-  };
-
   const extractTimePart = (value) => {
     const text = String(value ?? "").trim();
     if (!text) return "";
@@ -345,7 +337,6 @@ function buildEventSelectionPrintHtml(
       const scheduleCount = Number.isFinite(event?.scheduleCount)
         ? event.scheduleCount
         : scheduleRows.length;
-      const totalParticipants = formatParticipantTotal(event?.totalParticipants);
       const scheduleMarkup = scheduleRows.length
         ? scheduleRows
             .map((schedule) => {
@@ -354,11 +345,10 @@ function buildEventSelectionPrintHtml(
               const startText = resolveScheduleTime(schedule, "start") || "—";
               const endText = resolveScheduleTime(schedule, "end") || "—";
               const locationText = formatPrintCell(schedule?.location || "", { placeholder: "—" });
-              const participantText = formatParticipantTotal(schedule?.participantCount);
-              return `<tr><td>${label}</td><td>${escapeHtml(dateText)}</td><td>${escapeHtml(startText)}</td><td>${escapeHtml(endText)}</td><td>${locationText}</td><td>${escapeHtml(participantText)}</td></tr>`;
+              return `<tr><td>${label}</td><td>${escapeHtml(dateText)}</td><td>${escapeHtml(startText)}</td><td>${escapeHtml(endText)}</td><td>${locationText}</td></tr>`;
             })
             .join("\n")
-        : '<tr class="print-table__empty"><td colspan="6">日程が登録されていません。</td></tr>';
+        : '<tr class="print-table__empty"><td colspan="5">日程が登録されていません。</td></tr>';
 
       return `<section class="print-event">
         <header class="print-event__header">
@@ -368,12 +358,11 @@ function buildEventSelectionPrintHtml(
           </div>
           <dl class="print-event__stats">
             <div class="print-event__stat"><dt>日程数</dt><dd>${escapeHtml(`${scheduleCount}件`)}</dd></div>
-            <div class="print-event__stat"><dt>総参加者数</dt><dd>${escapeHtml(totalParticipants)}</dd></div>
           </dl>
         </header>
         <table class="print-table print-event__table" aria-label="${escapeHtml(`${safeName} の日程一覧`)}">
           <thead>
-            <tr><th scope="col">日程の表示名</th><th scope="col">日付</th><th scope="col">開始時刻</th><th scope="col">終了時刻</th><th scope="col">場所</th><th scope="col">参加者数</th></tr>
+            <tr><th scope="col">日程の表示名</th><th scope="col">日付</th><th scope="col">開始時刻</th><th scope="col">終了時刻</th><th scope="col">場所</th></tr>
           </thead>
           <tbody>
             ${scheduleMarkup}

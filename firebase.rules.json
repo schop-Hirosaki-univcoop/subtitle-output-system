@@ -10,9 +10,6 @@
           "activeSchedule": {
             ".write": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true) && !newData.exists()"
           },
-          "rotationAssignments": {
-            ".write": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true) && !newData.exists()"
-          },
           "sessions": {
             ".read": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true)",
             "$uid": {
@@ -61,13 +58,8 @@
               "phase": { ".validate": "newData.isString() && newData.val().matches(/^(visible|hidden|showing|hiding|error)$/)" },
               "updatedAt": { ".validate": "newData.isNumber() || !newData.exists()" },
               "nowShowing": {
-                ".validate": "!newData.exists() || ((!newData.child('uid').exists() || newData.child('uid').isString()) && (!newData.child('name').exists() || newData.child('name').isString()) && (!newData.child('question').exists() || newData.child('question').isString()) && (!newData.child('participantId').exists() || newData.child('participantId').isString()) && (!newData.child('genre').exists() || newData.child('genre').isString()) && (!newData.child('pickup').exists() || newData.child('pickup').isBoolean()))",
                 "uid": { ".validate": "newData.isString() || !newData.exists()" },
-                "name": { ".validate": "newData.isString() || !newData.exists()" },
-                "question": { ".validate": "newData.isString() || !newData.exists()" },
-                "participantId": { ".validate": "newData.isString() || !newData.exists()" },
-                "genre": { ".validate": "newData.isString() || !newData.exists()" },
-                "pickup": { ".validate": "newData.isBoolean() || !newData.exists()" }
+                "$other": { ".validate": false }
               }
             },
             "sideTelops": {
@@ -89,15 +81,10 @@
             "nowShowing": {
               ".read": true,
               ".write": "auth != null && (root.child('admins').child(auth.uid).val() == true || auth.token.admin == true)",
-              ".validate": "!newData.exists() || ((!newData.child('uid').exists() || newData.child('uid').isString()) && (!newData.child('name').exists() || newData.child('name').isString()) && (!newData.child('question').exists() || newData.child('question').isString()) && (!newData.child('participantId').exists() || newData.child('participantId').isString()) && (!newData.child('genre').exists() || newData.child('genre').isString()) && (!newData.child('pickup').exists() || newData.child('pickup').isBoolean()) && (!newData.child('sideTelopRight').exists() || newData.child('sideTelopRight').isString()))",
               "uid": { ".validate": "newData.isString() || !newData.exists()" },
-              "name": { ".validate": "newData.isString() || !newData.exists()" },
-              "question": { ".validate": "newData.isString() || !newData.exists()" },
-              "participantId": { ".validate": "newData.isString() || !newData.exists()" },
-              "genre": { ".validate": "newData.isString() || !newData.exists()" },
-              "pickup": { ".validate": "newData.isBoolean() || !newData.exists()" },
-              "sideTelopRight": { ".validate": "newData.isString() || !newData.exists()" }
-            }
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
           }
         }
       },
@@ -215,10 +202,6 @@
               "$other": { ".validate": false }
             }
           },
-          "teams": {
-            ".validate": "!newData.isString() && !newData.isNumber() && !newData.isBoolean()",
-            "$teamIndex": { ".validate": "!newData.exists() || newData.isString()" }
-          },
           "defaultTeams": {
             ".validate": "(!newData.isString() && !newData.isNumber() && !newData.isBoolean()) || !newData.exists()",
             "$teamIndex": { ".validate": "!newData.exists() || newData.isString()" }
@@ -233,13 +216,7 @@
               "id": { ".validate": "newData.isString()" },
               "label": { ".validate": "newData.isString() || !newData.exists()" },
               "date": { ".validate": "newData.isString() || !newData.exists()" },
-              "glTeamCount": {
-                ".validate": "newData.isNumber() || !newData.exists()"
-              },
-              "teams": {
-                ".validate": "(!newData.isString() && !newData.isNumber() && !newData.isBoolean()) || !newData.exists()",
-                "$teamIndex": { ".validate": "!newData.exists() || newData.isString()" }
-              }
+              "$other": { ".validate": false }
             }
           },
           "scheduleTeams": {
@@ -251,9 +228,7 @@
                 ".validate": "(!newData.isString() && !newData.isNumber() && !newData.isBoolean()) || !newData.exists()",
                 "$teamIndex": { ".validate": "!newData.exists() || newData.isString()" }
               },
-              "$teamIndex": {
-                ".validate": "!newData.exists() || ($teamIndex.matches(/^[0-9]+$/) && newData.isString())"
-              }
+              "$other": { ".validate": false }
             }
           },
           "guidance": { ".validate": "newData.isString() || !newData.exists()" },
@@ -543,15 +518,9 @@
             "date": { ".validate": "newData.isString() || !newData.exists()" },
             "startAt": { ".validate": "newData.isString() || !newData.exists()" },
             "endAt": { ".validate": "newData.isString() || !newData.exists()" },
-            "participantCount": { ".validate": "newData.isNumber() || !newData.exists()" },
             "recruitGl": { ".validate": "newData.isBoolean() || !newData.exists()" },
             "createdAt": { ".validate": "newData.isNumber() || newData.val() == now || !newData.exists()" },
             "updatedAt": { ".validate": "newData.isNumber() || newData.val() == now || !newData.exists()" },
-            "glTeamCount": { ".validate": "newData.isNumber() || !newData.exists()" },
-            "teams": {
-              ".validate": "(!newData.isString() && !newData.isNumber() && !newData.isBoolean()) || !newData.exists()",
-              "$teamIndex": { ".validate": "!newData.exists() || newData.isString()" }
-            },
             "$other": { ".validate": false }
           }
         }
@@ -569,12 +538,9 @@
         "$token": {
           ".read": true,
           ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
-          ".validate": "!newData.exists() || (newData.hasChildren(['eventId','scheduleId','participantId','groupNumber']) && newData.child('eventId').isString() && newData.child('scheduleId').isString() && newData.child('participantId').isString() && newData.child('groupNumber').isString())",
+          ".validate": "!newData.exists() || (newData.hasChildren(['eventId','scheduleId']) && newData.child('eventId').isString() && newData.child('scheduleId').isString())",
           "eventId": { ".validate": "newData.isString()" },
           "scheduleId": { ".validate": "newData.isString()" },
-          "participantId": { ".validate": "newData.isString()" },
-          "participantUid": { ".validate": "newData.isString() || !newData.exists()" },
-          "groupNumber": { ".validate": "newData.isString()" },
           "guidance": { ".validate": "newData.isString() || !newData.exists()" },
           "expiresAt": { ".validate": "newData.isNumber() || !newData.exists()" },
           "updatedAt": { ".validate": "newData.isNumber() || newData.val() == now || !newData.exists()" },
@@ -607,10 +573,6 @@
             "$other": { ".validate": false }
           }
         }
-      },
-      "submissionErrors": {
-        ".read": "auth != null && root.child('admins').child(auth.uid).val() == true",
-        ".write": "auth != null && root.child('admins').child(auth.uid).val() == true && !newData.exists()"
       }
     },
 

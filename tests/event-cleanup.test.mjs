@@ -120,20 +120,6 @@ test("buildGlApplicationCleanupUpdates: 応募と日程ごとの割り当てを�
   });
 });
 
-test("buildGlApplicationCleanupUpdates: 旧形式の割り当ては、丸ごとではなく項目ごとに削除する", () => {
-  const updates = buildGlApplicationCleanupUpdates({
-    eventId: "ev",
-    applicationId: "a1",
-    assignmentEntry: { fallback: { status: "assigned" }, schedules: new Map([["s1", {}]]) }
-  });
-  assert.equal("glAssignments/ev/a1" in updates, false);
-  assert.equal(updates["glAssignments/ev/a1/status"], null);
-  assert.equal(updates["glAssignments/ev/a1/teamId"], null);
-  assert.equal(updates["glAssignments/ev/a1/schedules"], null);
-  assert.equal(updates["glAssignments/ev/a1/s1"], null);
-  assert.equal(updates["glAssignments/ev/s1/a1"], null);
-});
-
 test("buildGlApplicationCleanupUpdates: イベントIDか応募IDが空ならエラー", () => {
   assert.throws(() => buildGlApplicationCleanupUpdates({ eventId: "", applicationId: "a1" }));
   assert.throws(() => buildGlApplicationCleanupUpdates({ eventId: "ev", applicationId: " " }));
