@@ -10,6 +10,27 @@ import { derivePresenceScheduleKey } from "../../shared/presence-keys.js";
  * EventAdminApp から状態管理機能を分離したモジュール
  */
 export class EventStateManager {
+  #selectedEventId = "";
+  #selectedScheduleId = "";
+
+  /** 選んでいるイベント。入れるときに前後の空白を除くので、読む所で整え直さない */
+  get selectedEventId() {
+    return this.#selectedEventId;
+  }
+
+  set selectedEventId(value) {
+    this.#selectedEventId = ensureString(value);
+  }
+
+  /** 選んでいる日程。入れるときに前後の空白を除くので、読む所で整え直さない */
+  get selectedScheduleId() {
+    return this.#selectedScheduleId;
+  }
+
+  set selectedScheduleId(value) {
+    this.#selectedScheduleId = ensureString(value);
+  }
+
   constructor(app) {
     this.app = app;
     
@@ -116,11 +137,11 @@ export class EventStateManager {
   getCurrentSelectionContext() {
     const event = this.app.getSelectedEvent();
     const selectedSchedule = this.app.getSelectedSchedule();
-    const committedScheduleId = ensureString(this.app.hostCommittedScheduleId);
-    const committedScheduleLabel = ensureString(this.app.hostCommittedScheduleLabel);
+    const committedScheduleId = this.app.hostCommittedScheduleId;
+    const committedScheduleLabel = this.app.hostCommittedScheduleLabel;
     const committedSchedule = committedScheduleId ? this.app.getCommittedSchedule() : null;
     const schedule = selectedSchedule || committedSchedule || null;
-    const fallbackScheduleId = ensureString(this.selectedScheduleId) || committedScheduleId;
+    const fallbackScheduleId = this.selectedScheduleId || committedScheduleId;
     const scheduleId = ensureString(schedule?.id) || fallbackScheduleId;
     const scheduleLabel = ensureString(schedule?.label) || committedScheduleLabel || scheduleId;
     const startAt = ensureString(schedule?.startAt) || ensureString(committedSchedule?.startAt);

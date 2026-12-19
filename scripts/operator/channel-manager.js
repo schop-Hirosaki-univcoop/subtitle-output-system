@@ -150,7 +150,7 @@ export class ChannelManager {
     }
     // 現在選択中のイベントと一致しない場合はnullを返す
     // これにより、イベントを選んでいない場合や別のイベントの情報が表示されることを防ぐ
-    const activeEventId = String(this.app.state?.activeEventId || "").trim();
+    const activeEventId = (this.app.state?.activeEventId || "");
     if (activeEventId && eventId !== activeEventId) {
       return null;
     }
@@ -237,7 +237,7 @@ export class ChannelManager {
   describeChannelAssignment() {
     // activeEventIdが空の場合は、getDisplayAssignment()を呼ばずに空文字列を返す
     // これにより、イベントを選んでいない状態で古いassignmentが表示されることを防ぐ
-    const activeEventId = String(this.app.state?.activeEventId || "").trim();
+    const activeEventId = (this.app.state?.activeEventId || "");
     if (!activeEventId) {
       return "";
     }
@@ -283,7 +283,7 @@ export class ChannelManager {
   hasChannelMismatch() {
     // activeEventIdが空の場合は、getDisplayAssignment()を呼ばずにnullにする
     // これにより、イベントを選んでいない状態で古いassignmentが評価されることを防ぐ
-    const activeEventId = String(this.app.state?.activeEventId || "").trim();
+    const activeEventId = (this.app.state?.activeEventId || "");
     const assignment = activeEventId
       ? (this.app.state?.channelAssignment || this.getDisplayAssignment())
       : null;
@@ -475,7 +475,7 @@ export class ChannelManager {
       scheduleId = parsedKey.scheduleId;
     }
     // 現在選択中のイベントと一致しない場合は適用しない
-    const activeEventId = String(this.app.state?.activeEventId || "").trim();
+    const activeEventId = (this.app.state?.activeEventId || "");
     if (activeEventId && eventId && eventId !== activeEventId) {
       // 別のイベントの割り当てのため、channelAssignmentをnullに設定
       this.app.state.channelAssignment = null;
@@ -659,7 +659,7 @@ export class ChannelManager {
     if (this.app.state?.selectionConfirmed !== true) {
       return;
     }
-    const eventId = String(this.app.state?.activeEventId || "").trim();
+    const eventId = (this.app.state?.activeEventId || "");
     if (!eventId || this.app.state.isChannelLocking) {
       return;
     }
@@ -693,7 +693,7 @@ export class ChannelManager {
    */
   refreshChannelSubscriptions() {
     // 選んでいるイベントが変わっていたら、そのイベントの質問を購読し直す（同じイベントなら何もしない）
-    this.app.questionSource.setEvent(String(this.app.state?.activeEventId || "").trim());
+    this.app.questionSource.setEvent((this.app.state?.activeEventId || ""));
     const { eventId, scheduleId } = this.getActiveChannel();
     // eventIdが必須のため、空の場合は購読を解除
     if (!eventId || !String(eventId).trim()) {

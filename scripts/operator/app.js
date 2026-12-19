@@ -691,7 +691,7 @@ export class OperatorApp {
   startQuestionStatusStream() {
     if (this.questionStatusUnsubscribe) this.questionStatusUnsubscribe();
     this.questionStatusUnsubscribe = null;
-    const eventId = String(this.state?.activeEventId || "").trim();
+    const eventId = (this.state?.activeEventId || "");
     if (!eventId) {
       this.setQuestionStatusEvent(null);
       return;
@@ -703,7 +703,7 @@ export class OperatorApp {
     // 質問ごとにどの日程の状態を使うかは一覧を作るとき（rebuildQuestions）に決める
     const eventStatusRef = ref(database, questionStatusEventPath(eventId));
     this.questionStatusUnsubscribe = onValue(eventStatusRef, (snapshot) => {
-      if (String(this.state?.activeEventId || "").trim() !== eventId) {
+      if ((this.state?.activeEventId || "") !== eventId) {
         return;
       }
       this.setQuestionStatusEvent({ eventId: normalizeEventId(eventId), branch: snapshot.val() || {} });

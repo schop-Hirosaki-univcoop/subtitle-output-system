@@ -98,7 +98,7 @@ export class EventFirebaseManager {
     if (!key) {
       return "";
     }
-    const normalizedEvent = ensureString(eventId) || ensureString(this.app.selectedEventId);
+    const normalizedEvent = ensureString(eventId) || this.app.selectedEventId;
     let working = key;
     if (normalizedEvent && working.startsWith(`${normalizedEvent}::`)) {
       working = working.slice(normalizedEvent.length + 2);
@@ -206,14 +206,14 @@ export class EventFirebaseManager {
    * ホストスケジュールコンテキストを解決します。
    */
   resolveHostScheduleContext(eventId = "", { scheduleMap = null } = {}) {
-    const normalizedEventId = ensureString(eventId) || ensureString(this.app.selectedEventId);
+    const normalizedEventId = ensureString(eventId) || this.app.selectedEventId;
     const map =
       scheduleMap instanceof Map
         ? scheduleMap
         : new Map(this.app.schedules.map((schedule) => [schedule.id, schedule]));
-    const selectedScheduleId = ensureString(this.app.selectedScheduleId);
-    const committedScheduleId = ensureString(this.app.hostCommittedScheduleId);
-    const pendingNavigationTarget = ensureString(this.app.pendingNavigationTarget);
+    const selectedScheduleId = this.app.selectedScheduleId;
+    const committedScheduleId = this.app.hostCommittedScheduleId;
+    const pendingNavigationTarget = this.app.pendingNavigationTarget;
     let resolvedScheduleId = "";
     if (this.app.scheduleSelectionCommitted) {
       resolvedScheduleId = selectedScheduleId || committedScheduleId;
@@ -227,7 +227,7 @@ export class EventFirebaseManager {
     let scheduleLabel = "";
     if (resolvedScheduleId) {
       if (resolvedScheduleId === committedScheduleId) {
-        scheduleLabel = ensureString(this.app.hostCommittedScheduleLabel);
+        scheduleLabel = this.app.hostCommittedScheduleLabel;
       }
       if (!scheduleLabel) {
         scheduleLabel = ensureString(schedule?.label) || resolvedScheduleId;
@@ -542,7 +542,7 @@ export class EventFirebaseManager {
    * オペレータープレゼンスの購読を同期します。
    */
   syncOperatorPresenceSubscription() {
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     if (this.operatorPresenceEventId === eventId) {
       this.app.scheduleConflictManager.refresh();
       return;
@@ -698,8 +698,8 @@ export class EventFirebaseManager {
     if (normalizedId && (!resolvedSchedule || resolvedSchedule.id !== normalizedId)) {
       resolvedSchedule = this.app.schedules.find((item) => item.id === normalizedId) || null;
     }
-    const previousId = ensureString(this.app.hostCommittedScheduleId);
-    const previousLabel = ensureString(this.app.hostCommittedScheduleLabel);
+    const previousId = this.app.hostCommittedScheduleId;
+    const previousLabel = this.app.hostCommittedScheduleLabel;
     const nextLabel = normalizedId ? ensureString(resolvedSchedule?.label) || normalizedId : "";
     const changed = previousId !== normalizedId || previousLabel !== nextLabel;
     
@@ -733,7 +733,7 @@ export class EventFirebaseManager {
       return;
     }
 
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     if (!eventId) {
       this.clearHostPresence();
       return;
@@ -802,7 +802,7 @@ export class EventFirebaseManager {
     const selectedScheduleLabel = ensureString(hostContext.selectedScheduleLabel);
     const scheduleLabel = ensureString(hostContext.scheduleLabel);
     const scheduleKey = ensureString(hostContext.scheduleKey);
-    const pendingNavigationTarget = ensureString(this.app.pendingNavigationTarget);
+    const pendingNavigationTarget = this.app.pendingNavigationTarget;
     if (!presenceScheduleId && selectedScheduleId && pendingNavigationTarget) {
       presenceScheduleId = selectedScheduleId;
     }
@@ -812,7 +812,7 @@ export class EventFirebaseManager {
     let effectiveScheduleLabel = scheduleLabel;
     if (!effectiveScheduleLabel && presenceScheduleId) {
       if (presenceScheduleId === committedScheduleId) {
-        effectiveScheduleLabel = ensureString(this.app.hostCommittedScheduleLabel) || presenceScheduleId;
+        effectiveScheduleLabel = this.app.hostCommittedScheduleLabel || presenceScheduleId;
       } else if (selectedScheduleId === presenceScheduleId) {
         effectiveScheduleLabel = selectedScheduleLabel || presenceScheduleId;
       } else {
@@ -829,7 +829,7 @@ export class EventFirebaseManager {
       committedScheduleId,
       selectedScheduleId,
       selectedScheduleLabel,
-      committedScheduleLabel: ensureString(this.app.hostCommittedScheduleLabel)
+      committedScheduleLabel: this.app.hostCommittedScheduleLabel
     });
     if (reason !== "heartbeat" && signature === this.hostPresenceLastSignature) {
       this.scheduleHostPresenceHeartbeat();
