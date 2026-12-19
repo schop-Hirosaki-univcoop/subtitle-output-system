@@ -765,3 +765,22 @@ onMounted(async () => {
 });
 </script>
 
+<style scoped>
+#gl-academic-fields{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+}
+.gl-shift-checkboxes{
+  display:grid;
+  gap:var(--space-item);
+  grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));
+}
+.gl-shift-option{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+  font-size:0.875rem;
+  color:rgba(230,242,255,.9);
+}
+</style>

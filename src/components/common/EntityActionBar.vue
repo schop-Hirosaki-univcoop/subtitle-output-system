@@ -35,3 +35,37 @@ const info = computed(() => {
   return props.selectedLabel || props.placeholder;
 });
 </script>
+
+<style scoped>
+.entity-action-bar{
+  position:sticky;
+  bottom:0;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-item);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  border:0.0625rem solid rgba(46,64,92,.7);
+  background:linear-gradient(180deg, rgba(24,32,54,.88), rgba(13,19,32,.9));
+  box-shadow:0 1rem 2rem rgba(0,0,0,.32);
+  backdrop-filter:blur(0.5rem);
+  transition:opacity .2s ease;
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.entity-action-bar.is-idle{ opacity:.82; }
+.entity-action-bar .action-panel__toolbar{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+  flex-wrap:wrap;
+}
+.entity-action-bar .action-panel__meta{
+  font-size:0.75rem;
+  color:var(--muted);
+  margin-left:auto;
+}
+</style>

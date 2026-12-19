@@ -52,21 +52,6 @@ body.question-form-page::after{
   line-height:1.6;
 }
 
-.context-text--welcome{
-  font-size:1rem;
-  font-weight:600;
-  color:var(--text);
-}
-
-.context-text--intro{
-  color:var(--muted);
-}
-
-.context-text--schedule{
-  color:var(--accent);
-  font-weight:500;
-}
-
 /* アクセス制御メッセージ: 権限不足時の差し替え表示 */
 .context-guard{
   padding:var(--padding-surface);
@@ -83,8 +68,7 @@ body.question-form-page::after{
 }
 
 /* 入力フォーム全体の縦並びを調整 */
-.intake-form,
-#gl-academic-fields{
+.intake-form{
   display:flex;
   flex-direction:column;
   gap:var(--space-item);
@@ -112,24 +96,6 @@ body.question-form-page::after{
   justify-content:space-between;
 }
 
-.field-tag{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  padding:var(--padding-tag);
-  border-radius:var(--radius-pill);
-  border:0.0625rem solid rgba(80,104,142,.55);
-  font-size:0.75rem;
-  color:var(--muted);
-  text-transform:uppercase;
-  letter-spacing:0.125em;
-}
-
-.field-tag--required{
-  color:#fca5a5;
-  border-color:rgba(252,165,165,.6);
-}
-
 .input--textarea{
   min-height:8rem;
   resize:vertical;
@@ -154,34 +120,6 @@ body.question-form-page::after{
 .checkbox-label input[type="checkbox"]{
   margin-block-start:var(--space-inner);
 }
-
-.field-hint--status{
-  font-variant-numeric:tabular-nums;
-  color:var(--accent);
-}
-.status-error{
-  color:var(--danger);
-}
-
-/* 送信ボタンとステータスメッセージの縦並び */
-.form-actions{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  align-items:flex-start;
-}
-.gl-shift-checkboxes{
-  display:grid;
-  gap:var(--space-item);
-  grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));
-}
-.gl-shift-option{
-  display:flex;
-  align-items:center;
-  gap:var(--space-related);
-  font-size:0.875rem;
-  color:rgba(230,242,255,.9);
-}
 .gl-shift-option input{
   width:1rem;
   height:1rem;
@@ -195,10 +133,8 @@ body.question-form-page::after{
   font-size:0.875rem;
   color:var(--muted);
 }
-.form-feedback[data-variant="success"],
-.form-feedback--success{color:var(--success);}
-.form-feedback[data-variant="error"],
-.form-feedback--error{color:var(--danger);}
+.form-feedback[data-variant="success"]{color:var(--success);}
+.form-feedback[data-variant="error"]{color:var(--danger);}
 .form-feedback[data-variant="progress"]{color:var(--accent);}
 
 /* 送信後の案内文章ブロック */
@@ -226,35 +162,9 @@ body.question-form-page::after{
 }
 
 @media (max-width: 32em){
-  .form-actions{ align-items:stretch; }
   .form-actions .btn{ width:100%; justify-content:center; }
   .header-actions{ width:100%; justify-content:flex-end; }
   .field-footer{ flex-direction:column; align-items:flex-start; gap:var(--space-inner); }
-}
-
-/* 個人情報の取扱いの説明（GL 応募フォーム）。見出し 16px・本文 14px */
-.privacy-notice{
-  display:grid;
-  gap:var(--space-related);
-  padding:var(--padding-surface);
-  border:0.0625rem solid rgba(78,122,186,.36);
-  border-radius:var(--radius-surface);
-  background:rgba(12,20,36,.6);
-  font-size:0.875rem;
-  line-height:1.6;
-}
-.privacy-notice__title{
-  margin:0;
-  font-size:1rem;
-}
-.privacy-notice__lead,
-.privacy-notice__policy{
-  margin:0;
-}
-.privacy-notice__list{
-  display:grid;
-  gap:var(--space-related);
-  margin:0;
 }
 .privacy-notice__list > div{
   display:grid;
