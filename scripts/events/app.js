@@ -39,7 +39,7 @@ import { selectionIds, toggleSelection } from "../../src/events/list-selection.j
 import { LoadingTracker } from "./loading-tracker.js";
 import { logError } from "./helpers.js";
 import { ensureString } from "../shared/text.js";
-import { normalizeFacultyList } from "./tools/gl-faculty-utils.js";
+import { normalizeFacultyList } from "../../src/lib/gl-faculty-utils.js";
 import {
   scheduleDialogState,
   prepareScheduleDialog,

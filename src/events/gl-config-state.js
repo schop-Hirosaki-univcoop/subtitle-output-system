@@ -7,7 +7,7 @@ import {
   toTimestamp,
   parseTeamCount,
   deriveTeamCountFromConfig
-} from "../../scripts/events/panels/gl-utils.js";
+} from "../lib/gl-utils.js";
 
 export const GL_CONFIG_KEY = Symbol("gl-config-actions");
 export const GL_PANEL_TABS = [

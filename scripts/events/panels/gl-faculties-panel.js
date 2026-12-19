@@ -8,7 +8,7 @@ import {
 } from "../../shared/firebase/client.js";
 import { formatDateTimeLocal, logError } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
-import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
+import { normalizeFacultyList } from "../../../src/lib/gl-faculty-utils.js";
 import { facultiesState } from "../../../src/events/faculties-state.js";
 import { toDraft, fromDraft } from "../../../src/events/faculty-draft.js";
 

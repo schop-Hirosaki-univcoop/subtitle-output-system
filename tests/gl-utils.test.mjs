@@ -51,7 +51,7 @@ import {
   formatAssignmentTimestamp,
   formatAssignmentUpdatedLabel,
   buildAcademicPathText
-} from '../scripts/events/panels/gl-utils.js';
+} from '../src/lib/gl-utils.js';
 
 test('ASSIGNMENT_VALUE constants are defined', () => {
   assert.equal(ASSIGNMENT_VALUE_ABSENT, '__absent');
@@ -426,4 +426,34 @@ test('buildAcademicPathText builds academic path text', () => {
   
   assert.equal(buildAcademicPathText(null), '');
   assert.equal(buildAcademicPathText({}), '');
+});
+
+test("normalizeGlConfig は、班の一覧を defaultTeams（古い形は teams）から作り、空の設定も同じ形にする", async () => {
+  const { normalizeGlConfig } = await import("../src/lib/gl-utils.js");
+  const config = normalizeGlConfig({ slug: " evt ", teams: ["1班", "2班"], startAt: 1, updatedAt: "5" });
+  assert.equal(config.slug, "evt");
+  assert.equal(config.defaultTeams.length, 2);
+  assert.equal(config.updatedAt, 5);
+  const empty = normalizeGlConfig(null);
+  assert.deepEqual(empty.teams, []);
+  assert.equal(empty.slug, "");
+});
+
+test("buildGlFormUrl は、同じ場所の gl-form.html に ?evt= を付ける", async () => {
+  const { buildGlFormUrl } = await import("../src/lib/gl-utils.js");
+  assert.equal(
+    buildGlFormUrl("https://example.com/subtitle-output-system/operator.html?x=1", "evt_1"),
+    "https://example.com/subtitle-output-system/gl-form.html?evt=evt_1"
+  );
+  assert.equal(buildGlFormUrl("not a url", "a b"), "gl-form.html?evt=a%20b");
+});
+
+test("getAssignmentForSchedule は、日程ごとの割り当てが無ければ日程を問わないものを使う", async () => {
+  const { getAssignmentForSchedule } = await import("../src/lib/gl-utils.js");
+  const assignments = new Map([
+    ["g1", { schedules: new Map([["s1", { teamId: "1班" }]]), fallback: { teamId: "古い" } }]
+  ]);
+  assert.equal(getAssignmentForSchedule(assignments, "g1", "s1").teamId, "1班");
+  assert.equal(getAssignmentForSchedule(assignments, "g1", "s2").teamId, "古い");
+  assert.equal(getAssignmentForSchedule(assignments, "g2", "s1"), null);
 });

@@ -16,7 +16,7 @@ import {
   buildScheduleCleanupUpdates,
   buildGlApplicationCleanupUpdates
 } from "../../src/lib/event-cleanup.js";
-import { normalizeAssignmentSnapshot } from "../../scripts/events/panels/gl-utils.js";
+import { normalizeAssignmentSnapshot } from "../../src/lib/gl-utils.js";
 
 const NOW = Date.now();
 const DISPLAY_KEY = "ev-display-key-000000000000000000000";
