@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { buildChatItems, chatStatusLabel, replyExcerpt, canSendChat, countLabel, REPLY_PREVIEW_LIMIT } from "../src/events/chat-state.js";
+
+const at = (day, hour) => new Date(2026, 11, day, hour, 5).getTime();
+const message = (id, uid, timestamp, extra = {}) => ({ id, uid, displayName: `名前${id}`, email: "", message: `本文${id}`, timestamp, replyTo: null, ...extra });
+
+test("チャット：日付が変わるところにだけ見出しを入れる", () => {
+  const items = buildChatItems([message("a", "u1", at(18, 9)), message("b", "u2", at(18, 10)), message("c", "u1", at(19, 9))], "u1");
+  assert.deepEqual(items.map((item) => item.kind), ["date", "message", "message", "date", "message"]);
+  assert.equal(items[1].self, true);
+  assert.equal(items[2].self, false);
+  assert.equal(items[1].time, "09:05");
+});
+
+test("チャット：送信中（時刻がまだ無い）のメッセージは、見出しを入れず「送信中…」", () => {
+  const items = buildChatItems([message("a", "u1", 0)], "u1");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].time, "送信中…");
+});
+
+test("チャット：名前が無ければメール、どちらも無ければ「不明なユーザー」。引用も持つ", () => {
+  const [, first, second] = buildChatItems([
+    message("a", "u1", at(18, 9), { displayName: "", email: "a@example.com", replyTo: { id: "x", author: " 山田 ", message: "元の文" } }),
+    message("b", "u2", at(18, 9), { displayName: "", email: "" })
+  ]);
+  assert.equal(first.author, "a@example.com");
+  assert.deepEqual(first.quote, { id: "x", author: "山田", text: "元の文" });
+  assert.equal(second.author, "不明なユーザー");
+  assert.equal(second.quote, null);
+});
+
+test("チャット：ログインしていなければ、自分のメッセージとしない", () => {
+  assert.equal(buildChatItems([message("a", "u1", at(18, 9))], "")[1].self, false);
+});
+
+test("チャット：接続の表示・引用の抜き出し・送信できるか・新着の数", () => {
+  assert.equal(chatStatusLabel("online"), "オンライン");
+  assert.equal(chatStatusLabel("unknown"), "未接続");
+  assert.equal(replyExcerpt("  短い  "), "短い");
+  assert.equal(replyExcerpt("あ".repeat(REPLY_PREVIEW_LIMIT + 5)), `${"あ".repeat(REPLY_PREVIEW_LIMIT)}…`);
+  assert.equal(canSendChat({ enabled: true, sending: false, draft: " こんにちは " }), true);
+  assert.equal(canSendChat({ enabled: true, sending: false, draft: "   " }), false);
+  assert.equal(canSendChat({ enabled: true, sending: true, draft: "a" }), false);
+  assert.equal(canSendChat({ enabled: false, sending: false, draft: "a" }), false);
+  assert.equal(countLabel(100), "99+");
+  assert.equal(countLabel(3), "3");
+});

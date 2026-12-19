@@ -2914,6 +2914,8 @@ body.events-page .flow-stage-panel{
 
 .chat-input{
   resize:none;
+  /* 入力に合わせて5行まで伸ばす（それより長いとスクロール） */
+  field-sizing:content;
   min-height:2em;
   max-height:calc(2em * 5);
   width:100%;
@@ -2924,7 +2926,7 @@ body.events-page .flow-stage-panel{
   line-height:1.65;
   font-size:0.75rem;
   box-shadow:none;
-  overflow:hidden;
+  overflow-y:auto;
 }
 
 .chat-input:focus-visible{
