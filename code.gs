@@ -1118,6 +1118,18 @@ function getEventSessionsPath_(eventId) {
   return eventKey ? `render/events/${eventKey}/sessions` : "";
 }
 
+// イベントのディスプレイの合言葉（表示URLの key）。管理画面が作り、ディスプレイはセッションに入れる
+function getDisplayKeyPath_(eventId) {
+  const eventKey = normalizeEventId_(eventId);
+  return eventKey ? `displayKeys/${eventKey}` : "";
+}
+
+// イベントごとの、承認されたディスプレイ（{uid: true}）。日程を設定するたびに入れ替える
+function getDisplayApprovalsPath_(eventId) {
+  const eventKey = normalizeEventId_(eventId);
+  return eventKey ? `screens/approved/${eventKey}` : "";
+}
+
 function buildActiveScheduleRecord_(assignment, session, operatorUid) {
   if (!assignment || typeof assignment !== "object") {
     return null;
@@ -1393,15 +1405,23 @@ function lockDisplayScheduleLocked_(
   // 複数のdisplay.htmlが同じeventIdで同時に表示できるように、全てのセッションを取得
   const eventSessionsPath = getEventSessionsPath_(eventId);
   const sessions = fetchRtdb_(eventSessionsPath, token) || {};
-  // 有効なセッションを抽出（status: "active" かつ期限切れでないもの）
+  // 有効なセッションを抽出（status: "active" かつ期限切れでなく、イベントの合言葉と合うもの）。
+  // 合言葉は表示URLの key。合わないセッション（合言葉を作り直す前のものなど）は承認しない
+  const displayKey = String(fetchRtdb_(getDisplayKeyPath_(eventId), token) || "");
   const activeSessions = [];
   Object.entries(sessions).forEach(([uid, session]) => {
     if (!session || typeof session !== "object") return;
     const sessionStatus = String(session.status || "").trim();
     const expiresAt = Number(session.expiresAt || 0);
-    if (sessionStatus === "active" && expiresAt > now) {
+    const keyMatches = Boolean(displayKey) && String(session.displayKey || "") === displayKey;
+    if (sessionStatus === "active" && expiresAt > now && keyMatches) {
       activeSessions.push({ uid: normalizeKey_(uid), session });
     }
+  });
+  // このイベントで承認するディスプレイ。前の承認は入れ替えて消す（今つながっているディスプレイだけにする）
+  const approvedDisplays = {};
+  activeSessions.forEach(({ uid }) => {
+    approvedDisplays[uid] = true;
   });
   if (activeSessions.length === 0) {
     throw new Error("ディスプレイのセッションが有効ではありません。");
@@ -1423,8 +1443,8 @@ function lockDisplayScheduleLocked_(
     // 同じ日程が設定済みでも、あとから接続したディスプレイ（未承認）を承認し、
     // 再接続で消えた activeSchedule を書き直す
     const approvals = {};
+    approvals[getDisplayApprovalsPath_(eventId)] = approvedDisplays;
     activeSessions.forEach(({ uid, session }) => {
-      approvals[`screens/approved/${uid}`] = true;
       const sessionAssignment =
         session.assignment && typeof session.assignment === "object"
           ? session.assignment
@@ -1500,12 +1520,12 @@ function lockDisplayScheduleLocked_(
       scheduleId: normalizedScheduleId,
       assignment,
     });
-    updates[`screens/approved/${uid}`] = true;
     // レガシーパスscreens/sessionsへの書き込みは削除（新規パスのみ使用）
     // 各uidごとのセッションパスに保存
     const sessionPath = getEventSessionPath_(eventId, uid);
     updates[sessionPath] = nextSessionForUid;
   });
+  updates[getDisplayApprovalsPath_(eventId)] = approvedDisplays;
   const activeSchedulePath = getEventActiveSchedulePath_(eventId);
   const activeRecord = buildActiveScheduleRecord_(
     assignment,

@@ -43,6 +43,12 @@ const database = getFirebaseDatabase();
 const auth = prepareAuth(getAuth(app));
 
 const initialChannel = parseChannelParams(urlSearchParams);
+// 表示URLの合言葉（管理画面の「表示URLをコピー」で付く）。セッションに入れ、ルールで確かめる
+const displayKey = (urlSearchParams.get('key') ?? '').trim();
+if (!displayKey) {
+  // ディスプレイの記録（display-link-logger）は止めてあるので、ここは直接出す。OBS のブラウザソースの「対話」やブラウザで開いたときに見える
+  console.error('[DisplayLink] 表示URLに合言葉（key）がありません。管理画面の「表示URLをコピー」で出した URL で開いてください。');
+}
 const initialEventId = typeof initialChannel.eventId === 'string' ? initialChannel.eventId.trim() : '';
 const initialScheduleId = typeof initialChannel.scheduleId === 'string' ? initialChannel.scheduleId.trim() : '';
 const queryEventPinned = initialEventId.length > 0;
@@ -73,6 +79,7 @@ const displaySession = createDisplaySessionController({
   ops: { ref, get, set, update, remove, onValue, onDisconnect, serverTimestamp },
   getChannel: () => ({ eventId: channelEventId, scheduleId: channelScheduleId }),
   getRenderRef: () => renderRef,
+  getDisplayKey: () => displayKey,
   onSession: (session) => {
     applyChannelFromSession(session);
     // 承認されたら（GAS がセッションに割り当てを書いたら）、承認前に読めなかった質問を読み直す（B19）

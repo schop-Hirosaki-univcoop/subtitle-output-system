@@ -15,6 +15,8 @@ import {
   renderSchedulePath,
   displaySessionPath,
   activeSchedulePath,
+  displayKeyPath,
+  displayApprovalsPath,
   questionIntakeSubmissionsPath,
   normalQuestionPath
 } from "../../shared/rtdb-paths.js";
@@ -54,7 +56,10 @@ export function buildEventCleanupUpdates({
   }
   const updates = {
     [glEventConfigPath(eventKey)]: null,
-    [questionStatusEventPath(eventKey)]: null
+    [questionStatusEventPath(eventKey)]: null,
+    // ディスプレイの合言葉と承認も消す（同じ ID のイベントを作り直しても、前のディスプレイが使えないように）
+    [displayKeyPath(eventKey)]: null,
+    [displayApprovalsPath(eventKey)]: null
   };
 
   const slug = ensureKey(glConfig && typeof glConfig === "object" ? glConfig.slug : "");

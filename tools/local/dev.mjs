@@ -25,7 +25,7 @@ console.log(`
   画面:           ${LOCAL.appUrl}
   ログイン:       Google のログイン画面の代わりに Auth エミュレータの画面が出るので、次のどれかを選ぶ
                   ${OPERATORS.map((operator) => operator.email).join(" / ")}
-  ディスプレイ:   ${LOCAL.appUrl}display.html?evt=evt_local&sch=sch_day1
+  ディスプレイ:   ${LOCAL.appUrl}display.html?evt=evt_local&sch=sch_day1&key=${LOCAL.displayKey}
   質問フォーム:   ${LOCAL.appUrl}question-form.html?token=tok-local-day1-0001
   GL 応募フォーム: ${LOCAL.appUrl}gl-form.html?evt=evt_local
   データを入れ直す: 別のターミナルで npm run local:seed

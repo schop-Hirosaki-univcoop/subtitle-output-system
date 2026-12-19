@@ -48,7 +48,8 @@ import {
   buildInternalStaffRegistration
 } from "../../src/events/internal-staff-registration-state.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
-import { operatorChatReadPath } from "../shared/rtdb-paths.js";
+import { operatorChatReadPath, displayKeyPath } from "../shared/rtdb-paths.js";
+import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../shared/display-key.js";
 import { goToLogin } from "../shared/routes.js";
 import {
   PANEL_CONFIG,
@@ -1171,17 +1172,30 @@ export class EventAdminApp {
     return this.firebaseManager.derivePresenceScheduleKey(eventId, payload, entryId);
   }
 
-  getDisplayUrlForEvent(eventId) {
+  /**
+   * イベントのディスプレイの合言葉を返します。まだ無ければ作って保存します（オペレーターだけが読み書きできる）。
+   * @returns {Promise<string>}
+   */
+  async ensureDisplayKey(eventId) {
+    const keyRef = ref(database, displayKeyPath(eventId));
+    const snapshot = await get(keyRef);
+    const current = snapshot.exists() ? snapshot.val() : "";
+    if (isDisplayKey(current)) {
+      return current;
+    }
+    const created = generateDisplayKey();
+    await set(keyRef, created);
+    return created;
+  }
+
+  /** ディスプレイの URL（イベントと合言葉）。OBS のブラウザソースに貼る */
+  async getDisplayUrlForEvent(eventId) {
     const normalized = ensureString(eventId);
     if (!normalized) {
       return "";
     }
-    if (typeof window === "undefined") {
-      return `display.html?evt=${encodeURIComponent(normalized)}`;
-    }
-    const base = new URL("display.html", window.location.href);
-    base.searchParams.set("evt", normalized);
-    return base.toString();
+    const key = await this.ensureDisplayKey(normalized);
+    return buildDisplayUrl(new URL("display.html", window.location.href).toString(), normalized, key);
   }
 
   async handleDisplayUrlCopy() {
@@ -1193,12 +1207,18 @@ export class EventAdminApp {
       this.announceDisplayUrlCopy(false);
       return;
     }
-    const url = this.getDisplayUrlForEvent(eventId);
+    this.displayUrlCopying = true;
+    let url = "";
+    try {
+      url = await this.getDisplayUrlForEvent(eventId);
+    } catch (error) {
+      logError("Failed to prepare display URL", error);
+    }
     if (!url) {
+      this.displayUrlCopying = false;
       this.announceDisplayUrlCopy(false);
       return;
     }
-    this.displayUrlCopying = true;
     let success = false;
     try {
       if (navigator?.clipboard && typeof navigator.clipboard.writeText === "function") {

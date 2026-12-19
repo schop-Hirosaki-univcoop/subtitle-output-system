@@ -20,6 +20,7 @@ test("buildEventCleanupUpdates: 紐づくデータを子の場所ごとに削除
     }
   });
   assert.deepEqual(Object.keys(updates).sort(), [
+    "displayKeys/ev",
     "glAssignments/ev/s1/g1",
     "glAssignments/ev/s1/g2",
     "glAssignments/ev/s2/g3",
@@ -31,15 +32,18 @@ test("buildEventCleanupUpdates: 紐づくデータを子の場所ごとに削除
     "render/events/ev/activeSchedule",
     "render/events/ev/s1",
     "render/events/ev/sessions/u1",
-    "render/events/ev/sessions/u2"
+    "render/events/ev/sessions/u2",
+    "screens/approved/ev"
   ]);
   assert.ok(Object.values(updates).every((value) => value === null));
 });
 
-test("buildEventCleanupUpdates: データが無くても GL 設定と質問の状態は削除する", () => {
+test("buildEventCleanupUpdates: データが無くても GL 設定・質問の状態・ディスプレイの合言葉と承認は削除する", () => {
   assert.deepEqual(buildEventCleanupUpdates({ eventId: "ev" }), {
     "glIntake/events/ev": null,
-    "questionStatus/ev": null
+    "questionStatus/ev": null,
+    "displayKeys/ev": null,
+    "screens/approved/ev": null
   });
 });
 
@@ -55,12 +59,14 @@ test("buildEventCleanupUpdates: イベントのリンクから投稿された質
     }
   });
   assert.deepEqual(Object.keys(updates).sort(), [
+    "displayKeys/ev",
     "glIntake/events/ev",
     "questionIntake/submissions/t1",
     "questionIntake/submissions/t2",
     "questionStatus/ev",
     "questions/normal/q1",
-    "questions/normal/q2"
+    "questions/normal/q2",
+    "screens/approved/ev"
   ]);
 });
 

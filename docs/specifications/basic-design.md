@@ -329,8 +329,9 @@ operatorChat/
 - **方式**: Firebase Authentication Anonymous
 - **フロー**:
   1. `display.html` で匿名認証
-  2. セッションを作成（`render/events/{eventId}/sessions/{uid}`）
+  2. セッションを作成（`render/events/{eventId}/sessions/{uid}`）。表示URLの合言葉（`key`）をセッションに入れる。ルールは、イベントの合言葉（`displayKeys/{eventId}`。オペレーターだけが読み書き）と合うセッションだけを受け付ける
   3. ハートビートでセッション維持（20 秒間隔）
+  4. オペレーターが日程を設定すると、GAS が合言葉の合う有効なセッションを、そのイベントについて承認する（`screens/approved/{eventId}/{uid}`。設定するたびに入れ替える）。承認されたディスプレイは、そのイベントの表示状態を書け、そのイベントの質問を読める
 
 #### 3.1.3 参加者アクセス
 

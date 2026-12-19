@@ -16,8 +16,9 @@ import {
 // --- 純粋な関数 -----------------------------------------------------------
 
 test("buildDisplaySession・buildSessionHeartbeat: 期限は60秒後。日程が無ければ null", () => {
-  const session = buildDisplaySession({ uid: "u1", sessionId: "s", now: 1000, eventId: "ev", scheduleId: "" });
+  const session = buildDisplaySession({ uid: "u1", sessionId: "s", now: 1000, eventId: "ev", scheduleId: "", displayKey: "key" });
   assert.equal(session.expiresAt, 1000 + DISPLAY_SESSION_TTL_MS);
+  assert.equal(session.displayKey, "key");
   assert.equal(session.scheduleId, null);
   assert.equal(session.status, "active");
   assert.deepEqual(buildSessionHeartbeat({ now: 2000, eventId: "ev", scheduleId: "s1" }), {

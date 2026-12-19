@@ -21,10 +21,12 @@ const trim = (value) => (typeof value === "string" ? value.trim() : "");
 
 /**
  * 新しいセッションのレコード。
- * @param {{ uid: string, sessionId: string, now: number, eventId: string, scheduleId?: string }} params
+ * displayKey は表示URLの合言葉（key）。ルールは、イベントの合言葉と合うセッションだけを受け付ける。
+ * @param {{ uid: string, sessionId: string, now: number, eventId: string, scheduleId?: string, displayKey?: string }} params
  */
-export function buildDisplaySession({ uid, sessionId, now, eventId, scheduleId }) {
+export function buildDisplaySession({ uid, sessionId, now, eventId, scheduleId, displayKey = "" }) {
   return {
+    displayKey,
     uid,
     sessionId,
     status: "active",
@@ -165,6 +167,7 @@ function cloneInfo(info) {
  *   ops: { ref: Function, get: Function, set: Function, update: Function, remove: Function, onValue: Function, onDisconnect: Function, serverTimestamp: Function },
  *   getChannel: () => { eventId: string, scheduleId: string },
  *   getRenderRef: () => unknown,
+ *   getDisplayKey?: () => string,
  *   onSession?: (session: Record<string, unknown>) => void,
  *   logger: { info: Function, warn: Function, error: Function },
  *   now?: () => number,
@@ -179,6 +182,7 @@ export function createDisplaySessionController(deps) {
     ops,
     getChannel,
     getRenderRef,
+    getDisplayKey = () => "",
     onSession = () => {},
     logger,
     now = () => Date.now(),
@@ -270,7 +274,9 @@ export function createDisplaySessionController(deps) {
         } catch (error) {
           logger.warn("Failed to check existing session", error);
         }
-        const session = buildDisplaySession({ uid, sessionId: randomId(), now: at, eventId, scheduleId });
+        // 合言葉が無い・違うと、ルールで拒まれる（main.js が起動時に案内を出す）
+        const displayKey = trim(getDisplayKey());
+        const session = buildDisplaySession({ uid, sessionId: randomId(), now: at, eventId, scheduleId, displayKey });
         await ops.set(sessionRef, session);
         state.session = session;
         subscribe();
