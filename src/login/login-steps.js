@@ -5,9 +5,7 @@ export const DEFAULT_STATUS_DETAIL = "Googleアカウントでログインを開
 
 export const STATUS_STEPS = Object.freeze([
   { step: "popup", label: "Googleアカウントを確認しています" },
-  { step: "preflight-admin", label: "管理者権限を確認しています" },
-  { step: "preflight-access", label: "アクセス権限を照合しています" },
-  { step: "preflight-data", label: "イベント情報を取得しています" },
+  { step: "preflight-admin", label: "利用できるアカウントか確認しています" },
   { step: "transfer", label: "資格情報を保存しています" },
   { step: "redirect", label: "イベント管理画面へ移動しています" }
 ]);
@@ -62,15 +60,8 @@ export function loginErrorMessage(error, { isPreflightError = false, online = tr
   return ERROR_MESSAGES[code] || "ログインに失敗しました。もう一度お試しください。";
 }
 
-const PROGRESS_STEPS = { ensureAdmin: "preflight-admin", userSheet: "preflight-access", mirror: "preflight-data" };
-const START_MESSAGES = {
-  ensureAdmin: "管理者権限を確認しています…",
-  userSheet: "アクセス権限を照合しています…",
-  mirror: "イベント情報を取得しています…"
-};
-
-const countOf = (payload, key) =>
-  payload && typeof payload[key] === "number" && Number.isFinite(payload[key]) && payload[key] >= 0 ? payload[key] : null;
+const PROGRESS_STEPS = { ensureAdmin: "preflight-admin" };
+const START_MESSAGES = { ensureAdmin: "利用できるアカウントか確認しています…" };
 
 /**
  * プリフライトの進み具合（auth-preflight.js の onProgress）から、段階の状態と出す文を決めます。
@@ -85,35 +76,8 @@ export function describePreflightProgress(progress) {
   if (phase === "start") {
     return { stepKey, state: "active", message: START_MESSAGES[stage] || null };
   }
-  if (stage === "mirror" && phase === "refresh") {
-    return { stepKey, state: "active", message: "最新のイベント情報を同期しています…" };
-  }
   if (phase === "success") {
-    let message = null;
-    if (stage === "ensureAdmin") {
-      message = "管理者権限を確認しました。アクセス権限を照合しています…";
-    } else if (stage === "userSheet") {
-      if (payload && payload.fallback) {
-        message = "アクセス権限の最新情報を取得できなかったため、前回の情報で続行しています。イベント情報を取得しています…";
-      } else {
-        const total = countOf(payload, "totalUsers");
-        message =
-          total !== null
-            ? `アクセス権限を確認しました（登録ユーザー ${total} 件）。イベント情報を取得しています…`
-            : "アクセス権限を確認しました。イベント情報を取得しています…";
-      }
-    } else if (stage === "mirror") {
-      if (payload && payload.fallback) {
-        message = "イベント情報の最新状態を取得できた範囲で続行しています。資格情報を保存しています…";
-      } else {
-        const count = countOf(payload, "questionCount");
-        message =
-          count !== null
-            ? `イベント情報を取得しました（質問 ${count} 件）。資格情報を保存しています…`
-            : "イベント情報を取得しました。資格情報を保存しています…";
-      }
-    }
-    return { stepKey, state: "complete", message };
+    return { stepKey, state: "complete", message: "確認しました。資格情報を保存しています…" };
   }
   if (phase === "error") {
     const detail = payload && typeof payload.message === "string" ? payload.message : null;

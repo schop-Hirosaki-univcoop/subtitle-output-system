@@ -12,7 +12,7 @@ import {
 
 test("ログインの段階：状態に合わせて印を変え、進めている段階・失敗の印を付ける段階を求める", () => {
   const steps = createStatusSteps();
-  assert.equal(steps.length, 6);
+  assert.equal(steps.length, 4);
   assert.ok(steps.every((step) => step.state === "pending" && step.icon === "•"));
   setStepState(steps, "popup", "complete");
   setStepState(steps, "preflight-admin", "active");
@@ -39,15 +39,11 @@ test("プリフライトの進み具合：段階と文を決める", () => {
   assert.deepEqual(describePreflightProgress({ stage: "ensureAdmin", phase: "start" }), {
     stepKey: "preflight-admin",
     state: "active",
-    message: "管理者権限を確認しています…"
+    message: "利用できるアカウントか確認しています…"
   });
-  assert.equal(
-    describePreflightProgress({ stage: "userSheet", phase: "success", payload: { totalUsers: 12 } }).message,
-    "アクセス権限を確認しました（登録ユーザー 12 件）。イベント情報を取得しています…"
-  );
-  assert.match(describePreflightProgress({ stage: "mirror", phase: "success", payload: { fallback: true } }).message, /取得できた範囲で続行/);
-  assert.deepEqual(describePreflightProgress({ stage: "mirror", phase: "error", payload: { message: "失敗" } }), {
-    stepKey: "preflight-data",
+  assert.equal(describePreflightProgress({ stage: "ensureAdmin", phase: "success" }).state, "complete");
+  assert.deepEqual(describePreflightProgress({ stage: "ensureAdmin", phase: "error", payload: { message: "失敗" } }), {
+    stepKey: "preflight-admin",
     state: "error",
     message: "失敗",
     isError: true

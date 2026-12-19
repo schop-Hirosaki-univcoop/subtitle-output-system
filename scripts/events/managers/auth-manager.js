@@ -105,9 +105,7 @@ export class EventAuthManager {
       });
       return null;
     }
-    appendAuthDebugLog("events:preflight-context:loaded", {
-      questionCount: context?.mirror?.questionCount ?? null
-    });
+    appendAuthDebugLog("events:preflight-context:loaded", { checkedAt: context?.checkedAt ?? null });
     return context;
   }
 
