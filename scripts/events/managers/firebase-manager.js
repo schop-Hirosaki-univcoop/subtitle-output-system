@@ -903,7 +903,6 @@ export class EventFirebaseManager {
       return;
     }
     this.hostPresenceLastSignature = signature;
-    this.app.hostPresenceLastSignature = signature;
 
     const entryRef = getOperatorPresenceEntryRef(eventId, sessionId);
     this.hostPresenceEntryKey = nextKey;

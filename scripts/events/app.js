@@ -406,7 +406,6 @@ export class EventAdminApp {
     this.hostPresenceEntryRef = this.firebaseManager.hostPresenceEntryRef;
     this.hostPresenceDisconnect = this.firebaseManager.hostPresenceDisconnect;
     this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
-    this.hostPresenceLastSignature = this.firebaseManager.hostPresenceLastSignature;
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
@@ -1114,8 +1113,8 @@ export class EventAdminApp {
     if (!this.eventSelectionCommitted) {
       this.eventSelectionCommitted = true;
       this.scheduleSelectionCommitted = false;
-      this.hostPresenceLastSignature = "";
-    } else {
+      // 前と同じ中身でも、在席を必ず送り直す（比べているのは firebaseManager の署名）
+      this.firebaseManager.hostPresenceLastSignature = "";
     }
     this.syncHostPresence(reason);
     
@@ -2218,7 +2217,6 @@ export class EventAdminApp {
     this.hostPresenceEntryRef = this.firebaseManager.hostPresenceEntryRef;
     this.hostPresenceDisconnect = this.firebaseManager.hostPresenceDisconnect;
     this.hostPresenceHeartbeat = this.firebaseManager.hostPresenceHeartbeat;
-    this.hostPresenceLastSignature = this.firebaseManager.hostPresenceLastSignature;
   }
 
   showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
@@ -3690,8 +3688,9 @@ export class EventAdminApp {
       return window.confirm(description || title);
     }
 
+    // 前の確認が開いたままなら、キャンセルとして終わらせてから新しい確認を出す
     if (this.confirmResolver) {
-      this.finalizeConfirm(false);
+      this.resolveConfirm(false);
     }
 
     if (this.dom.confirmDialogTitle) {
