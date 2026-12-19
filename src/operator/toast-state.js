@@ -5,14 +5,21 @@ import { reactive } from "vue";
 export const TOAST_DEFAULT_DURATION = 4000;
 
 export const toastState = reactive({
-  /** @type {Array<{ id: number, message: string, type: "success" | "error", duration: number, leaving: boolean }>} */
+  /** @type {Array<{ id: number, message: string, type: ToastType, duration: number, leaving: boolean }>} */
   items: []
 });
 
 let nextId = 1;
 
 /**
- * 知らせを出します。type は "error" のときだけ赤、それ以外は緑。
+ * 知らせの種類：成功（緑）・注意（黄。止めた・一部だけできたなど、失敗ではないが気づいてほしいもの）・失敗（赤）。
+ * 知らない種類は成功として出す。
+ * @typedef {"success" | "warning" | "error"} ToastType
+ */
+const TOAST_TYPES = ["success", "warning", "error"];
+
+/**
+ * 知らせを出します。
  * @param {string} message
  * @param {string} [type]
  * @param {{ duration?: number }} [options] 出しておく時間（ミリ秒）
@@ -27,7 +34,7 @@ export function showToast(message, type = "success", options = {}) {
   const item = {
     id: nextId++,
     message: text,
-    type: type === "error" ? "error" : "success",
+    type: TOAST_TYPES.includes(type) ? type : "success",
     duration: Number.isFinite(duration) && duration > 0 ? duration : TOAST_DEFAULT_DURATION,
     leaving: false
   };

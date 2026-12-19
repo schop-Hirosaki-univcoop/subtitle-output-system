@@ -1551,6 +1551,12 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   background: linear-gradient(135deg, #ff6b6b, #f06595);
 }
 
+/* 注意（止めた・一部だけできたなど）。明るい地なので、字は暗くする */
+.toastify-warning {
+  color: #2b1d00;
+  background: linear-gradient(135deg, #ffd88a, var(--color-warn));
+}
+
 @media (max-width: 32em) {
   .toast-stack {
     top: auto;

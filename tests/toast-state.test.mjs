@@ -4,17 +4,19 @@ import assert from "node:assert/strict";
 import { toastState, showToast, dismissToast, removeToast, TOAST_DEFAULT_DURATION } from "../src/operator/toast-state.js";
 import { consensusToastTitle, setConsensusToast, consensusToastState } from "../src/events/consensus-toast-state.js";
 
-test("知らせ：足すと一覧に入り、error 以外は緑（success）。時間を決めなければ4秒", () => {
+test("知らせ：足すと一覧に入る。種類は success・warning・error（知らないものは success）。時間を決めなければ4秒", () => {
   toastState.items.splice(0);
   showToast("保存しました");
   showToast("失敗しました", "error", { duration: 8000 });
   showToast("中断しました", "warning");
+  showToast("情報", "info");
   assert.deepEqual(
     toastState.items.map(({ message, type, duration }) => ({ message, type, duration })),
     [
       { message: "保存しました", type: "success", duration: TOAST_DEFAULT_DURATION },
       { message: "失敗しました", type: "error", duration: 8000 },
-      { message: "中断しました", type: "success", duration: TOAST_DEFAULT_DURATION }
+      { message: "中断しました", type: "warning", duration: TOAST_DEFAULT_DURATION },
+      { message: "情報", type: "success", duration: TOAST_DEFAULT_DURATION }
     ]
   );
 });
