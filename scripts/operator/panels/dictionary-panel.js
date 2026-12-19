@@ -4,6 +4,12 @@ import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { escapeHtml } from "../utils.js";
 import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
 import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";
+import {
+  dictionaryListState,
+  dictionaryItems,
+  dictionaryCountText,
+  dictionarySelectionSummary
+} from "../../../src/operator/tool-lists-state.js";
 
 const DICTIONARY_LOADER_STEPS = [
   { label: "初期化", message: "辞書パネルを初期化しています…" },
@@ -379,8 +385,11 @@ export function closeDictionaryEditDialog(app, eventOrOptions) {
   }
 }
 
-export function handleDictionaryEdit(app) {
-  const entry = app.dictionarySelectedEntry;
+/** 語句を編集します。uid が無ければ、選んでいる1件（Enter のときは、その行）。 */
+export function handleDictionaryEdit(app, uid) {
+  const entry = typeof uid === "string" && uid
+    ? getDictionaryEntriesByIds(app, [uid])[0] || null
+    : getSingleSelectedEntry(app);
   if (!entry) {
     return;
   }
@@ -532,103 +541,83 @@ function getDictionaryEntriesByIds(app, ids) {
   return list.filter((entry) => idSet.has(entry.uid));
 }
 
-function refreshDictionaryCheckboxes(app) {
-  const container = app.dom.dictionaryCardsContainer;
-  if (!container) {
-    return;
-  }
+/** 選んでいる語句（1件だけのとき）。2件以上・0件なら null */
+function getSingleSelectedEntry(app) {
   const batch = ensureDictionaryBatchSet(app);
-  container.querySelectorAll(".dictionary-checkbox").forEach((element) => {
-    if (element instanceof HTMLInputElement) {
-      const uid = element.dataset.uid || "";
-      element.checked = batch.has(uid);
+  if (batch.size !== 1) return null;
+  const [uid] = batch;
+  return getDictionaryEntriesByIds(app, [uid])[0] || null;
+}
+
+/** 一覧の行（DictionaryList.vue）を作り直します。語句が変わったときだけ呼ぶ。 */
+function syncDictionaryItems(app) {
+  const entries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
+  dictionaryListState.items = dictionaryItems(entries);
+  dictionaryListState.countText = dictionaryCountText(entries);
+}
+
+/** 選択と、下の操作のバー（DictionaryActionBar.vue）を合わせます。 */
+function updateDictionarySelectionState(app) {
+  const entries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
+  const selectedIds = Array.from(ensureDictionaryBatchSet(app));
+  const summary = dictionarySelectionSummary(entries, selectedIds);
+  dictionaryListState.selectedIds = selectedIds;
+  dictionaryListState.selectedId = app.dictionarySelectedId || "";
+  dictionaryListState.selectedLabel = summary.selectedLabel;
+  dictionaryListState.canEnable = summary.canEnable;
+  dictionaryListState.canDisable = summary.canDisable;
+  dictionaryListState.allSelected = summary.allSelected;
+  dictionaryListState.someSelected = summary.someSelected;
+}
+
+/** 一覧と選択を空にします（ログアウトなど。dictionaryData は呼ぶ側で空にする）。 */
+export function clearDictionaryList(app) {
+  ensureDictionaryBatchSet(app).clear();
+  app.dictionarySelectedId = "";
+  syncDictionaryItems(app);
+  dictionaryListState.ready = false;
+  updateDictionarySelectionState(app);
+}
+
+/** その語句だけを選びます（行を押す・↑↓）。 */
+export function selectDictionaryEntry(app, uid) {
+  const batch = ensureDictionaryBatchSet(app);
+  batch.clear();
+  if (uid) batch.add(uid);
+  app.dictionarySelectedId = uid || "";
+  updateDictionarySelectionState(app);
+}
+
+/** 選択に足す・外す（チェック・Ctrl/⌘+クリック・Space）。 */
+export function toggleDictionaryEntry(app, uid, checked) {
+  if (!uid) return;
+  const batch = ensureDictionaryBatchSet(app);
+  if (checked) {
+    batch.add(uid);
+    app.dictionarySelectedId = uid;
+  } else {
+    batch.delete(uid);
+    if (app.dictionarySelectedId === uid) {
+      const [next] = batch;
+      app.dictionarySelectedId = next || "";
     }
-  });
+  }
+  updateDictionarySelectionState(app);
 }
 
-function updateDictionaryCount(app) {
-  const label = app.dom.dictionaryCount;
-  if (!label) return;
-  const allEntries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
-  const enabledEntries = Array.isArray(app.dictionaryEntries) ? app.dictionaryEntries : [];
-  if (!allEntries.length) {
-    label.textContent = "登録なし";
-    return;
-  }
-  label.textContent = `全${allEntries.length}語（有効${enabledEntries.length}語）`;
-}
-
-function syncDictionarySelectAllState(app) {
-  const checkbox = app.dom.dictionarySelectAllCheckbox;
-  if (!(checkbox instanceof HTMLInputElement)) {
-    return;
-  }
+/** 全選択のチェック。 */
+export function toggleAllDictionaryEntries(app, checked) {
   const entries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
   const batch = ensureDictionaryBatchSet(app);
-  const total = entries.length;
-  const selectedCount = batch.size;
-  checkbox.disabled = total === 0;
-  checkbox.checked = total > 0 && selectedCount === total;
-  checkbox.indeterminate = total > 0 && selectedCount > 0 && selectedCount < total;
-}
-
-function updateDictionarySelectionState(app) {
-  const selection = app.dictionarySelectedEntry || null;
-  const batch = ensureDictionaryBatchSet(app);
-  const batchEntries = batch.size ? getDictionaryEntriesByIds(app, batch) : [];
-  const hasBatch = batchEntries.length > 0;
-  const panel = app.dom.dictionaryActionPanel;
-  if (panel) {
-    panel.hidden = false;
-    panel.classList.toggle("is-idle", !selection && !hasBatch);
+  batch.clear();
+  if (checked) {
+    entries.forEach((entry) => batch.add(entry.uid));
   }
-  const enableButton = app.dom.dictionaryEnableButton;
-  const disableButton = app.dom.dictionaryDisableButton;
-  const editButton = app.dom.dictionaryEditButton;
-  const deleteButton = app.dom.dictionaryDeleteButton;
-  if (enableButton) {
-    enableButton.disabled = !selection || selection.enabled;
+  if (!batch.has(app.dictionarySelectedId)) {
+    const [first] = batch;
+    app.dictionarySelectedId = first || "";
   }
-  if (disableButton) {
-    disableButton.disabled = !selection || !selection.enabled;
-  }
-  if (editButton) {
-    editButton.disabled = !selection;
-  }
-  if (deleteButton) {
-    deleteButton.disabled = !selection;
-  }
-  const batchEnableButton = app.dom.dictionaryBatchEnableButton;
-  const batchDisableButton = app.dom.dictionaryBatchDisableButton;
-  const batchDeleteButton = app.dom.dictionaryBatchDeleteButton;
-  const batchHasEnabled = batchEntries.some((entry) => entry.enabled);
-  const batchHasDisabled = batchEntries.some((entry) => !entry.enabled);
-  if (batchEnableButton) {
-    batchEnableButton.hidden = !hasBatch;
-    batchEnableButton.disabled = !hasBatch || !batchHasDisabled;
-  }
-  if (batchDisableButton) {
-    batchDisableButton.hidden = !hasBatch;
-    batchDisableButton.disabled = !hasBatch || !batchHasEnabled;
-  }
-  if (batchDeleteButton) {
-    batchDeleteButton.hidden = !hasBatch;
-    batchDeleteButton.disabled = !hasBatch;
-  }
-  const info = app.dom.dictionarySelectedInfo;
-  if (info) {
-    if (selection) {
-      info.textContent = selection.enabled
-        ? `選択中: ${selection.term}`
-        : `選択中: ${selection.term}（無効）`;
-    } else if (hasBatch) {
-      info.textContent = `バッチ選択: ${batchEntries.length}件`;
-    } else {
-      info.textContent = "単語を選択してください";
-    }
-  }
-  syncDictionarySelectAllState(app);
-  refreshDictionaryCheckboxes(app);
+  updateDictionarySelectionState(app);
 }
 
 async function setDictionaryEntriesEnabled(app, uids, enabled) {
@@ -745,89 +734,7 @@ async function deleteDictionaryEntries(app, uids) {
   }
 }
 
-function renderDictionaryCards(app, entries) {
-  const container = app.dom.dictionaryCardsContainer;
-  if (!container) {
-    return;
-  }
-  const batch = ensureDictionaryBatchSet(app);
-  const selectedId = app.dictionarySelectedId || "";
-  container.innerHTML = "";
-  entries.forEach((item) => {
-    const card = document.createElement("article");
-    card.className = "dictionary-card";
-    card.dataset.uid = item.uid;
-    if (!item.enabled) {
-      card.classList.add("is-disabled");
-    }
-    if (item.uid === selectedId) {
-      card.classList.add("is-selected");
-    }
-    const header = document.createElement("div");
-    header.className = "dictionary-card__header";
-    const term = document.createElement("span");
-    term.className = "dictionary-card__term";
-    term.textContent = item.term;
-    const status = document.createElement("span");
-    status.className = "dictionary-card__status";
-    status.textContent = item.enabled ? "有効" : "無効";
-    header.append(term, status);
-
-    const ruby = document.createElement("div");
-    ruby.className = "dictionary-card__ruby";
-    ruby.textContent = item.ruby;
-
-    const checkLabel = document.createElement("label");
-    checkLabel.className = "dictionary-card__check";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.className = "dictionary-checkbox";
-    checkbox.dataset.uid = item.uid;
-    checkbox.checked = batch.has(item.uid);
-    const hiddenLabel = document.createElement("span");
-    hiddenLabel.className = "visually-hidden";
-    hiddenLabel.textContent = "バッチ選択";
-    checkLabel.append(checkbox, hiddenLabel);
-
-    checkbox.addEventListener("change", (event) => {
-      const target = event.target;
-      if (target instanceof HTMLInputElement) {
-        if (target.checked) {
-          batch.add(item.uid);
-        } else {
-          batch.delete(item.uid);
-        }
-        updateDictionarySelectionState(app);
-      }
-      event.stopPropagation();
-    });
-
-    card.append(checkLabel, header, ruby);
-    card.addEventListener("click", (event) => {
-      const target = event.target;
-      if (target instanceof HTMLElement && target.closest(".dictionary-card__check")) {
-        return;
-      }
-      if (app.dictionarySelectedId === item.uid) {
-        app.dictionarySelectedId = "";
-        app.dictionarySelectedEntry = null;
-        card.classList.remove("is-selected");
-      } else {
-        app.dictionarySelectedId = item.uid;
-        app.dictionarySelectedEntry = item;
-        container.querySelectorAll(".dictionary-card").forEach((el) => {
-          el.classList.toggle("is-selected", el === card);
-        });
-      }
-      updateDictionarySelectionState(app);
-    });
-    container.appendChild(card);
-  });
-  updateDictionaryCount(app);
-  syncDictionarySelectAllState(app);
-}
-
-function applyDictionarySnapshot(app, rawEntries, { render = true } = {}) {
+function applyDictionarySnapshot(app, rawEntries) {
   const wasLoaded = !!app.dictionaryLoaded;
   if (!wasLoaded) {
     setDictionaryLoaderStep(app, 3);
@@ -842,22 +749,13 @@ function applyDictionarySnapshot(app, rawEntries, { render = true } = {}) {
     }
   });
   if (!availableIds.has(app.dictionarySelectedId)) {
-    app.dictionarySelectedId = "";
-    app.dictionarySelectedEntry = null;
-  }
-  if (app.dictionarySelectedId) {
-    const current = sorted.find((entry) => entry.uid === app.dictionarySelectedId);
-    app.dictionarySelectedEntry = current || null;
-    if (!current) {
-      app.dictionarySelectedId = "";
-    }
+    const [first] = batch;
+    app.dictionarySelectedId = first || "";
   }
   app.dictionaryData = sorted;
   app.dictionaryEntries = sorted.filter((entry) => entry.enabled);
-  if (render) {
-    renderDictionaryCards(app, sorted);
-  }
-  updateDictionaryCount(app);
+  syncDictionaryItems(app);
+  dictionaryListState.ready = true;
   updateDictionarySelectionState(app);
   app.dictionaryLoaded = true;
   if (typeof app.refreshRenderSummary === "function") {
@@ -1040,39 +938,33 @@ export async function addTerm(app, event) {
   }
 }
 
-export function handleDictionarySelectAll(app, event) {
-  const target = event?.target;
-  if (!(target instanceof HTMLInputElement)) {
-    return;
-  }
-  const entries = Array.isArray(app.dictionaryData) ? app.dictionaryData : [];
-  const batch = ensureDictionaryBatchSet(app);
-  batch.clear();
-  if (target.checked) {
-    entries.forEach((entry) => batch.add(entry.uid));
-  }
-  refreshDictionaryCheckboxes(app);
-  updateDictionarySelectionState(app);
-}
-
+/** 選んでいる語句のうち、無効のものを有効にします。 */
 export async function handleDictionaryEnable(app) {
-  const entry = app.dictionarySelectedEntry;
-  if (!entry || entry.enabled) {
+  const targets = getDictionaryEntriesByIds(app, Array.from(ensureDictionaryBatchSet(app)))
+    .filter((entry) => !entry.enabled);
+  if (!targets.length) {
     return;
   }
-  await setDictionaryEntriesEnabled(app, [entry.uid], true);
+  await setDictionaryEntriesEnabled(app, targets.map((entry) => entry.uid), true);
 }
 
+/** 選んでいる語句のうち、有効のものを無効にします。 */
 export async function handleDictionaryDisable(app) {
-  const entry = app.dictionarySelectedEntry;
-  if (!entry || !entry.enabled) {
+  const targets = getDictionaryEntriesByIds(app, Array.from(ensureDictionaryBatchSet(app)))
+    .filter((entry) => entry.enabled);
+  if (!targets.length) {
     return;
   }
-  await setDictionaryEntriesEnabled(app, [entry.uid], false);
+  await setDictionaryEntriesEnabled(app, targets.map((entry) => entry.uid), false);
 }
 
+/** 選んでいる語句を削除します（2件以上なら、まとめて削除）。 */
 export async function handleDictionaryDelete(app) {
-  const entry = app.dictionarySelectedEntry;
+  if (ensureDictionaryBatchSet(app).size > 1) {
+    await handleDictionaryBatchDelete(app);
+    return;
+  }
+  const entry = getSingleSelectedEntry(app);
   if (!entry) {
     return;
   }
@@ -1085,30 +977,9 @@ export async function handleDictionaryDelete(app) {
   if (!confirmed) {
     return;
   }
-  const batch = ensureDictionaryBatchSet(app);
-  batch.delete(entry.uid);
-  app.dictionarySelectedId = entry.uid;
-  app.dictionarySelectedEntry = null;
+  ensureDictionaryBatchSet(app).delete(entry.uid);
   updateDictionarySelectionState(app);
   await deleteDictionaryEntries(app, [entry.uid]);
-}
-
-export async function handleDictionaryBatchEnable(app) {
-  const batch = ensureDictionaryBatchSet(app);
-  const ids = Array.from(batch);
-  if (!ids.length) {
-    return;
-  }
-  await setDictionaryEntriesEnabled(app, ids, true);
-}
-
-export async function handleDictionaryBatchDisable(app) {
-  const batch = ensureDictionaryBatchSet(app);
-  const ids = Array.from(batch);
-  if (!ids.length) {
-    return;
-  }
-  await setDictionaryEntriesEnabled(app, ids, false);
 }
 
 export async function handleDictionaryBatchDelete(app) {
@@ -1127,11 +998,7 @@ export async function handleDictionaryBatchDelete(app) {
   if (!confirmed) {
     return;
   }
-  const selectedId = app.dictionarySelectedId;
   batch.clear();
-  if (selectedId && ids.includes(selectedId)) {
-    app.dictionarySelectedEntry = null;
-  }
   updateDictionarySelectionState(app);
   await deleteDictionaryEntries(app, ids);
 }

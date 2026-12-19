@@ -3,6 +3,7 @@ import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
 import { pickupQuestionsRef, database, ref, update, get, getQuestionStatusRef } from "../firebase.js";
 import { escapeHtml, resolveGenreLabel, formatRelative } from "../utils.js";
 import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
+import { pickupListState, pickupItems, pickupSelectedLabel } from "../../../src/operator/tool-lists-state.js";
 import { selectQuestionStatus } from "../question-list-model.js";
 
 const ALL_FILTER_VALUE = GENRE_ALL_VALUE;
@@ -327,34 +328,14 @@ function applyPickupSnapshot(app, value) {
   }
   list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   app.pickupEntries = list;
-  syncPickupSelectionFromEntries(app);
-  renderPickupList(app);
-  const filterChanged = updatePickupFilterUi(app);
-  if (filterChanged) {
-    renderPickupList(app);
-  }
   app.pickupLoaded = true;
+  syncPickupSelectionFromEntries(app);
+  updatePickupFilterUi(app);
+  renderPickupList(app);
   if (!wasLoaded) {
     setPickupLoaderStep(app, 3);
     completePickupLoader(app);
   }
-}
-
-function renderEmptyState(app, isEmpty) {
-  if (app.dom.pickupEmpty) {
-    app.dom.pickupEmpty.hidden = !isEmpty;
-  }
-}
-
-function createMetaHtml(entry) {
-  const relative = entry.updatedAt ? formatRelative(entry.updatedAt) : "";
-  const timeLabel = relative ? `最終更新: ${relative}` : "";
-  return `
-    <div class="pickup-card__meta">
-      <span class="pickup-card__genre">${escapeHtml(entry.genre || "その他")}</span>
-      ${timeLabel ? `<span class="pickup-card__time">${escapeHtml(timeLabel)}</span>` : ""}
-    </div>
-  `;
 }
 
 function ensurePickupSelectionState(app) {
@@ -383,139 +364,33 @@ function syncPickupSelectionFromEntries(app) {
   }
 }
 
-function summarizeQuestion(question, limit = 42) {
-  const normalized = String(question || "").replace(/\s+/g, " ").trim();
-  if (!normalized) {
-    return "";
-  }
-  return normalized.length > limit ? `${normalized.slice(0, limit)}…` : normalized;
-}
-
-function isPickupEntryVisible(app, uid) {
-  if (!uid) {
-    return false;
-  }
-  const container = app.dom.pickupList;
-  if (!container) {
-    return false;
-  }
-  const items = container.querySelectorAll(".pickup-card");
-  return Array.from(items).some((element) => element instanceof HTMLElement && element.dataset.uid === uid);
-}
-
+/** 下の操作のバー（PickupActionBar.vue）に、選んでいる質問を出します。 */
 function updatePickupActionPanel(app) {
-  const panel = app.dom.pickupActionPanel;
-  if (!panel) {
-    return;
-  }
   ensurePickupSelectionState(app);
   const selected = app.pickupSelectedEntry && app.pickupSelectedEntry.uid === app.pickupSelectedId
     ? app.pickupSelectedEntry
     : null;
-  const hasSelection = Boolean(selected);
-  panel.classList.toggle("is-idle", !hasSelection);
-  const info = app.dom.pickupSelectedInfo;
-  if (info) {
-    if (hasSelection) {
-      const snippet = summarizeQuestion(selected.question);
-      const visible = isPickupEntryVisible(app, selected.uid);
-      info.textContent = visible ? `選択中: ${snippet}` : `選択中 (表示外): ${snippet}`;
-    } else {
-      info.textContent = "質問を選択してください";
-    }
-  }
-  if (app.dom.pickupEditButton instanceof HTMLButtonElement) {
-    app.dom.pickupEditButton.disabled = !hasSelection;
-  }
-  if (app.dom.pickupDeleteButton instanceof HTMLButtonElement) {
-    app.dom.pickupDeleteButton.disabled = !hasSelection;
-  }
+  const visible = Boolean(selected) && getFilteredPickupEntries(app).some((entry) => entry.uid === selected.uid);
+  pickupListState.selectedId = selected ? selected.uid : "";
+  pickupListState.selectedLabel = pickupSelectedLabel(selected, visible);
 }
 
-function syncPickupSelectionUi(app) {
-  const container = app.dom.pickupList;
-  if (container) {
-    const selectedId = typeof app.pickupSelectedId === "string" ? app.pickupSelectedId : "";
-    container.querySelectorAll(".pickup-card").forEach((element) => {
-      if (!(element instanceof HTMLElement)) {
-        return;
-      }
-      const isSelected = element.dataset.uid === selectedId;
-      element.classList.toggle("is-selected", isSelected);
-      element.setAttribute("aria-pressed", String(isSelected));
-    });
-  }
+/** その質問を選びます（行を押す・↑↓）。 */
+export function selectPickupEntry(app, uid) {
+  ensurePickupSelectionState(app);
+  const entries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
+  const entry = entries.find((item) => item.uid === uid) || null;
+  app.pickupSelectedId = entry ? entry.uid : "";
+  app.pickupSelectedEntry = entry;
   updatePickupActionPanel(app);
 }
 
-function togglePickupSelection(app, entry) {
-  ensurePickupSelectionState(app);
-  if (!entry || !entry.uid) {
-    return;
-  }
-  if (app.pickupSelectedId === entry.uid) {
-    app.pickupSelectedId = "";
-    app.pickupSelectedEntry = null;
-  } else {
-    app.pickupSelectedId = entry.uid;
-    app.pickupSelectedEntry = entry;
-  }
-  syncPickupSelectionUi(app);
-}
-
+/** 一覧（PickupList.vue）を、絞り込みに合わせて作り直します。 */
 export function renderPickupList(app) {
-  const container = app.dom.pickupList;
-  if (!container) {
-    return;
-  }
   ensurePickupSelectionState(app);
-  container.innerHTML = "";
-  const allEntries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
-  const entries = getFilteredPickupEntries(app);
-  if (!entries.length) {
-    renderEmptyState(app, true);
-    if (app.dom.pickupEmpty && app.dom.pickupEmpty.dataset) {
-      app.dom.pickupEmpty.dataset.state = allEntries.length ? "filtered" : "empty";
-    }
-    syncPickupSelectionUi(app);
-    return;
-  }
-  renderEmptyState(app, false);
-  if (app.dom.pickupEmpty && app.dom.pickupEmpty.dataset) {
-    delete app.dom.pickupEmpty.dataset.state;
-  }
-  entries.forEach((entry) => {
-    const item = document.createElement("li");
-    item.className = "pickup-card";
-    item.dataset.uid = entry.uid;
-    const isSelected = app.pickupSelectedId === entry.uid;
-    if (isSelected) {
-      item.classList.add("is-selected");
-    }
-    item.tabIndex = 0;
-    item.setAttribute("role", "button");
-    item.setAttribute("aria-pressed", String(isSelected));
-    const escapedQuestion = escapeHtml(entry.question).replace(/\n/g, "<br>");
-    item.innerHTML = `
-      <div class="pickup-card__body">
-        <p class="pickup-card__question">${escapedQuestion}</p>
-        ${createMetaHtml(entry)}
-      </div>
-    `;
-    item.addEventListener("click", () => togglePickupSelection(app, entry));
-    item.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        togglePickupSelection(app, entry);
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault();
-        confirmPickupDelete(app, entry, item);
-      }
-    });
-    item.addEventListener("dblclick", () => openPickupEditDialog(app, entry, item));
-    container.appendChild(item);
-  });
-  syncPickupSelectionUi(app);
+  pickupListState.items = pickupItems(getFilteredPickupEntries(app), formatRelative);
+  pickupListState.ready = Boolean(app.pickupLoaded);
+  updatePickupActionPanel(app);
 }
 
 function ensurePickupStates(app) {
@@ -730,7 +605,6 @@ export function applyInitialPickupState(app) {
   updatePickupFilterUi(app);
   hidePickupAlert(app);
   renderPickupList(app);
-  updatePickupActionPanel(app);
 }
 
 /**
@@ -938,7 +812,7 @@ export async function handlePickupFormSubmit(app, event) {
       updatedAt: now,
       raw: { ...record }
     };
-    syncPickupSelectionUi(app);
+    updatePickupActionPanel(app);
     app.toast("Pick Up Question を追加しました。", "success");
     closePickupAddDialog(app);
   } catch (error) {
@@ -1081,45 +955,31 @@ export async function handlePickupEditSubmit(app, event) {
   }
 }
 
-export function handlePickupActionEdit(app, event) {
+/** 質問を編集します。uid が無ければ、選んでいる質問（Enter・Delete のときは、その行）。 */
+export function handlePickupActionEdit(app, uid) {
   ensurePickupSelectionState(app);
-  // pickupSelectedEntryが正しく設定されていない場合、pickupEntriesから再検索
-  let entry = app.pickupSelectedEntry && app.pickupSelectedEntry.uid === app.pickupSelectedId
-    ? app.pickupSelectedEntry
-    : null;
-  if (!entry && app.pickupSelectedId) {
-    const entries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
-    entry = entries.find((e) => e.uid === app.pickupSelectedId) || null;
-    if (entry) {
-      app.pickupSelectedEntry = entry;
-    }
-  }
+  const entries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
+  const targetId = typeof uid === "string" && uid ? uid : app.pickupSelectedId;
+  const entry = entries.find((item) => item.uid === targetId) || null;
   if (!entry) {
     app.toast("編集する質問を選択してください。", "error");
     return;
   }
-  const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   openPickupEditDialog(app, entry, trigger);
 }
 
-export function handlePickupActionDelete(app, event) {
+/** 質問を削除します。uid が無ければ、選んでいる質問（Enter・Delete のときは、その行）。 */
+export function handlePickupActionDelete(app, uid) {
   ensurePickupSelectionState(app);
-  // pickupSelectedEntryが正しく設定されていない場合、pickupEntriesから再検索
-  let entry = app.pickupSelectedEntry && app.pickupSelectedEntry.uid === app.pickupSelectedId
-    ? app.pickupSelectedEntry
-    : null;
-  if (!entry && app.pickupSelectedId) {
-    const entries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
-    entry = entries.find((e) => e.uid === app.pickupSelectedId) || null;
-    if (entry) {
-      app.pickupSelectedEntry = entry;
-    }
-  }
+  const entries = Array.isArray(app.pickupEntries) ? app.pickupEntries : [];
+  const targetId = typeof uid === "string" && uid ? uid : app.pickupSelectedId;
+  const entry = entries.find((item) => item.uid === targetId) || null;
   if (!entry) {
     app.toast("削除する質問を選択してください。", "error");
     return;
   }
-  const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   confirmPickupDelete(app, entry, trigger);
 }
 
@@ -1237,7 +1097,7 @@ export async function handlePickupDelete(app) {
       app.pickupSelectedEntry = null;
     }
     closePickupConfirmDialog(app);
-    syncPickupSelectionUi(app);
+    updatePickupActionPanel(app);
   } catch (error) {
     console.error("Failed to delete pickup question", error);
     app.toast("Pick Up Question の削除に失敗しました。", "error");

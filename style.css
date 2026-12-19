@@ -655,106 +655,6 @@ body.logs-open #logs-panel{ display:flex; }
   box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.05);
 }
 .dictionary-count{ margin-left:auto; font-size:0.75rem; color:var(--muted); }
-.dictionary-cards{
-  display:grid;
-  grid-template-columns:repeat(auto-fit, minmax(16rem, 1fr));
-  gap:var(--space-item);
-  padding:var(--padding-chip);
-}
-.dictionary-card{
-  position:relative;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  border:0.0625rem solid rgba(80,124,194,.32);
-  background:linear-gradient(155deg, rgba(18,28,48,.9), rgba(10,18,32,.88));
-  box-shadow:0 1rem 2rem rgba(5,10,20,.45);
-  transition:border-color .2s ease, box-shadow .2s ease, transform .2s ease, background .2s ease, color .2s ease;
-}
-.dictionary-card:hover{ transform:translateY(-0.0625rem); box-shadow:0 1rem 2rem rgba(6,12,24,.5); }
-.dictionary-card.is-selected{
-  border-color:rgba(72,178,255,.85);
-  box-shadow:0 1rem 2rem rgba(30,200,255,.28);
-}
-.dictionary-card.is-disabled{
-  background:linear-gradient(155deg, rgba(245,248,255,.6), rgba(224,233,248,.45));
-  color:rgba(36,48,74,.85);
-  box-shadow:0 0.5rem 1rem rgba(12,16,24,.18);
-}
-.dictionary-card__header{
-  display:flex;
-  align-items:flex-start;
-  gap:var(--space-related);
-  position:relative;
-  padding:0;
-  /* 右上のチェックボックスと重ならないように */
-  margin-inline-end:var(--space-section);
-}
-.dictionary-card__term{
-  font-size:1rem;
-  font-weight:650;
-  letter-spacing:0.015625em;
-  word-break:break-word;
-  overflow-wrap:anywhere;
-}
-.dictionary-card__ruby{
-  font-size:0.75rem;
-  color:var(--muted);
-  line-height:1.5;
-  word-break:break-word;
-  overflow-wrap:anywhere;
-}
-.dictionary-card__status{
-  margin-left:auto;
-  font-size:0.75rem;
-  padding:var(--padding-tag);
-  border-radius:64rem;
-  background:rgba(59,130,246,.18);
-  color:rgba(191,219,254,.95);
-  letter-spacing:0.0625em;
-  font-weight:600;
-  text-transform:uppercase;
-  position:relative;
-  z-index:0;
-}
-.dictionary-card.is-disabled .dictionary-card__status{
-  background:rgba(148,163,184,.22);
-  color:rgba(71,85,105,.92);
-}
-.dictionary-card__check{
-  position:absolute;
-  top:clamp(0.5rem, 1.2vw,1rem);
-  right:clamp(0.5rem, 1.6vw,1rem);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  padding:var(--padding-chip);
-  border-radius:var(--radius-chip);
-  background:var(--card-check-bg);
-  border:0.0625rem solid transparent;
-  transition:border-color .2s ease, background .2s ease, box-shadow .2s ease;
-  cursor:pointer;
-  z-index:1;
-}
-.dictionary-card__check:hover{ background:var(--card-check-hover-bg); }
-.dictionary-card__check:focus-within{ border-color:var(--card-check-focus-border); background:var(--card-check-hover-bg); }
-.dictionary-card__check input{
-  width:1rem;
-  height:1rem;
-}
-.dictionary-card__footer{
-  display:flex;
-  align-items:center;
-  justify-content:flex-end;
-  gap:var(--space-related);
-  font-size:0.75rem;
-  color:var(--muted);
-}
-.dictionary-card__footer span{ white-space:nowrap; }
-.dictionary-card.is-disabled .dictionary-card__ruby{ color:rgba(71,85,105,.9); }
-.dictionary-card.is-disabled .dictionary-card__term{ color:rgba(45,55,72,.95); }
 .logs-body{ position:relative; display:flex; flex-direction:column; gap:var(--space-related); overflow:hidden; }
 .logs-body #logs-stream-view{ flex:1 1 auto; min-height:0; }
 .logs-body .log-stream{ flex:1 1 auto; }
@@ -783,16 +683,6 @@ body.logs-open #logs-panel{ display:flex; }
 .pickup-form__genre{ display:flex; flex-direction:column; flex:0 0 clamp(8rem, 18vw,16rem); }
 .pickup-form select{ width:100%; }
 .pickup-form .btn{ flex:0 0 auto; }
-.pickup-list{ display:flex; flex-direction:column; gap:var(--space-item); margin:0; padding:0; list-style:none; }
-.pickup-card{ background:linear-gradient(180deg, rgba(17,24,37,.92), rgba(11,16,26,.96)); border:0.0625rem solid rgba(46,68,96,.65); border-radius:var(--radius-surface); box-shadow:0 1rem 2rem rgba(0,0,0,.42); padding:var(--padding-surface); display:flex; flex-direction:column; gap:var(--space-related); color:var(--txt); transition:border-color .18s ease, box-shadow .18s ease, transform .2s ease; cursor:pointer; outline:none; }
-.pickup-card:hover{ border-color:rgba(41,182,246,.6); box-shadow:0 1rem 2rem rgba(0,0,0,.5); transform:translateY(-0.125rem); }
-.pickup-card:focus-visible{ outline:0.125rem solid rgba(41,182,246,.85); outline-offset:0.25rem; }
-.pickup-card.is-selected{ border-color:rgba(59,201,255,.85); box-shadow:0 1rem 4rem rgba(16,110,190,.45); }
-.pickup-card.is-selected .pickup-card__genre{ background:rgba(41,182,246,.18); border-color:rgba(41,182,246,.6); color:#e8f7ff; }
-.pickup-card__question{ margin:0; white-space:pre-wrap; line-height:1.55; font-size:0.75rem; }
-.pickup-card__meta{ display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-related); font-size:0.75rem; color:var(--muted); }
-.pickup-card__genre{ display:inline-flex; align-items:center; gap:var(--space-inner); padding:var(--padding-tag); border-radius:64rem; background:rgba(30,200,255,.12); border:0.0625rem solid rgba(30,200,255,.3); font-weight:600; letter-spacing:0.03125em; color:var(--txt); }
-.pickup-card__time{ color:var(--muted); }
 
 .logs-toolbar{ display:flex; gap:var(--space-related); align-items:center; flex-wrap:wrap; }
 .logs-toolbar .input{ flex:1 1 16rem; min-width:0; max-width:32rem; }
@@ -1466,56 +1356,7 @@ input[type="checkbox"]{
 table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text); }
 
 /* ===== Action Panel (glass dock) ===== */
-#op-dictionary-action-panel,
-#dictionary-action-panel,
-#op-pickup-action-panel{
-  position:sticky;
-  bottom:0;
-  display:flex;
-  flex-wrap:wrap;
-  align-items:flex-start;
-  gap:var(--space-item);
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  border:0.0625rem solid rgba(46,64,92,.7);
-  background:linear-gradient(180deg, rgba(24,32,54,.88), rgba(13,19,32,.9));
-  box-shadow:0 1rem 2rem rgba(0,0,0,.32);
-  backdrop-filter:blur(0.5rem);
-  transition:opacity .2s ease;
-  width:100%;
-  max-width:100%;
-  box-sizing:border-box;
-}
-#op-dictionary-action-panel[hidden],
-#dictionary-action-panel[hidden],
-#op-pickup-action-panel[hidden]{ display:none !important; }
-#op-dictionary-action-panel .btn,
-#dictionary-action-panel .btn,
-#op-pickup-action-panel .btn{ padding:var(--padding-control); }
-#op-dictionary-action-panel #op-dictionary-selected-info,
-#dictionary-action-panel #dictionary-selected-info,
-#op-pickup-action-panel #op-pickup-selected-info{
-  font-size:0.75rem;
-  color:var(--muted);
-  flex:1 1 100%;
-  order:5;
-}
-#op-dictionary-action-panel .action-panel-right,
-#dictionary-action-panel .action-panel-right,
-#op-pickup-action-panel .action-panel-right{
-  margin-left:0;
-  width:100%;
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:var(--space-related);
-  order:10;
-}
-#op-dictionary-action-panel.is-idle,
-#dictionary-action-panel.is-idle,
-#op-pickup-action-panel.is-idle{ opacity:.82; }
-#flow-event-action-panel,
-#flow-schedule-action-panel{
+.entity-action-bar{
   position:sticky;
   bottom:0;
   display:flex;
@@ -1534,32 +1375,26 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   max-width:100%;
   box-sizing:border-box;
 }
-#flow-event-action-panel[hidden],
-#flow-schedule-action-panel[hidden]{ display:none !important; }
-#flow-event-action-panel.is-idle,
-#flow-schedule-action-panel.is-idle{ opacity:.82; }
-#flow-event-action-panel .action-panel__toolbar,
-#flow-schedule-action-panel .action-panel__toolbar{
+.entity-action-bar[hidden]{ display:none !important; }
+.entity-action-bar.is-idle{ opacity:.82; }
+.entity-action-bar .action-panel__toolbar{
   display:flex;
   align-items:center;
   gap:var(--space-related);
   flex-wrap:wrap;
 }
-#flow-event-action-panel .action-panel__meta,
-#flow-schedule-action-panel .action-panel__meta{
+.entity-action-bar .action-panel__meta{
   font-size:0.75rem;
   color:var(--muted);
   margin-left:auto;
 }
-#flow-event-action-panel .action-panel-right,
-#flow-schedule-action-panel .action-panel-right{
+.entity-action-bar .action-panel-right{
   margin-left:auto;
   display:flex;
   align-items:center;
   gap:var(--space-related);
 }
-#flow-event-action-panel .action-panel-right[hidden],
-#flow-schedule-action-panel .action-panel-right[hidden]{ display:none !important; }
+.entity-action-bar .action-panel-right[hidden]{ display:none !important; }
 #op-action-panel{
   flex-wrap:wrap;
   align-items:flex-start;
@@ -1797,18 +1632,6 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
 
 @media (max-width: 32em){
   :root{ --footer-gap:clamp(1rem, 2.4vh,2rem); }
-  #op-dictionary-action-panel,
-#dictionary-action-panel,
-#op-pickup-action-panel{
-    flex-wrap:wrap;
-    justify-content:flex-start;
-  }
-  #op-dictionary-action-panel .btn,
-#dictionary-action-panel .btn,
-#op-pickup-action-panel .btn{ flex:1 1 calc(50% - 1rem); }
-  #op-dictionary-action-panel #op-dictionary-selected-info,
-#dictionary-action-panel #dictionary-selected-info,
-#op-pickup-action-panel #op-pickup-selected-info{ order:-1; width:100%; }
 }
 
 /* Button accents */
@@ -3330,6 +3153,8 @@ body.events-page .flow-stage-panel{
 
 /* Vue の部品のマウント先。中身だけをレイアウトに並べる */
 .events-shell-root{ display:contents; }
+/* Vue のマウント先。中身をそのまま親の子として並べる */
+.vue-contents{ display:contents; }
 
 .events-sidebar{
   padding: 0;
@@ -3868,6 +3693,8 @@ body.sidebar-overlay-open{
 }
 
 .entity-name{
+  /* Pick Up Question の質問は改行を含む */
+  white-space:pre-line;
   display:flex;
   align-items:center;
   gap:var(--space-related);
@@ -3892,6 +3719,17 @@ body.sidebar-overlay-open{
 
 .entity-badge--active{
   border-color:rgba(93,208,255,.5);
+}
+
+/* 無効の語句など、いまは使っていない行 */
+.entity-badge--muted{
+  border-color:var(--line);
+  background:transparent;
+  color:var(--muted);
+}
+
+.entity-item.is-muted .entity-name{
+  color:var(--muted);
 }
 
 .flow-selection-note--status{
@@ -4138,44 +3976,6 @@ body.sidebar-overlay-open{
     margin-left:0;
     justify-content:flex-start;
   }
-}
-
-.operator-embedded #op-dictionary-action-panel,
-.operator-embedded #dictionary-action-panel,
-.operator-embedded #op-pickup-action-panel{
-  position:static;
-  display:grid;
-  grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));
-  align-items:center;
-  gap:var(--space-item);
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  background:linear-gradient(182deg, rgba(18,30,52,.9), rgba(10,18,34,.92));
-  border:0.0625rem solid rgba(58,104,168,.45);
-  box-shadow:0 1rem 2rem rgba(0,0,0,.32), inset 0 0.0625rem 0 rgba(255,255,255,.04);
-  backdrop-filter:blur(1rem);
-}
-.operator-embedded #op-dictionary-action-panel[hidden],
-.operator-embedded #dictionary-action-panel[hidden],
-.operator-embedded #op-pickup-action-panel[hidden]{ display:none; }
-.operator-embedded #op-dictionary-action-panel .btn,
-.operator-embedded #dictionary-action-panel .btn,
-.operator-embedded #op-pickup-action-panel .btn{ width:100%; }
-.operator-embedded #op-dictionary-action-panel #op-dictionary-selected-info,
-.operator-embedded #dictionary-action-panel #dictionary-selected-info,
-.operator-embedded #op-pickup-action-panel #op-pickup-selected-info{
-  grid-column:1 / -1;
-  color:#c6d7f0;
-  font-size:0.75rem;
-}
-.operator-embedded #op-dictionary-action-panel .action-panel-right,
-.operator-embedded #dictionary-action-panel .action-panel-right,
-.operator-embedded #op-pickup-action-panel .action-panel-right{
-  margin-left:0;
-  justify-content:flex-end;
-  grid-column:1 / -1;
-  gap:var(--space-related);
-  flex-wrap:wrap;
 }
 
 @media (max-width: 32em){

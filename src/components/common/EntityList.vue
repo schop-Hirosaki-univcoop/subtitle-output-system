@@ -1,7 +1,8 @@
-<!-- EntityList.vue: 選んで次へ進む一覧（イベント・日程）
+<!-- EntityList.vue: 管理画面の一覧（イベント・日程・ルビ辞書・Pick Up Question）
   選択は1つの集合だけ（src/events/list-selection.js）。
-  - 行を押す・↑↓・Home・End：その1件だけを選ぶ。Enter：その行で確定
-  - チェック・Ctrl/⌘+クリック・Space：選択に足す／外す -->
+  - 行を押す・↑↓・Home・End：その1件だけを選ぶ。Enter：その行で確定（confirm。辞書などでは編集）
+  - チェック・Ctrl/⌘+クリック・Space：選択に足す／外す（multiselect のときだけ）
+  - Delete：その行を削除（removable のときだけ。remove） -->
 <template>
   <ul
     v-if="items.length"
@@ -11,7 +12,7 @@
     role="listbox"
     :aria-label="label"
     aria-orientation="vertical"
-    aria-multiselectable="true"
+    :aria-multiselectable="multiselect ? 'true' : 'false'"
     :aria-activedescendant="activeOptionId"
     tabindex="0"
     @keydown="onKeydown"
@@ -22,7 +23,7 @@
       :id="optionId(item.id)"
       :key="item.id"
       class="entity-item"
-      :class="{ 'is-selected': selectedSet.has(item.id) }"
+      :class="{ 'is-selected': selectedSet.has(item.id), 'is-muted': item.muted }"
       role="option"
       :aria-selected="selectedSet.has(item.id) ? 'true' : 'false'"
       tabindex="0"
@@ -32,11 +33,12 @@
     >
       <div class="entity-label">
         <span class="entity-name">
-          {{ item.name }}<span v-if="item.badge" class="entity-badge entity-badge--active">{{ item.badge }}</span>
+          {{ item.name }}<span v-if="item.badge" class="entity-badge" :class="`entity-badge--${item.badgeVariant || 'active'}`">{{ item.badge }}</span>
         </span>
         <span class="entity-meta">{{ item.meta }}</span>
       </div>
       <input
+        v-if="multiselect"
         type="checkbox"
         class="entity-checkbox"
         :aria-label="`${item.name} を選択に含める`"
@@ -64,13 +66,18 @@ const props = defineProps({
   /** 各行の id の前に付ける文字（aria-activedescendant と、外から行へ移るときに使う） */
   optionIdPrefix: { type: String, required: true },
   emptyText: { type: String, required: true },
-  ready: { type: Boolean, default: true }
+  ready: { type: Boolean, default: true },
+  /** 2件以上を選べるか（チェックを出すか） */
+  multiselect: { type: Boolean, default: true },
+  /** Delete で削除できるか */
+  removable: { type: Boolean, default: false }
 });
-const emit = defineEmits(['select', 'confirm', 'toggle']);
+const emit = defineEmits(['select', 'confirm', 'toggle', 'remove']);
+// 1件だけ選べる一覧では、selectedId が選んでいるもの
+const selectedSet = computed(() => new Set(props.multiselect ? props.selectedIds : props.selectedId ? [props.selectedId] : []));
 
 const listEl = ref(null);
 const focusedId = ref('');
-const selectedSet = computed(() => new Set(props.selectedIds));
 const optionId = (id) => `${props.optionIdPrefix}${id}`;
 const activeId = computed(() => {
   const ids = props.items.map((item) => item.id);
@@ -91,7 +98,7 @@ function focusItem(id) {
 }
 
 function onRowClick(event, id) {
-  if (event.ctrlKey || event.metaKey) {
+  if (props.multiselect && (event.ctrlKey || event.metaKey)) {
     emit('toggle', id, !selectedSet.value.has(id));
     return;
   }
@@ -130,9 +137,14 @@ function onKeydown(event) {
       next = ids[ids.length - 1];
       break;
     case ' ':
-      if (!currentId) return;
+      if (!currentId || !props.multiselect) return;
       event.preventDefault();
       emit('toggle', currentId, !selectedSet.value.has(currentId));
+      return;
+    case 'Delete':
+      if (!currentId || !props.removable) return;
+      event.preventDefault();
+      emit('remove', currentId);
       return;
     case 'Enter':
       if (!currentId) return;

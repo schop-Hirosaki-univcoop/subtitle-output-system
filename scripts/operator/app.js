@@ -135,14 +135,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "addTermForm", type: "submit", handler: "addTerm" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
-  { element: "dictionarySelectAllCheckbox", type: "change", handler: "handleDictionarySelectAll" },
-  { element: "dictionaryEnableButton", type: "click", handler: "handleDictionaryEnable" },
-  { element: "dictionaryDisableButton", type: "click", handler: "handleDictionaryDisable" },
-  { element: "dictionaryEditButton", type: "click", handler: "handleDictionaryEdit" },
-  { element: "dictionaryDeleteButton", type: "click", handler: "handleDictionaryDelete" },
-  { element: "dictionaryBatchEnableButton", type: "click", handler: "handleDictionaryBatchEnable" },
-  { element: "dictionaryBatchDisableButton", type: "click", handler: "handleDictionaryBatchDisable" },
-  { element: "dictionaryBatchDeleteButton", type: "click", handler: "handleDictionaryBatchDelete" },
   { element: "dictionaryEditCancelButton", type: "click", handler: "closeDictionaryEditDialog" },
   { element: "dictionaryEditForm", type: "submit", handler: "handleDictionaryEditSubmit" },
   { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
@@ -150,8 +142,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "pickupTabs", type: "click", handler: "handlePickupFilterClick" },
   { element: "pickupTabs", type: "keydown", handler: "handlePickupFilterKeydown" },
   { element: "pickupRefreshButton", type: "click", handler: "fetchPickupQuestions" },
-  { element: "pickupEditButton", type: "click", handler: "handlePickupActionEdit" },
-  { element: "pickupDeleteButton", type: "click", handler: "handlePickupActionDelete" },
   { element: "pickupAddCancelButton", type: "click", handler: "closePickupAddDialog" },
   { element: "pickupEditCancelButton", type: "click", handler: "closePickupEditDialog" },
   { element: "pickupEditForm", type: "submit", handler: "handlePickupEditSubmit" },
@@ -213,13 +203,14 @@ const MODULE_METHOD_GROUPS = [
       "addTerm",
       "openDictionaryAddDialog",
       "closeDictionaryAddDialog",
-      "handleDictionarySelectAll",
+      "selectDictionaryEntry",
+      "toggleDictionaryEntry",
+      "toggleAllDictionaryEntries",
+      "clearDictionaryList",
       "handleDictionaryEnable",
       "handleDictionaryDisable",
       "handleDictionaryEdit",
       "handleDictionaryDelete",
-      "handleDictionaryBatchEnable",
-      "handleDictionaryBatchDisable",
       "handleDictionaryBatchDelete",
       "handleDictionaryEditSubmit",
       "closeDictionaryEditDialog",
@@ -242,6 +233,7 @@ const MODULE_METHOD_GROUPS = [
       "handlePickupFilterClick",
       "handlePickupFilterKeydown",
       "handlePickupEditSubmit",
+      "selectPickupEntry",
       "handlePickupActionEdit",
       "handlePickupActionDelete",
       "closePickupEditDialog",
@@ -467,7 +459,6 @@ export class OperatorApp {
     this.dictionaryData = [];
     this.dictionaryEntries = [];
     this.dictionarySelectedId = "";
-    this.dictionarySelectedEntry = null;
     this.dictionaryBatchSelection = new Set();
     this.dictionaryConfirmState = { resolver: null, lastFocused: null };
     this.dictionaryConfirmSetup = false;
@@ -1238,42 +1229,16 @@ export class OperatorApp {
     }
     this.refreshActionPanel();
     if (this.dom.logStream) this.dom.logStream.innerHTML = "";
-    if (this.dom.dictionaryCardsContainer) this.dom.dictionaryCardsContainer.innerHTML = "";
-    if (this.dom.pickupList) this.dom.pickupList.innerHTML = "";
     this.renderChannelBanner();
     this.eventsBranch = {};
     this.schedulesBranch = {};
     this.dictionaryData = [];
     this.dictionaryEntries = [];
-    this.dictionarySelectedId = "";
-    this.dictionarySelectedEntry = null;
-    if (this.dictionaryBatchSelection instanceof Set) {
-      this.dictionaryBatchSelection.clear();
-    } else {
-      this.dictionaryBatchSelection = new Set();
-    }
-    if (this.dom.dictionarySelectAllCheckbox instanceof HTMLInputElement) {
-      this.dom.dictionarySelectAllCheckbox.checked = false;
-      this.dom.dictionarySelectAllCheckbox.indeterminate = false;
-      this.dom.dictionarySelectAllCheckbox.disabled = true;
-    }
-    if (this.dom.dictionarySelectedInfo) {
-      this.dom.dictionarySelectedInfo.textContent = "単語を選択してください";
-    }
-    if (this.dom.dictionaryActionPanel) {
-      this.dom.dictionaryActionPanel.hidden = false;
-      this.dom.dictionaryActionPanel.classList.add("is-idle");
-    }
-    if (this.dom.dictionaryCount) {
-      this.dom.dictionaryCount.textContent = "登録なし";
-    }
+    this.clearDictionaryList();
     this.dictionaryLoaded = false;
     this.pickupEntries = [];
     this.pickupLoaded = false;
     this.pickupActiveFilter = "all";
-    if (this.dom.pickupEmpty) {
-      this.dom.pickupEmpty.hidden = false;
-    }
     if (this.dom.pickupAlert) {
       this.dom.pickupAlert.hidden = true;
       this.dom.pickupAlert.textContent = "";

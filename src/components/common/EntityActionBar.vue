@@ -1,7 +1,7 @@
 <!-- EntityActionBar.vue: 一覧の下の操作
   1件を選んでいるとき：編集・削除など。2件以上のとき：「N件を選択中」と一括の削除だけ -->
 <template>
-  <div class="action-panel" :class="{ 'is-idle': !selectedCount }">
+  <div class="action-panel entity-action-bar" :class="{ 'is-idle': !selectedCount }">
     <div class="action-panel__toolbar">
       <button class="btn btn-ghost btn-sm" type="button" :disabled="!canActOnSelected" @click="emit('edit')">編集</button>
       <button class="btn btn-ghost btn-sm" type="button" :disabled="!canActOnSelected" @click="emit('delete')">削除</button>
