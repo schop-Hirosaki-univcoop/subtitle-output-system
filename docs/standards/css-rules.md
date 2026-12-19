@@ -1,7 +1,7 @@
 # CSS のルール
 
 画面が多少変わっても、次のルールを必ず守ります（2026-12-18 に決めたもの）。
-`npm test`（`tests/css-rules.test.mjs`）が、すべての CSS（`*.css`、HTML と Vue の `<style>`）を確かめます。`display.html` は、あとで直すまで対象外です。
+`npm test`（`tests/css-rules.test.mjs`）が、すべての CSS（`*.css`、HTML と Vue の `<style>`）を確かめます。`display.html`（放送の画面）は対象外で、[ディスプレイの決まり](./display-rules.md) に従います。
 
 | ルール | 内容 |
 | --- | --- |
@@ -37,7 +37,7 @@
 ## 道具
 
 - `tools/css-rules/rules.mjs`：ルールの確かめ方（テストが使う）。角丸は `radius.mjs`
-- `tools/css-rules/convert.mjs`・`manual-fixes.py`：ルールを入れたときに、既存の CSS を書き換えたもの。`display.html` を直すときにも使える
+- `tools/css-rules/convert.mjs`・`manual-fixes.py`：ルールを入れたときに、既存の CSS を書き換えたもの
   - px は rem にしてから、対数でいちばん近い 2 のべき乗にそろえる。レイアウトの最小は切り下げ、最大は切り上げる
   - 余白などの画面幅で変わる値は、幅 1440px・高さ 900px の画面での値にする
   - padding は、元の上下と左右の両方にいちばん近い `V 2V`（V = √(上下 × 左右 ÷ 2)）にする
