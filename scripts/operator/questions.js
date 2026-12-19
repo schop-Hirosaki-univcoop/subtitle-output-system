@@ -202,20 +202,15 @@ export function renderQuestions(app) {
 }
 
 /**
- * オペレーター画面が扱うイベント・日程を決め直し、state・pageContext・在席・購読に反映します。
+ * オペレーター画面が扱うイベント・日程を決め直し、state・pageContext・在席の購読・送出の購読に反映します。
  * 決め方は schedule-context.js の resolveScheduleContext。
  * @param {import("./app.js").OperatorApp} app
- * @param {{ syncPresence?: boolean, presenceReason?: string, presenceOptions?: object, trackIntent?: boolean, selectionConfirmed?: boolean, force?: boolean }} [options]
+ * @param {{ onlyIfChanged?: boolean, selectionConfirmed?: boolean }} [options]
+ *   onlyIfChanged：文脈（pageContext）が変わらなければ、state だけを合わせて終わる
  */
 export function updateScheduleContext(app, options = {}) {
-  const {
-    syncPresence = true,
-    presenceReason = "context-sync",
-    presenceOptions = undefined,
-    trackIntent = syncPresence,
-    selectionConfirmed: selectionConfirmedOption,
-    force = false
-  } = typeof options === "object" && options !== null ? options : {};
+  const { onlyIfChanged = false, selectionConfirmed: selectionConfirmedOption } =
+    typeof options === "object" && options !== null ? options : {};
   const context = app.pageContext || {};
   const state = app.state;
   const next = resolveScheduleContext({
@@ -242,9 +237,7 @@ export function updateScheduleContext(app, options = {}) {
   state.activeEventName = next.eventName;
   state.activeScheduleLabel = scheduleLabel;
 
-  // 文脈が変わらず、在席も確定も頼まれていなければ、ここまで
-  const nothingRequested = !syncPresence && !trackIntent && typeof selectionConfirmedOption === "undefined";
-  if (!force && nothingRequested && !scheduleContextChanged(context, next)) {
+  if (onlyIfChanged && typeof selectionConfirmedOption === "undefined" && !scheduleContextChanged(context, next)) {
     return;
   }
 
@@ -261,17 +254,7 @@ export function updateScheduleContext(app, options = {}) {
   };
   state.selectionConfirmed = next.selectionConfirmed;
 
-  if (trackIntent) {
-    if (eventId && scheduleId) {
-      app.markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel);
-    } else {
-      app.clearOperatorPresenceIntent();
-    }
-  }
   app.refreshOperatorPresenceSubscription();
-  if (syncPresence) {
-    app.syncOperatorPresence(presenceReason, presenceOptions);
-  }
   app.refreshChannelSubscriptions();
 
   // 割り当てから決めたのでなければ、確定した日程にディスプレイを合わせる
@@ -312,7 +295,7 @@ export function switchSubTab(app, tabName) {
   } else {
     app.state.currentSchedule = "";
   }
-  updateScheduleContext(app, { syncPresence: false });
+  updateScheduleContext(app, { onlyIfChanged: true });
   if (typeof app.refreshChannelSubscriptions === "function") {
     app.refreshChannelSubscriptions();
   }
@@ -334,7 +317,7 @@ export function switchGenre(app, genreKey) {
   if (app.state.currentSubTab === "normal" && app.state.lastNormalSchedule) {
     app.state.currentSchedule = app.state.lastNormalSchedule;
   }
-  updateScheduleContext(app, { syncPresence: false });
+  updateScheduleContext(app, { onlyIfChanged: true });
   if (typeof app.refreshChannelSubscriptions === "function") {
     app.refreshChannelSubscriptions();
   }

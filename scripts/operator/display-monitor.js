@@ -161,7 +161,7 @@ export class DisplayMonitor {
     this.state.channelAssignment =
       eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
 
-    this.app.updateScheduleContext({ presenceOptions: { allowFallback: false }, trackIntent: false });
+    this.app.updateScheduleContext();
     this.app.refreshActionPanel();
     this.app.renderQuestions();
     this.app.renderChannelBanner();

@@ -36,19 +36,19 @@ test("在席：日程ごとにまとめ、日程の名前の順に並べる。�
   ]);
 });
 
-test("在席：別のイベントの在席は除く。自分の在席の entryId でも「自分」にする", () => {
+test("在席：別のイベントの在席は除く。自分の uid の在席を「自分」にする", () => {
   const groups = buildChannelPresenceGroups(
     options(
       [
-        ["mine", { eventId: "evt", scheduleId: "s1", scheduleLabel: "1日目" }],
+        ["mine", { eventId: "evt", scheduleId: "s1", scheduleLabel: "1日目", uid: "me" }],
         ["other", { eventId: "evt2", scheduleId: "s1", scheduleLabel: "1日目", uid: "u9" }],
         ["empty", null]
       ],
-      { selfSessionId: "mine" }
+      { selfUid: "me" }
     )
   );
   assert.equal(groups.length, 1);
-  assert.deepEqual(groups[0].members, [{ key: "mine", name: "mine", isSelf: true }]);
+  assert.deepEqual(groups[0].members, [{ key: "mine", name: "me", isSelf: true }]);
 });
 
 test("在席：日程を選んでいなければ「未選択」。イベントが無ければ空", () => {

@@ -245,31 +245,10 @@ export class AuthManager {
     const userChanged = !wasAuthorized || !previousUid || previousUid !== nextUid;
     this.app.isAuthorized = true;
     if (userChanged) {
-      const presence = this.app.presenceManager;
-      presence.resetSession();
-      await presence.purgeOperatorPresenceSessionsForUser(nextUid, { excludeSessionId: presence.sessionId });
-      if (this.app.state) {
-        this.app.state.operatorPresenceEventId = "";
-        this.app.state.operatorPresenceByUser = new Map();
-        this.app.state.operatorPresenceSelf = null;
-      }
+      this.app.presenceManager.stopSubscription();
       this.app.resetPageContextSelection();
       this.app.applyContextToState();
-      if (typeof this.app.clearOperatorPresenceIntent === "function") {
-        this.app.clearOperatorPresenceIntent();
-      }
-      Questions.updateScheduleContext(this.app, {
-        syncPresence: false,
-        trackIntent: false,
-        presenceReason: "context-reset",
-        selectionConfirmed: false,
-        presenceOptions: {
-          allowFallback: false,
-          publishSchedule: false,
-          publishEvent: false,
-          useActiveSchedule: false
-        }
-      });
+      Questions.updateScheduleContext(this.app, { selectionConfirmed: false });
       this.app.renderChannelBanner();
       this.app.evaluateScheduleConflict();
     }
@@ -279,15 +258,6 @@ export class AuthManager {
       this.app.setExternalContext(pendingContext);
     }
     this.app.applyPreferredSubTab();
-    const context = this.app.pageContext || {};
-    const contextConfirmed = context.selectionConfirmed === true;
-    const activeEventId = String(
-      this.app.state?.activeEventId || (contextConfirmed ? context.eventId : "") || ""
-    ).trim();
-    if (this.app.presenceManager.primedEventId && this.app.presenceManager.primedEventId !== activeEventId) {
-      this.app.presenceManager.primedEventId = "";
-    }
-    this.app.primeOperatorPresenceSession(activeEventId).finally(() => this.app.syncOperatorPresence());
   }
 
   /**
@@ -296,12 +266,6 @@ export class AuthManager {
   showLoggedOutState() {
     if (this.app.redirectingToIndex) {
       return;
-    }
-    const ensureString = (value) => String(value ?? "").trim();
-    const previousUid = ensureString(this.app.operatorIdentity?.uid || auth.currentUser?.uid || "");
-    const sessionId = ensureString(this.app.presenceManager.sessionId);
-    if (previousUid) {
-      this.app.purgeOperatorPresenceSessionsForUser(previousUid, { excludeSessionId: sessionId });
     }
     this.app.isAuthorized = false;
     this.app.operatorIdentity = { uid: "", email: "", displayName: "" };
