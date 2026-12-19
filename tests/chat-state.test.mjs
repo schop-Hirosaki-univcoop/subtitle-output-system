@@ -63,3 +63,29 @@ test("チャット：未読の数（読んだ位置より後ろ、自分のは�
   assert.equal(countUnreadMessages(messages, { lastReadId: "gone", lastReadTimestamp: 250, isOwn }), 2);
   assert.equal(countUnreadMessages([], { lastReadId: "m1" }), 0);
 });
+
+test("normalizeChatMessages は、空白だけのメッセージを除き、古い順に並べ、引用の形を確かめる", async () => {
+  const { normalizeChatMessages } = await import("../src/events/chat-state.js");
+  const list = normalizeChatMessages({
+    b: { message: " 二 ", timestamp: 2, uid: "u1" },
+    a: { message: "一", timestamp: 1, replyTo: { id: "x", author: " 山田 ", message: " 元 " } },
+    c: { message: "   ", timestamp: 3 },
+    d: { message: "引用なし", timestamp: 4, replyTo: { id: "", message: "x" } }
+  });
+  assert.deepEqual(list.map((message) => message.id), ["a", "b", "d"]);
+  assert.equal(list[1].message, "二");
+  assert.deepEqual(list[0].replyTo, { id: "x", author: "山田", message: "元" });
+  assert.equal(list[2].replyTo, null);
+  assert.deepEqual(normalizeChatMessages(null), []);
+});
+
+test("buildReplyTarget は、名前が無ければメールで、空のメッセージは引用しない", async () => {
+  const { buildReplyTarget } = await import("../src/events/chat-state.js");
+  assert.deepEqual(buildReplyTarget({ id: "m1", message: " 本文 ", email: "a@example.com" }), {
+    id: "m1",
+    author: "a@example.com",
+    message: "本文"
+  });
+  assert.equal(buildReplyTarget({ id: "m1", message: " " }), null);
+  assert.equal(buildReplyTarget(null), null);
+});

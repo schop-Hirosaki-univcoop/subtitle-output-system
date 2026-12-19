@@ -3,7 +3,7 @@
 
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
-import { chatState } from "../../../src/events/chat-state.js";
+import { chatUnreadCount } from "../../../src/events/chat.js";
 
 /**
  * UI描画クラス
@@ -32,12 +32,10 @@ export class EventUIRenderer {
    */
   refreshDesktopChatIndicator() {
     const container = this.app.dom.chatContainer;
-    const hasAttention = this.app.chatReads.hasAttention();
+    const hasAttention = chatUnreadCount.value > 0;
     if (container) {
       container.toggleAttribute("data-has-updates", hasAttention);
     }
-    // 見出しの「新着」は ChatPanel.vue が描く
-    chatState.attention = hasAttention ? this.app.chatReads.unreadCount : 0;
   }
 
   /**
@@ -47,8 +45,8 @@ export class EventUIRenderer {
     const button = this.app.dom.chatMobileToggle;
     const badge = this.app.dom.chatMobileBadge;
     const srText = this.app.dom.chatMobileBadgeText;
-    const count = this.app.chatReads.unreadCount;
-    const hasAttention = this.app.chatReads.hasAttention();
+    const count = chatUnreadCount.value;
+    const hasAttention = count > 0;
     const isMobile = this.app.layout.isMobile();
     const isChatOpen = this.app.layout.activeMobilePanel === "chat";
     const shouldShow = isMobile && !isChatOpen && hasAttention;

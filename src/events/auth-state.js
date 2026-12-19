@@ -7,12 +7,26 @@ export const authState = reactive({
   /** 「復元」（DB 全体の上書き）ができる人か。GAS の SUPER_ADMIN_EMAILS に載っている人だけ */
   isSuperAdmin: false,
   /** ログアウトしている途中か */
-  signingOut: false
+  signingOut: false,
+  /**
+   * 管理者の確認（ensureAdmin）が済んだか。チャットはオペレーター（admins）だけが読めるので、これが済んでから購読する（B17）。
+   * 確認が一時的に失敗しただけでも、以前のログインで管理者になっていれば読めるので、続けるときは済んだことにする
+   */
+  ready: false
 });
+
+/** 管理者の確認が済んだ（チャットなどの購読を始めてよい） */
+export function markSessionReady() {
+  if (authState.user) authState.ready = true;
+}
 
 /** @param {import("firebase/auth").User | null} user */
 export function setAuthUser(user) {
+  const changed = authState.user !== (user || null);
   authState.user = user ? markRaw(user) : null;
+  if (changed) {
+    authState.ready = false;
+  }
   if (!user) {
     authState.isSuperAdmin = false;
   }

@@ -2,6 +2,7 @@
 // - モバイル（幅 960px 以下）：サイドバーとチャットを、ボタンで開く重ねたパネルにする（N・背景で閉じる）
 // - デスクトップ：チャットの高さを、画面の残りの高さに合わせる（--events-chat-height）
 // 画面の大きさが変わったら、どちらも合わせ直す。
+import { acknowledgeChat, isChatFollowingLatest, scrollChatToLatest } from "../../../src/events/chat.js";
 
 const MOBILE_QUERY = "(max-width: 960px)";
 
@@ -272,7 +273,7 @@ export class EventLayoutManager {
       document.addEventListener("keydown", this.handlePanelKeydown, true);
     }
     if (target === "chat") {
-      this.app.chatReads.acknowledge();
+      acknowledgeChat();
     } else {
       this.app.uiRenderer.refreshChatIndicators();
     }
@@ -334,7 +335,7 @@ export class EventLayoutManager {
     if (typeof window === "undefined") {
       return;
     }
-    if (!this.app.chat || !this.app.chat.autoScroll) {
+    if (!isChatFollowingLatest()) {
       return;
     }
     if (this.scrollRaf) {
@@ -342,7 +343,7 @@ export class EventLayoutManager {
     }
     this.scrollRaf = window.requestAnimationFrame(() => {
       this.scrollRaf = 0;
-      this.app.chat.scrollToLatest(false);
+      scrollChatToLatest(false);
     });
   }
 

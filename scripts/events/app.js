@@ -19,6 +19,8 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { chatUnreadCount, handleChatInteraction } from "../../src/events/chat.js";
+import { markSessionReady } from "../../src/events/auth-state.js";
 import { initGlPanel } from "../../src/events/gl-panel.js";
 import { initScheduleConflict, claimForNavigation, resetConflict } from "../../src/events/schedule-conflict.js";
 import { operatorPresenceEntries } from "../../src/events/presence-state.js";
@@ -60,12 +62,10 @@ import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/
 import { goToLogin } from "../shared/routes.js";
 import { PANEL_CONFIG } from "./config.js";
 import { ToolCoordinator } from "./tool-coordinator.js";
-import { EventChat } from "./panels/chat-panel.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
-import { EventChatReadManager } from "./managers/chat-read-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
 import { EventPrintManager } from "./managers/print-manager.js";
 import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
@@ -214,11 +214,8 @@ export class EventAdminApp {
     this.keyboardManager = new EventKeyboardManager(this);
     this.cleanup = this.cleanup.bind(this);
     this.eventCountNote = "";
-    this.chat = new EventChat(this);
     // ログインの見張りを止める関数（init で始める）
     this.stopAuthSession = null;
-    // チャットの購読を始めた利用者（startChatForUser）
-    this.chatStartedForUser = null;
     // 状態管理を初期化
     this.stateManager = new EventStateManager(this);
     // 画面遷移制御を初期化
@@ -235,7 +232,8 @@ export class EventAdminApp {
     this.displayUrlCopyTimer = 0;
     this.print = new EventPrintManager(this);
     this.internalStaffRegistrationCatalogUnsubscribe = null;
-    this.chatReads = new EventChatReadManager(this);
+    // チャットの未読が変わったら、チャットの印（モバイルのボタンなど）を出し直す
+    watch(chatUnreadCount, () => this.uiRenderer.refreshChatIndicators());
     this.layout = new EventLayoutManager(this);
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
     // 日程の競合（ディスプレイの割り当ての購読と判定。src/events/schedule-conflict.js）
@@ -269,7 +267,6 @@ export class EventAdminApp {
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
     this.uiRenderer.applyMetaNote();
-    this.chat.init();
     this.uiRenderer.refreshChatIndicators();
     this.layout.observe();
     this.stopAuthSession = startEventsAuthSession({
@@ -312,7 +309,6 @@ export class EventAdminApp {
     this.clearOperatorPresenceState();
     this.eventCountNote = "";
     this.tools.resetFlowState();
-    this.chatReads.reset();
     this.uiRenderer.applyMetaNote();
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
@@ -355,8 +351,8 @@ export class EventAdminApp {
     this.layout.bind();
 
     if (this.dom.chatContainer) {
-      this.dom.chatContainer.addEventListener("pointerdown", this.chatReads.handleInteraction);
-      this.dom.chatContainer.addEventListener("focusin", this.chatReads.handleInteraction);
+      this.dom.chatContainer.addEventListener("pointerdown", handleChatInteraction);
+      this.dom.chatContainer.addEventListener("focusin", handleChatInteraction);
     }
 
     if (typeof document !== "undefined") {
@@ -369,9 +365,6 @@ export class EventAdminApp {
    * @param {{ wasSignedIn: boolean }} options wasSignedIn：このページでログインしていた（ログアウトした）。ログイン画面へ戻す
    */
   handleSignedOut({ wasSignedIn }) {
-    this.chatStartedForUser = null;
-    this.chat.handleAuthChange(null);
-    this.chatReads.startListener(null);
     this.fullscreen.promptShown = false;
     this.events = [];
     this.renderEvents();
@@ -395,7 +388,7 @@ export class EventAdminApp {
     try {
       this.eventsLoadingTracker.begin("権限を確認しています…");
       await ensureEventsAdmin(this.api, user);
-      this.startChatForUser(user);
+      markSessionReady();
       this.eventsLoadingTracker.updateMessage("イベント情報を読み込んでいます…");
       await this.loadEvents();
       this.tools.preloadOperatorGlobals();
@@ -410,27 +403,11 @@ export class EventAdminApp {
         (error instanceof Error && error.message) || "イベント情報の読み込みに失敗しました。時間をおいて再度お試しください。"
       );
       // 権限の確認が一時的に失敗しただけなら、以前のログインで管理者になっていれば読める
-      this.startChatForUser(user);
+      markSessionReady();
     } finally {
       this.eventsLoadingTracker.end();
       this.clearLoadingIndicators();
     }
-  }
-
-  /**
-   * ログインしている人のチャットとその既読の購読を始めます。
-   * チャットはオペレーター（admins）だけが読めるため、管理者の確認（ensureAdmin）が済んでから呼ぶ。
-   * 先に購読すると、初めてログインした人は権限エラーのまま読めない（B17）。
-   * 同じ人で2回呼んでも、購読は1つだけ。途中で別の人に変わっていたら何もしない。
-   * @param {import("firebase/auth").User} user
-   */
-  startChatForUser(user) {
-    if (!user || this.currentUser !== user || this.chatStartedForUser === user) {
-      return;
-    }
-    this.chatStartedForUser = user;
-    this.chat.handleAuthChange(user);
-    this.chatReads.startListener(user);
   }
 
   applyBackupRestoreState() {
@@ -1297,8 +1274,8 @@ export class EventAdminApp {
       window.removeEventListener("beforeunload", this.cleanup);
     }
     if (this.dom.chatContainer) {
-      this.dom.chatContainer.removeEventListener("pointerdown", this.chatReads.handleInteraction);
-      this.dom.chatContainer.removeEventListener("focusin", this.chatReads.handleInteraction);
+      this.dom.chatContainer.removeEventListener("pointerdown", handleChatInteraction);
+      this.dom.chatContainer.removeEventListener("focusin", handleChatInteraction);
     }
     this.layout.closePanel({ restoreFocus: false });
     // EventStateManager のクリーンアップ
@@ -1309,8 +1286,6 @@ export class EventAdminApp {
     this.stopScheduleConflict?.();
     this.stopGlPanel?.();
     this.layout.unobserve();
-    this.chatReads.stopListener();
-    this.chat.dispose();
   }
 
 
