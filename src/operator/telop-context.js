@@ -5,7 +5,6 @@
 import { operatorState, operatorSession, questionSources } from "./operator-state.js";
 import { telopControlsState } from "./telop-controls-state.js";
 import { activeChannel } from "./telop-view.js";
-import { refreshQuestionList } from "./question-list-controller.js";
 import { followQuestionEvent, startQuestionStatusStream } from "./question-streams.js";
 import { followDisplayEvent } from "./display-monitor.js";
 import { followRenderChannel } from "./render-monitor.js";
@@ -252,7 +251,6 @@ function loadPreferredSubTab() {
 function syncAfterFilterChange() {
   updateScheduleContext({ onlyIfChanged: true });
   followActiveChannel();
-  refreshQuestionList();
 }
 
 /** 質問の種類を切り替えます（覚えておき、次に開いたときもそれにする） */

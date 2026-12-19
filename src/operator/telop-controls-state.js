@@ -1,6 +1,6 @@
 // telop-controls-state.js: テロップ操作パネルの「帯」（送出の状況・絞り込み・CSV 出力）と
 // 「操作のバー」（送出・送出クリア・未回答へ戻す・原稿修正・まとめて未回答に戻す）と「全選択」の状態です。
-// 送出の状況は render-monitor.js が入れ、操作のバーと全選択は telop-view.js が状態から求める。Vue（TelopBand.vue・TelopActionBar.vue・TelopSelectAll.vue）が描きます。
+// 送出の状況と操作のバーは telop-view.js、全選択は question-list.js が状態から求める。Vue（TelopBand.vue・TelopActionBar.vue・TelopSelectAll.vue）が描きます。
 // どのボタンを出し、押せるようにするかは computeActionPanel で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
 import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../lib/operator-constants.js";
@@ -119,14 +119,7 @@ export function computeActionPanel(input) {
 export const telopControlsState = reactive({
   /** 操作のバーを出すか（ログインしているあいだ） */
   shown: false,
-  /** 送出の状況 */
-  lamp: "is-hidden",
-  phase: "-",
-  titleHtml: "—",
-  questionHtml: "—",
-  updated: "—",
-  stale: false,
-  /** 更新されたときに一瞬光らせる */
+  /** 送出の状況が更新されたときに一瞬光らせる（ランプ・オンエア・時刻は telop-view.js の telopBand） */
   flash: false,
   /** 絞り込み（ジャンルは "" ですべて） */
   subTab: "all",

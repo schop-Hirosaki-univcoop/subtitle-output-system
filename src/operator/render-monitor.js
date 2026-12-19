@@ -1,25 +1,22 @@
-// render-monitor.js: 扱っている日程の表示の状態（render/events/{eventId}/{scheduleId}）を購読し、帯の送出の状況に出します。
-// 読み取りは src/services/display-link.js、帯に出す形は src/lib/now-showing.js。
+// render-monitor.js: 扱っている日程の表示の状態（render/events/{eventId}/{scheduleId}）を購読し、そのまま operatorState.renderState に入れます。
+// 帯に出す送出の状況（ランプ・オンエア・時刻）は、telop-view.js の telopBand が状態から求める。読み取りは src/services/display-link.js。
+import { shallowRef } from "vue";
 import { operatorState } from "./operator-state.js";
 import { telopControlsState } from "./telop-controls-state.js";
 import { activeChannel } from "./telop-view.js";
-import { enabledDictionaryEntries } from "./dictionary.js";
 import { hasActiveDisplaySession } from "./display-monitor.js";
-import { refreshQuestionList } from "./question-list-controller.js";
 import { watchRenderState } from "../services/display-link.js";
-import { lampOf, normalizeNowShowing, areNowShowingEqual, nowShowingSummary } from "../lib/now-showing.js";
-import { formatRelative, normalizeUpdatedAt } from "../lib/operator-format.js";
+import { normalizeUpdatedAt } from "../lib/operator-format.js";
 import { getRenderStatePath } from "../lib/channel-paths.js";
 import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 
-/** 更新が無いと、帯のランプを少し古く見せるまでの時間 */
-const STALE_AFTER_MS = 30_000;
+/** 今の時刻（1秒ごと。帯の「何秒前」と、古く見せるかに使う） */
+export const renderClock = shallowRef(Date.now());
 
 const run = {
   stop: null,
   /** 購読している場所 */
   path: null,
-  lastUpdatedAt: 0,
   ticker: 0,
   flashTimer: 0
 };
@@ -36,30 +33,14 @@ export function updateRenderAvailability(status) {
   if (operatorState.renderChannelOnline !== normalized) operatorState.renderChannelOnline = normalized;
 }
 
-/** 帯の「最後に更新した時刻（何秒前）」と、古く見せるか */
-function redrawUpdatedAt() {
-  const at = run.lastUpdatedAt;
-  telopControlsState.updated = at ? `${new Date(at).toLocaleTimeString("ja-JP", { hour12: false })}（${formatRelative(at)}）` : "—";
-  const age = at ? Date.now() - at : 0;
-  telopControlsState.stale = Boolean(at) && Number.isFinite(age) && age >= STALE_AFTER_MS;
-}
-
-/** 帯の「オンエア」の題と質問を書き直します（辞書が変わったときも呼ぶ） */
-export function refreshRenderSummary() {
-  Object.assign(telopControlsState, nowShowingSummary(operatorState.renderState?.nowShowing || null, enabledDictionaryEntries.value));
-}
-
 function applyRenderState(value, exists) {
   const hadState = operatorState.renderState != null;
   const sessionActive = operatorState.isDisplaySessionActive === true;
   updateRenderAvailability(exists ? true : hadState && !(sessionActive || hasActiveDisplaySession()) ? false : null);
-  const data = value || {};
-  Object.assign(telopControlsState, lampOf(data.phase));
-
-  const updatedAt = normalizeUpdatedAt(data.updatedAt) || 0;
-  const previous = run.lastUpdatedAt || 0;
-  run.lastUpdatedAt = updatedAt;
-  if (updatedAt > previous) {
+  const previous = normalizeUpdatedAt(operatorState.renderState?.updatedAt) || 0;
+  // 届いたものを、そのまま入れる（名前や質問は、telop-view.js が質問から引く）
+  operatorState.renderState = exists ? value || {} : null;
+  if ((normalizeUpdatedAt(value?.updatedAt) || 0) > previous) {
     // 帯（TelopBand.vue）の送出の状況を一瞬光らせる
     telopControlsState.flash = true;
     clearTimeout(run.flashTimer);
@@ -67,18 +48,11 @@ function applyRenderState(value, exists) {
       telopControlsState.flash = false;
     }, 800);
   }
-  if (!run.ticker) run.ticker = setInterval(redrawUpdatedAt, 1000);
-  redrawUpdatedAt();
-
-  // phase が hidden でも nowShowing は最新の値を使い、送出クリア（nowShowing: null）を受け取ったときだけ強調などを戻す
-  const previousNow = operatorState.renderState?.nowShowing || null;
-  const now = normalizeNowShowing(data.nowShowing || null, {
-    questionsByUid: operatorState.questionsByUid,
-    allQuestions: operatorState.allQuestions
-  });
-  operatorState.renderState = exists ? { ...data, nowShowing: now } : null;
-  Object.assign(telopControlsState, nowShowingSummary(now, enabledDictionaryEntries.value));
-  if (!areNowShowingEqual(previousNow, now)) refreshQuestionList();
+  if (!run.ticker) {
+    run.ticker = setInterval(() => {
+      renderClock.value = Date.now();
+    }, 1000);
+  }
 }
 
 function stopSubscription() {

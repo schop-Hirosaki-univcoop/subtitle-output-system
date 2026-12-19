@@ -26,7 +26,6 @@ import { operatorSession } from "./operator-state.js";
 import { updateScheduleContext } from "./telop-context.js";
 import { evaluateScheduleConflict } from "./display-lock.js";
 import { updateRenderAvailability } from "./render-monitor.js";
-import { refreshQuestionList } from "./question-list-controller.js";
 
 /** 古い在席を片付け、つながっているかを確かめ直す間隔 */
 const CLEANUP_INTERVAL_MS = 30_000;
@@ -125,7 +124,6 @@ function applySessions(raw) {
   operatorState.channelAssignment = eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
 
   updateScheduleContext();
-  refreshQuestionList();
   evaluateScheduleConflict();
 }
 
