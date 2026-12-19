@@ -16,11 +16,8 @@ import {
   glIntakeFacultyCatalogRef
 } from "../shared/firebase/client.js";
 import { createApiClient } from "../operator/api-client.js";
-import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
-import { watch } from "vue";
 import { promptFullscreenOnLogin } from "../../src/events/fullscreen.js";
-import { chatUnreadCount, handleChatInteraction } from "../../src/events/chat.js";
 import { markSessionReady } from "../../src/events/auth-state.js";
 import { initGlPanel } from "../../src/events/gl-panel.js";
 import { initScheduleConflict, claimForNavigation, resetConflict } from "../../src/events/schedule-conflict.js";
@@ -31,7 +28,7 @@ import { resolveScheduleFormValues } from "../../src/lib/schedule-form.js";
 import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../../src/services/events-data.js";
 import { eventDialogState, prepareEventDialog } from "../../src/events/event-dialog-state.js";
 import { dialogState, openDialog as openDialogState, closeDialog as closeDialogState } from "../../src/events/dialog-state.js";
-import { selectionState, selectedEvent, selectedSchedule, activePanel } from "../../src/events/selection-state.js";
+import { selectionState, selectedEvent, selectedSchedule } from "../../src/events/selection-state.js";
 import { eventsPanelState } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../src/events/schedules-panel-state.js";
 import { showFlowAlert, clearFlowAlert } from "../../src/events/flow-alert.js";
@@ -56,7 +53,6 @@ import {
   prepareInternalStaffRegistration,
   buildInternalStaffRegistration
 } from "../../src/events/internal-staff-registration-state.js";
-import { normalizeScheduleId } from "../shared/channel-paths.js";
 import { displayKeyPath } from "../shared/rtdb-paths.js";
 import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../shared/display-key.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
@@ -67,7 +63,6 @@ import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
-import { EventLayoutManager } from "./managers/layout-manager.js";
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
@@ -229,9 +224,6 @@ export class EventAdminApp {
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
     this.internalStaffRegistrationCatalogUnsubscribe = null;
-    // チャットの未読が変わったら、チャットの印（モバイルのボタンなど）を出し直す
-    watch(chatUnreadCount, () => this.uiRenderer.refreshChatIndicators());
-    this.layout = new EventLayoutManager(this);
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
     // 日程の競合（ディスプレイの割り当ての購読と判定。src/events/schedule-conflict.js）
     this.stopScheduleConflict = initScheduleConflict({
@@ -243,8 +235,6 @@ export class EventAdminApp {
     });
     // GL リスト（開いているときだけ読み込んで描く。src/events/gl-panel.js）
     this.stopGlPanel = initGlPanel({ confirm: (options) => this.confirm(options) });
-    // パネルを切り替えたとき：チャットの高さはパネルの高さに合わせる
-    watch(activePanel, () => this.layout.updateChatHeight());
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -263,8 +253,6 @@ export class EventAdminApp {
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
     this.uiRenderer.applyMetaNote();
-    this.uiRenderer.refreshChatIndicators();
-    this.layout.observe();
     this.stopAuthSession = startEventsAuthSession({
       onSignedIn: (user) => this.handleSignedIn(user),
       onSignedOut: (options) => this.handleSignedOut(options),
@@ -274,7 +262,6 @@ export class EventAdminApp {
         this.showAlert(error?.message || "初期化に失敗しました。時間をおいて再度お試しください。");
       }
     });
-    this.layout.syncPanelAccessibility();
     // flow-stage-panelsをフォーカス可能にする
     if (this.dom.flowStagePanels) {
       this.dom.flowStagePanels.setAttribute("tabindex", "0");
@@ -310,7 +297,6 @@ export class EventAdminApp {
     this.applyScheduleLoadingState();
     this.renderEvents();
     this.renderScheduleList();
-    this.uiRenderer.refreshChatIndicators();
     this.applyBackupRestoreState();
   }
 
@@ -341,12 +327,7 @@ export class EventAdminApp {
 
     // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は src/events/mount.js から呼ぶ
 
-    this.layout.bind();
 
-    if (this.dom.chatContainer) {
-      this.dom.chatContainer.addEventListener("pointerdown", handleChatInteraction);
-      this.dom.chatContainer.addEventListener("focusin", handleChatInteraction);
-    }
 
     if (typeof document !== "undefined") {
       document.addEventListener("keydown", this.keyboardManager.handle, true);
@@ -1264,11 +1245,6 @@ export class EventAdminApp {
     if (typeof window !== "undefined") {
       window.removeEventListener("beforeunload", this.cleanup);
     }
-    if (this.dom.chatContainer) {
-      this.dom.chatContainer.removeEventListener("pointerdown", handleChatInteraction);
-      this.dom.chatContainer.removeEventListener("focusin", handleChatInteraction);
-    }
-    this.layout.closePanel({ restoreFocus: false });
     // EventStateManager のクリーンアップ
     if (this.stateManager) {
       this.stateManager.cleanup();
@@ -1276,7 +1252,6 @@ export class EventAdminApp {
     // 日程の競合処理（割り当ての購読）と GL リストの購読を止める
     this.stopScheduleConflict?.();
     this.stopGlPanel?.();
-    this.layout.unobserve();
   }
 
 

@@ -29,6 +29,7 @@ import { CHAT_KEY } from "../../events/chat-state.js";
 import { chatActions, initChat } from "../../events/chat.js";
 import { initFullscreen } from "../../events/fullscreen.js";
 import { initPrint } from "../../events/print.js";
+import { initLayout } from "../../events/layout.js";
 
 // 選んでいるイベントの在席を購読し、自分の在席を書く（書くのは events の画面だけ。#863）
 useHostPresence();
@@ -50,10 +51,11 @@ onBeforeUnmount(initFacultiesPanel());
 onBeforeUnmount(initChat());
 // フルスクリーンのボタンの状態（ブラウザの知らせを見張る）
 onBeforeUnmount(initFullscreen());
-// 印刷のプレビュー（描いたあとで、プレビューの要素を使う）
-let stopPrint = () => {};
+// 印刷のプレビュー（描いたあとで、プレビューの要素を使う）。
+// レイアウト（モバイルのパネル・チャットの高さ）も、描いたあとで要素の大きさを見張る
+let stopAfterMount = [];
 onMounted(() => {
-  stopPrint = initPrint();
+  stopAfterMount = [initPrint(), initLayout()];
 });
-onBeforeUnmount(() => stopPrint());
+onBeforeUnmount(() => stopAfterMount.forEach((stop) => stop()));
 </script>

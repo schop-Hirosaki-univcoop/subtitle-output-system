@@ -16,8 +16,9 @@
           class="btn btn-ghost events-mobile-button"
           type="button"
           aria-controls="events-sidebar"
-          aria-expanded="false"
+          :aria-expanded="layoutState.mobilePanel === 'sidebar' ? 'true' : 'false'"
           data-mobile-target="sidebar"
+          @click="toggleMobilePanel('sidebar')"
         >
           <svg class="events-mobile-button__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z" />
@@ -29,25 +30,28 @@
           class="btn btn-ghost events-mobile-button"
           type="button"
           aria-controls="events-chat"
-          aria-expanded="false"
+          :aria-expanded="layoutState.mobilePanel === 'chat' ? 'true' : 'false'"
+          :data-has-updates="mobileChatBadge.show ? 'true' : null"
           data-mobile-target="chat"
+          @click="toggleMobilePanel('chat')"
         >
           <svg class="events-mobile-button__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7.17L4 19.17V5a1 1 0 0 1 1-1zm3 4v2h10V8H7zm0 4v2h6v-2H7z" />
           </svg>
           <span class="events-mobile-button__label">チャット</span>
-          <span id="events-chat-badge" class="events-mobile-button__badge" aria-hidden="true" hidden></span>
-          <span id="events-chat-badge-text" class="visually-hidden" aria-live="polite"></span>
+          <span id="events-chat-badge" class="events-mobile-button__badge" aria-hidden="true" :hidden="!mobileChatBadge.show">{{ mobileChatBadge.text }}</span>
+          <span id="events-chat-badge-text" class="visually-hidden" aria-live="polite">{{ mobileChatBadge.announce }}</span>
         </button>
       </div>
 
       <!-- サイドバー: イベントとツールの選択操作を集約 -->
-      <aside id="events-sidebar" class="events-sidebar">
+      <aside id="events-sidebar" class="events-sidebar" v-bind="mobilePanelAttrs('sidebar')">
         <button
           type="button"
           class="events-mobile-close"
           aria-label="サイドメニューを閉じる"
           data-mobile-close="sidebar"
+          @click="closeMobilePanel()"
         >
           <svg class="events-mobile-close__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M6.7 5.3 5.3 6.7 10.6 12l-5.3 5.3 1.4 1.4L12 13.4l5.3 5.3 1.4-1.4L13.4 12l5.3-5.3-1.4-1.4L12 10.6z" />
@@ -245,12 +249,13 @@
           <!-- Vue: LogsPanel.vue -->
         </section>
       </div>
-      <aside id="events-chat" class="events-chat" aria-label="オペレーターチャット">
+      <aside id="events-chat" class="events-chat" aria-label="オペレーターチャット" v-bind="mobilePanelAttrs('chat')" :data-has-updates="chatUnreadCount > 0 ? '' : null" @pointerdown="handleChatInteraction" @focusin="handleChatInteraction">
         <button
           type="button"
           class="events-mobile-close"
           aria-label="チャットを閉じる"
           data-mobile-close="chat"
+          @click="closeMobilePanel()"
         >
           <svg class="events-mobile-close__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M6.7 5.3 5.3 6.7 10.6 12l-5.3 5.3 1.4 1.4L12 13.4l5.3 5.3 1.4-1.4L13.4 12l5.3-5.3-1.4-1.4L12 10.6z" />
@@ -266,9 +271,10 @@
     id="events-mobile-overlay"
     class="events-mobile-overlay"
     data-mobile-overlay
-    hidden
+    :hidden="!layoutState.mobilePanel"
+    @click.self="closeMobilePanel()"
   >
-    <div class="events-mobile-overlay__backdrop" data-mobile-overlay-dismiss aria-hidden="true"></div>
+    <div class="events-mobile-overlay__backdrop" data-mobile-overlay-dismiss aria-hidden="true" @click="closeMobilePanel()"></div>
   </div>
 </template>
 
@@ -278,6 +284,9 @@ import SchedulesPanel from "../SchedulesPanel.vue";
 import GlPanel from "../GlPanel.vue";
 import FacultiesPanel from "../FacultiesPanel.vue";
 import ChatPanel from "../ChatPanel.vue";
+import { layoutState, mobilePanelAttrs, mobileChatBadge } from "../../../events/layout-state.js";
+import { toggleMobilePanel, closeMobilePanel } from "../../../events/layout.js";
+import { chatUnreadCount, handleChatInteraction } from "../../../events/chat.js";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>
