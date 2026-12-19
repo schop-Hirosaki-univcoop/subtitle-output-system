@@ -1,7 +1,7 @@
 // faculties-panel.js: 学部・学科設定のパネル（FacultiesPanel.vue）の動きです。状態は faculties-state.js、下書きとの変換は faculty-draft.js。
 // ログインしたら学部・学科の一覧を購読し、届いたら下書きを入れ直す。
 import { effectScope, onScopeDispose, watch } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 import { normalizeFacultyList } from "../lib/gl-faculty-utils.js";
 import { watchFacultyCatalog, saveFacultyCatalog } from "../services/faculty-catalog.js";
 import { authState } from "./auth-state.js";

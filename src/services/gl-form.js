@@ -2,7 +2,7 @@
 // 画面（GlForm.vue）は、ここが返す結果を表示するだけにします。
 // データベースの関数（ref・get・push・set）は引数で受け取るため、Firebase なしでテストできます。
 import { parseTimestamp, parseFaculties, parseSchedules } from "../lib/gl-form-utils.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 import {
   isUsableKey,
   GL_FACULTY_CATALOG_PATH,
@@ -11,7 +11,7 @@ import {
   glApplicationsPath,
   questionIntakeSchedulesPath,
   questionIntakeEventPath
-} from "../../scripts/shared/rtdb-paths.js";
+} from "../lib/rtdb-paths.js";
 
 /**
  * @typedef {Object} GlFormContext

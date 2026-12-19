@@ -2,11 +2,11 @@
 // 外枠は Vue（src/components/events/）が描く。表示は、選んでいるもの（selection-state.js）とログイン（auth-state.js）から computed で求める。
 // 状態の決め方は computeShellState（Vue も DOM も使わない純粋な関数）にまとめ、テストします。
 import { reactive, computed } from "vue";
-import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
+import { formatScheduleRange } from "../lib/schedule-range.js";
 import { selectionState, selectedEvent, selectedSchedule, canActivatePanelNow } from "./selection-state.js";
 import { authState } from "./auth-state.js";
 import { shortcutKeyForPanel } from "./panel-config.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 
 /**

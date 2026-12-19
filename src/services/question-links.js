@@ -1,8 +1,8 @@
-// question-links.js: 日程ごとの質問フォームの共通リンク（token）の発行です。仕組みは scripts/shared/question-links.js。
-import { database, ref, get, update, getScheduleTokenRef } from "../../scripts/shared/firebase/client.js";
-import { ensureString } from "../../scripts/shared/text.js";
-import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../../scripts/shared/rtdb-paths.js";
-import { generateQuestionToken, buildSharedTokenRecord, isUsableSharedToken } from "../../scripts/shared/question-links.js";
+// question-links.js: 日程ごとの質問フォームの共通リンク（token）の発行です。仕組みは src/lib/question-links.js。
+import { database, ref, get, update, getScheduleTokenRef } from "./firebase/client.js";
+import { ensureString } from "../lib/text.js";
+import { questionIntakeTokenPath, questionIntakeScheduleTokenPath } from "../lib/rtdb-paths.js";
+import { generateQuestionToken, buildSharedTokenRecord, isUsableSharedToken } from "../lib/question-links.js";
 
 /**
  * 日程の共通リンクの token を返します。無ければ（または使えなければ）発行します。

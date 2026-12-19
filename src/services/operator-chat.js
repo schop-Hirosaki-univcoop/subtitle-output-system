@@ -12,8 +12,8 @@ import {
   limitToLast,
   remove,
   child
-} from "../../scripts/shared/firebase/client.js";
-import { operatorChatReadPath } from "../../scripts/shared/rtdb-paths.js";
+} from "./firebase/client.js";
+import { operatorChatReadPath } from "../lib/rtdb-paths.js";
 import { normalizeChatMessages } from "../events/chat-state.js";
 
 const MESSAGE_LIMIT = 200;

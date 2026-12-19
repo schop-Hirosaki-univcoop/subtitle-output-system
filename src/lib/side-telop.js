@@ -1,5 +1,5 @@
 // side-telop.js: 右サイドテロップの文言の一覧と番号を整える関数です（Vue も DOM も Firebase も使わない）。
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "./text.js";
 
 /** 文言がまだ無い日程に入れる文言 */
 export const DEFAULT_SIDE_TELOP_ITEMS = Object.freeze([

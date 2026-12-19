@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractScheduleKeyParts } from '../scripts/shared/channel-paths.js';
+import { extractScheduleKeyParts } from '../src/lib/channel-paths.js';
 
 import { sanitizePresenceLabel } from '../src/lib/operator-channel.js';
 

@@ -1,9 +1,9 @@
 // presence-entries.js: オペレーターの在席（operatorPresence/{eventId}）を読み解き、自分の在席に書く中身を決める関数です。
 // Vue にも DOM にも Firebase にも依存しない。読み書きは src/services/host-presence.js、つなぐのは src/composables/useHostPresence.js。
-import { ensureString } from "../../scripts/shared/text.js";
-import { normalizeScheduleId } from "../../scripts/shared/channel-paths.js";
-import { derivePresenceScheduleKey, readPresenceEntry } from "../../scripts/shared/presence-keys.js";
-import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
+import { ensureString } from "./text.js";
+import { normalizeScheduleId } from "./channel-paths.js";
+import { derivePresenceScheduleKey, readPresenceEntry } from "./presence-keys.js";
+import { formatScheduleRange } from "./schedule-range.js";
 
 /** 日程を ID で探す。見つからなければ、ID を整えたもの同士で比べる */
 export function findScheduleByIdOrAlias(schedules, scheduleId) {

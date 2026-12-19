@@ -9,11 +9,11 @@ import {
   signInWithPopup,
   onAuthStateChanged,
   signOut
-} from "../../scripts/shared/firebase/client.js";
-import { storeAuthTransfer, clearAuthTransfer } from "../../scripts/shared/auth-transfer.js";
-import { runAuthPreflight, AuthPreflightError, clearAuthPreflightContext } from "../../scripts/shared/auth-preflight.js";
-import { goToEvents } from "../../scripts/shared/routes.js";
-import { appendAuthDebugLog, replayAuthDebugLog } from "../../scripts/shared/auth-debug-log.js";
+} from "../services/firebase/client.js";
+import { storeAuthTransfer, clearAuthTransfer } from "../services/auth-transfer.js";
+import { runAuthPreflight, AuthPreflightError, clearAuthPreflightContext } from "../services/auth-preflight.js";
+import { goToEvents } from "../lib/routes.js";
+import { appendAuthDebugLog, replayAuthDebugLog } from "../services/auth-debug-log.js";
 import {
   DEFAULT_STATUS_DETAIL,
   createStatusSteps,
@@ -22,7 +22,7 @@ import {
   loginErrorMessage,
   describePreflightProgress
 } from "../login/login-steps.js";
-import { isEditableElement } from "../../scripts/shared/key-utils.js";
+import { isEditableElement } from "../lib/key-utils.js";
 
 const BUTTON_LABEL = "Googleアカウントでログイン";
 const BUSY_LABEL = "サインイン中…";

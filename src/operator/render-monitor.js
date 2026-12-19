@@ -9,8 +9,8 @@ import { refreshQuestionList } from "./question-list-controller.js";
 import { watchRenderState } from "../services/display-link.js";
 import { lampOf, normalizeNowShowing, areNowShowingEqual, nowShowingSummary } from "../lib/now-showing.js";
 import { formatRelative, normalizeUpdatedAt } from "../lib/operator-format.js";
-import { getRenderStatePath } from "../../scripts/shared/channel-paths.js";
-import { error as logDisplayLinkError } from "../../scripts/shared/display-link-logger.js";
+import { getRenderStatePath } from "../lib/channel-paths.js";
+import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 
 /** 更新が無いと、帯のランプを少し古く見せるまでの時間 */
 const STALE_AFTER_MS = 30_000;

@@ -24,7 +24,7 @@ Pick Up Question の`questionStatus`を日程毎に管理するように変更�
 
 ### 1. パス生成関数の修正
 
-#### `scripts/shared/channel-paths.js`
+#### `src/lib/channel-paths.js`
 
 - `getQuestionStatusPath`関数を修正
 - **重要**: 現在の実装（行 163）では、`isPickup`パラメータを受け取っているが使用されていない

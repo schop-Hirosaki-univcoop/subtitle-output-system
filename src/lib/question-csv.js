@@ -1,5 +1,5 @@
 // question-csv.js: 通常質問を CSV に書き出すときの、選び方・中身・ファイル名です（Vue も DOM も Firebase も使わない）。
-import { normalizeScheduleId } from "../../scripts/shared/channel-paths.js";
+import { normalizeScheduleId } from "./channel-paths.js";
 import { isPickUpQuestion } from "./question-list-model.js";
 
 function encodeCsvValue(value) {

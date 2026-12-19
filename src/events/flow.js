@@ -2,9 +2,9 @@
 // イベント・日程の追加・編集・削除のダイアログ、パネルの切り替え。状態は selection-state.js などにあり、ここは操作だけを持つ。
 // 読み書きは src/services、知らせは flow-alert.js、確認は confirm.js。
 import { computed, effectScope, onScopeDispose, watch } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
-import { goToLogin } from "../../scripts/shared/routes.js";
-import { appendAuthDebugLog, replayAuthDebugLog } from "../../scripts/shared/auth-debug-log.js";
+import { ensureString } from "../lib/text.js";
+import { goToLogin } from "../lib/routes.js";
+import { appendAuthDebugLog, replayAuthDebugLog } from "../services/auth-debug-log.js";
 import { LoadingTracker } from "../lib/loading-tracker.js";
 import { isPermissionError } from "../lib/auth-session.js";
 import { resolveScheduleFormValues } from "../lib/schedule-form.js";

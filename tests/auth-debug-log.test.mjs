@@ -5,7 +5,7 @@ import {
   appendAuthDebugLog,
   replayAuthDebugLog,
   clearAuthDebugLog
-} from '../scripts/shared/auth-debug-log.js';
+} from '../src/services/auth-debug-log.js';
 
 // モックストレージのヘルパー
 function createMockStorage() {

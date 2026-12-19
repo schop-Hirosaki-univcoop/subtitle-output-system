@@ -7,7 +7,7 @@
 //
 // 前半は Firebase を使わない純粋な関数、後半はそれを使ってセッションを動かすコントローラーです。
 // コントローラーは DB の関数・時計・タイマーを引数で受け取るため、Firebase なしでテストできます。
-import { displayPresencePath, displaySessionPath, questionIntakeEventPath } from "../shared/rtdb-paths.js";
+import { displayPresencePath, displaySessionPath, questionIntakeEventPath } from "../../src/lib/rtdb-paths.js";
 
 export const DISPLAY_SESSION_TTL_MS = 60 * 1000;
 export const HEARTBEAT_INTERVAL_MS = 20 * 1000;

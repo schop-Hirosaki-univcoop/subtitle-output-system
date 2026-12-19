@@ -13,7 +13,7 @@ import {
   decodeCsvBytes,
   parseCsv,
   parseDateTimeLocal
-} from '../scripts/shared/admin-utils.js';
+} from '../src/lib/admin-utils.js';
 
 test('sleep returns a promise that resolves after delay', async () => {
   const start = performance.now();

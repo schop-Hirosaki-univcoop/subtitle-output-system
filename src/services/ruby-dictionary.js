@@ -1,7 +1,7 @@
 // ruby-dictionary.js: ルビ辞書（dictionary/{uid}）を Firebase で読み書きします。形と長さは firebase.rules.json の dictionary が確かめる。
 // 書き込むと、購読（watchDictionary）にすぐ届く。書き込みが拒まれたら、Firebase が届けたものを元に戻す。
-import { database, dictionaryRef, onValue, ref, update, get } from "../../scripts/shared/firebase/client.js";
-import { dictionaryEntryPath } from "../../scripts/shared/rtdb-paths.js";
+import { database, dictionaryRef, onValue, ref, update, get } from "./firebase/client.js";
+import { dictionaryEntryPath } from "../lib/rtdb-paths.js";
 
 /** 辞書を購読します。@returns {() => void} やめる */
 export function watchDictionary(onData, onError) {

@@ -7,7 +7,7 @@ import { dictionaryItems, dictionaryCountText, dictionarySelectionSummary } from
 import { operatorSession } from "./operator-state.js";
 import { showToast } from "./toast-state.js";
 import { watchDictionary, readDictionary, saveDictionaryEntries, deleteDictionaryEntries } from "../services/ruby-dictionary.js";
-import { normalizeDictionaryEntries, sortDictionaryEntries } from "../../scripts/shared/ruby-dictionary.js";
+import { normalizeDictionaryEntries, sortDictionaryEntries } from "../lib/ruby-dictionary.js";
 
 /** 購読で届いた辞書（まだ届いていなければ null） */
 const rawDictionary = shallowRef(null);

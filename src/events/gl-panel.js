@@ -3,14 +3,14 @@
 // - 応募一覧と「日程ごとの班数」の欄は、届いたデータと絞り込みから作る（見張りで作り直す）
 // - 読み書きは src/services/gl-data.js、形を整える関数は src/lib/gl-utils.js
 import { computed, effectScope, onScopeDispose, shallowReactive, watch, watchEffect } from "vue";
-import { onValue, glIntakeFacultyCatalogRef } from "../../scripts/shared/firebase/client.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { onValue, glIntakeFacultyCatalogRef } from "../services/firebase/client.js";
+import { ensureString } from "../lib/text.js";
 import {
   buildGlShiftTablePrintHtml,
   buildStaffPrintHtml,
   formatPrintDateTimeRange,
   logPrintWarn
-} from "../../scripts/shared/print-utils.js";
+} from "../lib/print-utils.js";
 import { normalizeFacultyList } from "../lib/gl-faculty-utils.js";
 import {
   parseTeamCount,

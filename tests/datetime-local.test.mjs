@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { formatDateTimeLocal } from '../src/lib/datetime-local.js';
-import { ensureString } from "../scripts/shared/text.js";
+import { ensureString } from "../src/lib/text.js";
 
 test('ensureString normalizes values to trimmed strings', () => {
   assert.equal(ensureString('hello'), 'hello');

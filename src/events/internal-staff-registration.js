@@ -1,7 +1,7 @@
 // internal-staff-registration.js: イベントを確定した人が、そのイベントの内部スタッフに登録されていなければ、登録のダイアログを出します。
 // 中身は InternalStaffRegistrationForm.vue、入力の確かめは internal-staff-registration-state.js。
 import { effectScope, onScopeDispose, watch } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 import { normalizeFacultyList } from "../lib/gl-faculty-utils.js";
 import { fetchIsRegisteredInternalStaff, registerInternalStaff, fetchGlEventName } from "../services/internal-staff.js";
 import { watchFacultyCatalog } from "../services/faculty-catalog.js";

@@ -1,6 +1,6 @@
 // pickup-questions.js: Pick Up Question を Firebase で読み書きします（購読は質問の一覧と同じ event-question-source.js）。
-import { pickupQuestionsRef, database, ref, update, get } from "../../scripts/shared/firebase/client.js";
-import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../scripts/shared/rtdb-paths.js";
+import { pickupQuestionsRef, database, ref, update, get } from "./firebase/client.js";
+import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../lib/rtdb-paths.js";
 import { pickupStatusScheduleIds } from "../lib/pickup.js";
 
 /** questions/pickup を読み直します（「再読み込み」） */

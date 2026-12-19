@@ -138,5 +138,5 @@ await this.api.logAction("schedule_locked", `Schedule: ${scheduleId}`);
 ## 関連ドキュメント
 
 - `scripts/operator/api-client.js`: API クライアントの実装
-- `scripts/shared/auth-preflight.js`: 認証プリフライトの実装
+- `src/services/auth-preflight.js`: 認証プリフライトの実装
 - `docs/login-to-loader-flow.md`: ログインからローダー起動までのフロー

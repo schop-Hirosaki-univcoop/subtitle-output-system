@@ -1,6 +1,6 @@
 // operator-format.js: オペレーター画面の補助関数（エスケープ・ルビ・相対時刻・名前・ジャンル・ログ）です。
 import { GENRE_OPTIONS } from "./operator-constants.js";
-import { renderRubyHtml as renderSharedRubyHtml } from "../../scripts/shared/ruby-dictionary.js";
+import { renderRubyHtml as renderSharedRubyHtml } from "./ruby-dictionary.js";
 
 /**
  * HTML特殊文字をエスケープしてXSSを防止します。
@@ -19,7 +19,7 @@ export function escapeHtml(value) {
 
 /**
  * 辞書エントリを参照してrubyタグ付きHTML文字列を生成します（空白はまとめて1つにする）。
- * ルビの付け方はディスプレイと同じ scripts/shared/ruby-dictionary.js を使います。
+ * ルビの付け方はディスプレイと同じ src/lib/ruby-dictionary.js を使います。
  * @param {unknown} text
  * @param {Array<{ term?: string, ruby?: string }>} [dictionaryEntries]
  * @returns {string}

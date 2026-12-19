@@ -1,6 +1,6 @@
 // event-list.js: データベースのイベントと日程を、画面で使うイベントの一覧（日程つき）にします。
-import { ensureString } from "../../scripts/shared/text.js";
-import { toMillis } from "../../scripts/shared/admin-utils.js";
+import { ensureString } from "./text.js";
+import { toMillis } from "./admin-utils.js";
 
 /**
  * @param {Record<string, { name?: string, createdAt?: number, updatedAt?: number }> | null} eventsValue questionIntake/events

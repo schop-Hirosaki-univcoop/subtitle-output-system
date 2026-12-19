@@ -1,6 +1,6 @@
 // question-edit.js: 質問の原稿（question）を Firebase で書き直します。
-import { database, ref, update } from "../../scripts/shared/firebase/client.js";
-import { normalQuestionPath, pickupQuestionPath } from "../../scripts/shared/rtdb-paths.js";
+import { database, ref, update } from "./firebase/client.js";
+import { normalQuestionPath, pickupQuestionPath } from "../lib/rtdb-paths.js";
 
 /**
  * @param {string} uid

@@ -1,5 +1,5 @@
 // side-telops.js: 右サイドテロップ（日程ごとの文言と、表示中の番号）を Firebase で読み書きします。
-import { onValue, serverTimestamp, update, getSideTelopsRef } from "../../scripts/shared/firebase/client.js";
+import { onValue, serverTimestamp, update, getSideTelopsRef } from "./firebase/client.js";
 
 /**
  * その日程の右サイドテロップを購読します。

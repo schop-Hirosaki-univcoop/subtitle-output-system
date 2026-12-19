@@ -8,7 +8,7 @@
 //   4. どこでも使えるキー（?・番号キー・Alt+T・L・F・/）
 //   5. フォーカスのある場所のキー（右サイドテロップ・チャット・パネルの一覧の上下）
 //   6. 開いているパネルのキー（イベント・日程の A・R・E・Delete・Enter など）
-import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../../scripts/shared/key-utils.js";
+import { isEditableElement, isPlainKey, isLetterKey, verticalArrowDirection } from "../lib/key-utils.js";
 import { authState } from "./auth-state.js";
 import { logoutFromEvents } from "../composables/useEventsAuth.js";
 import { SHORTCUT_KEY_TO_PANEL } from "./panel-config.js";

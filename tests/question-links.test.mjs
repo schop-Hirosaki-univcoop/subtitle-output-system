@@ -6,7 +6,7 @@ import {
   isUsableSharedToken,
   buildQuestionFormUrl,
   QUESTION_TOKEN_PATTERN
-} from "../scripts/shared/question-links.js";
+} from "../src/lib/question-links.js";
 import { webcrypto } from "node:crypto";
 
 test("generateQuestionToken は GAS が受け付ける形式の token を作る", () => {

@@ -1,5 +1,5 @@
 // seed-data.mjs: ローカルの確認環境の接続先と、最初に入れる試し用のデータです。
-// 接続先は scripts/shared/firebase/emulator.js・firebase.json の emulators と揃えてください。
+// 接続先は src/services/firebase/emulator.js・firebase.json の emulators と揃えてください。
 
 export const LOCAL = Object.freeze({
   projectId: "demo-subtitle",

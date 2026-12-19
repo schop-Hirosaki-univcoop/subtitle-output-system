@@ -1,5 +1,5 @@
 // faculty-draft.js: 学部・学科設定（FacultiesPanel.vue）で編集する「下書き」と、保存する形との変換です（Vue も DOM も使わない）。
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 //
 // 保存する形（normalizeFacultyList と同じ）:
 //   { faculty, fallbackLabel, departmentLabel, unitTree: Level|null }

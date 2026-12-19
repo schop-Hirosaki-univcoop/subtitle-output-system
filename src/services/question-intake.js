@@ -6,8 +6,8 @@ import {
   get,
   questionIntakeEventsRef,
   questionIntakeSchedulesRef
-} from "../../scripts/shared/firebase/client.js";
-import { questionStatusEventPath } from "../../scripts/shared/rtdb-paths.js";
+} from "./firebase/client.js";
+import { questionStatusEventPath } from "../lib/rtdb-paths.js";
 
 /** イベントと日程をまとめて読みます（ログインしたとき） */
 export async function readQuestionIntake() {

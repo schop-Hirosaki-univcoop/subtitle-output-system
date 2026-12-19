@@ -1,6 +1,6 @@
 // telop-writes.js: テロップの送出・送出クリア・未回答に戻すときの、Firebase の読み書きです。
-import { database, ref, update, get, getNowShowingRef } from "../../scripts/shared/firebase/client.js";
-import { pickupQuestionPath } from "../../scripts/shared/rtdb-paths.js";
+import { database, ref, update, get, getNowShowingRef } from "./firebase/client.js";
+import { pickupQuestionPath } from "../lib/rtdb-paths.js";
 
 /** その日程で表示中のもの（nowShowing）を読みます */
 export async function readNowShowing(eventId, scheduleId) {

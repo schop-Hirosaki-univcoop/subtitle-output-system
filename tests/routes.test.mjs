@@ -7,7 +7,7 @@ import {
   goToLogin,
   goToEvents,
   redirectTo
-} from '../scripts/shared/routes.js';
+} from '../src/lib/routes.js';
 
 test('LOGIN_PAGE and EVENTS_PAGE constants are defined', () => {
   assert.equal(LOGIN_PAGE, 'login.html');

@@ -1,17 +1,17 @@
 // display-assignment.js: ディスプレイの割り当て（render/events/{eventId}/activeSchedule。GAS だけが書く）の購読と、割り当ての依頼です。
-import { onValue, getActiveScheduleRef } from "../../scripts/shared/firebase/client.js";
+import { onValue, getActiveScheduleRef } from "./firebase/client.js";
 import {
   parseActiveSchedule,
   parseLockResponse,
   isLegacyLockedByOtherError,
   isDisplayUnavailableError
-} from "../../scripts/shared/schedule-conflict.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
+} from "../lib/schedule-conflict.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 
 /**
  * イベントのディスプレイの割り当てを購読します。止める関数を返す。
  * @param {string} eventId
- * @param {(assignment: import("../../scripts/shared/schedule-conflict.js").ActiveSchedule | null) => void} onChange
+ * @param {(assignment: import("../lib/schedule-conflict.js").ActiveSchedule | null) => void} onChange
  */
 export function watchDisplayAssignment(eventId, onChange) {
   try {

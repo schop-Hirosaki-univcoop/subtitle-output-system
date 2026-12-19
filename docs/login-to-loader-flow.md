@@ -42,5 +42,5 @@
 - `scripts/operator/app.js`: オペレーター画面の実装
 - `scripts/operator/auth-manager.js`: 認証管理の実装
 - `scripts/operator/ui-helpers.js`: ローダー機能の実装
-- `scripts/shared/auth-preflight.js`: 認証プリフライトの実装
+- `src/services/auth-preflight.js`: 認証プリフライトの実装
 - `docs/operator-shared-storage-and-fallback.md`: 共有ストレージとフォールバックの説明

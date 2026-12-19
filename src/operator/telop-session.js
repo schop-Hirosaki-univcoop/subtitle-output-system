@@ -23,9 +23,9 @@ import {
 } from "./telop-context.js";
 import { operatorContext } from "../events/telop-link.js";
 import { gasApi } from "../services/gas-api.js";
-import { auth, signOut } from "../../scripts/shared/firebase/client.js";
-import { loadAuthPreflightContext, preflightContextMatchesUser } from "../../scripts/shared/auth-preflight.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
+import { auth, signOut } from "../services/firebase/client.js";
+import { loadAuthPreflightContext, preflightContextMatchesUser } from "../services/auth-preflight.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 
 /** ログインの準備が済むのを待っている人（events の画面の waitUntilReady） */
 let readyWaiters = [];

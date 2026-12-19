@@ -15,8 +15,8 @@ import { resolveScheduleContext, scheduleContextChanged } from "../lib/schedule-
 import { resolveCurrentScheduleKey, resolveDisplayAssignment, resolveScheduleLabel } from "../lib/operator-channel.js";
 import { resolveGenreLabel } from "../lib/operator-format.js";
 import { QUESTIONS_SUBTAB_KEY, GENRE_ALL_VALUE } from "../lib/operator-constants.js";
-import { ensureString } from "../../scripts/shared/text.js";
-import { derivePresenceScheduleKey } from "../../scripts/shared/presence-keys.js";
+import { ensureString } from "../lib/text.js";
+import { derivePresenceScheduleKey } from "../lib/presence-keys.js";
 
 const SUB_TAB_OPTIONS = new Set(["all", "normal", "puq"]);
 const view = () => ({ state: operatorState, pageContext: operatorSession.pageContext });

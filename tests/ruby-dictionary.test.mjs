@@ -6,7 +6,7 @@ import {
   selectRubyEntries,
   splitRubySegments,
   renderRubyHtml
-} from "../scripts/shared/ruby-dictionary.js";
+} from "../src/lib/ruby-dictionary.js";
 import { renderRubyHtml as renderOperatorRubyHtml } from "../src/lib/operator-format.js";
 
 test("normalizeDictionaryEntries: 同じ語は1件にし、有効なもの・後のものを優先する", () => {
@@ -82,7 +82,7 @@ test("オペレーターのプレビューとディスプレイで、同じ辞�
 });
 
 test("sortDictionaryEntries: 長い語から、同じ長さならルビの長いものから、それも同じなら五十音順", async () => {
-  const { sortDictionaryEntries } = await import("../scripts/shared/ruby-dictionary.js");
+  const { sortDictionaryEntries } = await import("../src/lib/ruby-dictionary.js");
   const sorted = sortDictionaryEntries([
     { term: "い", ruby: "a" },
     { term: "あ", ruby: "a" },

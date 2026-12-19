@@ -169,7 +169,7 @@ subtitle-output-system-1/
 **定数の定義場所**:
 
 - **モジュールレベル**: ファイルの先頭で定義
-- **共有定数**: `scripts/shared/` に配置（例: `firebase-config.js`）
+- **共有定数**: `src/lib/` に配置（例: `operator-constants.js`）。Firebase の接続設定は `src/services/firebase/config.js`
 - **機能固有定数**: 各機能ディレクトリの `constants.js` に配置
 - **不変性**: オブジェクト定数は `Object.freeze()` を使用
 
@@ -249,7 +249,7 @@ export const DICTIONARY_STATE_KEY = "telop-ops-dictionary-open";
 **ストレージキーの管理**:
 
 - **定数化**: ストレージキーは定数として定義
-- **共有キー**: `scripts/shared/` のモジュールで定義
+- **共有キー**: `src/lib/` のモジュールで定義
 - **機能固有キー**: 各機能の `constants.js` で定義
 
 ---
@@ -512,7 +512,7 @@ switch (action) {
 
 - **配置**: 各機能ディレクトリに `constants.js` を配置
 - **責務**: その機能で使用する定数、設定値、ストレージキーを集約
-- **共有設定**: `scripts/shared/` に共有設定ファイルを配置（例: `firebase-config.js`）
+- **共有設定**: Firebase の接続設定は `src/services/firebase/config.js`、ほかの共有の値は `src/lib/` に置く
 - **マジックナンバーの回避**: 数値リテラルは定数として定義（タイムアウト、間隔、閾値など）
 
 **定数の命名規則**:
@@ -1350,7 +1350,7 @@ function escapeRegExp(value) {
 
 ### URL とルーティング
 
-- **ルーティング関数**: `scripts/shared/routes.js` に集中管理
+- **ルーティング関数**: `src/lib/routes.js` に集中管理
 - **ナビゲーション**: `window.location.replace()` を使用（履歴に残さない）
 - **URL パラメータ**: `URLSearchParams` を使用してパラメータを取得・解析
 

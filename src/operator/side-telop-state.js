@@ -2,7 +2,7 @@
 // 保存・購読は src/operator/side-telop.js が行い、ここに中身を入れます。
 // たたんだときの1行・選択の表示・押せるボタンは、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 export const SIDE_TELOP_KEY = Symbol("side-telop-actions");
 

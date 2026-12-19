@@ -12,15 +12,15 @@ import {
   getGlEventConfigRef,
   getGlApplicationsRef,
   getGlAssignmentsRef
-} from "../../scripts/shared/firebase/client.js";
-import { ensureString } from "../../scripts/shared/text.js";
+} from "./firebase/client.js";
+import { ensureString } from "../lib/text.js";
 import {
   glEventConfigPath,
   glSlugIndexPath,
   glApplicationsPath,
   glApplicationPath,
   glAssignmentPath
-} from "../../scripts/shared/rtdb-paths.js";
+} from "../lib/rtdb-paths.js";
 import { buildGlApplicationCleanupUpdates } from "../lib/event-cleanup.js";
 import {
   normalizeGlConfig,

@@ -353,9 +353,9 @@ operatorChat/
 
 ## 4. モジュール設計
 
-### 4.1 共通モジュール（scripts/shared/）
+### 4.1 共通モジュール（src/lib・src/services）
 
-#### 4.1.1 firebase-config.js
+#### 4.1.1 src/services/firebase/config.js
 
 - Firebase 設定の一元管理
 
@@ -363,11 +363,11 @@ operatorChat/
 
 - 各ページの HTML にそのまま書く（`<header class="op-header">`・`<footer class="site-footer">`）。フッターの年は `vite.config.js` がビルドのときに入れる
 
-#### 4.1.3 auth-transfer.js
+#### 4.1.3 src/services/auth-transfer.js
 
 - 認証情報の画面間引き継ぎ（sessionStorage 使用）
 
-#### 4.1.4 channel-paths.js
+#### 4.1.4 src/lib/channel-paths.js
 
 - Firebase パスの生成・解析
 

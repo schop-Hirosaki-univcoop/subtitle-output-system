@@ -9,7 +9,7 @@ import {
   restoreAcademicState,
   collectAcademicPath
 } from "./academic-path.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 export const GL_INTERNAL_STAFF_KEY = Symbol("gl-internal-staff-actions");
 export const GENDER_OPTIONS = ["男性", "女性", "その他", "回答しない"];

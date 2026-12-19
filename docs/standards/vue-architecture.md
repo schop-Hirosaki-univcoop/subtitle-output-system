@@ -25,7 +25,7 @@
 | `src/main-*.js` | 画面ごとの入口（`createApp` とマウント） | 使う | マウント先だけ |
 | `scripts/display/` | ディスプレイ（Vue にしない） | 使わない | 使う |
 
-`scripts/shared`・`scripts/question-form`・`scripts/gl-form` は、移し終えたらなくします（`scripts/events`・`scripts/operator` はなくした）。
+`scripts/` に残るのはディスプレイだけです（`scripts/events`・`scripts/operator`・`scripts/question-form`・`scripts/gl-form`・`scripts/shared` は `src` に移した）。
 
 ## 状態
 

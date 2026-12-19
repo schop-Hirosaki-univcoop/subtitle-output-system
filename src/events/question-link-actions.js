@@ -1,5 +1,5 @@
 // question-link-actions.js: 日程のパネルの「質問フォームのURLをコピー」です。
-import { buildQuestionFormUrl } from "../../scripts/shared/question-links.js";
+import { buildQuestionFormUrl } from "../lib/question-links.js";
 import { ensureScheduleToken } from "../services/question-links.js";
 import { schedulesPanelState } from "./schedules-panel-state.js";
 import { selectionState, selectedSchedule } from "./selection-state.js";

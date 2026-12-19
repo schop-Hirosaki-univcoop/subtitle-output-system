@@ -4,7 +4,7 @@
 // 中の配列とオブジェクトは見張らない（shallowReactive）。書き換えるときは、いつも新しい配列・Set を入れる。
 import { shallowReactive, computed } from "vue";
 import { PANEL_CONFIG } from "./panel-config.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 import { authState } from "./auth-state.js";
 
 export const selectionState = shallowReactive({

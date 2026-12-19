@@ -1,5 +1,5 @@
 // internal-staff.js: イベントの内部スタッフ（GL の応募のうち内部のもの）の読み込みです。
-import { get, set, push, serverTimestamp, getGlApplicationsRef, getGlEventConfigRef } from "../../scripts/shared/firebase/client.js";
+import { get, set, push, serverTimestamp, getGlApplicationsRef, getGlEventConfigRef } from "./firebase/client.js";
 import { isRegisteredInternalStaff } from "../events/internal-staff-registration-state.js";
 
 /**

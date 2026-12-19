@@ -1,7 +1,7 @@
 // display-key.js: イベントのディスプレイの合言葉（オペレーターだけが読み書きできる）と、ディスプレイの URL です。
-import { database, ref, get, set } from "../../scripts/shared/firebase/client.js";
-import { displayKeyPath } from "../../scripts/shared/rtdb-paths.js";
-import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../../scripts/shared/display-key.js";
+import { database, ref, get, set } from "./firebase/client.js";
+import { displayKeyPath } from "../lib/rtdb-paths.js";
+import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../lib/display-key.js";
 
 /** イベントの合言葉を返します。まだ無ければ作って保存する */
 export async function ensureDisplayKey(eventId) {

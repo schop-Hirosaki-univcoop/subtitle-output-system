@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { derivePresenceScheduleKey, readPresenceEntry } from '../scripts/shared/presence-keys.js';
+import { derivePresenceScheduleKey, readPresenceEntry } from '../src/lib/presence-keys.js';
 
 test('derivePresenceScheduleKey returns scheduleKey when provided', () => {
   const result = derivePresenceScheduleKey('event-1', { scheduleKey: 'custom-key' });

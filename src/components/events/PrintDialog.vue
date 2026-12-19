@@ -1,5 +1,5 @@
 <!-- PrintDialog.vue: 印刷のプレビューのダイアログ（イベントの一覧・GL のシフト表・スタッフ印刷）。
-  設定のフォームは print-state.js の form、プレビューと印刷は src/events/print.js（iframe へ描くのは scripts/shared/print-preview.js） -->
+  設定のフォームは print-state.js の form、プレビューと印刷は src/events/print.js（iframe へ描くのは src/events/print-preview.js） -->
 <template>
   <BaseDialog id="print-dialog" managed persistent labelledby="print-dialog-title" variant="fullscreen" panel-class="modal-panel--print modal-panel--fullscreen">
     <div class="modal-header print-modal__header">

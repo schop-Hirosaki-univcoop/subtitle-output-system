@@ -1,6 +1,6 @@
 // events-data.js: イベントの読み込み・追加・名前の変更・削除（Realtime Database）です。
-import { database, ref, get, set, update, getNormalQuestionsByTokens } from "../../scripts/shared/firebase/client.js";
-import { generateShortId, normalizeKey } from "../../scripts/shared/admin-utils.js";
+import { database, ref, get, set, update, getNormalQuestionsByTokens } from "./firebase/client.js";
+import { generateShortId, normalizeKey } from "../lib/admin-utils.js";
 import {
   QUESTION_INTAKE_EVENTS_PATH,
   QUESTION_INTAKE_SCHEDULES_PATH,
@@ -13,7 +13,7 @@ import {
   glApplicationsPath,
   glAssignmentsPath,
   renderEventPath
-} from "../../scripts/shared/rtdb-paths.js";
+} from "../lib/rtdb-paths.js";
 import { buildEventList } from "../lib/event-list.js";
 import { buildEventCleanupUpdates } from "../lib/event-cleanup.js";
 

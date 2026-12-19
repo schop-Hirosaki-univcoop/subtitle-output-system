@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { coalesceTrimmed } from '../src/lib/question-form-text.js';
-import { ensureString } from '../scripts/shared/text.js';
+import { ensureString } from '../src/lib/text.js';
 import {
   formatScheduleSummary,
   parseDateTimeValue

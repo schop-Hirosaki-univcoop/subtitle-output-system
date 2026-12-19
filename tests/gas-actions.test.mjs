@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { GAS_ACTIONS } from "../scripts/shared/gas-actions.js";
+import { GAS_ACTIONS } from "../src/lib/gas-actions.js";
 
 test("画面が使う GAS の action と、code.gs の doPost の case が同じ", () => {
   const source = readFileSync(new URL("../code.gs", import.meta.url), "utf8");

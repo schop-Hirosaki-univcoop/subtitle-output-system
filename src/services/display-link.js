@@ -10,8 +10,8 @@ import {
   displayPresenceRootRef,
   getDisplayPresenceEntryRef,
   getRenderRef
-} from "../../scripts/shared/firebase/client.js";
-import { displaySessionsPath } from "../../scripts/shared/rtdb-paths.js";
+} from "./firebase/client.js";
+import { displaySessionsPath } from "../lib/rtdb-paths.js";
 
 /**
  * display.html があるかを確かめます。HEAD が使えないサーバーでは GET で確かめる。

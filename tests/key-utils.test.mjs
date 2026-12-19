@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { isEditableElement, isTypingInField, isPlainKey, isLetterKey, verticalArrowDirection } from "../scripts/shared/key-utils.js";
+import { isEditableElement, isTypingInField, isPlainKey, isLetterKey, verticalArrowDirection } from "../src/lib/key-utils.js";
 
 /** closest で、与えた要素の中にいるかを返す、要素の代わり */
 function fakeElement({ insideEditable = false, isContentEditable = false } = {}) {

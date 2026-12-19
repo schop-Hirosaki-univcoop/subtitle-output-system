@@ -28,9 +28,9 @@ import {
   buildNormalQuestionFilename,
   selectCsvQuestions
 } from "../lib/question-csv.js";
-import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../../scripts/shared/channel-paths.js";
-import { serverTimestamp } from "../../scripts/shared/firebase/client.js";
-import { error as logDisplayLinkError } from "../../scripts/shared/display-link-logger.js";
+import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../lib/channel-paths.js";
+import { serverTimestamp } from "../services/firebase/client.js";
+import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 
 /** 未回答に戻す操作の反映を待っている質問（一覧が読み込み中の印を付ける） */
 export const loadingUids = new Set();
