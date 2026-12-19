@@ -10,6 +10,7 @@ import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import ChatPanel from "../components/events/ChatPanel.vue";
+import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -17,6 +18,7 @@ import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
 import { GL_INTERNAL_STAFF_KEY } from "./gl-internal-staff-state.js";
 import { GL_CONFIG_KEY } from "./gl-config-state.js";
 import { CHAT_KEY } from "./chat-state.js";
+import { FACULTIES_KEY } from "./faculties-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -94,7 +96,8 @@ export function mountEventsShell(app, doc = document) {
     ["schedules-panel-root", SchedulesPanel],
     ["gl-panel-root", GlPanel],
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
-    ["keyboard-help-dialog-root", KeyboardHelpDialog]
+    ["keyboard-help-dialog-root", KeyboardHelpDialog],
+    ["gl-faculties-root", FacultiesPanel]
   ];
   const vueApps = mounts
     .map(([id, component]) => {
@@ -110,6 +113,7 @@ export function mountEventsShell(app, doc = document) {
       vueApp.provide(GL_APPLICATIONS_KEY, glApplicationsActions);
       vueApp.provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
       vueApp.provide(GL_CONFIG_KEY, glConfigActions);
+      vueApp.provide(FACULTIES_KEY, app.tools.glFaculties.actions);
       vueApp.mount(container);
       return vueApp;
     })
