@@ -15,11 +15,9 @@ import {
 } from "../../shared/print-utils.js";
 import { buildStaffPrintGroups } from "./gl-utils.js";
 // ユーティリティ関数と定数を gl-utils.js からインポート（フェーズ2 段階1）
-// UI描画機能を gl-renderer.js からインポート（フェーズ2 段階2）
 // 応募管理機能を gl-application-manager.js からインポート（フェーズ2 段階3）
 // 割り当て管理機能を gl-assignment-manager.js からインポート（フェーズ2 段階4）
 // 設定管理機能を gl-config-manager.js からインポート（フェーズ2 段階5）
-import { GlRenderer } from "./gl-renderer.js";
 import { GlApplicationManager } from "./gl-application-manager.js";
 import { GlAssignmentManager } from "./gl-assignment-manager.js";
 import { GlConfigManager } from "./gl-config-manager.js";
@@ -34,9 +32,13 @@ import {
 } from "../../../src/events/gl-internal-staff-state.js";
 import { selectAcademicLevel } from "../../../src/events/academic-path.js";
 import {
-  MAX_TEAM_COUNT,
-  toDateTimeLocalString,
-  toTimestamp,
+  glConfigState,
+  emptyConfigForm,
+  configFormFromConfig,
+  validateConfigForm,
+  overrideTeamCount
+} from "../../../src/events/gl-config-state.js";
+import {
   parseTeamCount,
   buildSequentialTeams,
   deriveTeamCountFromConfig,
@@ -67,8 +69,6 @@ export class GlToolManager {
     // applicationsUnsubscribeはGlApplicationManagerに移行（フェーズ2 段階3）
     // assignmentsUnsubscribeはGlAssignmentManagerに移行（フェーズ2 段階4）
     this.sharedFaculties = [];
-    this.sharedSignature = "";
-    this.sharedMeta = { updatedAt: 0, updatedByUid: "", updatedByName: "" };
     // GL リストのパネルを開いているときだけ、読み込んで描く（setPanelActive）
     this.panelActive = false;
     this.sharedCatalogUnsubscribe = null;
@@ -76,20 +76,6 @@ export class GlToolManager {
     this.selectionUnsubscribe = this.app.addSelectionListener((detail) => this.handleSelection(detail));
     this.eventsUnsubscribe = this.app.addEventListener((events) => this.handleEvents(events));
     
-    // GlRendererのインスタンスを作成（フェーズ2 段階2）
-    this.renderer = new GlRenderer({
-      dom: this.dom,
-      getState: () => ({
-        currentEventId: this.currentEventId,
-        currentEventName: this.currentEventName,
-        currentSchedules: this.currentSchedules,
-        config: this.config,
-        applications: this.applications,
-        assignments: this.assignments,
-        loading: this.loading
-      }),
-      updateScheduleTeamNote: (element, scheduleId) => this.updateScheduleTeamNote(element, scheduleId)
-    });
     
     // GlApplicationManagerのインスタンスを作成（フェーズ2 段階3）
     this.applicationManager = new GlApplicationManager({
@@ -117,30 +103,14 @@ export class GlToolManager {
     this.configManager = new GlConfigManager({
       onConfigLoaded: (config) => {
         this.config = config;
-        if (this.dom.glPeriodStartInput && config) {
-          this.dom.glPeriodStartInput.value = toDateTimeLocalString(config.startAt);
-        }
-        if (this.dom.glPeriodEndInput && config) {
-          this.dom.glPeriodEndInput.value = toDateTimeLocalString(config.endAt);
-        }
-        if (this.dom.glTeamCountInput && config) {
-          const teamCount = deriveTeamCountFromConfig(config.defaultTeams);
-          this.dom.glTeamCountInput.value = teamCount > 0 ? String(teamCount) : "";
-        }
-        this.updateSlugPreview();
+        this.fillConfigForm();
         this.refreshSchedules();
         this.renderApplications();
       },
       getCurrentEventId: () => this.currentEventId,
       getDefaultSlug: () => this.getDefaultSlug(),
-      getAvailableSchedules: (options) => this.getAvailableSchedules(options),
-      collectScheduleTeamSettings: (teams) => this.collectScheduleTeamSettings(teams),
-      setStatus: (message, variant) => this.setStatus(message, variant),
-      getConfig: () => this.config
+      getAvailableSchedules: (options) => this.getAvailableSchedules(options)
     });
-    
-    this.bindDom();
-    this.updateConfigVisibility();
   }
 
   getAvailableSchedules({ includeConfigFallback = false } = {}) {
@@ -187,8 +157,7 @@ export class GlToolManager {
 
   refreshSchedules() {
     this.currentSchedules = this.getAvailableSchedules({ includeConfigFallback: true });
-    // syncScheduleSummaryCache()は削除 - 設定保存時(saveConfig())にのみ処理されるため不要
-    this.renderScheduleTeamControls();
+    this.renderConfigSchedules();
   }
 
   // ---------------------------------------------------------------------------
@@ -311,92 +280,6 @@ export class GlToolManager {
     return catalog.length ? catalog : configFaculties;
   }
 
-  bindDom() {
-    if (this.dom.glConfigSaveButton) {
-      this.dom.glConfigSaveButton.addEventListener("click", () => {
-        this.saveConfig().catch((error) => {
-          logError("Failed to save GL config", error);
-          this.setStatus("募集設定の保存に失敗しました。", "error");
-        });
-      });
-    }
-    if (this.dom.glConfigCopyButton) {
-      this.dom.glConfigCopyButton.addEventListener("click", () => {
-        this.copyFormUrl().catch((error) => {
-          logError("Failed to copy GL form URL", error);
-          this.setStatus("応募URLのコピーに失敗しました。", "error");
-        });
-      });
-    }
-    if (this.dom.glTeamCountInput) {
-      this.dom.glTeamCountInput.addEventListener("change", () => {
-        this.handleDefaultTeamCountChange();
-      });
-    }
-    if (this.dom.glScheduleTeamsList) {
-      this.dom.glScheduleTeamsList.addEventListener("change", (event) => {
-        const target = event.target;
-        if (!(target instanceof HTMLInputElement) || !target.matches("[data-schedule-team-input]")) {
-          return;
-        }
-        this.handleScheduleTeamInput(target);
-      });
-    }
-    const tabOrder = ["config", "applications"];
-    const getTabButton = (tab) =>
-      tab === "applications" ? this.dom.glTabApplicationsButton : this.dom.glTabConfigButton;
-    tabOrder.forEach((tab) => {
-      const button = getTabButton(tab);
-      if (!button) {
-        return;
-      }
-      button.addEventListener("click", () => {
-        this.setActiveTab(tab);
-        button.focus();
-      });
-      button.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
-          return;
-        }
-        event.preventDefault();
-        const direction = event.key === "ArrowRight" ? 1 : -1;
-        let index = tabOrder.indexOf(tab);
-        for (let step = 0; step < tabOrder.length; step += 1) {
-          index = (index + direction + tabOrder.length) % tabOrder.length;
-          const targetTab = tabOrder[index];
-          const targetButton = getTabButton(targetTab);
-          if (targetButton && !targetButton.disabled) {
-            targetButton.focus();
-            this.setActiveTab(targetTab);
-            break;
-          }
-        }
-      });
-    });
-    this.setActiveTab(this.activeTab);
-  }
-
-  setActiveTab(tab) {
-    const normalized = tab === "applications" ? "applications" : "config";
-    this.activeTab = normalized;
-    const entries = [
-      { tab: "config", button: this.dom.glTabConfigButton, panel: this.dom.glTabpanelConfig },
-      { tab: "applications", button: this.dom.glTabApplicationsButton, panel: this.dom.glTabpanelApplications }
-    ];
-    entries.forEach(({ tab: key, button, panel }) => {
-      const isActive = key === normalized;
-      if (button) {
-        button.classList.toggle("is-active", isActive);
-        button.setAttribute("aria-selected", isActive ? "true" : "false");
-        button.setAttribute("tabindex", isActive ? "0" : "-1");
-      }
-      if (panel) {
-        panel.hidden = !isActive;
-        panel.setAttribute("aria-hidden", isActive ? "false" : "true");
-      }
-    });
-  }
-
   /** 応募一覧の見え方（日程別・応募者別・内部スタッフ）を切り替えます（GlApplications.vue から呼ぶ）。 */
   setActiveApplicationView(view) {
     glApplicationsState.view = view === "applicant" ? "applicant" : "schedule";
@@ -410,204 +293,151 @@ export class GlToolManager {
     this.renderApplications();
   }
 
-  getDefaultTeamCountPreview() {
-    const rawValue = ensureString(this.dom.glTeamCountInput?.value).trim();
-    if (!rawValue) {
-      return deriveTeamCountFromConfig(this.config?.defaultTeams || this.config?.teams || []);
-    }
-    const { count, error } = parseTeamCount(rawValue);
-    if (error) {
-      return deriveTeamCountFromConfig(this.config?.defaultTeams || this.config?.teams || []);
-    }
-    return count;
+  // ---------------------------------------------------------------------------
+  // 表示モードのタブと募集設定（GlPanel.vue）
+  // ---------------------------------------------------------------------------
+
+  /** 表示モード（募集設定・応募一覧）を切り替えます。 */
+  setActiveTab(tab) {
+    glConfigState.tab = tab === "applications" ? "applications" : "config";
   }
 
+  /** イベントを選んでいるかを、募集設定の表示に伝えます。 */
+  syncConfigVisibility() {
+    glConfigState.hasEvent = Boolean(this.currentEventId);
+  }
+
+  /** 読み込んだ設定を、募集設定のフォームに入れます（設定が無ければ空にする）。 */
+  fillConfigForm() {
+    glConfigState.form = this.config ? configFormFromConfig(this.config) : emptyConfigForm();
+    glConfigState.defaultTeamCount = deriveTeamCountFromConfig(this.config?.defaultTeams || this.config?.teams || []);
+  }
+
+  /** 「日程ごとの班数」の欄に出す日程を作り直します。 */
+  renderConfigSchedules() {
+    glConfigState.schedules = buildRenderableSchedules(
+      this.currentSchedules,
+      this.config?.schedules || [],
+      this.applications
+    ).map((schedule) => ({
+      id: schedule.id,
+      label: ensureString(schedule.label) || ensureString(schedule.date) || schedule.id || "日程",
+      date: ensureString(schedule.date)
+    }));
+  }
+
+  /** 上の「班の数」を変えたとき。保存する前でも、応募一覧の班の選び方に映す。 */
   handleDefaultTeamCountChange() {
-    if (!this.dom.glTeamCountInput) {
-      return;
-    }
-    const rawValue = ensureString(this.dom.glTeamCountInput.value).trim();
-    if (!this.config || typeof this.config !== "object") {
-      this.config = {};
-    }
-    if (!rawValue) {
-      this.config.defaultTeams = [];
-      this.config.teams = [];
-      this.renderScheduleTeamControls();
-      this.renderApplications();
-      return;
-    }
-    const { count, error } = parseTeamCount(rawValue);
+    const { count, error } = parseTeamCount(glConfigState.form.teamCount);
     if (error) {
       this.setStatus(error, "error");
       return;
     }
+    if (!this.config || typeof this.config !== "object") {
+      this.config = {};
+    }
     const teams = buildSequentialTeams(count);
     this.config.defaultTeams = teams;
     this.config.teams = teams;
-    this.renderScheduleTeamControls();
+    glConfigState.defaultTeamCount = count;
     this.renderApplications();
   }
 
-  setScheduleTeamOverride(scheduleId, count) {
+  /** 日程ごとの班の数を変えたとき。正しくない数なら、前の値に戻す。 */
+  handleScheduleTeamChange(scheduleId) {
+    const id = ensureString(scheduleId);
+    if (!id) return;
     if (!this.config || typeof this.config !== "object") {
       this.config = {};
     }
     if (!this.config.scheduleTeams || typeof this.config.scheduleTeams !== "object") {
       this.config.scheduleTeams = {};
     }
-    this.config.scheduleTeams[scheduleId] = {
-      teams: buildSequentialTeams(count),
-      teamCount: count
-    };
-  }
-
-  handleScheduleTeamInput(input) {
-    const wrapper = input.closest("[data-schedule-id]");
-    const scheduleId = ensureString(wrapper?.dataset.scheduleId);
-    if (!scheduleId) {
-      return;
-    }
-    const rawValue = ensureString(input.value).trim();
-    if (!rawValue) {
-      if (this.config && this.config.scheduleTeams && typeof this.config.scheduleTeams === "object") {
-        delete this.config.scheduleTeams[scheduleId];
-      }
-      input.value = "";
-      input.dataset.previousValue = "";
-      this.updateScheduleTeamNote(wrapper, scheduleId);
+    const raw = ensureString(glConfigState.form.scheduleTeams[id]);
+    if (!raw) {
+      delete this.config.scheduleTeams[id];
+      glConfigState.form.scheduleTeams[id] = "";
       this.renderApplications();
       return;
     }
-    const { count, error } = parseTeamCount(rawValue);
+    const { count, error } = parseTeamCount(raw);
     if (error) {
-      input.setCustomValidity(error);
-      input.reportValidity();
       this.setStatus(error, "error");
-      const previous = ensureString(input.dataset.previousValue);
-      if (previous) {
-        input.value = previous;
-      } else {
-        input.value = "";
-      }
+      const previous = overrideTeamCount(this.config.scheduleTeams[id]);
+      glConfigState.form.scheduleTeams[id] = Number.isFinite(previous) ? String(previous) : "";
       return;
     }
-    input.setCustomValidity("");
-    input.value = String(count);
-    input.dataset.previousValue = String(count);
-    this.setScheduleTeamOverride(scheduleId, count);
-    this.updateScheduleTeamNote(wrapper, scheduleId);
+    glConfigState.form.scheduleTeams[id] = String(count);
+    this.config.scheduleTeams[id] = { teams: buildSequentialTeams(count), teamCount: count };
     this.renderApplications();
   }
 
-  updateScheduleTeamNote(element, scheduleId) {
-    if (!element) {
+  /** 入力を確かめて、募集設定を保存します。 */
+  async saveConfig() {
+    if (!this.currentEventId) {
+      this.setStatus("イベントを選択してください。", "warning");
       return;
     }
-    const defaultCount = this.getDefaultTeamCountPreview();
-    const note = element.querySelector('[data-role="schedule-note"]');
-    const input = element.querySelector('[data-schedule-team-input]');
-    if (input instanceof HTMLInputElement) {
-      input.placeholder = defaultCount > 0 ? `${defaultCount}` : "";
-    }
-    const scheduleTeams = this.config?.scheduleTeams && typeof this.config.scheduleTeams === "object"
-      ? this.config.scheduleTeams
-      : {};
-    const hasOverride = Object.prototype.hasOwnProperty.call(scheduleTeams, scheduleId);
-    const entry = hasOverride ? scheduleTeams[scheduleId] : null;
-    let overrideCount = null;
-    if (entry) {
-      if (Number.isFinite(entry?.teamCount)) {
-        overrideCount = Math.max(0, Math.min(MAX_TEAM_COUNT, Math.floor(Number(entry.teamCount))));
-      } else if (Array.isArray(entry?.teams)) {
-        overrideCount = deriveTeamCountFromConfig(entry.teams);
-      }
-    }
-    let message = "";
-    if (Number.isFinite(overrideCount)) {
-      if (overrideCount > 0) {
-        message = `${overrideCount}班を自動生成します。`;
-      } else {
-        message = "この日程では班を作成しません。";
-      }
-    } else if (defaultCount > 0) {
-      message = `未入力の場合は${defaultCount}班で自動生成されます。`;
-    } else {
-      message = "未入力の場合は班を作成しません。";
-    }
-    if (note) {
-      note.textContent = message;
-    }
-  }
-
-  createScheduleTeamRowElement() {
-    // GlRendererに委譲（フェーズ2 段階2）
-    return this.renderer.createScheduleTeamRowElement();
-  }
-
-  renderScheduleTeamControls() {
-    // GlRendererに委譲（フェーズ2 段階2）
-    this.renderer.renderScheduleTeamControls(
-      this.currentSchedules,
-      this.applications,
-      this.config
+    if (glConfigState.busy) return;
+    const result = validateConfigForm(
+      glConfigState.form,
+      glConfigState.schedules.map((schedule) => schedule.id)
     );
-  }
-
-  collectScheduleTeamSettings(defaultTeams = []) {
-    const container = this.dom.glScheduleTeamsList;
-    if (!container) {
-      return {};
+    if (result.error) {
+      this.setStatus(result.error, "error");
+      document.getElementById(result.focus)?.focus();
+      return;
     }
-    const inputs = Array.from(container.querySelectorAll("[data-schedule-team-input]"));
-    const overrides = {};
-    const seen = new Set();
-    let firstInvalid = null;
-    inputs.forEach((element) => {
-      if (!(element instanceof HTMLInputElement)) {
-        return;
-      }
-      const wrapper = element.closest("[data-schedule-id]");
-      const scheduleId = ensureString(wrapper?.dataset.scheduleId);
-      if (!scheduleId) {
-        return;
-      }
-      seen.add(scheduleId);
-      const rawValue = ensureString(element.value).trim();
-      if (!rawValue) {
-        element.setCustomValidity("");
-        return;
-      }
-      const { count, error } = parseTeamCount(rawValue);
-      if (error) {
-        element.setCustomValidity(error);
-        element.reportValidity();
-        if (!firstInvalid) {
-          firstInvalid = element;
-        }
-        return;
-      }
-      element.setCustomValidity("");
-      overrides[scheduleId] = {
-        teams: buildSequentialTeams(count),
-        teamCount: count
-      };
-    });
-    if (firstInvalid) {
-      this.setStatus(firstInvalid.validationMessage || "班の数を確認してください。", "error");
-      firstInvalid.focus();
-      return null;
-    }
+    const teams = buildSequentialTeams(result.teamCount);
+    // 欄に出ていない日程の設定は、そのまま残す
     const existing = this.config?.scheduleTeams && typeof this.config.scheduleTeams === "object"
       ? this.config.scheduleTeams
       : {};
+    const overrides = {};
+    const shown = new Set(glConfigState.schedules.map((schedule) => schedule.id));
     Object.entries(existing).forEach(([scheduleId, value]) => {
-      if (seen.has(scheduleId)) {
-        return;
-      }
-      overrides[scheduleId] = value;
+      if (!shown.has(scheduleId)) overrides[scheduleId] = value;
     });
-    return normalizeScheduleTeamConfig(overrides, defaultTeams);
+    Object.entries(result.scheduleCounts).forEach(([scheduleId, count]) => {
+      overrides[scheduleId] = { teams: buildSequentialTeams(count), teamCount: count };
+    });
+    const scheduleTeams = normalizeScheduleTeamConfig(overrides, teams);
+    const faculties = normalizeFacultyList(this.config?.faculties || []);
+    glConfigState.busy = true;
+    try {
+      await this.configManager.saveConfig(
+        { startAt: result.startAt, endAt: result.endAt, faculties, teamCount: result.teamCount, scheduleTeams },
+        this.config
+      );
+      if (!this.config || typeof this.config !== "object") {
+        this.config = {};
+      }
+      Object.assign(this.config, { faculties, defaultTeams: teams, teams, scheduleTeams });
+      this.setStatus("募集設定を保存しました。", "success");
+    } catch (error) {
+      logError("Failed to save GL config", error);
+      this.setStatus(error?.message || "募集設定の保存に失敗しました。", "error");
+    } finally {
+      glConfigState.busy = false;
+    }
+  }
+
+  /** GL 応募フォームの URL をコピーします。 */
+  async copyFormUrl() {
+    try {
+      await this.configManager.copyFormUrl();
+      this.setStatus("応募URLをコピーしました。", "success");
+      glConfigState.copyAnnouncement = "GL応募フォームのURLをコピーしました。";
+    } catch (error) {
+      logError("Failed to copy GL form URL", error);
+      this.setStatus(error?.message || "応募URLのコピーに失敗しました。", "error");
+      glConfigState.copyAnnouncement = "GL応募フォームのURLをコピーできませんでした。";
+    }
+  }
+
+  /** 募集設定の見出しの横に知らせを出します（空なら消す）。 */
+  setStatus(message, variant = "info") {
+    glConfigState.status = { message: ensureString(message), variant };
   }
 
   resetFlowState() {
@@ -620,13 +450,11 @@ export class GlToolManager {
     this.assignments = new Map();
     this.resetApplicationFilters();
     this.loading = false;
-    this.updateConfigVisibility();
+    this.syncConfigVisibility();
     this.setActiveTab("config");
+    this.fillConfigForm();
     this.renderApplications();
-    this.renderScheduleTeamControls();
-    if (this.dom.glTeamCountInput) {
-      this.dom.glTeamCountInput.value = "";
-    }
+    this.renderConfigSchedules();
   }
 
   resetContext(options = {}) {
@@ -638,7 +466,7 @@ export class GlToolManager {
     this.applications = [];
     this.assignments = new Map();
     this.renderApplications();
-    this.renderScheduleTeamControls();
+    this.renderConfigSchedules();
   }
 
   handleEvents(events = []) {
@@ -654,7 +482,6 @@ export class GlToolManager {
     }
     this.refreshSchedules();
     this.renderApplications();
-    this.updateSlugPreview();
   }
 
   handleSelection(detail = {}) {
@@ -673,12 +500,13 @@ export class GlToolManager {
       return;
     }
     this.refreshSchedules();
-    this.updateConfigVisibility();
-    this.updateSlugPreview();
+    this.syncConfigVisibility();
     this.setStatus("", "info");
     if (changed) {
       this.resetApplicationFilters();
       this.setActiveTab("config");
+      this.config = null;
+      this.fillConfigForm();
       this.attachListeners();
     }
   }
@@ -703,8 +531,7 @@ export class GlToolManager {
     }
     this.startSharedCatalog();
     this.refreshSchedules();
-    this.updateConfigVisibility();
-    this.updateSlugPreview();
+    this.syncConfigVisibility();
     this.attachListeners();
   }
 
@@ -751,154 +578,18 @@ export class GlToolManager {
     this.assignmentManager.subscribeAssignments(this.currentEventId);
   }
 
-  applyConfig(raw) {
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    const config = this.configManager.normalizeConfig(raw);
-    this.config = config;
-    if (this.dom.glPeriodStartInput && config) {
-      this.dom.glPeriodStartInput.value = toDateTimeLocalString(config.startAt);
-    }
-    if (this.dom.glPeriodEndInput && config) {
-      this.dom.glPeriodEndInput.value = toDateTimeLocalString(config.endAt);
-    }
-    if (this.dom.glTeamCountInput && config) {
-      const teamCount = deriveTeamCountFromConfig(config.defaultTeams);
-      this.dom.glTeamCountInput.value = teamCount > 0 ? String(teamCount) : "";
-    }
-    this.updateSlugPreview();
-    this.refreshSchedules();
-    this.renderApplications();
-  }
-
   applySharedCatalog(raw) {
     // GlConfigManagerに委譲（フェーズ2 段階5）
     const catalog = this.configManager.applySharedCatalog(raw);
     this.sharedFaculties = catalog.faculties;
-    this.sharedSignature = catalog.signature;
-    this.sharedMeta = catalog.meta;
-    this.updateConfigVisibility();
   }
 
   getConfigFaculties() {
     return Array.isArray(this.config?.faculties) ? this.config.faculties : [];
   }
 
-  useSharedFaculties() {
-    if (!this.currentEventId) {
-      this.setStatus("イベントを選択してください。", "warning");
-      return;
-    }
-    if (!this.sharedFaculties.length) {
-      this.setStatus("共通設定が読み込まれていません。", "warning");
-      return;
-    }
-    const faculties = normalizeFacultyList(this.sharedFaculties);
-    if (!this.config || typeof this.config !== "object") {
-      this.config = {};
-    }
-    this.config.faculties = faculties;
-    this.setStatus("共通設定を反映しました。必要に応じて保存してください。", "success");
-  }
-
-  // syncScheduleSummaryCache()を削除 - この処理は設定保存時(saveConfig())にのみ必要
-  // イベント選択時の自動実行は権限エラーを引き起こすため削除
-
-  updateConfigVisibility() {
-    if (!this.dom.glConfigEventNote || !this.dom.glConfigContent) {
-      return;
-    }
-    const hasEvent = Boolean(this.currentEventId);
-    this.dom.glConfigEventNote.hidden = hasEvent;
-    this.dom.glConfigContent.hidden = !hasEvent;
-    if (this.dom.glConfigCopyButton) {
-      this.dom.glConfigCopyButton.disabled = !hasEvent;
-    }
-    if (this.dom.glConfigSaveButton) {
-      this.dom.glConfigSaveButton.disabled = !hasEvent;
-    }
-  }
-
   getDefaultSlug() {
     return ensureString(this.currentEventId);
-  }
-
-  updateSlugPreview() {
-    const slug = this.getDefaultSlug();
-    if (this.dom.glConfigCopyButton) {
-      this.dom.glConfigCopyButton.disabled = !slug || !this.currentEventId;
-    }
-  }
-
-  async saveConfig() {
-    if (!this.currentEventId) {
-      this.setStatus("イベントを選択してください。", "warning");
-      return;
-    }
-    const startAt = toTimestamp(this.dom.glPeriodStartInput?.value || "");
-    const endAt = toTimestamp(this.dom.glPeriodEndInput?.value || "");
-    if (startAt !== null && endAt !== null && startAt > endAt) {
-      this.setStatus("募集の終了日時は、開始日時より後にしてください。", "error");
-      return;
-    }
-    const faculties = normalizeFacultyList(this.config?.faculties || []);
-    const { count: teamCount, error: teamError } = parseTeamCount(this.dom.glTeamCountInput?.value);
-    if (teamError) {
-      this.setStatus(teamError, "error");
-      if (this.dom.glTeamCountInput) {
-        this.dom.glTeamCountInput.focus();
-      }
-      return;
-    }
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    try {
-      await this.configManager.saveConfig(
-        { startAt, endAt, faculties, teamCount },
-        this.config
-      );
-      // 設定を更新
-    if (!this.config || typeof this.config !== "object") {
-      this.config = {};
-    }
-      const teams = buildSequentialTeams(teamCount);
-    this.config.faculties = faculties;
-    this.config.defaultTeams = teams;
-    this.config.teams = teams;
-    const scheduleTeams = this.collectScheduleTeamSettings(teams);
-    if (scheduleTeams === null) {
-      return;
-    }
-    this.config.scheduleTeams = scheduleTeams;
-      this.setStatus("募集設定を保存しました。", "success");
-    } catch (error) {
-      this.setStatus(error.message || "募集設定の保存に失敗しました。", "error");
-      if (error.message.includes("班数") && this.dom.glTeamCountInput) {
-        this.dom.glTeamCountInput.focus();
-      }
-    }
-  }
-
-  async copyFormUrl() {
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    try {
-      const url = await this.configManager.copyFormUrl();
-      this.setStatus("応募URLをコピーしました。", "success");
-      if (this.dom.glConfigCopyStatus) {
-        this.dom.glConfigCopyStatus.textContent = "GL応募フォームのURLをコピーしました。";
-      }
-      } catch (error) {
-      this.setStatus(error.message || "応募URLのコピーに失敗しました。", "error");
-    if (this.dom.glConfigCopyStatus) {
-        this.dom.glConfigCopyStatus.textContent = "GL応募フォームのURLをコピーできませんでした。";
-      }
-    }
-  }
-
-  setStatus(message, variant = "info") {
-    if (!this.dom.glConfigStatus) return;
-    const text = ensureString(message);
-    this.dom.glConfigStatus.textContent = text;
-    this.dom.glConfigStatus.dataset.variant = variant;
-    this.dom.glConfigStatus.hidden = !text;
   }
 
   resetApplicationFilters() {

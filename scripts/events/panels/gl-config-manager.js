@@ -14,13 +14,11 @@ import { ensureString } from "../helpers.js";
 import { glEventConfigPath, glSlugIndexPath } from "../../shared/rtdb-paths.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
 import {
-  toTimestamp,
   parseTeamCount,
   buildSequentialTeams,
   normalizeScheduleConfig,
   sanitizeTeamList,
   normalizeScheduleTeamConfig,
-  deriveTeamCountFromConfig,
   sanitizeScheduleEntries,
   buildScheduleConfigMap,
   createSignature
@@ -37,9 +35,6 @@ export class GlConfigManager {
     this.getCurrentEventId = context.getCurrentEventId || (() => "");
     this.getDefaultSlug = context.getDefaultSlug || (() => "");
     this.getAvailableSchedules = context.getAvailableSchedules || (() => []);
-    this.collectScheduleTeamSettings = context.collectScheduleTeamSettings || (() => ({}));
-    this.setStatus = context.setStatus || (() => {});
-    this.getConfig = context.getConfig || (() => null);
     
     // 状態
     this.configUnsubscribe = null;
@@ -98,7 +93,7 @@ export class GlConfigManager {
 
   /**
    * 設定を保存
-   * @param {Object} formData - フォームデータ
+   * @param {Object} formData - フォームデータ（startAt・endAt・faculties・teamCount・scheduleTeams）
    * @param {Object} currentConfig - 現在の設定
    * @returns {Promise<void>}
    */
@@ -128,10 +123,9 @@ export class GlConfigManager {
       this.getAvailableSchedules({ includeConfigFallback: true })
     );
     const scheduleSummary = buildScheduleConfigMap(scheduleSummaryList);
-    const scheduleTeams = this.collectScheduleTeamSettings(teams);
-    if (scheduleTeams === null) {
-      throw new Error("スケジュール班設定の収集に失敗しました。");
-    }
+    const scheduleTeams = formData.scheduleTeams && typeof formData.scheduleTeams === "object"
+      ? formData.scheduleTeams
+      : {};
     
     // 完全正規化: eventNameは削除（eventIdから取得可能）
     const configPayload = {
