@@ -20,3 +20,53 @@ import { actionPanel as action } from '../../operator/telop-view.js';
 
 const actions = useTelopControlsActions();
 </script>
+
+<style scoped>
+#op-action-panel{
+  flex-wrap:wrap;
+  align-items:flex-start;
+  gap:var(--space-related);
+}
+#op-action-panel #op-selected-info{
+  flex:1 1 100%;
+  order:10;
+  color:var(--muted);
+}
+.operator-embedded #op-action-panel{
+  position:static;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--space-related);
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  background:linear-gradient(182deg, rgba(18,30,52,.9), rgba(10,18,34,.92));
+  border:0.0625rem solid rgba(58,104,168,.45);
+  box-shadow:0 1rem 2rem rgba(0,0,0,.32), inset 0 0.0625rem 0 rgba(255,255,255,.04);
+  backdrop-filter:blur(1rem);
+}
+.operator-embedded #op-action-panel #op-selected-info{
+  order:40;
+  margin-left:auto;
+  padding:0;
+  color:#c6d7f0;
+  font-size:0.75rem;
+  line-height:1.25;
+}
+@media (max-width: 64em) {
+  .operator-embedded #op-action-panel{
+      flex-direction:column;
+      align-items:stretch;
+    }
+  .operator-embedded #op-action-panel #op-selected-info{
+      order:60;
+      margin-left:0;
+      padding:0;
+    }
+}
+@media (max-width: 32em) {
+  .operator-embedded #op-action-panel{
+      grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));
+    }
+}
+</style>
