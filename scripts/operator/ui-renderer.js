@@ -83,9 +83,5 @@ export class UIRenderer {
       return;
     }
     this.app.state.renderChannelOnline = normalized;
-    if (typeof this.app.refreshActionPanel === "function") {
-      this.app.refreshActionPanel();
-    }
-    this.renderChannelBanner();
   }
 }

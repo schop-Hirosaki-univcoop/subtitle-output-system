@@ -559,7 +559,6 @@ export class ChannelManager {
       return;
     }
     this.app.state.isChannelLocking = true;
-    this.app.uiRenderer.renderChannelBanner();
     try {
       const knownAssignment = parseActiveSchedule(this.app.state?.channelAssignment || this.getDisplayAssignment());
       const expectedScheduleKey =
@@ -646,7 +645,6 @@ export class ChannelManager {
       }
     } finally {
       this.app.state.isChannelLocking = false;
-      this.app.uiRenderer.renderChannelBanner();
       this.evaluateScheduleConflict();
     }
   }
@@ -748,7 +746,6 @@ export class ChannelManager {
       this.app.startSideTelopListener();
     }
     this.app.presenceManager.refreshOperatorPresenceSubscription();
-    this.app.uiRenderer.renderChannelBanner();
     this.evaluateScheduleConflict();
     
     // 日程変更時にquestionStatusの監視を更新

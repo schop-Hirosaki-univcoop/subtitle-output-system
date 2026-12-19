@@ -25,6 +25,7 @@ import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DISPLAY_ASSET } from "./display-status.js";
 import { DisplayMonitor } from "./display-monitor.js";
+import { startViewRefresh } from "./view-refresh.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
@@ -440,7 +441,8 @@ export class OperatorApp {
   init() {
     this.setupEventListeners();
     this.applyPreferredSubTab();
-    this.refreshActionPanel();
+    // バナーと送出の操作は、決めるための値が変わったら描き直す（view-refresh.js）
+    this.viewRefresh = startViewRefresh(this);
     this.attachRenderMonitor();
     this.displayMonitor.probeAsset().catch(() => {});
     onAuthStateChanged(auth, (user) => {
@@ -630,9 +632,8 @@ export class OperatorApp {
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
     setAllChecked(false);
-    this.refreshActionPanel();
+    this.viewRefresh?.request();
     Logs.clearLogs();
-    this.uiRenderer.renderChannelBanner();
     this.eventsBranch = {};
     this.schedulesBranch = {};
     this.dictionaryData = [];
@@ -897,7 +898,6 @@ export class OperatorApp {
     this.state.eventsById = eventsMap;
     this.state.scheduleMetadata = scheduleMap;
     this.rebuildQuestions();
-    this.uiRenderer.renderChannelBanner();
     this.channelManager.evaluateScheduleConflict();
   }
 

@@ -24,7 +24,6 @@ export class PresenceManager {
     this.subscribedEventId = nextEventId;
     this.app.state.operatorPresenceEventId = nextEventId;
     if (!nextEventId) {
-      this.app.uiRenderer.renderChannelBanner();
       this.app.channelManager.evaluateScheduleConflict();
       return;
     }
@@ -36,7 +35,6 @@ export class PresenceManager {
         this.app.state.operatorPresenceByUser = new Map(
           Object.entries(raw || {}).map(([entryId, payload]) => [String(entryId), payload || {}])
         );
-        this.app.uiRenderer.renderChannelBanner();
         this.app.channelManager.evaluateScheduleConflict();
       },
       () => {}

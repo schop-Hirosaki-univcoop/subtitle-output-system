@@ -68,3 +68,22 @@ test("observeProperties: getter を持つプロパティやオブジェクト以
 
   assert.doesNotThrow(() => observeProperties(null, ["a"], () => {})());
 });
+
+test("observeProperties: 同じプロパティを2つの見張りが見張れ、片方を外しても、もう片方は続く", () => {
+  const target = { a: 1 };
+  const first = [];
+  const second = [];
+  const stopFirst = observeProperties(target, ["a"], (key, value) => first.push(value));
+  const stopSecond = observeProperties(target, ["a"], (key, value) => second.push(value));
+  target.a = 2;
+  stopFirst();
+  target.a = 3;
+  assert.deepEqual(first, [2]);
+  assert.deepEqual(second, [2, 3]);
+  stopSecond();
+  target.a = 4;
+  assert.deepEqual(second, [2, 3]);
+  // 見張りが全部外れたら、普通のプロパティに戻る
+  assert.ok("value" in Object.getOwnPropertyDescriptor(target, "a"));
+  assert.equal(target.a, 4);
+});
