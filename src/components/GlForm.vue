@@ -12,7 +12,7 @@
     </ContextBanner>
 
     <!-- 利用制限表示 -->
-    <ContextGuard :message="contextGuardMessage" id="gl-context-guard" />
+    <ContextGuard :message="guardMessage" id="gl-context-guard" />
 
       <!-- GL応募フォーム -->
       <form v-if="!isLocked" id="gl-entry-form" class="intake-form" novalidate @submit.prevent="handleSubmit">
@@ -295,8 +295,8 @@
         <FormActions
           :is-busy="isSubmitting"
           :disabled="isSubmitting"
-          :feedback-message="feedbackMessage"
-          :feedback-type="feedbackType"
+          :feedback-message="feedback.message"
+          :feedback-type="feedback.type"
           button-id="gl-submit-button"
           feedback-id="gl-form-feedback"
         />
@@ -305,7 +305,7 @@
       <!-- 利用案内 -->
       <FormMeta :visible="formMetaVisible" id="gl-form-meta">
         <!-- 送ったらフォームを隠すので、受け付けた知らせはここに出す -->
-        <p class="form-feedback" data-variant="success" role="status">{{ feedbackMessage }}</p>
+        <p class="form-feedback" data-variant="success" role="status">{{ feedback.message }}</p>
         <p class="form-meta-line">送信完了後、運営からの案内をお待ちください。</p>
         <p class="form-meta-line">入力内容に誤りがあった場合は、案内元までご連絡ください。</p>
       </FormMeta>
@@ -315,7 +315,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { createGlFormApi } from '../services/gl-form-api.js';
-import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, parseUnitLevel, resolveLastEventDate } from '../lib/gl-form-utils.js';
+import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, resolveLastEventDate } from '../lib/gl-form-utils.js';
 import { buildAcademicPath, validateGlApplication } from "../lib/form-validation.js";
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
@@ -323,11 +323,8 @@ import ContextBanner from './ContextBanner.vue';
 import FormActions from './FormActions.vue';
 import FormMeta from './FormMeta.vue';
 import FormField from './FormField.vue';
-import FormFieldError from './FormFieldError.vue';
 import PrivacyNotice from './PrivacyNotice.vue';
-import { useFormFeedback } from '../composables/useFormFeedback.js';
-import { useFormGuard } from '../composables/useFormGuard.js';
-import { useFormState } from '../composables/useFormState.js';
+import { useIntakeForm } from '../composables/useIntakeForm.js';
 import { useFormValidation } from '../composables/useFormValidation.js';
 
 // データベースとのやり取り（src/services/gl-form-api.js）
@@ -343,14 +340,8 @@ const eventId = ref('');
 const eventName = ref('');
 const periodText = ref('');
 
-// 共通Composables
-const { feedbackMessage, feedbackType, setFeedback, clearFeedback } = useFormFeedback();
-const { isLocked, isSubmitting, submissionSuccess, lockForm, unlockForm, setSubmitting, setSubmissionSuccess } = useFormState();
-const { contextGuardMessage, setContextGuard, clearContextGuard } = useFormGuard({
-  onLock: lockForm,
-  onUnlock: unlockForm,
-  guardElementId: 'gl-context-guard',
-});
+// フォームの段階（確かめている・使えない・入力できる・送信中・送った）と知らせ
+const { phase, guardMessage, isLocked, isSubmitting, feedback, block, setFeedback, clearFeedback } = useIntakeForm({ guardId: 'gl-context-guard' });
 const { fieldErrors, setFieldError, clearFieldError, clearAllFieldErrors, validateField, validateAcademicField } = useFormValidation();
 
 // フォーム入力値
@@ -384,16 +375,9 @@ const gradeHint = computed(() =>
   gradeReferenceDate.value ? `イベントの最終日（${gradeReferenceDate.value}）の時点の学年を選んでください。` : ''
 );
 
-// 学歴レベルマップ（使用しないが、互換性のために保持）
-// const unitLevelMap = new Map();
-
-// 送信成功フラグはuseFormStateで管理
-
 // Computed
 const contextBannerVisible = computed(() => Boolean(eventName.value || periodText.value));
-const formMetaVisible = computed(() => submissionSuccess.value);
-// 互換性のため
-const formLocked = isLocked;
+const formMetaVisible = computed(() => phase.value === 'done');
 const availableSchedules = computed(() => {
   return schedules.value
     .filter((schedule) => schedule.recruitGl !== false)
@@ -507,10 +491,9 @@ const collectShifts = () => {
 };
 
 const prepareForm = async () => {
-  clearContextGuard();
   const context = await api.loadContext();
   if (context.status !== 'ready') {
-    setContextGuard(context.message);
+    block(context.message);
     return;
   }
   slug.value = context.slug;
@@ -519,7 +502,7 @@ const prepareForm = async () => {
   facultyOptions.value = context.faculties;
   schedules.value = context.schedules;
   periodText.value = formatPeriod(context.startAt, context.endAt);
-  clearContextGuard();
+  phase.value = 'ready';
 };
 
 /** 項目のキー → フォーカスを移す欄 */
@@ -560,7 +543,7 @@ const validateAllFields = () => {
 const handleSubmit = async (event) => {
   event.preventDefault();
   clearFeedback();
-  if (isLocked.value) return;
+  if (isLocked.value || isSubmitting.value) return;
   if (!eventId.value) {
     setFeedback('イベント情報が取得できませんでした。運営までお問い合わせください。', 'error');
     return;
@@ -584,32 +567,17 @@ const handleSubmit = async (event) => {
     shifts: collectShifts(),
     privacyConsent: privacyConsent.value,
   };
-  setSubmitting(true);
+  phase.value = 'submitting';
   setFeedback('送信しています…', 'progress');
   try {
     await api.submit({ eventId: eventId.value, slug: slug.value, fields });
     setFeedback('応募を受け付けました。ご協力ありがとうございます。', 'success');
-    // フォームをリセット
-    name.value = '';
-    phonetic.value = '';
-    email.value = '';
-    grade.value = '';
-    gender.value = '';
-    faculty.value = '';
-    club.value = '';
-    note.value = '';
-    privacyConsent.value = false;
-    selectedShifts.value = [];
-    clearAcademicFields();
-    handleFacultyChange();
-    // フォームを非表示にしてメタ情報を表示
-    lockForm();
-    setSubmissionSuccess(true);
+    // フォームを隠して、送ったあとの案内を出す
+    phase.value = 'done';
   } catch (error) {
     console.error(error);
     setFeedback('送信に失敗しました。時間をおいて再度お試しください。', 'error');
-  } finally {
-    setSubmitting(false);
+    phase.value = 'ready';
   }
 };
 
@@ -618,7 +586,7 @@ onMounted(async () => {
     await prepareForm();
   } catch (error) {
     console.error(error);
-    setContextGuard('フォームの初期化に失敗しました。時間をおいて再度お試しください。');
+    block('フォームの初期化に失敗しました。時間をおいて再度お試しください。');
   }
 });
 </script>
