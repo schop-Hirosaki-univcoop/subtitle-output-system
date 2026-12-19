@@ -1,6 +1,4 @@
 // main-question-form.js: 質問フォームのVueアプリケーションエントリーポイント
-import "../style.css";
-import "../question-form.css";
 
 import { createApp } from "vue";
 import QuestionForm from "./components/QuestionForm.vue";

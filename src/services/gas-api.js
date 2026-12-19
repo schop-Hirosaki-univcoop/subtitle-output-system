@@ -59,18 +59,6 @@ export function createApiClient(authInstance, onAuthStateChanged) {
   }
 
   /**
-   * レスポンスを待たずに API を呼び出し、失敗はコンソールに記録します。
-   * 即時性を重視するログ送信などで利用します。
-   * @param {Record<string, unknown>} payload
-   * @returns {void}
-   */
-  function fireAndForgetApi(payload) {
-    apiPost(payload).catch((error) => {
-      console.warn("API fire-and-forget failed", error);
-    });
-  }
-
-  /**
    * オペレーター操作を GAS バックエンドへ記録します。
    * 失敗しても UI には影響させず、コンソールロギングのみに留めます。
    * @param {string} actionName - 操作の種類
@@ -89,7 +77,7 @@ export function createApiClient(authInstance, onAuthStateChanged) {
     }
   }
 
-  return { apiPost, fireAndForgetApi, logAction };
+  return { apiPost, logAction };
 }
 
 /** ページで使う GAS の窓口 */

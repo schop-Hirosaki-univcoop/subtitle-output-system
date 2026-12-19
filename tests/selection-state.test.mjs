@@ -78,13 +78,12 @@ test("表示URLのコピーの結果は、イベントを選んでいるとき�
   resetSelection();
 });
 
-test("進み具合とフローのボタンは、開いているパネルと選んでいるものから決まる", async () => {
-  const { activeStage, canUseFlowButton } = await import("../src/events/selection-state.js");
+test("フローのボタンは、開いているパネルと選んでいるものから決まる", async () => {
+  const { canUseFlowButton } = await import("../src/events/selection-state.js");
   const { authState } = await import("../src/events/auth-state.js");
   resetSelection();
   authState.user = { uid: "u1" };
   selectionState.events = EVENTS;
-  assert.equal(activeStage.value, "events");
   assert.equal(canUseFlowButton({ target: "schedules", from: "events", next: true }), false);
   setSelectedEventId("e1");
   assert.equal(canUseFlowButton({ target: "schedules", from: "events", next: true }), true);
@@ -93,15 +92,10 @@ test("進み具合とフローのボタンは、開いているパネルと選�
   assert.equal(canUseFlowButton({ target: "schedules", from: "events", next: true }), false);
   selectionState.eventBatch = new Set();
   selectionState.activePanel = "schedules";
-  assert.equal(activeStage.value, "schedules");
   assert.equal(canUseFlowButton({ target: "events", from: "schedules", next: false }), true);
   assert.equal(canUseFlowButton({ target: "operator", from: "schedules", next: true }), false);
   setSelectedScheduleId("s1");
   assert.equal(canUseFlowButton({ target: "operator", from: "schedules", next: true }), true);
-  selectionState.activePanel = "dictionary";
-  assert.equal(activeStage.value, "tabs");
-  selectionState.activePanel = "unknown";
-  assert.equal(activeStage.value, "events");
   authState.user = null;
   resetSelection();
 });

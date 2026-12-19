@@ -1,5 +1,4 @@
 // main-login.js: ログイン画面のVueアプリケーションエントリーポイント
-import "../style.css";
 
 import { createApp } from "vue";
 import LoginPage from "./components/LoginPage.vue";

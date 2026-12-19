@@ -5,8 +5,7 @@ import {
   LOGIN_PAGE,
   EVENTS_PAGE,
   goToLogin,
-  goToEvents,
-  redirectTo
+  goToEvents
 } from '../src/lib/routes.js';
 
 test('LOGIN_PAGE and EVENTS_PAGE constants are defined', () => {
@@ -57,25 +56,6 @@ test('goToEvents calls window.location.replace when window is available', () => 
   }
 });
 
-test('redirectTo calls window.location.replace with target URL', () => {
-  let calledWith = null;
-  const mockWindow = {
-    location: {
-      replace: (url) => {
-        calledWith = url;
-      }
-    }
-  };
-  
-  const originalWindow = globalThis.window;
-  try {
-    globalThis.window = mockWindow;
-    redirectTo('test.html');
-    assert.equal(calledWith, 'test.html');
-  } finally {
-    globalThis.window = originalWindow;
-  }
-});
 
 test('goToLogin handles missing window gracefully', () => {
   const originalWindow = globalThis.window;
@@ -99,13 +79,3 @@ test('goToEvents handles missing window gracefully', () => {
   }
 });
 
-test('redirectTo handles missing window gracefully', () => {
-  const originalWindow = globalThis.window;
-  try {
-    delete globalThis.window;
-    // エラーが発生しないことを確認
-    redirectTo('test.html');
-  } finally {
-    globalThis.window = originalWindow;
-  }
-});

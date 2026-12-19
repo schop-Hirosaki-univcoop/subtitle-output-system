@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   appendAuthDebugLog,
-  replayAuthDebugLog,
-  clearAuthDebugLog
+  replayAuthDebugLog
 } from '../src/services/auth-debug-log.js';
 
 // モックストレージのヘルパー
@@ -139,31 +138,4 @@ test('replayAuthDebugLog returns entries when AUTH_DEBUG_OUTPUT_ENABLED is false
   }
 });
 
-test('clearAuthDebugLog removes stored log', () => {
-  const mockStorage = createMockStorage();
-  const originalWindow = globalThis.window;
-  
-  try {
-    globalThis.window = { sessionStorage: mockStorage };
-    
-    appendAuthDebugLog('test-event');
-    assert.notEqual(mockStorage.getItem('sos:authDebugLog'), null);
-    
-    clearAuthDebugLog();
-    assert.equal(mockStorage.getItem('sos:authDebugLog'), null);
-  } finally {
-    globalThis.window = originalWindow;
-  }
-});
 
-test('clearAuthDebugLog handles missing storage gracefully', () => {
-  const originalWindow = globalThis.window;
-  
-  try {
-    delete globalThis.window;
-    // エラーが発生しないことを確認
-    clearAuthDebugLog();
-  } finally {
-    globalThis.window = originalWindow;
-  }
-});

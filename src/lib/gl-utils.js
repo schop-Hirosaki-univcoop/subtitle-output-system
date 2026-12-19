@@ -456,34 +456,6 @@ export function buildScheduleConfigMap(schedules = []) {
   }, {});
 }
 
-export function scheduleSummaryMapsEqual(first = {}, second = {}) {
-  const firstKeys = Object.keys(first);
-  const secondKeys = Object.keys(second);
-  if (firstKeys.length !== secondKeys.length) {
-    return false;
-  }
-  return firstKeys.every((key) => {
-    if (!Object.prototype.hasOwnProperty.call(second, key)) {
-      return false;
-    }
-    const firstEntry = first[key] || {};
-    const secondEntry = second[key] || {};
-    return (
-      ensureString(firstEntry.id) === ensureString(secondEntry.id) &&
-      ensureString(firstEntry.label) === ensureString(secondEntry.label) &&
-      ensureString(firstEntry.date) === ensureString(secondEntry.date)
-    );
-  });
-}
-
-export function createSignature(list) {
-  try {
-    return JSON.stringify(list);
-  } catch (error) {
-    return "";
-  }
-}
-
 // 割り当て正規化関数
 export function normalizeAssignmentEntry(raw) {
   if (!raw || typeof raw !== "object") {
@@ -774,7 +746,6 @@ export function buildAcademicPathText(application) {
   parts.push(...segments);
   return parts.join(" / ");
 }
-
 
 // ---------------------------------------------------------------------------
 // スタッフ印刷（以前は参加者リストの画面にあったもの。参加者リストの廃止に伴い GL リストへ移した）

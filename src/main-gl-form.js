@@ -1,6 +1,4 @@
 // main-gl-form.js: GL応募フォームのVueアプリケーションエントリーポイント
-import "../style.css";
-import "../question-form.css";
 
 import { createApp } from "vue";
 import GlForm from "./components/GlForm.vue";

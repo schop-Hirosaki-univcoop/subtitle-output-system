@@ -3,7 +3,6 @@ import { ensureString } from "./text.js";
 
 const DEFAULT_SCHEDULE_KEY = "__default_schedule__";
 
-
 /**
  * イベントIDを表示用・DB用のキーに整形します。
  * @param {unknown} eventId
@@ -80,38 +79,6 @@ export function getSideTelopPath(eventId, scheduleId) {
 }
 
 /**
- * 指定されたイベント/スケジュールのチャンネル情報をまとめて返します。
- * eventIdが必須です。
- * @param {unknown} eventId イベントID（必須）
- * @param {unknown} scheduleId スケジュールID
- * @returns {{
- *   isLegacy: boolean,
- *   eventId: string,
- *   scheduleId: string,
- *   basePath: string,
- *   renderStatePath: string,
- *   nowShowingPath: string
- * }}
- * @throws {Error} eventIdが空の場合
- */
-export function describeChannel(eventId, scheduleId) {
-  const eventKey = normalizeEventId(eventId);
-  if (!eventKey) {
-    throw new Error("eventId is required for channel description");
-  }
-  const scheduleKey = normalizeScheduleId(scheduleId);
-  const basePath = `render/events/${eventKey}/${scheduleKey}`;
-  return {
-    isLegacy: false,
-    eventId: eventKey,
-    scheduleId: scheduleKey,
-    basePath,
-    renderStatePath: `${basePath}/state`,
-    nowShowingPath: `${basePath}/nowShowing`
-  };
-}
-
-/**
  * URLSearchParamsからイベント/スケジュールIDを抽出します。
  * @param {URLSearchParams|any} searchParams
  * @returns {{ eventId: string, scheduleId: string }}
@@ -133,18 +100,6 @@ export function parseChannelParams(searchParams) {
     searchParams.get("schedule_id");
   const scheduleId = ensureString(scheduleIdRaw);
   return { eventId, scheduleId };
-}
-
-/**
- * 対象チャンネルが旧仕様の構造かどうかを判定します。
- * レガシーパスは削除されたため、常にfalseを返します。
- * @param {unknown} eventId
- * @param {unknown} scheduleId
- * @returns {boolean}
- * @deprecated レガシーパスは削除されたため、常にfalseを返します。この関数は後方互換性のため残していますが、使用しないでください。
- */
-export function isLegacyChannel(eventId, scheduleId) {
-  return false;
 }
 
 /**

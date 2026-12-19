@@ -136,14 +136,3 @@ export function replayAuthDebugLog({ label = "[auth-debug] Persistent log", leve
   return entries;
 }
 
-export function clearAuthDebugLog() {
-  const storage = safeGetStorage();
-  if (!storage) {
-    return;
-  }
-  try {
-    storage.removeItem(LOG_STORAGE_KEY);
-  } catch (error) {
-    console.warn("Failed to clear auth debug log", error);
-  }
-}

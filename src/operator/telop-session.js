@@ -27,21 +27,6 @@ import { auth, signOut } from "../services/firebase/client.js";
 import { loadAuthPreflightContext, preflightContextMatchesUser } from "../services/auth-preflight.js";
 import { GAS_ACTIONS } from "../lib/gas-actions.js";
 
-/** ログインの準備が済むのを待っている人（events の画面の waitUntilReady） */
-let readyWaiters = [];
-
-/** ログインの準備が済むまで待ちます（済んでいればすぐ） */
-export function waitUntilReady() {
-  if (operatorSession.isAuthorized) return Promise.resolve();
-  return new Promise((resolve) => readyWaiters.push(resolve));
-}
-
-function resolveReady() {
-  const waiters = readyWaiters;
-  readyWaiters = [];
-  waiters.forEach((resolve) => resolve());
-}
-
 /** ログイン画面の確かめた結果（同じ人のときだけ使う） */
 function loadPreflightContextForUser(user) {
   const context = user ? loadAuthPreflightContext() : null;
@@ -124,7 +109,6 @@ async function handleSignedIn(user) {
     showToast(`ようこそ、${user.displayName || ""}さん`, "success");
     // 操作ログの更新の見張りを始める（パネルを開いていれば、ここでログを取る）
     startLogs();
-    resolveReady();
   } catch (error) {
     console.error("テロップ操作の準備に失敗しました", error);
     showToast("ユーザー権限の確認中にエラーが発生しました。", "error");
