@@ -130,15 +130,7 @@ const DOM_EVENT_BINDINGS = [
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
   { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
-  { element: "pickupForm", type: "submit", handler: "handlePickupFormSubmit" },
-  { element: "pickupTabs", type: "click", handler: "handlePickupFilterClick" },
-  { element: "pickupTabs", type: "keydown", handler: "handlePickupFilterKeydown" },
   { element: "pickupRefreshButton", type: "click", handler: "fetchPickupQuestions" },
-  { element: "pickupAddCancelButton", type: "click", handler: "closePickupAddDialog" },
-  { element: "pickupEditCancelButton", type: "click", handler: "closePickupEditDialog" },
-  { element: "pickupEditForm", type: "submit", handler: "handlePickupEditSubmit" },
-  { element: "pickupConfirmCancelButton", type: "click", handler: "closePickupConfirmDialog" },
-  { element: "pickupConfirmAcceptButton", type: "click", handler: "handlePickupDelete" },
   { element: "cardsContainer", type: "change", handler: "handleRowCheckboxChange" },
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
@@ -196,8 +188,7 @@ const MODULE_METHOD_GROUPS = [
       "openPickupAddDialog",
       "closePickupAddDialog",
       "handlePickupFormSubmit",
-      "handlePickupFilterClick",
-      "handlePickupFilterKeydown",
+      "setPickupFilter",
       "handlePickupEditSubmit",
       "selectPickupEntry",
       "handlePickupActionEdit",
@@ -415,14 +406,9 @@ export class OperatorApp {
     this.pickupEntries = [];
     this.pickupLoaded = false;
     this.pickupActiveFilter = "all";
-    this.pickupAddState = { submitting: false, lastFocused: null };
-    this.pickupEditState = { uid: "", submitting: false, lastFocused: null };
-    this.pickupConfirmState = { uid: "", submitting: false, lastFocused: null, question: "" };
-    this.pickupAddDialogSetup = false;
-    this.pickupEditDialogSetup = false;
-    this.pickupConfirmDialogSetup = false;
-    this.pickupLoaderSetup = false;
-    this.pickupLoaderCurrentStep = 0;
+    this.pickupAddLastFocused = null;
+    this.pickupEditState = { uid: "", lastFocused: null };
+    this.pickupConfirmState = { uid: "", lastFocused: null, question: "" };
     this.pickupLoaderCompleted = false;
     this.sideTelopUnsubscribe = null;
     this.eventsBranch = {};
@@ -1150,10 +1136,6 @@ export class OperatorApp {
     this.pickupEntries = [];
     this.pickupLoaded = false;
     this.pickupActiveFilter = "all";
-    if (this.dom.pickupAlert) {
-      this.dom.pickupAlert.hidden = true;
-      this.dom.pickupAlert.textContent = "";
-    }
     if (typeof this.applyInitialPickupState === "function") {
       try {
         this.applyInitialPickupState();
@@ -1162,7 +1144,6 @@ export class OperatorApp {
       }
     }
     this.dictionaryLoaderCompleted = false;
-    this.pickupLoaderCurrentStep = 0;
     this.pickupLoaderCompleted = false;
     this.logsLoaded = false;
     this.logsLoaderHasData = false;

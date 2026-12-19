@@ -103,3 +103,13 @@ test("右サイドテロップ：選んでいれば編集でき、削除は1件�
   assert.deepEqual(sideTelopSelection(["あ"], 0), { label: "#1 を選択中", canEdit: true, canDelete: false, deleteTitle: "少なくとも1件は残してください" });
   assert.deepEqual(sideTelopSelection(["あ", "い"], null), { label: "テロップを選択してください", canEdit: false, canDelete: false, deleteTitle: "" });
 });
+
+// ---- Pick Up Question のダイアログ ----
+test("Pick Up Question：ジャンルの選択肢と、削除の確認の言葉", async () => {
+  const { genreChoices, pickupDeleteMessage, PICKUP_FILTER_TABS } = await import("../src/operator/pickup-state.js");
+  assert.deepEqual(genreChoices("活動"), ["学び", "活動", "暮らし", "食・スポット", "移動・季節", "その他"]);
+  assert.deepEqual(genreChoices("昔のジャンル").at(-1), "昔のジャンル");
+  assert.equal(pickupDeleteMessage("短い質問"), "「短い質問」を削除しますか？");
+  assert.equal(pickupDeleteMessage("あ".repeat(41)), `「${"あ".repeat(40)}…」を削除しますか？`);
+  assert.deepEqual(PICKUP_FILTER_TABS.map((tab) => tab.value), ["all", "学び", "活動", "暮らし", "食・スポット", "移動・季節", "その他"]);
+});

@@ -5,8 +5,12 @@ import DictionaryActionBar from "./components/operator/DictionaryActionBar.vue";
 import PickupList from "./components/operator/PickupList.vue";
 import PickupActionBar from "./components/operator/PickupActionBar.vue";
 import DictionaryDialogs from "./components/operator/DictionaryDialogs.vue";
+import PickupFilters from "./components/operator/PickupFilters.vue";
+import PickupDialogs from "./components/operator/PickupDialogs.vue";
+import PickupAddDialog from "./components/operator/PickupAddDialog.vue";
 import { TOOL_LISTS_KEY } from "./operator/tool-lists-state.js";
 import { DICTIONARY_DIALOGS_KEY } from "./operator/dictionary-state.js";
+import { PICKUP_KEY } from "./operator/pickup-state.js";
 
 /**
  * @param {import('../scripts/operator/app.js').OperatorApp} app
@@ -37,12 +41,24 @@ export function mountToolLists(app, doc = document) {
     closeEdit: () => app.closeDictionaryEditDialog(),
     answerConfirm: (accepted) => app.answerDictionaryConfirm(accepted)
   };
+  const pickup = {
+    setFilter: (value) => app.setPickupFilter(value),
+    submitAdd: () => void app.handlePickupFormSubmit(),
+    closeAdd: () => app.closePickupAddDialog(),
+    submitEdit: () => void app.handlePickupEditSubmit(),
+    closeEdit: () => app.closePickupEditDialog(),
+    acceptDelete: () => void app.handlePickupDelete(),
+    closeConfirm: () => app.closePickupConfirmDialog()
+  };
   const mounts = [
     ["op-dictionary-list-root", DictionaryList],
     ["op-dictionary-action-root", DictionaryActionBar],
     ["op-pickup-list-root", PickupList],
     ["op-pickup-action-root", PickupActionBar],
-    ["op-dictionary-dialogs-root", DictionaryDialogs]
+    ["op-dictionary-dialogs-root", DictionaryDialogs],
+    ["op-pickup-filters-root", PickupFilters],
+    ["op-pickup-dialogs-root", PickupDialogs],
+    ["op-pickup-add-dialog-root", PickupAddDialog]
   ];
   return mounts
     .map(([id, component]) => {
@@ -54,6 +70,7 @@ export function mountToolLists(app, doc = document) {
       const vueApp = createApp(component);
       vueApp.provide(TOOL_LISTS_KEY, actions);
       vueApp.provide(DICTIONARY_DIALOGS_KEY, dictionaryDialogs);
+      vueApp.provide(PICKUP_KEY, pickup);
       vueApp.mount(container);
       return vueApp;
     })

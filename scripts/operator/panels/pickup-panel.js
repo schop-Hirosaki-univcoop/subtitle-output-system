@@ -1,51 +1,30 @@
 // pickup-panel.js: Pick Up Question 管理パネルの実装です。 Pick Up Question機能の抽選・管理ロジックをまとめています。
 import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
 import { pickupQuestionsRef, database, ref, update, get, getQuestionStatusRef } from "../firebase.js";
-import { escapeHtml, resolveGenreLabel, formatRelative } from "../utils.js";
+import { resolveGenreLabel, formatRelative } from "../utils.js";
 import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
 import { pickupListState, pickupItems, pickupSelectedLabel } from "../../../src/operator/tool-lists-state.js";
 import { selectQuestionStatus } from "../question-list-model.js";
+import { pickupState, PICKUP_LOADER_STEPS, PICKUP_FILTER_TABS, pickupDeleteMessage } from "../../../src/operator/pickup-state.js";
+
+/** ダイアログの入力欄などに、描かれたあとで移ります（要素は Vue が描くので、そのときに探す）。 */
+function focusById(id) {
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+}
 
 const ALL_FILTER_VALUE = GENRE_ALL_VALUE;
-
-const PICKUP_LOADER_STEPS = [
-  { label: "初期化", message: "Pick Upパネルを初期化しています…" },
-  { label: "取得", message: "Pick Up一覧を取得しています…" },
-  { label: "表示更新", message: "表示を更新しています…" },
-  { label: "監視開始", message: "リアルタイム監視を開始しています…" },
-  { label: "完了", message: "準備が整いました！" }
-];
-
-function ensurePickupLoader(app) {
-  if (!app) {
-    return;
-  }
-  if (typeof app.pickupLoaderCurrentStep !== "number") {
-    app.pickupLoaderCurrentStep = 0;
-  }
-  if (!app.pickupLoaderSetup && app.dom.pickupLoaderSteps) {
-    app.dom.pickupLoaderSteps.innerHTML = PICKUP_LOADER_STEPS.map(
-      ({ label }, index) => `<li data-step="${index}">${escapeHtml(label)}</li>`
-    ).join("");
-    app.pickupLoaderSetup = true;
-  }
-}
 
 function isPickupPanelVisible(app) {
   const panel = app?.dom?.pickupPanel;
   return !!(panel && !panel.hasAttribute("hidden"));
 }
 
-function showPickupLoader(app) {
-  if (app?.dom?.pickupLoadingOverlay) {
-    app.dom.pickupLoadingOverlay.removeAttribute("hidden");
-  }
+function showPickupLoader() {
+  pickupState.loader.visible = true;
 }
 
-function hidePickupLoader(app) {
-  if (app?.dom?.pickupLoadingOverlay) {
-    app.dom.pickupLoadingOverlay.setAttribute("hidden", "");
-  }
+function hidePickupLoader() {
+  pickupState.loader.visible = false;
 }
 
 function maybeShowPickupLoader(app) {
@@ -53,7 +32,7 @@ function maybeShowPickupLoader(app) {
     return;
   }
   if (isPickupPanelVisible(app)) {
-    showPickupLoader(app);
+    showPickupLoader();
   }
 }
 
@@ -61,25 +40,12 @@ function setPickupLoaderStep(app, stepIndex, { force = false } = {}) {
   if (!app) {
     return;
   }
-  ensurePickupLoader(app);
   const steps = PICKUP_LOADER_STEPS;
   const normalized = Math.max(0, Math.min(stepIndex, steps.length - 1));
-  const current = typeof app.pickupLoaderCurrentStep === "number" ? app.pickupLoaderCurrentStep : 0;
-  if (!force && normalized < current) {
+  if (!force && normalized < pickupState.loader.step) {
     return;
   }
-  app.pickupLoaderCurrentStep = normalized;
-  const { message } = steps[normalized] || steps[0];
-  if (app.dom.pickupLoadingText) {
-    app.dom.pickupLoadingText.textContent = message;
-  }
-  const list = app.dom.pickupLoaderSteps;
-  if (list) {
-    list.querySelectorAll("li").forEach((item, index) => {
-      item.classList.toggle("current", index === normalized);
-      item.classList.toggle("done", index < normalized);
-    });
-  }
+  pickupState.loader.step = normalized;
   app.pickupLoaderCompleted = normalized >= steps.length - 1;
   if (!app.pickupLoaderCompleted) {
     maybeShowPickupLoader(app);
@@ -92,17 +58,16 @@ function completePickupLoader(app) {
   }
   setPickupLoaderStep(app, PICKUP_LOADER_STEPS.length - 1, { force: true });
   app.pickupLoaderCompleted = true;
-  hidePickupLoader(app);
+  hidePickupLoader();
 }
 
 export function resetPickupLoader(app) {
   if (!app) {
     return;
   }
-  ensurePickupLoader(app);
   app.pickupLoaderCompleted = false;
   setPickupLoaderStep(app, 0, { force: true });
-  hidePickupLoader(app);
+  hidePickupLoader();
 }
 
 const PICKUP_DEFAULT_FIELDS = {
@@ -125,72 +90,6 @@ function normalizeFilterValue(value) {
     return ALL_FILTER_VALUE;
   }
   return normalizeGenreValue(raw);
-}
-
-function getFilterOptions() {
-  return [{ value: ALL_FILTER_VALUE, label: "すべて" }].concat(
-    GENRE_OPTIONS.map((label) => ({ value: label, label }))
-  );
-}
-
-function getPickupFilterButtons(app) {
-  const container = app?.dom?.pickupTabs;
-  if (!container) {
-    return [];
-  }
-  return Array.from(container.querySelectorAll("button[data-genre]"))
-    .filter((button) => button instanceof HTMLButtonElement);
-}
-
-function renderPickupFilterTabs(app) {
-  const container = app?.dom?.pickupTabs;
-  if (!container) {
-    return;
-  }
-  container.innerHTML = "";
-  container.setAttribute("role", "tablist");
-  getFilterOptions().forEach((option, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "pickup-tab";
-    button.dataset.genre = option.value;
-    button.textContent = option.label;
-    button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", "false");
-    button.tabIndex = index === 0 ? 0 : -1;
-    container.appendChild(button);
-  });
-}
-
-function updatePickupFilterUi(app) {
-  const buttons = getPickupFilterButtons(app);
-  if (!buttons.length) {
-    return false;
-  }
-  const active = normalizeFilterValue(app?.pickupActiveFilter);
-  let matched = false;
-  buttons.forEach((button) => {
-    const value = normalizeFilterValue(button.dataset.genre);
-    const isActive = !matched && value === active;
-    button.classList.toggle("is-active", isActive);
-    button.setAttribute("aria-selected", String(isActive));
-    button.tabIndex = isActive ? 0 : -1;
-    if (isActive) {
-      matched = true;
-    }
-  });
-  if (!matched) {
-    const [first] = buttons;
-    if (first) {
-      first.classList.add("is-active");
-      first.setAttribute("aria-selected", "true");
-      first.tabIndex = 0;
-      const previous = normalizeFilterValue(app.pickupActiveFilter);
-      app.pickupActiveFilter = ALL_FILTER_VALUE;
-      return previous !== ALL_FILTER_VALUE;
-    }
-  }
-  return false;
 }
 
 function getFilteredPickupEntries(app) {
@@ -238,53 +137,12 @@ function buildPickupLogDetails(uid, question, genre) {
   return `UID: ${normalizedUid}, Genre: ${normalizedGenre}, Q: ${truncated}`;
 }
 
-function ensureGenreOptions(select) {
-  if (!(select instanceof HTMLSelectElement)) {
-    return;
-  }
-  const existingValues = new Set(Array.from(select.options).map((option) => option.value));
-  GENRE_OPTIONS.forEach((label) => {
-    if (existingValues.has(label)) {
-      return;
-    }
-    const option = document.createElement("option");
-    option.value = label;
-    option.textContent = label;
-    select.appendChild(option);
-  });
-}
-
-function ensureSelectValue(select, value) {
-  if (!(select instanceof HTMLSelectElement)) {
-    return;
-  }
-  const normalized = String(value || "");
-  if (!normalized) {
-    return;
-  }
-  const exists = Array.from(select.options).some((option) => option.value === normalized);
-  if (!exists) {
-    const option = document.createElement("option");
-    option.value = normalized;
-    option.textContent = normalized;
-    select.appendChild(option);
-  }
-}
-
-function hidePickupAlert(app) {
-  if (app.dom.pickupAlert) {
-    app.dom.pickupAlert.hidden = true;
-    app.dom.pickupAlert.textContent = "";
-  }
+function hidePickupAlert() {
+  pickupState.alert = "";
 }
 
 function showPickupAlert(app, message) {
-  if (app.dom.pickupAlert) {
-    app.dom.pickupAlert.textContent = message;
-    app.dom.pickupAlert.hidden = !message;
-  } else if (message) {
-    console.warn("pickup alert:", message);
-  }
+  pickupState.alert = message || "";
 }
 
 function normalizePickupEntry(uid, record) {
@@ -330,7 +188,6 @@ function applyPickupSnapshot(app, value) {
   app.pickupEntries = list;
   app.pickupLoaded = true;
   syncPickupSelectionFromEntries(app);
-  updatePickupFilterUi(app);
   renderPickupList(app);
   if (!wasLoaded) {
     setPickupLoaderStep(app, 3);
@@ -395,215 +252,42 @@ export function renderPickupList(app) {
 
 function ensurePickupStates(app) {
   ensurePickupSelectionState(app);
-  if (!app.pickupAddState) {
-    app.pickupAddState = { submitting: false, lastFocused: null };
-  }
   if (!app.pickupEditState) {
-    app.pickupEditState = { uid: "", submitting: false, lastFocused: null };
+    app.pickupEditState = { uid: "", lastFocused: null };
   }
   if (!app.pickupConfirmState) {
-    app.pickupConfirmState = { uid: "", submitting: false, lastFocused: null, question: "", genre: "" };
+    app.pickupConfirmState = { uid: "", lastFocused: null, question: "", genre: "" };
   }
-}
-
-function setupPickupAddDialog(app) {
-  if (app.pickupAddDialogSetup) {
-    return;
-  }
-  const dialog = app.dom.pickupAddDialog;
-  if (!dialog) {
-    return;
-  }
-  dialog.addEventListener("click", (event) => {
-    const target = event.target instanceof HTMLElement ? event.target : null;
-    if (!target || !target.dataset.dialogDismiss) {
-      return;
-    }
-    event.preventDefault();
-    if (app.pickupAddState?.submitting) {
-      return;
-    }
-    closePickupAddDialog(app);
-  });
-  dialog.addEventListener("keydown", (event) => {
-    // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-    const activeElement = document.activeElement;
-    const isInputFocused = activeElement && (
-      activeElement.tagName === "INPUT" ||
-      activeElement.tagName === "TEXTAREA" ||
-      activeElement.isContentEditable
-    );
-    
-    // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (app.pickupAddState?.submitting) {
-        return;
-      }
-      closePickupAddDialog(app);
-      return;
-    }
-    
-    // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-    if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      return;
-    }
-    
-    // N でダイアログを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      event.preventDefault();
-      if (app.pickupAddState?.submitting) {
-        return;
-      }
-      closePickupAddDialog(app);
-    }
-  });
-  app.pickupAddDialogSetup = true;
 }
 
 export function openPickupAddDialog(app, event) {
   ensurePickupStates(app);
-  setupPickupAddDialog(app);
-  const dialog = app.dom.pickupAddDialog;
-  if (!dialog) {
-    return;
-  }
-  const state = app.pickupAddState;
   const trigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : document.activeElement;
-  state.lastFocused = trigger instanceof HTMLElement ? trigger : null;
-  state.submitting = false;
-  ensureGenreOptions(app.dom.pickupGenreSelect);
-  if (app.dom.pickupGenreSelect instanceof HTMLSelectElement && !app.dom.pickupGenreSelect.value) {
-    const first = app.dom.pickupGenreSelect.options[0];
-    if (first) {
-      app.dom.pickupGenreSelect.value = first.value;
-    }
-  }
-  dialog.hidden = false;
-  const focusTarget = app.dom.pickupQuestionInput || dialog.querySelector("textarea, input");
-  if (focusTarget instanceof HTMLElement) {
-    focusTarget.focus();
-  }
+  app.pickupAddLastFocused = trigger instanceof HTMLElement ? trigger : null;
+  // 打ちかけの質問とジャンルは、閉じても残す（前と同じ）
+  pickupState.add.open = true;
+  pickupState.add.submitting = false;
+  focusById("op-pickup-question");
 }
 
 export function closePickupAddDialog(app) {
-  const dialog = app.dom.pickupAddDialog;
-  if (!dialog) {
+  if (!pickupState.add.open) {
     return;
   }
-  dialog.hidden = true;
-  if (app.dom.pickupAddCancelButton instanceof HTMLButtonElement) {
-    app.dom.pickupAddCancelButton.removeAttribute("disabled");
+  pickupState.add.open = false;
+  pickupState.add.submitting = false;
+  const lastFocused = app.pickupAddLastFocused;
+  app.pickupAddLastFocused = null;
+  if (lastFocused instanceof HTMLElement) {
+    lastFocused.focus();
   }
-  const state = app.pickupAddState;
-  if (state?.lastFocused instanceof HTMLElement) {
-    state.lastFocused.focus();
-  }
-  if (state) {
-    state.submitting = false;
-    state.lastFocused = null;
-  }
-}
-
-function setupPickupEditDialog(app) {
-  if (app.pickupEditDialogSetup) {
-    return;
-  }
-  const dialog = app.dom.pickupEditDialog;
-  if (!dialog) {
-    return;
-  }
-  dialog.querySelectorAll("[data-dialog-dismiss]").forEach((element) => {
-    element.addEventListener("click", () => closePickupEditDialog(app));
-  });
-  dialog.addEventListener("keydown", (event) => {
-    // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-    const activeElement = document.activeElement;
-    const isInputFocused = activeElement && (
-      activeElement.tagName === "INPUT" ||
-      activeElement.tagName === "TEXTAREA" ||
-      activeElement.isContentEditable
-    );
-    
-    // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closePickupEditDialog(app);
-      return;
-    }
-    
-    // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-    if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      return;
-    }
-    
-    // N でダイアログを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      event.preventDefault();
-      closePickupEditDialog(app);
-    }
-  });
-  app.pickupEditDialogSetup = true;
-}
-
-function setupPickupConfirmDialog(app) {
-  if (app.pickupConfirmDialogSetup) {
-    return;
-  }
-  const dialog = app.dom.pickupConfirmDialog;
-  if (!dialog) {
-    return;
-  }
-  dialog.querySelectorAll("[data-dialog-dismiss]").forEach((element) => {
-    element.addEventListener("click", () => closePickupConfirmDialog(app));
-  });
-  dialog.addEventListener("keydown", (event) => {
-    // 入力欄に入力中はESC以外の単キーボードショートカット（修飾キーを使わないもの、Shiftを使うもの）は反応しないようにする
-    const activeElement = document.activeElement;
-    const isInputFocused = activeElement && (
-      activeElement.tagName === "INPUT" ||
-      activeElement.tagName === "TEXTAREA" ||
-      activeElement.isContentEditable
-    );
-    
-    // ESCキーは常に有効（フルスクリーン解除などで使用されるため）
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closePickupConfirmDialog(app);
-      return;
-    }
-    
-    // 入力欄にフォーカスがある場合は、単キーボードショートカットを無効化
-    if (isInputFocused && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      return;
-    }
-    
-    // N でダイアログを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
-      event.preventDefault();
-      closePickupConfirmDialog(app);
-    }
-  });
-  app.pickupConfirmDialogSetup = true;
 }
 
 export function applyInitialPickupState(app) {
   ensurePickupStates(app);
-  ensureGenreOptions(app.dom.pickupGenreSelect);
-  ensureGenreOptions(app.dom.pickupEditGenre);
-  if (app.dom.pickupGenreSelect instanceof HTMLSelectElement && !app.dom.pickupGenreSelect.value) {
-    const first = app.dom.pickupGenreSelect.options[0];
-    if (first) {
-      app.dom.pickupGenreSelect.value = first.value;
-    }
-  }
-  renderPickupFilterTabs(app);
-  if (!app.pickupActiveFilter) {
-    app.pickupActiveFilter = ALL_FILTER_VALUE;
-  }
-  app.pickupActiveFilter = normalizeFilterValue(app.pickupActiveFilter);
-  updatePickupFilterUi(app);
-  hidePickupAlert(app);
+  app.pickupActiveFilter = resolveFilter(app.pickupActiveFilter);
+  pickupState.filter = app.pickupActiveFilter;
+  hidePickupAlert();
   renderPickupList(app);
 }
 
@@ -614,8 +298,6 @@ export function applyInitialPickupState(app) {
  */
 export function startPickupListener(app) {
   setPickupLoaderStep(app, 1);
-  setupPickupEditDialog(app);
-  setupPickupConfirmDialog(app);
   app.pickupPanelActive = true;
   if (app.latestPickupSnapshot !== undefined) {
     applyPickupSnapshot(app, app.latestPickupSnapshot || {});
@@ -639,7 +321,7 @@ export function receivePickupSnapshot(app, value) {
 export function handlePickupSnapshotError(app, error) {
   console.error("Failed to subscribe pickup questions", error);
   showPickupAlert(app, "Pick Up Question の取得に失敗しました。");
-  hidePickupLoader(app);
+  hidePickupLoader();
 }
 
 function setBusy(target, busy) {
@@ -669,116 +351,34 @@ export async function fetchPickupQuestions(app) {
   }
 }
 
-function setPickupFilter(app, value) {
-  const next = normalizeFilterValue(value);
-  const current = normalizeFilterValue(app?.pickupActiveFilter);
+/** 絞り込みの値を、タブにあるもの（無ければ「すべて」）にします。 */
+function resolveFilter(value) {
+  const next = normalizeFilterValue(value || ALL_FILTER_VALUE);
+  return PICKUP_FILTER_TABS.some((tab) => tab.value === next) ? next : ALL_FILTER_VALUE;
+}
+
+/** ジャンルで絞り込みます（タブを押す・←→で移る）。 */
+export function setPickupFilter(app, value) {
+  const next = resolveFilter(value);
+  if (next === app.pickupActiveFilter) {
+    return;
+  }
   app.pickupActiveFilter = next;
-  const changedByUi = updatePickupFilterUi(app);
-  if (changedByUi || next !== current) {
-    renderPickupList(app);
-  }
+  pickupState.filter = next;
+  renderPickupList(app);
 }
 
-export function handlePickupFilterClick(app, event) {
-  if (!event) {
-    return;
-  }
-  const target = event.target instanceof Element ? event.target : null;
-  if (!target) {
-    return;
-  }
-  const button = target.closest("button[data-genre]");
-  if (!(button instanceof HTMLButtonElement)) {
-    return;
-  }
-  const value = button.dataset.genre || ALL_FILTER_VALUE;
-  setPickupFilter(app, value);
-  button.focus();
-}
-
-export function handlePickupFilterKeydown(app, event) {
-  if (!event) {
-    return;
-  }
-  const target = event.target;
-  if (!(target instanceof HTMLButtonElement) || !target.dataset.genre) {
-    return;
-  }
-  const buttons = getPickupFilterButtons(app);
-  if (!buttons.length) {
-    return;
-  }
-  const currentIndex = buttons.indexOf(target);
-  if (currentIndex === -1) {
-    return;
-  }
-  let handled = false;
-  let nextIndex = currentIndex;
-  switch (event.key) {
-    case "ArrowRight":
-    case "ArrowDown":
-      nextIndex = (currentIndex + 1) % buttons.length;
-      handled = true;
-      break;
-    case "ArrowLeft":
-    case "ArrowUp":
-      nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
-      handled = true;
-      break;
-    case "Home":
-      nextIndex = 0;
-      handled = true;
-      break;
-    case "End":
-      nextIndex = buttons.length - 1;
-      handled = true;
-      break;
-    case " ":
-    case "Space":
-    case "Spacebar":
-    case "Enter":
-      event.preventDefault();
-      setPickupFilter(app, target.dataset.genre || ALL_FILTER_VALUE);
-      return;
-    default:
-      break;
-  }
-  if (!handled) {
-    return;
-  }
-  event.preventDefault();
-  const nextButton = buttons[nextIndex];
-  if (nextButton) {
-    nextButton.focus();
-    setPickupFilter(app, nextButton.dataset.genre || ALL_FILTER_VALUE);
-  }
-}
-
-export async function handlePickupFormSubmit(app, event) {
-  event.preventDefault();
+export async function handlePickupFormSubmit(app) {
   ensurePickupStates(app);
-  hidePickupAlert(app);
-  const questionInput = app.dom.pickupQuestionInput;
-  const genreSelect = app.dom.pickupGenreSelect;
-  const submitButton = event.submitter instanceof HTMLButtonElement ? event.submitter : null;
-  const cancelButton = app.dom.pickupAddCancelButton instanceof HTMLButtonElement ? app.dom.pickupAddCancelButton : null;
-  const addState = app.pickupAddState || null;
-  const question = questionInput ? questionInput.value.trim() : "";
+  hidePickupAlert();
+  const question = pickupState.add.question.trim();
   if (!question) {
     showPickupAlert(app, "質問内容を入力してください。");
-    if (questionInput) {
-      questionInput.focus();
-    }
+    focusById("op-pickup-question");
     return;
   }
-  const genre = genreSelect ? normalizeGenreValue(genreSelect.value) : "その他";
-  setBusy(submitButton, true);
-  if (cancelButton) {
-    cancelButton.setAttribute("disabled", "true");
-  }
-  if (addState) {
-    addState.submitting = true;
-  }
+  const genre = normalizeGenreValue(pickupState.add.genre);
+  pickupState.add.submitting = true;
   try {
     const now = Date.now();
     const uid =
@@ -801,9 +401,7 @@ export async function handlePickupFormSubmit(app, event) {
     }
     await update(ref(database), updates);
     app.api?.logAction?.("PICKUP_ADD", buildPickupLogDetails(uid, question, genre));
-    if (questionInput) {
-      questionInput.value = "";
-    }
+    pickupState.add.question = "";
     app.pickupSelectedId = uid;
     app.pickupSelectedEntry = {
       uid,
@@ -820,90 +418,49 @@ export async function handlePickupFormSubmit(app, event) {
     app.toast("Pick Up Question の追加に失敗しました。", "error");
     showPickupAlert(app, "Pick Up Question の追加に失敗しました。もう一度お試しください。");
   } finally {
-    setBusy(submitButton, false);
-    if (cancelButton) {
-      cancelButton.removeAttribute("disabled");
-    }
-    if (addState) {
-      addState.submitting = false;
-    }
+    pickupState.add.submitting = false;
   }
 }
 
 export function openPickupEditDialog(app, entry, triggerButton) {
   ensurePickupStates(app);
-  setupPickupEditDialog(app);
-  const dialog = app.dom.pickupEditDialog;
-  if (!dialog) {
-    return;
-  }
   const state = app.pickupEditState;
   state.uid = entry.uid;
-  state.submitting = false;
   state.lastFocused = triggerButton || document.activeElement;
-  if (app.dom.pickupEditQuestion) {
-    app.dom.pickupEditQuestion.value = entry.question;
-  }
-  if (app.dom.pickupEditGenre) {
-    ensureGenreOptions(app.dom.pickupEditGenre);
-    ensureSelectValue(app.dom.pickupEditGenre, entry.genre);
-    app.dom.pickupEditGenre.value = entry.genre;
-  }
-  dialog.hidden = false;
-  const focusTarget = app.dom.pickupEditQuestion || dialog.querySelector("textarea, input");
-  if (focusTarget instanceof HTMLElement) {
-    focusTarget.focus();
-  }
+  pickupState.edit = { open: true, question: entry.question, genre: entry.genre, submitting: false };
+  focusById("op-pickup-edit-question");
 }
 
 export function closePickupEditDialog(app) {
-  const dialog = app.dom.pickupEditDialog;
-  if (!dialog) {
+  if (!pickupState.edit.open) {
     return;
   }
-  dialog.hidden = true;
-  if (app.dom.pickupEditSaveButton) {
-    setBusy(app.dom.pickupEditSaveButton, false);
-  }
-  if (app.dom.pickupEditCancelButton) {
-    app.dom.pickupEditCancelButton.removeAttribute("disabled");
-  }
+  pickupState.edit.open = false;
+  pickupState.edit.submitting = false;
   if (app.pickupEditState?.lastFocused instanceof HTMLElement) {
     app.pickupEditState.lastFocused.focus();
   }
   if (app.pickupEditState) {
     app.pickupEditState.uid = "";
-    app.pickupEditState.submitting = false;
     app.pickupEditState.lastFocused = null;
   }
 }
 
-export async function handlePickupEditSubmit(app, event) {
-  event.preventDefault();
+export async function handlePickupEditSubmit(app) {
   ensurePickupStates(app);
   const state = app.pickupEditState;
   if (!state?.uid) {
     closePickupEditDialog(app);
     return;
   }
-  const questionInput = app.dom.pickupEditQuestion;
-  const genreSelect = app.dom.pickupEditGenre;
-  const saveButton = app.dom.pickupEditSaveButton;
-  const cancelButton = app.dom.pickupEditCancelButton;
-  const question = questionInput ? questionInput.value.trim() : "";
+  const question = pickupState.edit.question.trim();
   if (!question) {
     showPickupAlert(app, "質問内容を入力してください。");
-    if (questionInput) {
-      questionInput.focus();
-    }
+    focusById("op-pickup-edit-question");
     return;
   }
-  const genre = genreSelect ? normalizeGenreValue(genreSelect.value) : "その他";
-  state.submitting = true;
-  setBusy(saveButton, true);
-  if (cancelButton) {
-    cancelButton.setAttribute("disabled", "true");
-  }
+  const genre = normalizeGenreValue(pickupState.edit.genre);
+  pickupState.edit.submitting = true;
   try {
     const now = Date.now();
     const existing = Array.isArray(app.pickupEntries)
@@ -947,11 +504,7 @@ export async function handlePickupEditSubmit(app, event) {
   } catch (error) {
     console.error("Failed to update pickup question", error);
     app.toast("Pick Up Question の更新に失敗しました。", "error");
-    setBusy(saveButton, false);
-    if (cancelButton) {
-      cancelButton.removeAttribute("disabled");
-    }
-    state.submitting = false;
+    pickupState.edit.submitting = false;
   }
 }
 
@@ -985,45 +538,21 @@ export function handlePickupActionDelete(app, uid) {
 
 export function confirmPickupDelete(app, entry, triggerButton) {
   ensurePickupStates(app);
-  setupPickupConfirmDialog(app);
-  const dialog = app.dom.pickupConfirmDialog;
-  if (!dialog) {
-    return;
-  }
-  const message = app.dom.pickupConfirmMessage;
   const state = app.pickupConfirmState;
   state.uid = entry.uid;
   state.question = entry.question;
   state.genre = entry.genre;
   state.lastFocused = triggerButton || document.activeElement;
-  state.submitting = false;
-  if (message) {
-    const snippet = entry.question.length > 40 ? `${entry.question.slice(0, 40)}…` : entry.question;
-    message.textContent = `「${snippet}」を削除しますか？`;
-  }
-  dialog.hidden = false;
-  const acceptButton = app.dom.pickupConfirmAcceptButton;
-  if (acceptButton) {
-    acceptButton.removeAttribute("disabled");
-    acceptButton.focus();
-  }
-  if (app.dom.pickupConfirmCancelButton) {
-    app.dom.pickupConfirmCancelButton.removeAttribute("disabled");
-  }
+  pickupState.confirm = { open: true, message: pickupDeleteMessage(entry.question), submitting: false };
+  focusById("op-pickup-confirm-accept-button");
 }
 
 export function closePickupConfirmDialog(app) {
-  const dialog = app.dom.pickupConfirmDialog;
-  if (!dialog) {
+  if (!pickupState.confirm.open) {
     return;
   }
-  dialog.hidden = true;
-  if (app.dom.pickupConfirmAcceptButton) {
-    setBusy(app.dom.pickupConfirmAcceptButton, false);
-  }
-  if (app.dom.pickupConfirmCancelButton) {
-    app.dom.pickupConfirmCancelButton.removeAttribute("disabled");
-  }
+  pickupState.confirm.open = false;
+  pickupState.confirm.submitting = false;
   const state = app.pickupConfirmState;
   if (state?.lastFocused instanceof HTMLElement) {
     state.lastFocused.focus();
@@ -1033,7 +562,6 @@ export function closePickupConfirmDialog(app) {
     state.question = "";
     state.genre = "";
     state.lastFocused = null;
-    state.submitting = false;
   }
 }
 
@@ -1044,13 +572,7 @@ export async function handlePickupDelete(app) {
     closePickupConfirmDialog(app);
     return;
   }
-  const acceptButton = app.dom.pickupConfirmAcceptButton;
-  const cancelButton = app.dom.pickupConfirmCancelButton;
-  state.submitting = true;
-  setBusy(acceptButton, true);
-  if (cancelButton) {
-    cancelButton.setAttribute("disabled", "true");
-  }
+  pickupState.confirm.submitting = true;
   try {
     const eventIdRaw = app.state?.activeEventId;
     const eventId = eventIdRaw ? String(eventIdRaw).trim() : "";
@@ -1101,10 +623,6 @@ export async function handlePickupDelete(app) {
   } catch (error) {
     console.error("Failed to delete pickup question", error);
     app.toast("Pick Up Question の削除に失敗しました。", "error");
-    setBusy(acceptButton, false);
-    if (cancelButton) {
-      cancelButton.removeAttribute("disabled");
-    }
-    state.submitting = false;
+    pickupState.confirm.submitting = false;
   }
 }

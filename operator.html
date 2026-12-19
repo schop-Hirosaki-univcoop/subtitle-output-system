@@ -302,75 +302,14 @@
             </div>
           </div>
           <div class="module-body pickup-body">
-            <div id="op-pickup-loading-overlay" class="loading-overlay" aria-live="polite" hidden>
-              <div class="loading-backdrop"></div>
-              <div class="loading-panel" role="status" aria-label="読み込み中">
-                <div class="spinner" aria-hidden="true"></div>
-                <div class="loading-text"><span id="op-pickup-loading-text">Pick Upパネルを初期化しています…</span></div>
-                <div class="loading-sub">数秒かかる場合があります</div>
-                <ol id="op-pickup-loader-steps" class="loader-steps" aria-label="Pick Up 初期化ステップ"></ol>
-              </div>
-            </div>
-            <div id="op-pickup-alert" class="hub-alert" role="alert" hidden></div>
-            <div id="op-pickup-tabs" class="pickup-tabs" role="tablist" aria-label="ジャンルで絞り込む"></div>
+            <!-- 読み込み中の表示・知らせ・ジャンルのタブは Vue（PickupFilters.vue） -->
+            <div id="op-pickup-filters-root" class="vue-contents"></div>
             <div class="cards-scroll">
               <!-- 一覧は Vue（PickupList.vue） -->
               <div id="op-pickup-list-root" class="vue-contents"></div>
             </div>
-            <div id="op-pickup-edit-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-pickup-edit-dialog-title" hidden>
-              <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-              <div class="modal-panel">
-                <div class="modal-header">
-                  <h2 id="op-pickup-edit-dialog-title">Pick Up Question を編集</h2>
-                </div>
-                <form id="op-pickup-edit-form" class="modal-form">
-                  <div class="modal-body">
-                    <div class="modal-field">
-                      <label for="op-pickup-edit-question">質問内容</label>
-                      <textarea id="op-pickup-edit-question" class="input" rows="6" required data-autofocus></textarea>
-                    </div>
-                    <div class="modal-field">
-                      <label for="op-pickup-edit-genre">ジャンル</label>
-                      <select id="op-pickup-edit-genre" class="input" required></select>
-                    </div>
-                  </div>
-                  <div class="modal-footer">
-                    <button type="button" class="btn btn-ghost" id="op-pickup-edit-cancel-button">キャンセル</button>
-                    <button type="submit" class="btn btn-primary" id="op-pickup-edit-save-button">更新</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-            <div id="op-pickup-confirm-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-pickup-confirm-dialog-title" hidden>
-              <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-              <div class="modal-panel">
-                <div class="modal-header">
-                  <h2 id="op-pickup-confirm-dialog-title">確認</h2>
-                </div>
-                <div class="modal-body">
-                  <p id="op-pickup-confirm-message"></p>
-                </div>
-                <div class="modal-footer">
-                  <button type="button" class="btn btn-ghost" id="op-pickup-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                  <button type="button" class="btn btn-danger" id="op-pickup-confirm-accept-button">削除する</button>
-                </div>
-              </div>
-            </div>
-            <div id="op-pickup-confirm-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-pickup-confirm-dialog-title" hidden>
-              <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-              <div class="modal-panel">
-                <div class="modal-header">
-                  <h2 id="op-pickup-confirm-dialog-title">確認</h2>
-                </div>
-                <div class="modal-body">
-                  <p id="op-pickup-confirm-message"></p>
-                </div>
-                <div class="modal-footer">
-                  <button type="button" class="btn btn-ghost" id="op-pickup-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                  <button type="button" class="btn btn-danger" id="op-pickup-confirm-accept-button">削除する</button>
-                </div>
-              </div>
-            </div>
+            <!-- 編集と削除の確認のダイアログは Vue（PickupDialogs.vue） -->
+            <div id="op-pickup-dialogs-root" class="vue-contents"></div>
           </div>
           <!-- 一覧の下の操作は Vue（PickupActionBar.vue） -->
           <div id="op-pickup-action-root" class="vue-contents"></div>
@@ -430,30 +369,8 @@
     </div>
   </div>
 
-  <div id="op-pickup-add-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-pickup-add-dialog-title" hidden>
-    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-    <div class="modal-panel">
-      <form id="op-pickup-form" class="modal-form">
-        <div class="modal-header">
-          <h2 id="op-pickup-add-dialog-title">Pick Up Question を追加</h2>
-        </div>
-        <div class="modal-body pickup-add-body">
-          <div class="modal-field">
-            <label for="op-pickup-question">質問内容</label>
-            <textarea id="op-pickup-question" class="input" rows="6" placeholder="質問内容" required data-autofocus></textarea>
-          </div>
-          <div class="modal-field">
-            <label for="op-pickup-genre">ジャンル</label>
-            <select id="op-pickup-genre" class="input" required></select>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="op-pickup-add-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-          <button type="submit" class="btn btn-primary">追加</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <!-- Vue: PickupAddDialog.vue -->
+  <div id="op-pickup-add-dialog-root" class="vue-contents"></div>
 
   <!-- Vue: SideTelopDialog.vue -->
   <div id="side-telop-dialog-root" class="vue-contents"></div>
