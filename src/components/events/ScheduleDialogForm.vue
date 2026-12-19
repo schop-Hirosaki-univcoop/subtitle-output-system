@@ -106,7 +106,7 @@
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
-      <button type="submit" class="btn btn-primary" :disabled="state.submitting">{{ isEdit ? '保存' : '追加' }}</button>
+      <button type="submit" class="btn btn-primary" :disabled="state.submitting">{{ isEdit ? '更新' : '追加' }}</button>
     </div>
   </form>
 </template>

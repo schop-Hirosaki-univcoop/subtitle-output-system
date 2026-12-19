@@ -1552,7 +1552,7 @@ export class EventAdminApp {
     }
     const submitButton = this.dom.eventForm.querySelector("button[type='submit']");
     if (submitButton) {
-      submitButton.textContent = mode === "edit" ? "保存" : "追加";
+      submitButton.textContent = mode === "edit" ? "更新" : "追加";
     }
     this.openDialog(this.dom.eventDialog);
   }
