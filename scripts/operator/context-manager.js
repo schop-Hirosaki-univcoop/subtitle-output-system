@@ -247,10 +247,7 @@ export class ContextManager {
     }
 
     if (this.app.isAuthorized) {
-      if (this.app.dom.mainContainer) {
-        this.app.dom.mainContainer.style.display = "";
-        this.app.dom.mainContainer.hidden = false;
-      }
+      if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = false;
       telopControlsState.shown = true;
     }
 
