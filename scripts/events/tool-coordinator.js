@@ -96,8 +96,8 @@ export class ToolCoordinator {
     return this.operator.preloadGlobals();
   }
 
-  setDrawerState(state) {
-    return this.operator.setDrawerState(state);
+  setToolPanelsActive(state) {
+    return this.operator.setToolPanelsActive(state);
   }
 
   buildOperatorContextSignature(context = {}) {

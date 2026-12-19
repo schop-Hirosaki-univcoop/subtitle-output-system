@@ -148,7 +148,7 @@ export class OperatorToolManager {
    * @param {{ dictionary?: boolean, logs?: boolean }} param0
    * @returns {Promise<void>}
    */
-  async setDrawerState({ dictionary, logs }) {
+  async setToolPanelsActive({ dictionary, logs }) {
     const needsDictionary = typeof dictionary === "boolean";
     const needsLogs = typeof logs === "boolean";
     if (!needsDictionary && !needsLogs) {
@@ -165,7 +165,7 @@ export class OperatorToolManager {
 
     if (typeof dictionary === "boolean") {
       try {
-        app.toggleDictionaryDrawer(dictionary, false);
+        app.setDictionaryPanelActive(dictionary);
       } catch (error) {
         logError("Failed to toggle dictionary drawer", error);
       }
@@ -173,7 +173,7 @@ export class OperatorToolManager {
 
     if (typeof logs === "boolean") {
       try {
-        app.toggleLogsDrawer(logs, false);
+        app.setLogsPanelActive(logs);
       } catch (error) {
         logError("Failed to toggle logs drawer", error);
       }

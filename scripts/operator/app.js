@@ -116,8 +116,7 @@ const MODULE_METHOD_GROUPS = [
     module: Dictionary,
     methods: [
       "fetchDictionary",
-      "applyInitialDictionaryState",
-      "toggleDictionaryDrawer",
+      "setDictionaryPanelActive",
       "addTerm",
       "openDictionaryAddDialog",
       "closeDictionaryAddDialog",
@@ -181,8 +180,7 @@ const MODULE_METHOD_GROUPS = [
     methods: [
       "fetchLogs",
       "scheduleRenderLogs",
-      "applyInitialLogsState",
-      "toggleLogsDrawer",
+      "setLogsPanelActive",
       "startLogsUpdateMonitor"
     ]
   },
@@ -340,8 +338,6 @@ export class OperatorApp {
     this.schedulesBranch = {};
     this.isAuthorized = false;
     this.dictionaryLoaded = false;
-    this.preferredDictionaryOpen = false;
-    this.preferredLogsOpen = false;
     this.logsLoaded = false;
     this.logsLoaderCompleted = false;
     this.logsLoaderHasData = false;
@@ -446,8 +442,6 @@ export class OperatorApp {
     this.applyPreferredSubTab();
     this.refreshActionPanel();
     this.attachRenderMonitor();
-    this.applyInitialDictionaryState();
-    this.applyInitialLogsState();
     this.displayMonitor.probeAsset().catch(() => {});
     onAuthStateChanged(auth, (user) => {
       this.authManager.handleAuthState(user);

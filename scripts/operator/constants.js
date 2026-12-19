@@ -14,6 +14,4 @@ export const GAS_API_URL = EMULATOR_ENABLED ? EMULATOR_SETTINGS.gasUrl : PRODUCT
 export const GENRE_ALL_VALUE = "all";
 export const GENRE_OPTIONS = ["学び", "活動", "暮らし", "食・スポット", "移動・季節", "その他"];
 
-export const DICTIONARY_STATE_KEY = "telop-ops-dictionary-open";
-export const LOGS_STATE_KEY = "telop-ops-logs-open";
 export const QUESTIONS_SUBTAB_KEY = "telop-ops-questions-subtab";
