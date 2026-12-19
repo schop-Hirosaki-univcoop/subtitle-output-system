@@ -1,7 +1,7 @@
-<!-- ScheduleConflictForm.vue: 日程の競合のダイアログの中身（#flow-schedule-conflict-dialog の .modal-panel にマウントする）。
-     開閉と判定は EventScheduleConflictManager（schedule-conflict-manager.js）が行う -->
+<!-- ScheduleConflictForm.vue: 日程の競合のダイアログの中身（AppDialogs.vue の #flow-schedule-conflict-dialog の中に置く）。
+     開閉と判定は src/events/schedule-conflict.js が行う -->
 <template>
-  <form id="flow-schedule-conflict-form" class="modal-form" @submit.prevent="actions.submit()">
+  <form id="flow-schedule-conflict-form" class="modal-form" @submit.prevent="submitConflict()">
     <div class="modal-header">
       <h2 id="flow-schedule-conflict-title">ディスプレイの日程が異なります</h2>
     </div>
@@ -60,13 +60,12 @@
 import PresenceGroups from "../PresenceGroups.vue";
 import { computed } from "vue";
 import {
-  useScheduleConflictActions,
   scheduleConflictState as state,
   conflictDescription,
   conflictChoices
 } from "../../events/schedule-conflict-state.js";
 
-const actions = useScheduleConflictActions();
+import { submitConflict } from "../../events/schedule-conflict.js";
 const description = computed(() => conflictDescription(state));
 const choices = computed(() => conflictChoices(state));
 </script>

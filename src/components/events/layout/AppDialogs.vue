@@ -16,8 +16,9 @@
     <ScheduleDialogForm />
   </BaseDialog>
 
-  <!-- 中身は ScheduleConflictForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-schedule-conflict-dialog" managed labelledby="flow-schedule-conflict-title" panel-id="flow-schedule-conflict-root">
+  <!-- 背景を押しても閉じない（どうするかを選んでもらう） -->
+  <BaseDialog id="flow-schedule-conflict-dialog" managed persistent labelledby="flow-schedule-conflict-title">
+    <ScheduleConflictForm />
   </BaseDialog>
 
   <div
@@ -25,8 +26,10 @@
     class="flow-consensus-toast"
     role="status"
     aria-live="assertive"
-    hidden
-  ></div>
+    :hidden="!consensusToast.visible"
+  >
+    <ScheduleConsensusToast />
+  </div>
 
   <BaseDialog id="flow-fullscreen-dialog" managed labelledby="flow-fullscreen-dialog-title">
     <div class="modal-header">
@@ -213,6 +216,9 @@
 
 <script setup>
 import EventDialog from "../EventDialog.vue";
+import ScheduleConflictForm from "../ScheduleConflictForm.vue";
+import ScheduleConsensusToast from "../ScheduleConsensusToast.vue";
+import { consensusToastState as consensusToast } from "../../../events/consensus-toast-state.js";
 import ScheduleDialogForm from "../ScheduleDialogForm.vue";
 import { useScheduleDialogActions } from "../../../events/schedule-dialog-state.js";
 

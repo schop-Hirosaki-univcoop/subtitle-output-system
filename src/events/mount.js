@@ -9,9 +9,7 @@ import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vu
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import ChatPanel from "../components/events/ChatPanel.vue";
 import FacultiesPanel from "../components/events/FacultiesPanel.vue";
-import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
-import ScheduleConsensusToast from "../components/events/ScheduleConsensusToast.vue";
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { provideActions } from "./app-actions.js";
@@ -23,7 +21,6 @@ import { GL_INTERNAL_STAFF_KEY } from "./gl-internal-staff-state.js";
 import { GL_CONFIG_KEY } from "./gl-config-state.js";
 import { CHAT_KEY } from "./chat-state.js";
 import { FACULTIES_KEY } from "./faculties-state.js";
-import { SCHEDULE_CONFLICT_KEY } from "./schedule-conflict-state.js";
 import { SCHEDULE_DIALOG_KEY } from "./schedule-dialog-state.js";
 import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-state.js";
 
@@ -107,9 +104,6 @@ export function mountEventsUi(app, doc = document) {
   const internalStaffRegistrationActions = {
     submit: () => void app.submitInternalStaffRegistration()
   };
-  const scheduleConflictActions = {
-    submit: () => void app.scheduleConflictManager.handleSubmit()
-  };
   const mounts = [
     ["events-stepper-root", FlowStepper],
     ["events-sidebar-selection-root", SidebarSelection],
@@ -119,7 +113,6 @@ export function mountEventsUi(app, doc = document) {
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
     ["keyboard-help-dialog-root", KeyboardHelpDialog],
     ["gl-faculties-root", FacultiesPanel],
-    ["flow-schedule-conflict-root", ScheduleConflictForm],
     ["flow-internal-staff-registration-root", InternalStaffRegistrationForm]
   ];
   const vueApps = mountAll(doc, mounts, [
@@ -128,11 +121,8 @@ export function mountEventsUi(app, doc = document) {
     [GL_INTERNAL_STAFF_KEY, glInternalStaffActions],
     [GL_CONFIG_KEY, glConfigActions],
     [FACULTIES_KEY, app.tools.glFaculties.actions],
-    [SCHEDULE_CONFLICT_KEY, scheduleConflictActions],
     [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
   ]);
-  // 「テロップ操作は○○で進行します」の知らせ（枠は ui-renderer.js が hidden で出し入れする）
-  vueApps.push(mountAt(doc, "flow-schedule-consensus-toast", ScheduleConsensusToast));
   vueApps.push(mountChat(app, doc));
   vueApps.push(
     mountConfirmDialog(doc, {

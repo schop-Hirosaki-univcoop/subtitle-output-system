@@ -32,7 +32,7 @@
 
 ## 4. 画面ごとの役割
 
-### イベント管理画面（`scripts/events/managers/schedule-conflict-manager.js`）
+### イベント管理画面（`src/events/schedule-conflict.js`）
 
 競合の判断とダイアログは、すべてここが担当します。
 

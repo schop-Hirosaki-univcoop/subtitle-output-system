@@ -4,9 +4,6 @@
 import { eventsPanelState } from "../../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../../src/events/schedules-panel-state.js";
 import { chatState } from "../../../src/events/chat-state.js";
-import { setConsensusToast } from "../../../src/events/consensus-toast-state.js";
-
-const SCHEDULE_CONSENSUS_TOAST_MS = 3_000;
 
 /**
  * UI描画クラス
@@ -121,36 +118,6 @@ export class EventUIRenderer {
       schedulesPanelState.selectionNote.highlight = false;
     }, 600);
     document.getElementById("flow-schedule-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  /**
-   * スケジュールコンフリクト状態を更新します。
-   */
-  updateScheduleConflictState() {
-    this.app.scheduleConflictManager.refresh();
-  }
-
-  /**
-   * 日程を確定したときの「テロップ操作は○○で進行します」の知らせを、3秒だけ出します。
-   * 現れる・消える動きは CSS（@starting-style と display の切り替え）が付けるので、ここでは hidden を付け外しするだけ。
-   */
-  showScheduleConsensusToast({ label = "", range = "", byline = "" } = {}) {
-    const toast = this.app.dom.scheduleConsensusToast;
-    if (!toast) {
-      return;
-    }
-    clearTimeout(this.app.scheduleConsensusToastTimer);
-    setConsensusToast({ label, range, byline });
-    toast.hidden = false;
-    this.app.scheduleConsensusToastTimer = setTimeout(() => this.hideScheduleConsensusToast(), SCHEDULE_CONSENSUS_TOAST_MS);
-  }
-
-  /** 知らせを消します（中身は、消える動きの間も残し、次に出すときに入れ替える） */
-  hideScheduleConsensusToast() {
-    clearTimeout(this.app.scheduleConsensusToastTimer);
-    this.app.scheduleConsensusToastTimer = 0;
-    const toast = this.app.dom.scheduleConsensusToast;
-    if (toast) toast.hidden = true;
   }
 }
 

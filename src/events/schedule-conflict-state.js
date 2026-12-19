@@ -1,15 +1,8 @@
 // schedule-conflict-state.js: 日程の競合のダイアログ（ScheduleConflictForm.vue）の状態です。
-// 判定と GAS への依頼は scripts/events/managers/schedule-conflict-manager.js が行い、ここに中身を入れます。
+// 判定と GAS への依頼は src/events/schedule-conflict.js が行い、ここに中身を入れます。
 // 説明の文・選択肢・在席の並べ方は、下の関数で決める（Vue も DOM も使わない）。
-import { reactive, inject } from "vue";
+import { reactive } from "vue";
 import { ensureString } from "../../scripts/shared/text.js";
-
-export const SCHEDULE_CONFLICT_KEY = Symbol("schedule-conflict-actions");
-
-/** 日程の競合のダイアログの操作（submit）。src/events/mount.js が渡す */
-export function useScheduleConflictActions() {
-  return inject(SCHEDULE_CONFLICT_KEY);
-}
 
 /** ディスプレイの日程に合わせる */
 export const CHOICE_FOLLOW = "follow";
