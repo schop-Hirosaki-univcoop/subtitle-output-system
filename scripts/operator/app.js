@@ -41,7 +41,7 @@ import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-session-signature.js";
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
-import { showToast } from "./toast.js";
+import { showToast } from "../../src/operator/toast-state.js";
 import {
   loadAuthPreflightContext,
   preflightContextMatchesUser
@@ -260,7 +260,6 @@ const MODULE_METHOD_GROUPS = [
       "showLoader",
       "updateLoader",
       "hideLoader",
-      "initLoaderSteps",
       "setLoaderStep",
       "finishLoaderSteps"
     ]
@@ -365,7 +364,6 @@ export class OperatorApp {
     if (this.isEmbedded && this.dom.loginContainer) {
       this.dom.loginContainer.style.display = "none";
     }
-    this.loaderStepLabels = this.isEmbedded ? [] : null;
 
     this.lastUpdatedAt = 0;
     this.renderTicker = null;

@@ -194,7 +194,6 @@
                       <div class="spinner" aria-hidden="true"></div>
                       <div class="loading-text"><span id="op-loading-text">初期化中…</span></div>
                       <div class="loading-sub">数秒かかる場合があります</div>
-                      <ol id="op-loader-steps" class="loader-steps" aria-label="初期化ステップ"></ol>
                     </div>
                   </div>
 
@@ -782,6 +781,9 @@
       </div>
     </div>
   </div>
+
+  <!-- テロップ操作の知らせ（トースト）。中身は ToastStack.vue（src/mount-toasts.js がマウントする） -->
+  <div id="op-toast-root" class="vue-contents"></div>
 
   <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
 

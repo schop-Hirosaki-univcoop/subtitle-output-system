@@ -6,6 +6,7 @@ import { mountTelopControls } from "../../src/mount-telop-controls.js";
 import { mountSideTelop } from "../../src/mount-side-telop.js";
 import { mountLogs } from "../../src/mount-logs.js";
 import { mountChannelPresence } from "../../src/mount-channel-presence.js";
+import { mountToasts } from "../../src/mount-toasts.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
 const app = new OperatorApp();
@@ -21,6 +22,8 @@ mountSideTelop(app);
 mountLogs(app);
 // バナーの「オペレーターの選択状況」も Vue が描く
 mountChannelPresence();
+// 知らせ（トースト）も Vue が描く
+mountToasts();
 
 if (typeof window !== "undefined") {
   // 埋め込み先から操作できるよう operatorEmbed API を提供します。

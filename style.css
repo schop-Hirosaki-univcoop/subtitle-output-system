@@ -1484,7 +1484,7 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
 
 .flow-consensus-toast{
   position:fixed;
-  inset:auto 50% 15%;
+  inset:auto auto 15% 50%;
   transform:translateX(-50%) scale(.97);
   display:flex;
   flex-direction:column;
