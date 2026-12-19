@@ -1,7 +1,7 @@
 // index.js: オペレーター画面の初期化とルーティング入口を定義します。
 import { OperatorApp } from "./app.js";
 import { mountOperatorUi } from "../../src/operator/mount.js";
-import { setDictionaryPanelActive } from "./panels/dictionary-panel.js";
+import { initDictionary } from "../../src/operator/dictionary.js";
 import { setLogsPanelActive } from "../../src/operator/logs.js";
 import { toggleSideTelopPanel, initSideTelop } from "../../src/operator/side-telop.js";
 import { watch } from "vue";
@@ -16,6 +16,8 @@ app.init();
 mountOperatorUi(app);
 // 右サイドテロップは、扱っている日程の文言を購読する（ログインしている間）
 initSideTelop();
+// ルビ辞書は、ログインしている間ずっと購読する（パネルと、送出中の表示のルビ）
+initDictionary();
 
 // events の画面で選んでいるもの（文脈）が変わったら、テロップ操作の state に入れる
 watch(
@@ -30,9 +32,11 @@ if (typeof window !== "undefined") {
     waitUntilReady() {
       return app.contextManager.waitUntilReady();
     },
-    /** ルビ辞書・操作ログのパネルを開いた・閉じたとき（events の画面のパネルの切り替えから）。真偽値のものだけ */
-    setToolPanelsActive({ dictionary, logs } = {}) {
-      if (typeof dictionary === "boolean") setDictionaryPanelActive(app, dictionary);
+    /**
+     * 操作ログのパネルを開いた・閉じたとき（events の画面のパネルの切り替えから）。真偽値のときだけ。
+     * ルビ辞書は、ログインしている間ずっと購読している（送出中の表示のルビにも使う）ので、開いたかは使わない
+     */
+    setToolPanelsActive({ logs } = {}) {
       if (typeof logs === "boolean") setLogsPanelActive(logs);
     },
     /** 右サイドテロップの欄を開く（たたんでいれば開く。events の画面の Alt+T から） */

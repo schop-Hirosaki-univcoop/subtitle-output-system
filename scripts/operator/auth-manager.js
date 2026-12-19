@@ -8,8 +8,7 @@ import {
 import * as Questions from "./questions.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
-import * as Dictionary from "./panels/dictionary-panel.js";
-import { startLogs, setLogsPanelActive } from "../../src/operator/logs.js";
+import { startLogs } from "../../src/operator/logs.js";
 import * as UIHelpers from "./ui-helpers.js";
 import { operatorContext } from "../../src/events/operator-embed.js";
 import { questionSources } from "../../src/operator/operator-state.js";
@@ -116,19 +115,14 @@ export class AuthManager {
       this.app.questionSource.setEvent((this.app.state?.activeEventId || ""));
       this.app.startQuestionStatusStream();
       this.app.startScheduleMetadataStreams();
-      // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）
-      Dictionary.startDictionaryListener(this.app);
       // 初期化時にchannelAssignmentをクリアして、古い割り当て情報が表示されないようにする
       if (this.app.state) {
         this.app.state.channelAssignment = null;
       }
       this.app.displayMonitor.startSessions();
       this.app.displayMonitor.startPresence();
-      // ルビ辞書と操作ログは、パネルを開いたときに読む（setDictionaryPanelActive・logs.js の setLogsPanelActive）。
-      // ログインの前から開いていれば、ここで読む
       UIHelpers.finishLoaderSteps(this.app, "準備完了");
       UIHelpers.hideLoader(this.app);
-      Dictionary.setDictionaryPanelActive(this.app, !this.app.dom.dictionaryPanel?.hidden);
       this.app.toast(`ようこそ、${user.displayName || ""}さん`, "success");
       // 操作ログの更新の見張りを始める（パネルを開いていれば、ここでログを取る）
       startLogs();
@@ -180,8 +174,6 @@ export class AuthManager {
     }
     this.app.isAuthorized = false;
     this.app.operatorIdentity = { uid: "", email: "", displayName: "" };
-    this.app.dictionaryLoaded = false;
-    Dictionary.setDictionaryPanelActive(this.app, false);
     this.app.cleanupRealtime();
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
     UIHelpers.showLoader(this.app, "サインイン状態を確認しています…");

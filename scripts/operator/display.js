@@ -1,4 +1,5 @@
 // display.js: テロップ表示画面への状態配信やレンダリング制御を担います。
+import { enabledDictionaryEntries } from "../../src/operator/dictionary.js";
 import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
 import { isPickUpQuestion } from "./question-list-model.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
@@ -187,7 +188,7 @@ export function refreshRenderSummary(app) {
 
 /** 帯の「オンエア」の題と質問を書きます（ルビの HTML か、escape した文字）。 */
 function renderNowShowingSummary(app, now, phase = "") {
-  const dictionaryEntries = Array.isArray(app.dictionaryEntries) ? app.dictionaryEntries : [];
+  const dictionaryEntries = enabledDictionaryEntries.value;
   if (!now) {
     telopControlsState.titleHtml = "（送出なし）";
     telopControlsState.questionHtml = "";

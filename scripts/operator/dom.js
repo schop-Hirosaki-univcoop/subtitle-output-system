@@ -41,9 +41,6 @@ function resolve(id) {
 export function queryDom() {
   return {
     mainContainer: resolve("main-container"),
-    dictionaryPanel: resolve("dictionary-panel"),
-    pickupPanel: resolve("pickup-panel"),
-    logsPanel: resolve("logs-panel"),
     cardsContainer: resolve("questions-cards"),
     dictionaryOpenAddButton: resolve("dictionary-open-add-button"),
     editDialog: resolve("edit-dialog"),

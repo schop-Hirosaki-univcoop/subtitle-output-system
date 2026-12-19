@@ -2,9 +2,9 @@
   ダイアログはパネルの中に重ねる（modal--inline）。Esc で閉じる。編集と確認は N でも閉じる（入力欄にいるときは Esc だけ） -->
 <template>
   <ToolLoader
-    :visible="state.loader.visible"
+    :visible="view.loader.visible"
     :steps="DICTIONARY_LOADER_STEPS"
-    :step="state.loader.step"
+    :step="view.loader.step"
     steps-label="辞書の初期化ステップ"
   />
   <BaseDialog id="op-dictionary-confirm-dialog" labelledby="op-dictionary-confirm-dialog-title" variant="inline" :hidden="!state.confirm.open" @dismiss="actions.answerConfirm(false)" @keydown="onKeydown($event, () => actions.answerConfirm(false), true)">
@@ -69,6 +69,7 @@
 import BaseDialog from "../BaseDialog.vue";
 import ToolLoader from './ToolLoader.vue';
 import { dictionaryState as state, useDictionaryDialogsActions, DICTIONARY_LOADER_STEPS } from '../../operator/dictionary-state.js';
+import { dictionaryView as view } from '../../operator/dictionary.js';
 import { closeOnDialogKey as onKeydown } from '../../operator/dialog-keys.js';
 
 const actions = useDictionaryDialogsActions();

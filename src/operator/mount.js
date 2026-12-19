@@ -28,7 +28,7 @@ import { SIDE_TELOP_KEY } from "./side-telop-state.js";
 import { LOGS_KEY } from "./logs-state.js";
 import { CHANNEL_BANNER_KEY } from "./channel-banner-state.js";
 import { resolveNormalScheduleKey, loadingUids, loadingUidStates } from "../../scripts/operator/questions.js";
-import * as Dictionary from "../../scripts/operator/panels/dictionary-panel.js";
+import { dictionaryListActions, dictionaryDialogActions } from "./dictionary.js";
 import { logsActions } from "./logs.js";
 import { pickupActions, pickupListActions } from "./pickup.js";
 import * as Questions from "../../scripts/operator/questions.js";
@@ -87,24 +87,8 @@ function mountQuestionList(app, doc) {
 /** ルビ辞書と Pick Up Question の一覧・操作のバー・ダイアログ */
 function mountToolLists(app, doc) {
   const actions = {
-    dictionary: {
-      select: (id) => Dictionary.selectDictionaryEntry(app, id),
-      toggle: (id, checked) => Dictionary.toggleDictionaryEntry(app, id, checked),
-      toggleAll: (checked) => Dictionary.toggleAllDictionaryEntries(app, checked),
-      edit: (id) => Dictionary.handleDictionaryEdit(app, id),
-      remove: () => void Dictionary.handleDictionaryDelete(app),
-      removeSelection: () => void Dictionary.handleDictionaryBatchDelete(app),
-      enable: () => void Dictionary.handleDictionaryEnable(app),
-      disable: () => void Dictionary.handleDictionaryDisable(app)
-    },
+    dictionary: dictionaryListActions,
     pickup: pickupListActions
-  };
-  const dictionaryDialogs = {
-    submitAdd: () => void Dictionary.addTerm(app),
-    closeAdd: () => Dictionary.closeDictionaryAddDialog(app),
-    submitEdit: () => void Dictionary.handleDictionaryEditSubmit(app),
-    closeEdit: () => Dictionary.closeDictionaryEditDialog(app),
-    answerConfirm: (accepted) => Dictionary.answerDictionaryConfirm(app, accepted)
   };
   return mountAll(
     doc,
@@ -120,7 +104,7 @@ function mountToolLists(app, doc) {
     ],
     [
       [TOOL_LISTS_KEY, actions],
-      [DICTIONARY_DIALOGS_KEY, dictionaryDialogs],
+      [DICTIONARY_DIALOGS_KEY, dictionaryDialogActions],
       [PICKUP_KEY, pickupActions]
     ]
   );
