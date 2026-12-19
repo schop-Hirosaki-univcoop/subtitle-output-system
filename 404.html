@@ -188,6 +188,22 @@
         padding: var(--padding-surface);
         border-radius: var(--radius-surface);
       }
+      /* 外枠はカードと同じ大きさにし、二重に取らない（全体の body.op-theme と同じ強さでは読む順で負けるので、クラスを2つ重ねる） */
+      body.op-theme.not-found-page {
+        padding: var(--padding-surface);
+      }
+      .not-found-main {
+        padding: 0;
+      }
+      /* フッターは本文の後ろに置く（固定すると本文に重なる） */
+      body.op-theme.not-found-page .site-footer {
+        position: static;
+        transform: none;
+        margin: var(--space-section) auto;
+      }
+      body.op-theme.not-found-page::after {
+        display: none;
+      }
     }
   </style>
 </head>

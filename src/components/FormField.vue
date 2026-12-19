@@ -71,7 +71,10 @@ const dataAttributes = computed(() => {
 </script>
 
 <style scoped>
+/* 狭い画面で見出しが折り返しても、印は縮めず1行のまま */
 .field-tag{
+  flex:none;
+  white-space:nowrap;
   display:inline-flex;
   align-items:center;
   justify-content:center;

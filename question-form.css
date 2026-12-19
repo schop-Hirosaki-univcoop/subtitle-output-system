@@ -1,5 +1,6 @@
 /* question-form.css: 質問投稿フォーム固有のレイアウトとコンポーネントスタイルをまとめた定義ファイルです。 */
-body.question-form-page{
+/* 全体の body.op-theme（style.css）と同じ強さだと、ビルドしたページでは読む順で負けるので、クラスを2つ重ねる */
+body.op-theme.question-form-page{
   /* 参加者向けのフォームは、本文も入力欄と同じ 16px（スマホで読みやすく） */
   font-size:var(--font-size-input);
   height:auto;
@@ -11,7 +12,7 @@ body.question-form-page{
 }
 
 /* 画面の下に固定したフッターと重ならないように、最後に逃げの場所を置く */
-body.question-form-page::after{
+body.op-theme.question-form-page::after{
   content:"";
   display:block;
   block-size:4rem;
@@ -159,6 +160,21 @@ body.question-form-page::after{
   position:static;
   transform:none;
   margin:var(--space-section) auto;
+}
+
+/* タッチの画面では、入力欄とボタンを指で押しやすい大きさにする（高さ 44px 以上） */
+@media (pointer: coarse){
+  .question-form-page .input,
+  .question-form-page .btn{
+    padding:var(--padding-touch);
+    border-radius:var(--radius-touch);
+  }
+  /* チェックボックスは、行のどこを押してもチェックできる枠にする */
+  .question-form-page .checkbox-label{
+    padding:var(--padding-touch);
+    border:var(--border-width) solid var(--color-border);
+    border-radius:var(--radius-touch);
+  }
 }
 
 @media (max-width: 32em){
