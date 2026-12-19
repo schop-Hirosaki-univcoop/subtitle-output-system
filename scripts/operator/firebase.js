@@ -40,13 +40,10 @@ import {
   PICKUP_QUESTIONS_PATH,
   QUESTION_INTAKE_EVENTS_PATH,
   QUESTION_INTAKE_SCHEDULES_PATH,
-  QUESTION_INTAKE_TOKENS_PATH,
   LOGS_UPDATE_SIGNAL_PATH,
   DICTIONARY_PATH,
   OPERATOR_CHAT_MESSAGES_PATH,
-  OPERATOR_CHAT_READS_PATH,
   GL_EVENTS_PATH,
-  GL_SLUG_INDEX_PATH,
   GL_FACULTY_CATALOG_PATH,
   OPERATOR_PRESENCE_PATH,
   operatorPresenceEventPath,
@@ -79,13 +76,10 @@ export const displayPresenceRootRef = ref(database, DISPLAY_PRESENCE_PATH);
 export const pickupQuestionsRef = ref(database, PICKUP_QUESTIONS_PATH);
 export const questionIntakeEventsRef = ref(database, QUESTION_INTAKE_EVENTS_PATH);
 export const questionIntakeSchedulesRef = ref(database, QUESTION_INTAKE_SCHEDULES_PATH);
-export const questionIntakeTokensRef = ref(database, QUESTION_INTAKE_TOKENS_PATH);
 export const updateTriggerRef = ref(database, LOGS_UPDATE_SIGNAL_PATH);
 export const dictionaryRef = ref(database, DICTIONARY_PATH);
 export const operatorChatMessagesRef = ref(database, OPERATOR_CHAT_MESSAGES_PATH);
-export const operatorChatReadsRef = ref(database, OPERATOR_CHAT_READS_PATH);
 export const glIntakeEventsRef = ref(database, GL_EVENTS_PATH);
-export const glIntakeSlugIndexRef = ref(database, GL_SLUG_INDEX_PATH);
 export const glIntakeFacultyCatalogRef = ref(database, GL_FACULTY_CATALOG_PATH);
 /** すべてのイベントの在席（自分の古い在席をまとめて消すときに読む） */
 export const operatorPresenceRootRef = ref(database, OPERATOR_PRESENCE_PATH);

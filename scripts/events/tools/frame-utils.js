@@ -1,6 +1,6 @@
 // tools/frame-utils.js: iframe連携やウィンドウメッセージングの補助処理を提供します。
 /**
- * 埋め込み用 iframe や外部ツール DOM を初期化し、ログイン画面を排除して運用モードに整えます。
+ * オペレーター画面を埋め込みで動かす準備をします（DOM の id の接頭辞 op- と、ドロワーの初期状態）。
  * すでに初期化済みの場合は何もせず、SSR環境では副作用を避けます。
  * @param {{ operatorTool?: Element|null }} dom
  */
@@ -15,21 +15,6 @@ export function prepareEmbeddedFrames(dom) {
       html.dataset.operatorEmbedPrefix = "op-";
     }
   }
-
-  const ensurePrepared = (element, loginSelector) => {
-    if (!element || element.dataset.prepared === "true") {
-      return;
-    }
-    element.dataset.prepared = "true";
-    if (loginSelector) {
-      const loginElement = element.querySelector(loginSelector);
-      if (loginElement) {
-        loginElement.remove();
-      }
-    }
-  };
-
-  ensurePrepared(dom?.operatorTool, "#op-login-container");
 
   if (document.body) {
     document.body.classList.add("dictionary-collapsed", "logs-collapsed");
