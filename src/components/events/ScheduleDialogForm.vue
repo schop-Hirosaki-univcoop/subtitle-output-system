@@ -90,11 +90,10 @@
           name="schedule-end"
           class="input"
           type="time"
-          :min="form.start || null"
           required
         >
       </div>
-      <p class="modal-helper">開始から終了の時刻は参加者の案内に使用されます。</p>
+      <p class="modal-helper">開始から終了の時刻は参加者の案内に使用されます。終了が開始より前の時刻なら、翌日の時刻になります（夜の部など）。</p>
       <div class="modal-field">
         <label class="checkbox-label">
           <input id="flow-schedule-recruit-gl-input" v-model="form.recruitGl" name="schedule-recruit-gl" class="checkbox" type="checkbox">
