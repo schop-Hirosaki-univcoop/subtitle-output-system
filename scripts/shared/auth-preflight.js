@@ -4,6 +4,7 @@ import {
   auth as sharedAuth,
   onAuthStateChanged as sharedOnAuthStateChanged
 } from "./firebase/client.js";
+import { GAS_ACTIONS } from "./gas-actions.js";
 
 const STORAGE_KEY = "sos:authPreflightContext";
 const CONTEXT_VERSION = 1;
@@ -194,7 +195,7 @@ export async function runAuthPreflight({
   let ensureAdminResponse = null;
   try {
     report("ensureAdmin", "start");
-    ensureAdminResponse = await api.apiPost({ action: "ensureAdmin" });
+    ensureAdminResponse = await api.apiPost({ action: GAS_ACTIONS.ENSURE_ADMIN });
     report("ensureAdmin", "success");
   } catch (error) {
     report("ensureAdmin", "error", { code: "ENSURE_ADMIN_FAILED", message: error?.message || null });

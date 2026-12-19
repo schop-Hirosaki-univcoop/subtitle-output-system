@@ -11,6 +11,7 @@ import {
 import { appendAuthDebugLog, replayAuthDebugLog } from "../../shared/auth-debug-log.js";
 import { logError } from "../helpers.js";
 import { goToLogin } from "../../shared/routes.js";
+import { GAS_ACTIONS } from "../../shared/gas-actions.js";
 
 const AUTH_RESUME_FALLBACK_DELAY_MS = 4_000;
 
@@ -357,7 +358,7 @@ export class EventAuthManager {
       return;
     }
     try {
-      const response = await this.api.apiPost({ action: "ensureAdmin" });
+      const response = await this.api.apiPost({ action: GAS_ACTIONS.ENSURE_ADMIN });
       this.app.setSuperAdmin(response?.isSuperAdmin === true);
     } catch (error) {
       const rawMessage = error instanceof Error ? error.message : String(error || "");

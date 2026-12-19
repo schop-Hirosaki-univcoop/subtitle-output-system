@@ -6,6 +6,7 @@ import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { parseActiveSchedule, parseLockResponse } from "../shared/schedule-conflict.js";
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
+import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;
@@ -564,7 +565,7 @@ export class ChannelManager {
       const expectedScheduleKey =
         takeover && knownAssignment && knownAssignment.eventId === normalizedEvent ? knownAssignment.scheduleKey : "";
       const response = await this.app.api.apiPost({
-        action: "lockDisplaySchedule",
+        action: GAS_ACTIONS.LOCK_DISPLAY_SCHEDULE,
         eventId: normalizedEvent,
         scheduleId: normalizedSchedule,
         scheduleLabel: label,

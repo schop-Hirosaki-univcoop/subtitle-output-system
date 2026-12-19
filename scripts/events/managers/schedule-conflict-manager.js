@@ -28,6 +28,7 @@ import {
   CHOICE_FOLLOW,
   CHOICE_RELEASE
 } from "../../../src/events/schedule-conflict-state.js";
+import { GAS_ACTIONS } from "../../shared/gas-actions.js";
 
 export class EventScheduleConflictManager {
   constructor(app) {
@@ -187,7 +188,7 @@ export class EventScheduleConflictManager {
       this.assignment && this.assignment.eventId === eventId ? this.assignment.scheduleKey : "";
     try {
       const response = await this.app.api.apiPost({
-        action: "lockDisplaySchedule",
+        action: GAS_ACTIONS.LOCK_DISPLAY_SCHEDULE,
         eventId,
         scheduleId: normalizedScheduleId,
         scheduleLabel: ensureString(schedule?.label) || normalizedScheduleId,

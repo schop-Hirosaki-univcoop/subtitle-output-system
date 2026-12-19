@@ -7,6 +7,7 @@ import {
 } from "../shared/auth-preflight.js";
 import * as Questions from "./questions.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
 /**
  * 認証管理クラス
@@ -72,7 +73,7 @@ export class AuthManager {
       if (shouldEnsureAdmin) {
         this.app.setLoaderStep(2, "必要な権限を同期しています…");
         try {
-          await this.app.api.apiPost({ action: "ensureAdmin" });
+          await this.app.api.apiPost({ action: GAS_ACTIONS.ENSURE_ADMIN });
         } catch (error) {
           const rawMessage = error instanceof Error ? error.message : String(error || "");
           let message = "管理者権限の同期に失敗しました。時間をおいて再度お試しください。";

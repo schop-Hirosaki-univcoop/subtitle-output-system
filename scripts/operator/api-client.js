@@ -1,5 +1,6 @@
 // api-client.js: バックエンドAPIとの通信ラッパーを実装し、REST呼び出しを標準化します。
 import { GAS_API_URL } from "./constants.js";
+import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
 export function createApiClient(authInstance, onAuthStateChanged) {
   /**
@@ -77,7 +78,7 @@ export function createApiClient(authInstance, onAuthStateChanged) {
   async function logAction(actionName, details = "") {
     try {
       await apiPost({
-        action: "logAction",
+        action: GAS_ACTIONS.LOG_ACTION,
         action_type: actionName,
         details
       });
