@@ -6,7 +6,6 @@ import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import ChatPanel from "../components/events/ChatPanel.vue";
-import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
@@ -16,7 +15,6 @@ import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
 import { CHAT_KEY } from "./chat-state.js";
-import { FACULTIES_KEY } from "./faculties-state.js";
 import { SCHEDULE_DIALOG_KEY } from "./schedule-dialog-state.js";
 import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-state.js";
 
@@ -85,12 +83,10 @@ export function mountEventsUi(app, doc = document) {
     ["events-sidebar-tools-root", SidebarTools],
     ["events-header-actions-root", HeaderActions],
     ["keyboard-help-dialog-root", KeyboardHelpDialog],
-    ["gl-faculties-root", FacultiesPanel],
     ["flow-internal-staff-registration-root", InternalStaffRegistrationForm]
   ];
   const vueApps = mountAll(doc, mounts, [
     [EVENTS_SHELL_KEY, actions],
-    [FACULTIES_KEY, app.tools.glFaculties.actions],
     [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
   ]);
   vueApps.push(mountChat(app, doc));

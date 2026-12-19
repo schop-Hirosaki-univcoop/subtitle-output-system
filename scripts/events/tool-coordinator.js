@@ -3,7 +3,6 @@ import { presenceState } from "../../src/events/presence-state.js";
 import { logError } from "./helpers.js";
 import { OperatorToolManager } from "./panels/operator-panel.js";
 import { PANEL_CONFIG } from "./config.js";
-import { GlFacultyAdminManager } from "./panels/gl-faculties-panel.js";
 import { prepareEmbeddedFrames, resetEmbeddedFrames } from "./tools/frame-utils.js";
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
@@ -12,7 +11,6 @@ export class ToolCoordinator {
   constructor(app) {
     this.app = app;
     this.operator = new OperatorToolManager(app);
-    this.glFaculties = new GlFacultyAdminManager(app);
     // 日程の選択が変わったが、まだ埋め込みツールへ反映していない（ツールのパネルを開いたときに反映する）
     this.pendingSync = false;
     this.lastOperatorContextSignature = null;
@@ -22,14 +20,12 @@ export class ToolCoordinator {
     resetEmbeddedFrames();
     this.pendingSync = false;
     this.operator.resetFlowState();
-    this.glFaculties.resetFlowState();
     this.prepareFrames();
     this.lastOperatorContextSignature = null;
   }
 
   resetContext(options) {
     this.pendingSync = false;
-    this.glFaculties.resetContext(options);
     this.lastOperatorContextSignature = null;
     this.syncOperatorContext({
       context: {
