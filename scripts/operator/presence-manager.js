@@ -1,5 +1,5 @@
 // presence-manager.js: オペレーター画面で、このイベントの在席（operatorPresence/{eventId}）を読みます。
-// 自分の在席を書くのは events の画面（scripts/events/managers/firebase-manager.js の syncHostPresence）だけ。
+// 自分の在席を書くのは events の画面（src/composables/useHostPresence.js）だけ。
 // オペレーター画面はいつも events の画面に埋め込まれていて、扱う日程も events の画面で確定したものなので、
 // ここでは書かない（以前は両方が書き、同じ場所を使って互いに消していた。B26）。
 // 読んだ在席は、バナーの「オペレーターの選択状況」（ui-renderer.js）と日程の競合の判定（channel-manager.js）に使う。

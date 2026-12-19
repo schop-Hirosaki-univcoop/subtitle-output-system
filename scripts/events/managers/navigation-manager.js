@@ -24,6 +24,15 @@ export class EventNavigationManager {
     selectionState.activePanel = value;
   }
 
+  /** 日程を確定してテロップ操作へ進む途中の行き先（src/events/selection-state.js） */
+  get pendingNavigationTarget() {
+    return selectionState.pendingTarget;
+  }
+
+  set pendingNavigationTarget(value) {
+    selectionState.pendingTarget = String(value || "");
+  }
+
   constructor(app) {
     this.app = app;
     

@@ -45,7 +45,7 @@ export function derivePresenceScheduleKey(eventId, payload = {}, entryId = "") {
 
 /**
  * 在席（operatorPresence/{eventId}/{entryId}）を、読む側で使う形にします。
- * 書くのは events の画面の syncHostPresence だけ（scripts/events/managers/firebase-manager.js）。
+ * 書くのは events の画面だけ（src/composables/useHostPresence.js）。
  * 日程は、確定した日程（scheduleId）が無ければ、選んでいる日程（selectedScheduleId）にする。
  * @param {string} eventId 読んでいるイベント
  * @param {string} entryId 在席のキー（sessionId）

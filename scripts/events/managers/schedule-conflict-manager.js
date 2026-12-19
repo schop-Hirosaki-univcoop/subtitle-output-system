@@ -12,6 +12,8 @@
 // ダイアログの中身は ScheduleConflictForm.vue が scheduleConflictState から描く。
 
 import { dialogState, isDialogOpen } from "../../../src/events/dialog-state.js";
+import { operatorPresenceEntries } from "../../../src/events/presence-state.js";
+import { buildConflictPresenceEntries } from "../../../src/lib/presence-entries.js";
 import { onValue, getActiveScheduleRef } from "../../shared/firebase/client.js";
 import { logError } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
@@ -313,11 +315,13 @@ export class EventScheduleConflictManager {
   }
 
   getPresenceEntries() {
-    const eventId = this.app.selectedEventId;
-    const scheduleMap = new Map((this.app.schedules || []).map((schedule) => [schedule.id, schedule]));
-    const selfUid = ensureString(this.app.currentUser?.uid);
     try {
-      return this.app.firebaseManager.buildPresenceEntries(eventId, scheduleMap, selfUid).entries || [];
+      return buildConflictPresenceEntries(
+        operatorPresenceEntries.value,
+        this.app.schedules,
+        this.app.selectedEventId,
+        this.app.currentUser?.uid
+      );
     } catch (error) {
       logError("Failed to build presence entries", error);
       return [];
@@ -416,7 +420,7 @@ export class EventScheduleConflictManager {
         return;
       }
       if (choice === CHOICE_RELEASE) {
-        this.app.setHostCommittedSchedule("", { reason: "release-schedule", sync: true, force: true });
+        this.app.setHostCommittedSchedule("");
         this.finish();
         return;
       }
@@ -458,12 +462,7 @@ export class EventScheduleConflictManager {
     if (this.app.selectedScheduleId !== schedule.id) {
       this.app.selectSchedule(schedule.id);
     }
-    this.app.setHostCommittedSchedule(schedule.id, {
-      schedule,
-      reason: "conflict-follow",
-      sync: true,
-      force: true
-    });
+    this.app.setHostCommittedSchedule(schedule.id, { schedule });
     const tools = this.app.tools;
     if (tools) {
       tools.prepareContextForSelection?.();
