@@ -88,7 +88,8 @@ function parseDateTime(value) {
   return parsed;
 }
 
-function formatPrintDate(value, formatter) {
+/** 正しい日時なら formatter で文字にする（日付にも時刻にも使う。正しくなければ ""） */
+function formatValidDate(value, formatter) {
   if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
     return "";
   }
@@ -324,9 +325,9 @@ function buildEventSelectionPrintHtml(
     const endDate = parseDateTime(schedule?.endAt);
     const fallbackDate = parseDateTime(schedule?.date);
     return (
-      formatPrintDate(startDate, dateFormatter) ||
-      formatPrintDate(fallbackDate, dateFormatter) ||
-      formatPrintDate(endDate, dateFormatter) ||
+      formatValidDate(startDate, dateFormatter) ||
+      formatValidDate(fallbackDate, dateFormatter) ||
+      formatValidDate(endDate, dateFormatter) ||
       ""
     );
   };
@@ -334,7 +335,7 @@ function buildEventSelectionPrintHtml(
   const resolveScheduleTime = (schedule, key) => {
     const rawValue = key === "start" ? schedule?.startAt || schedule?.date : schedule?.endAt;
     const parsed = parseDateTime(rawValue);
-    return formatPrintTime(parsed, timeFormatter) || extractTimePart(rawValue);
+    return formatValidDate(parsed, timeFormatter) || extractTimePart(rawValue);
   };
 
   const eventSections = eventList
