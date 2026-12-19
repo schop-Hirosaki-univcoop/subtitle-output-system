@@ -1,6 +1,6 @@
 <!-- KeyboardHelpDialog.vue: キーボード操作の一覧（? かヘッダーの「キーボード操作」で開く）。開閉は EventAdminApp の openDialog・closeDialog -->
 <template>
-  <BaseDialog id="keyboard-help-dialog" labelledby="keyboard-help-dialog-title" ref="dialog" panel-class="kbd-help">
+  <BaseDialog id="keyboard-help-dialog" managed labelledby="keyboard-help-dialog-title" ref="dialog" panel-class="kbd-help">
     <div class="modal-header">
       <h2 id="keyboard-help-dialog-title">キーボード操作</h2>
     </div>

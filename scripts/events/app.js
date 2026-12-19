@@ -19,6 +19,7 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { dialogState, openDialog as openDialogState, closeDialog as closeDialogState } from "../../src/events/dialog-state.js";
 import { selectionState, selectedEvent, selectedSchedule, activePanel } from "../../src/events/selection-state.js";
 import { eventsPanelState } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState } from "../../src/events/schedules-panel-state.js";
@@ -132,6 +133,11 @@ export class EventAdminApp {
     return isScheduleSelectionCommitted(this.hostCommittedScheduleId, this.selectedScheduleId);
   }
 
+  /** 開いているダイアログの要素（src/events/dialog-state.js。無ければ null） */
+  get activeDialog() {
+    return dialogState.activeId ? document.getElementById(dialogState.activeId) : null;
+  }
+
   /** ログインしている人（src/events/auth-state.js。書き換えるのは src/services/events-auth.js だけ） */
   get currentUser() {
     return authState.user;
@@ -192,8 +198,6 @@ export class EventAdminApp {
     this.lastScheduleLocation = "";
     this.lastScheduleStartTime = "";
     this.lastScheduleEndTime = "";
-    this.activeDialog = null;
-    this.lastFocused = null;
     this.confirmResolver = null;
     this.confirmDialogState = createConfirmDialogState();
     this.redirectingToIndex = false;
@@ -1537,32 +1541,28 @@ export class EventAdminApp {
     });
   }
 
+  /**
+   * ダイアログを開きます（出し入れとフォーカスは BaseDialog.vue の managed が、src/events/dialog-state.js を見て行う）。
+   * ほかのダイアログが開いていれば、先に閉じる（閉じたときの後始末をするため）。
+   * @param {HTMLElement | null} element
+   */
   openDialog(element) {
     if (!element) return;
-    if (this.activeDialog && this.activeDialog !== element) {
-      this.closeDialog(this.activeDialog);
+    const active = this.activeDialog;
+    if (active && active !== element) {
+      this.closeDialog(active);
     }
-    this.activeDialog = element;
-    this.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    element.removeAttribute("hidden");
-    const focusTarget = element.querySelector("[data-autofocus]") || element.querySelector("input, button, select, textarea");
-    if (focusTarget instanceof HTMLElement) {
-      requestAnimationFrame(() => focusTarget.focus());
-    }
+    openDialogState(element.id);
   }
 
+  /**
+   * ダイアログを閉じ、閉じたときの後始末をします。
+   * @param {HTMLElement | null} element
+   */
   closeDialog(element) {
     if (!element) return;
-    if (!element.hasAttribute("hidden")) {
-      element.setAttribute("hidden", "");
-    }
     if (this.activeDialog === element) {
-      const toFocus = this.lastFocused;
-      this.activeDialog = null;
-      this.lastFocused = null;
-      if (toFocus && typeof toFocus.focus === "function") {
-        toFocus.focus();
-      }
+      closeDialogState(element.id);
       // 他のダイアログ表示中に保留していた日程の競合ダイアログを、ここで出す
       if (element !== this.dom.scheduleConflictDialog && this.scheduleConflictManager) {
         queueMicrotask(() => this.scheduleConflictManager.refresh());
