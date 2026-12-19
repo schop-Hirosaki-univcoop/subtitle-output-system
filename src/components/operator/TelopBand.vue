@@ -18,12 +18,11 @@
     </div>
     <div class="tab-group tab-group--genre">
       <span class="tab-group__label">ジャンル</span>
-      <div class="genre-tabs" role="tablist" aria-label="ジャンル">
+      <div class="chip-tabs" role="tablist" aria-label="ジャンル">
         <button
           v-for="tab in GENRE_TABS"
           :key="tab.value"
-          class="genre-tab-button"
-          :class="{ active: isGenreActive(tab.value) }"
+          class="chip-tab"
           type="button"
           role="tab"
           :aria-selected="isGenreActive(tab.value) ? 'true' : 'false'"
@@ -35,12 +34,11 @@
     </div>
     <div class="tab-group tab-group--sub">
       <span class="tab-group__label">質問種別</span>
-      <div class="sub-tabs" role="tablist" aria-label="質問種別">
+      <div class="chip-tabs" role="tablist" aria-label="質問種別">
         <button
           v-for="tab in SUB_TABS"
           :key="tab.value"
-          class="sub-tab-button"
-          :class="{ active: state.subTab === tab.value }"
+          class="chip-tab"
           type="button"
           role="tab"
           :aria-selected="state.subTab === tab.value ? 'true' : 'false'"

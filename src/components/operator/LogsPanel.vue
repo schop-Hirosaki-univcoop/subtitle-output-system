@@ -10,7 +10,7 @@
       <button class="btn btn-ghost btn-sm" type="button" @click="actions.refresh()">再読み込み</button>
     </div>
   </div>
-  <div class="module-body logs-body">
+  <div class="module-body tool-body logs-body">
     <div class="loading-overlay" aria-live="polite" :hidden="!state.loader.visible">
       <div class="loading-backdrop"></div>
       <div class="loading-panel" role="status" aria-label="読み込み中">

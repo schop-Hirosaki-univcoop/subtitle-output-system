@@ -8,13 +8,12 @@
     steps-label="Pick Up 初期化ステップ"
   />
   <div class="hub-alert" role="alert" :hidden="!state.alert">{{ state.alert }}</div>
-  <div ref="tablist" class="pickup-tabs" role="tablist" aria-label="ジャンルで絞り込む" @keydown="onKeydown">
+  <div ref="tablist" class="chip-tabs" role="tablist" aria-label="ジャンルで絞り込む" @keydown="onKeydown">
     <button
       v-for="tab in PICKUP_FILTER_TABS"
       :key="tab.value"
       type="button"
-      class="pickup-tab"
-      :class="{ 'is-active': tab.value === state.filter }"
+      class="chip-tab"
       role="tab"
       :data-genre="tab.value"
       :aria-selected="tab.value === state.filter ? 'true' : 'false'"
