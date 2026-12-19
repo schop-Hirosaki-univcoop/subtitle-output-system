@@ -254,7 +254,7 @@ export class EventAuthManager {
       this.chatStartedForUser = null;
       this.app.setSuperAdmin(false);
       this.app.chat.handleAuthChange(null);
-      this.app.startChatReadListener(null);
+      this.app.chatReads.startListener(null);
     }
     this.app.updateUserLabel();
     
@@ -344,7 +344,7 @@ export class EventAuthManager {
     }
     this.chatStartedForUser = user;
     this.app.chat.handleAuthChange(user);
-    this.app.startChatReadListener(user);
+    this.app.chatReads.startListener(user);
   }
 
   /**
