@@ -1,6 +1,6 @@
 <!-- AppDialogs.vue: events の画面とテロップ操作のダイアログの枠（中身は別の部品）。まだ中身の部品は、それぞれの場所に別の Vue のアプリとしてマウントされる（src/events/mount.js・src/operator/mount.js）。この部品は状態を持たず描き直さないので、その中身を消さない -->
 <template>
-  <BaseDialog id="flow-event-dialog" labelledby="flow-event-dialog-title">
+  <BaseDialog id="flow-event-dialog" managed labelledby="flow-event-dialog-title">
     <form id="flow-event-form">
       <div class="modal-header">
         <h2 id="flow-event-dialog-title">イベントを追加</h2>
@@ -31,11 +31,11 @@
   <div id="keyboard-help-dialog-root"></div>
 
   <!-- 中身は ScheduleDialogForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-schedule-dialog" labelledby="flow-schedule-dialog-title" panel-id="flow-schedule-dialog-root">
+  <BaseDialog id="flow-schedule-dialog" managed labelledby="flow-schedule-dialog-title" panel-id="flow-schedule-dialog-root">
   </BaseDialog>
 
   <!-- 中身は ScheduleConflictForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-schedule-conflict-dialog" labelledby="flow-schedule-conflict-title" panel-id="flow-schedule-conflict-root">
+  <BaseDialog id="flow-schedule-conflict-dialog" managed labelledby="flow-schedule-conflict-title" panel-id="flow-schedule-conflict-root">
   </BaseDialog>
 
   <div
@@ -46,7 +46,7 @@
     hidden
   ></div>
 
-  <BaseDialog id="flow-fullscreen-dialog" labelledby="flow-fullscreen-dialog-title">
+  <BaseDialog id="flow-fullscreen-dialog" managed labelledby="flow-fullscreen-dialog-title">
     <div class="modal-header">
       <h2 id="flow-fullscreen-dialog-title">表示モードを選択</h2>
     </div>
@@ -61,7 +61,7 @@
   </BaseDialog>
 
 
-  <BaseDialog id="print-dialog" labelledby="print-dialog-title" variant="fullscreen" panel-class="modal-panel--print modal-panel--fullscreen">
+  <BaseDialog id="print-dialog" managed labelledby="print-dialog-title" variant="fullscreen" panel-class="modal-panel--print modal-panel--fullscreen">
     <div class="modal-header print-modal__header">
       <div class="print-modal__headline">
         <h2 id="print-dialog-title">印刷</h2>
@@ -219,11 +219,11 @@
   </BaseDialog>
 
   <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
-  <BaseDialog id="flow-confirm-dialog" labelledby="flow-confirm-dialog-title" panel-id="flow-confirm-dialog-root">
+  <BaseDialog id="flow-confirm-dialog" managed labelledby="flow-confirm-dialog-title" panel-id="flow-confirm-dialog-root">
   </BaseDialog>
 
   <!-- 中身は InternalStaffRegistrationForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-internal-staff-registration-dialog" labelledby="flow-internal-staff-registration-dialog-title" persistent panel-id="flow-internal-staff-registration-root" panel-class="modal-panel--large">
+  <BaseDialog id="flow-internal-staff-registration-dialog" managed labelledby="flow-internal-staff-registration-dialog-title" persistent panel-id="flow-internal-staff-registration-root" panel-class="modal-panel--large">
   </BaseDialog>
   <!-- テロップ操作の知らせ（トースト）。中身は ToastStack.vue（src/mount-toasts.js がマウントする） -->
   <div id="op-toast-root" class="vue-contents"></div>

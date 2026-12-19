@@ -1,6 +1,6 @@
 <!-- GlInternalStaffDialog.vue: GL リストの「内部スタッフを追加・編集」のダイアログ。開閉は EventAdminApp の openDialog・closeDialog で行う -->
 <template>
-  <BaseDialog id="gl-internal-staff-dialog" labelledby="gl-internal-staff-dialog-title" ref="dialog">
+  <BaseDialog id="gl-internal-staff-dialog" managed labelledby="gl-internal-staff-dialog-title" ref="dialog">
     <form class="modal-form" novalidate @submit.prevent="actions.submit()">
       <div class="modal-header">
         <h2 id="gl-internal-staff-dialog-title">{{ isEdit ? '内部スタッフを編集' : '内部スタッフを追加' }}</h2>

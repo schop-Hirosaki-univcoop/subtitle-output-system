@@ -11,6 +11,7 @@
 // 状態は this.status の1つの文字列で持つ（evaluateScheduleConflict の戻り値）。
 // ダイアログの中身は ScheduleConflictForm.vue が scheduleConflictState から描く。
 
+import { dialogState, isDialogOpen } from "../../../src/events/dialog-state.js";
 import { onValue, getActiveScheduleRef } from "../../shared/firebase/client.js";
 import { logError } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
@@ -29,6 +30,8 @@ import {
   CHOICE_RELEASE
 } from "../../../src/events/schedule-conflict-state.js";
 import { GAS_ACTIONS } from "../../shared/gas-actions.js";
+
+const CONFLICT_DIALOG_ID = "flow-schedule-conflict-dialog";
 
 export class EventScheduleConflictManager {
   constructor(app) {
@@ -326,13 +329,11 @@ export class EventScheduleConflictManager {
   // ---------------------------------------------------------------------------
 
   isOtherDialogOpen() {
-    const active = this.app.activeDialog;
-    return Boolean(active && active !== this.app.dom.scheduleConflictDialog && !active.hasAttribute("hidden"));
+    return Boolean(dialogState.activeId) && dialogState.activeId !== CONFLICT_DIALOG_ID;
   }
 
   isDialogOpen() {
-    const dialog = this.app.dom.scheduleConflictDialog;
-    return Boolean(dialog && !dialog.hasAttribute("hidden"));
+    return isDialogOpen(CONFLICT_DIALOG_ID);
   }
 
   openDialog({ reason = "" } = {}) {
