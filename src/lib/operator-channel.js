@@ -1,8 +1,8 @@
 // operator-channel.js: テロップ操作が扱っているイベント・日程（チャンネル）と、ディスプレイの割り当てを決める関数です。
 // Vue にも DOM にも Firebase にも依存しない。view は { state: テロップ操作の状態, pageContext: 文脈 }。
-import { normalizeScheduleId, buildScheduleKey, extractScheduleKeyParts } from "../../scripts/shared/channel-paths.js";
-import { ensureString } from "../../scripts/shared/text.js";
-import { derivePresenceScheduleKey } from "../../scripts/shared/presence-keys.js";
+import { normalizeScheduleId, buildScheduleKey, extractScheduleKeyParts } from "./channel-paths.js";
+import { ensureString } from "./text.js";
+import { derivePresenceScheduleKey } from "./presence-keys.js";
 
 /** 在席のラベルを、キーに使える形にする */
 export function sanitizePresenceLabel(value) {

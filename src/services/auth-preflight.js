@@ -1,10 +1,10 @@
 // auth-preflight.js: 認証プリフライト結果の共有とキャッシュ操作をまとめるモジュールです。
-import { createApiClient } from "../../src/services/gas-api.js";
+import { createApiClient } from "./gas-api.js";
 import {
   auth as sharedAuth,
   onAuthStateChanged as sharedOnAuthStateChanged
 } from "./firebase/client.js";
-import { GAS_ACTIONS } from "./gas-actions.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 
 const STORAGE_KEY = "sos:authPreflightContext";
 const CONTEXT_VERSION = 1;

@@ -12,7 +12,7 @@ import {
   parseLogTimestamp,
   getLogLevel
 } from '../src/lib/operator-format.js';
-import { formatScheduleRange } from '../scripts/shared/schedule-range.js';
+import { formatScheduleRange } from '../src/lib/schedule-range.js';
 
 test('escapeHtml escapes HTML special characters', () => {
   assert.equal(escapeHtml('hello'), 'hello');

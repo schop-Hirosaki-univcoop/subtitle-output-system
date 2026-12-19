@@ -1,6 +1,6 @@
 // schedules-data.js: 日程の追加・更新・削除（Realtime Database）です。値は src/lib/schedule-form.js で整えたもの。
-import { database, ref, get, update, getNormalQuestionsByTokens } from "../../scripts/shared/firebase/client.js";
-import { generateShortId } from "../../scripts/shared/admin-utils.js";
+import { database, ref, get, update, getNormalQuestionsByTokens } from "./firebase/client.js";
+import { generateShortId } from "../lib/admin-utils.js";
 import {
   questionIntakeEventPath,
   questionIntakeSchedulePath,
@@ -8,7 +8,7 @@ import {
   questionIntakeTokenPath,
   activeSchedulePath,
   glScheduleAssignmentsPath
-} from "../../scripts/shared/rtdb-paths.js";
+} from "../lib/rtdb-paths.js";
 import { buildScheduleCleanupUpdates } from "../lib/event-cleanup.js";
 
 const requireId = (value, message) => {

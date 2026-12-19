@@ -4,7 +4,7 @@ import {
   logPrintInfo,
   logPrintWarn,
   logPrintError
-} from "./print-utils.js";
+} from "../lib/print-utils.js";
 
 const DEFAULT_PREVIEW_NOTE = "印刷設定を選ぶとここに最新のプレビューが表示されます。";
 const DEFAULT_LOAD_TIMEOUT_MS = 4000;

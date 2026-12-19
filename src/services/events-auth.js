@@ -1,11 +1,11 @@
 // events-auth.js: events の画面のログイン（Firebase Auth と GAS の管理者の確認）です。届いた値は src/events/auth-state.js に入れる。
 // - ログイン画面から来たときは、引き継いだ資格情報でログインし直す（このページは別の Auth の状態を持つため）
 // - 引き継ぎが無く、しばらく待ってもログインしていなければ、ログイン画面へ戻す
-import { auth, signOut, signInWithCredential, onAuthStateChanged, GoogleAuthProvider } from "../../scripts/shared/firebase/client.js";
-import { consumeAuthTransfer } from "../../scripts/shared/auth-transfer.js";
-import { loadAuthPreflightContext, preflightContextMatchesUser } from "../../scripts/shared/auth-preflight.js";
-import { appendAuthDebugLog } from "../../scripts/shared/auth-debug-log.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
+import { auth, signOut, signInWithCredential, onAuthStateChanged, GoogleAuthProvider } from "./firebase/client.js";
+import { consumeAuthTransfer } from "./auth-transfer.js";
+import { loadAuthPreflightContext, preflightContextMatchesUser } from "./auth-preflight.js";
+import { appendAuthDebugLog } from "./auth-debug-log.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 import { authState, setAuthUser } from "../events/auth-state.js";
 import { pickResumeCredential, adminAccessErrorMessage } from "../lib/auth-session.js";
 

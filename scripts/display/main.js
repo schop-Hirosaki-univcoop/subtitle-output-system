@@ -4,11 +4,11 @@
 // - 左右のテロップの文字: side-telop.js、ルビ: ../shared/ruby-dictionary.js
 // - 縁取りのフィルターの大きさ: filter-scale.js
 // 画面での確認は、ローカルの確認環境（npm run dev:local。docs/local-emulator.md）で行えます。
-import { ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "../shared/firebase/sdk-database.js";
-import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "../shared/firebase/sdk-auth.js";
-import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "../shared/firebase/app.js";
-import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "../shared/channel-paths.js";
-import { selectRubyEntries, renderRubyHtml } from "../shared/ruby-dictionary.js";
+import { ref, onValue, update, serverTimestamp, get, set, remove, onDisconnect } from "../../src/services/firebase/sdk-database.js";
+import { getAuth, onAuthStateChanged, signInAnonymously, signOut } from "../../src/services/firebase/sdk-auth.js";
+import { getFirebaseApp, getFirebaseDatabase, prepareAuth } from "../../src/services/firebase/app.js";
+import { getRenderStatePath, getNowShowingPath, getSideTelopPath, parseChannelParams } from "../../src/lib/channel-paths.js";
+import { selectRubyEntries, renderRubyHtml } from "../../src/lib/ruby-dictionary.js";
 import {
   formatScheduleText,
   splitSideTelopLines,
@@ -27,8 +27,8 @@ import {
   questionIntakeSchedulePath,
   normalQuestionPath,
   pickupQuestionPath
-} from "../shared/rtdb-paths.js";
-import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../shared/display-link-logger.js";
+} from "../../src/lib/rtdb-paths.js";
+import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDisplayLinkError } from "../../src/lib/display-link-logger.js";
 
 // 縁取りのフィルターを、画面の幅に合わせる（1920×1080 での値を掛け直す）
 watchFilterScale(document);
@@ -172,7 +172,7 @@ function ensureString(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-// ルビの付け方はオペレーター画面のプレビューと同じ（scripts/shared/ruby-dictionary.js）
+// ルビの付け方はオペレーター画面のプレビューと同じ（src/lib/ruby-dictionary.js）
 let dictionary = [];
 onValue(ref(database, DICTIONARY_PATH), snap => { dictionary = selectRubyEntries(snap.val()); });
 

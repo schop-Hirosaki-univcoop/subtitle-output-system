@@ -12,7 +12,7 @@
 
 以前は「presence の時刻で勝者を決める」「`operatorPresenceConsensus` に合意を書く」「GAS の割り当て」の3つが並行していて、画面ごとに違う結論になっていました。
 
-## 2. 判定（`scripts/shared/schedule-conflict.js`）
+## 2. 判定（`src/lib/schedule-conflict.js`）
 
 `evaluateScheduleConflict()` は、Firebase に依存しない純粋な関数です。テストは `tests/schedule-conflict.test.mjs` にあります。
 

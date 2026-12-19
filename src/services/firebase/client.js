@@ -34,7 +34,7 @@ import {
 } from "./sdk-auth.js";
 
 import { createOperatorPresenceStore } from "../operator-presence-store.js";
-import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../channel-paths.js";
+import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../../lib/channel-paths.js";
 import {
   DISPLAY_PRESENCE_PATH,
   NORMAL_QUESTIONS_PATH,
@@ -55,7 +55,7 @@ import {
   glEventConfigPath,
   glApplicationsPath,
   glAssignmentsPath
-} from "../rtdb-paths.js";
+} from "../../lib/rtdb-paths.js";
 
 // 認証の初期化（initializeAuth）は最初の1回だけ行うため、アプリを作る前に既存のアプリがあるかを見ておく
 const apps = getApps();
@@ -138,7 +138,7 @@ export function getQuestionStatusRef(eventId = "", isPickup = false, scheduleId 
   return ref(database, path);
 }
 
-// 以下の参照は、キーが空のときにエラーを投げます（scripts/shared/rtdb-paths.js を参照）。
+// 以下の参照は、キーが空のときにエラーを投げます（src/lib/rtdb-paths.js を参照）。
 // 以前は親やルートの参照を返していたため、呼ぶ側の確認が漏れると親ごと消す・ルートに書く危険がありました。
 
 export function getOperatorPresenceEventRef(eventId) {
@@ -155,7 +155,7 @@ export function getOperatorPresenceEntryRef(eventId, sessionId) {
 
 /**
  * 日程ごとの質問フォーム共通リンクの token への参照（管理者だけが読み書きできる）。
- * scripts/shared/question-links.js を参照。
+ * src/lib/question-links.js を参照。
  */
 export function getScheduleTokenRef(eventId, scheduleId) {
   return ref(database, questionIntakeScheduleTokenPath(eventId, scheduleId));
@@ -163,7 +163,7 @@ export function getScheduleTokenRef(eventId, scheduleId) {
 
 /**
  * ディスプレイの割り当て（どの日程を表示するか）への参照。GAS の lockDisplaySchedule_ だけが書く。
- * 日程の競合判定の唯一の正解（scripts/shared/schedule-conflict.js を参照）。
+ * 日程の競合判定の唯一の正解（src/lib/schedule-conflict.js を参照）。
  */
 export function getActiveScheduleRef(eventId) {
   return ref(database, activeSchedulePath(eventId));

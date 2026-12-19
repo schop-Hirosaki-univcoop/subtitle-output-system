@@ -1,6 +1,6 @@
 // question-form-context.js: トークンやイベント情報を取得しフォームへ供給するサービス層です。
-import { ref, get } from "../../scripts/shared/firebase/sdk-database.js";
-import { questionIntakeEventPath, questionIntakeSchedulePath, questionIntakeTokenPath } from "../../scripts/shared/rtdb-paths.js";
+import { ref, get } from "./firebase/sdk-database.js";
+import { questionIntakeEventPath, questionIntakeSchedulePath, questionIntakeTokenPath } from "../lib/rtdb-paths.js";
 // URLクエリで許可するトークンキーの一覧を共有定義から利用します。
 import { TOKEN_PARAM_KEYS } from "../lib/question-form-constants.js";
 

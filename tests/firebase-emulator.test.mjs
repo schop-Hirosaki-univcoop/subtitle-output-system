@@ -7,8 +7,8 @@ import {
   EMULATOR_SETTINGS,
   EMULATOR_DATABASE_NAMESPACE,
   resolveFirebaseConfig
-} from "../scripts/shared/firebase/emulator.js";
-import { FIREBASE_CONFIG } from "../scripts/shared/firebase-config.js";
+} from "../src/services/firebase/emulator.js";
+import { FIREBASE_CONFIG } from "../src/services/firebase/config.js";
 import { LOCAL } from "../tools/local/seed-data.mjs";
 
 test("エミュレータ: Vite の開発サーバー以外（テスト・本番のビルド）では無効", () => {

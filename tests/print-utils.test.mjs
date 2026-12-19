@@ -23,7 +23,7 @@ import {
   logPrintInfo,
   logPrintWarn,
   logPrintError
-} from '../scripts/shared/print-utils.js';
+} from '../src/lib/print-utils.js';
 
 test('PRINT_LOG_PREFIX is defined', () => {
   assert.equal(PRINT_LOG_PREFIX, '[Print]');

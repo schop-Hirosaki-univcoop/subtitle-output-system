@@ -7,9 +7,9 @@
 // - 在席（誰がどの日程を開いているか）はダイアログで見せるだけで、判定には使わない（黙って切り替えてよいかの判断だけに使う）。
 // 割り当ての購読と判定のし直しは、選んでいるイベント・確定した日程・割り当て・在席・ダイアログを閉じたことを見張って行う。
 import { effectScope, shallowRef, watch } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
-import { evaluateScheduleConflict } from "../../scripts/shared/schedule-conflict.js";
-import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
+import { ensureString } from "../lib/text.js";
+import { evaluateScheduleConflict } from "../lib/schedule-conflict.js";
+import { formatScheduleRange } from "../lib/schedule-range.js";
 import { authState } from "./auth-state.js";
 import { selectionState, eventSchedules } from "./selection-state.js";
 import { operatorPresenceEntries } from "./presence-state.js";

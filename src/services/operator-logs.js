@@ -1,7 +1,7 @@
 // operator-logs.js: 操作ログを Firebase から読みます（取るのと、更新の通知の購読）。
-import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../../scripts/shared/firebase/client.js";
-import { startAt } from "../../scripts/shared/firebase/sdk-database.js";
-import { LOGS_HISTORY_PATH } from "../../scripts/shared/rtdb-paths.js";
+import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "./firebase/client.js";
+import { startAt } from "./firebase/sdk-database.js";
+import { LOGS_HISTORY_PATH } from "../lib/rtdb-paths.js";
 import { normalizeLogEntry } from "../lib/log-entry.js";
 
 function snapshotToRows(snapshot) {

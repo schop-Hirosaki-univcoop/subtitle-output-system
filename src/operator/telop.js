@@ -34,7 +34,7 @@ import {
 import { handleAuthState } from "./telop-session.js";
 import { operatorContext } from "../events/telop-link.js";
 import { operatorContextSignature } from "../lib/operator-context.js";
-import { auth, onAuthStateChanged } from "../../scripts/shared/firebase/client.js";
+import { auth, onAuthStateChanged } from "../services/firebase/client.js";
 
 /** 質問の一覧（テロップ操作の状態と結び付ける。枠の外を押したら選択を外す） */
 const questionList = createQuestionListController(

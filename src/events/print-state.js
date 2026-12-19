@@ -4,7 +4,7 @@ import {
   DEFAULT_PRINT_SETTINGS,
   PRINT_SETTING_STORAGE_KEY,
   normalizePrintSettings
-} from "../../scripts/shared/print-utils.js";
+} from "../lib/print-utils.js";
 
 /** 覚えている設定（無ければ決まりの設定） */
 export function loadPrintSettings(storage = globalThis.localStorage) {

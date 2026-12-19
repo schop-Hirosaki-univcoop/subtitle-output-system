@@ -3,7 +3,7 @@
 import { reactive, inject, computed } from "vue";
 import { selectionState, eventSchedules } from "./selection-state.js";
 import { authState } from "./auth-state.js";
-import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
+import { formatScheduleRange } from "../lib/schedule-range.js";
 import { selectionIds } from "./list-selection.js";
 
 export const SCHEDULES_PANEL_KEY = Symbol("schedules-panel-actions");

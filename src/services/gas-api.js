@@ -1,8 +1,8 @@
 // gas-api.js: GAS（Apps Script の API）を呼ぶ窓口。呼ぶたびに、ログインしている人の ID トークンを付ける。
 // ページで使うのは gasApi（1つだけ。events の画面もテロップ操作も同じものを使う）。
-import { auth, onAuthStateChanged } from "../../scripts/shared/firebase/client.js";
+import { auth, onAuthStateChanged } from "./firebase/client.js";
 import { GAS_API_URL } from "./gas-url.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 
 export function createApiClient(authInstance, onAuthStateChanged) {
   /**

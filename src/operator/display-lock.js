@@ -15,11 +15,11 @@ import {
   describeChannelAssignment
 } from "../lib/operator-channel.js";
 import { isDisplayAssetMissing } from "../lib/display-status.js";
-import { normalizeScheduleId, buildScheduleKey, extractScheduleKeyParts } from "../../scripts/shared/channel-paths.js";
-import { parseActiveSchedule, parseLockResponse } from "../../scripts/shared/schedule-conflict.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
-import { auth } from "../../scripts/shared/firebase/client.js";
-import { error as logDisplayLinkError } from "../../scripts/shared/display-link-logger.js";
+import { normalizeScheduleId, buildScheduleKey, extractScheduleKeyParts } from "../lib/channel-paths.js";
+import { parseActiveSchedule, parseLockResponse } from "../lib/schedule-conflict.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
+import { auth } from "../services/firebase/client.js";
+import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;

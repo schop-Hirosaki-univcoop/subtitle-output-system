@@ -201,7 +201,7 @@ grep -n "getRange([^)]*, *[0-9]" code.gs | head
 ```
 
 **改善の方向**
-- パスの組み立ては `scripts/shared/channel-paths.js` のような専用モジュールに集約する（既に `normalizeEventId` / `normalizeScheduleId` があるので、これに寄せる）
+- パスの組み立ては `src/lib/channel-paths.js` のような専用モジュールに集約する（既に `normalizeEventId` / `normalizeScheduleId` があるので、これに寄せる）
 - `action` 名やシートの列は定数（`constants.js`、GAS 側は定数オブジェクト）にする
 - 取り違えやすい ID は、引数をオブジェクトで受け取る（`fn({ eventId, scheduleId })`）だけでも効果があります
 

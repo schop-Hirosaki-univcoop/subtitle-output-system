@@ -2,7 +2,7 @@
 // 開くときの初めの値は src/events/flow.js の openScheduleDialog が入れ、保存は submitScheduleDialog が行います。
 // カレンダーの日付の並べ方・場所の候補・日付の形は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 export const SCHEDULE_DIALOG_KEY = Symbol("schedule-dialog-actions");
 

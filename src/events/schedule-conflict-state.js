@@ -2,7 +2,7 @@
 // 判定と GAS への依頼は src/events/schedule-conflict.js が行い、ここに中身を入れます。
 // 説明の文・選択肢・在席の並べ方は、下の関数で決める（Vue も DOM も使わない）。
 import { reactive } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 /** ディスプレイの日程に合わせる */
 export const CHOICE_FOLLOW = "follow";

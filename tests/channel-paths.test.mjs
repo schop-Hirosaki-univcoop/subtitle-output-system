@@ -11,7 +11,7 @@ import {
   parseChannelParams,
   isLegacyChannel,
   getQuestionStatusPath
-} from '../scripts/shared/channel-paths.js';
+} from '../src/lib/channel-paths.js';
 
 test('normalizeEventId normalizes event IDs', () => {
   assert.equal(normalizeEventId('event-1'), 'event-1');

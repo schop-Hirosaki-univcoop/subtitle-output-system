@@ -10,9 +10,9 @@ import {
   getOperatorPresenceEventRef,
   getOperatorPresenceEntryRef,
   operatorPresenceStore
-} from "../../scripts/shared/firebase/client.js";
-import { ensureString } from "../../scripts/shared/text.js";
-import { generateShortId } from "../../scripts/shared/admin-utils.js";
+} from "./firebase/client.js";
+import { ensureString } from "../lib/text.js";
+import { generateShortId } from "../lib/admin-utils.js";
 
 /**
  * イベントの在席を購読します（テロップ操作と同じ1つの購読を使う。operator-presence-store.js）。止める関数を返す。

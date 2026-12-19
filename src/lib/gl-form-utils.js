@@ -1,5 +1,5 @@
 // gl-form-utils.js: GLフォーム用のユーティリティ関数と定数
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "./text.js";
 
 /**
  * カスタムオプションの値

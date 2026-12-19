@@ -4,8 +4,8 @@
 //   2. ディスプレイの日程の割り当て（文脈に足りないものがあるときだけ）
 //   3. 日程の情報（scheduleMetadata）とイベントの一覧から、名前・時刻
 // 反映（state・pageContext・在席・購読・ディスプレイの固定）は questions.js の updateScheduleContext。
-import { buildScheduleKey } from "../../scripts/shared/channel-paths.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { buildScheduleKey } from "./channel-paths.js";
+import { ensureString } from "./text.js";
 
 
 /**

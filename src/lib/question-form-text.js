@@ -1,5 +1,5 @@
 // question-form-text.js: 質問フォームの文字列の補助関数です（空白を除く・最初の空でない値・文字数・切り詰め・正規化）。
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "./text.js";
 
 /**
  * 可変長引数から最初に非空となる文字列を返します。

@@ -1,6 +1,6 @@
 // faculty-catalog.js: 全体で共通の学部・学科の一覧（glIntake/facultyCatalog）の購読と保存です。
-import { glIntakeFacultyCatalogRef, onValue, set, serverTimestamp } from "../../scripts/shared/firebase/client.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { glIntakeFacultyCatalogRef, onValue, set, serverTimestamp } from "./firebase/client.js";
+import { ensureString } from "../lib/text.js";
 
 /**
  * 学部・学科の一覧を購読します。止める関数を返す。

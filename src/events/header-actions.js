@@ -1,6 +1,6 @@
 // header-actions.js: ヘッダーとサイドバーの操作です（バックアップ・復元・表示URLのコピー・キーボード操作の一覧）。
-import { ensureString } from "../../scripts/shared/text.js";
-import { GAS_ACTIONS } from "../../scripts/shared/gas-actions.js";
+import { ensureString } from "../lib/text.js";
+import { GAS_ACTIONS } from "../lib/gas-actions.js";
 import { gasApi } from "../services/gas-api.js";
 import { getDisplayUrlForEvent } from "../services/display-key.js";
 import { shellState } from "./shell-state.js";

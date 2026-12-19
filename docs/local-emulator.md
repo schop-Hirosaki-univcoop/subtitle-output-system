@@ -33,10 +33,10 @@ npm run dev:local
 
 ## 仕組み
 
-- 画面は、Vite の開発サーバーで `VITE_FIREBASE_EMULATOR=true` のときだけ、デモ用のプロジェクト（`demo-subtitle`）に切り替えてエミュレータにつなぎます（`scripts/shared/firebase/emulator.js`）。
+- 画面は、Vite の開発サーバーで `VITE_FIREBASE_EMULATOR=true` のときだけ、デモ用のプロジェクト（`demo-subtitle`）に切り替えてエミュレータにつなぎます（`src/services/firebase/emulator.js`）。
   - 本番のビルド（`npm run build`）では必ず無効です（`import.meta.env.DEV` が false になるため）。localhost 以外で開いたときも無効です。
   - デモ用のプロジェクトは、エミュレータ以外の Firebase のサービスには接続できません。
-  - データベースは `getFirebaseDatabase()`、認証は `prepareAuth()`（どちらも `scripts/shared/firebase/app.js`）で取得してください。直接 `getDatabase()` を呼ぶと、エミュレータにつながりません。
+  - データベースは `getFirebaseDatabase()`、認証は `prepareAuth()`（どちらも `src/services/firebase/app.js`）で取得してください。直接 `getDatabase()` を呼ぶと、エミュレータにつながりません。
 - GAS の呼び出し先（`GAS_API_URL`）は、ローカルの GAS に切り替わります。ローカルの GAS は、`code.gs` の外部への接続を次のように置き換えます。それ以外の宛先への接続はエラーにします（本番に出ていかないように）。
   - Realtime Database → Database エミュレータ（管理者の権限）
   - ID トークンの確認（identitytoolkit）→ Auth エミュレータ
@@ -50,7 +50,7 @@ npm run dev:local
 - ログインの画面はポップアップで開きます。ブラウザの自動操作でポップアップを操作できないときは、ログイン画面で次を実行してからイベント管理画面（`operator.html`）を開くと、確認用のオペレーターでログインできます（Auth エミュレータだけが受け付ける、試し用の Google の資格情報です）。
 
   ```js
-  const { storeAuthTransfer } = await import("/subtitle-output-system/scripts/shared/auth-transfer.js");
+  const { storeAuthTransfer } = await import("/subtitle-output-system/src/services/auth-transfer.js");
   storeAuthTransfer({
     providerId: "google.com",
     signInMethod: "google.com",

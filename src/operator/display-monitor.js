@@ -21,7 +21,7 @@ import {
   hasDisplayConnection
 } from "../lib/display-status.js";
 import { probeDisplayAsset, watchDisplaySessions, watchDisplayPresence, removeDisplayPresence } from "../services/display-link.js";
-import { error as logDisplayLinkError } from "../../scripts/shared/display-link-logger.js";
+import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 import { operatorSession } from "./operator-state.js";
 import { updateScheduleContext } from "./telop-context.js";
 import { evaluateScheduleConflict } from "./display-lock.js";

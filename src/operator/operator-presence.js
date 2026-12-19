@@ -4,7 +4,7 @@
 import { operatorState } from "./operator-state.js";
 import { activeChannel } from "./telop-view.js";
 import { evaluateScheduleConflict } from "./display-lock.js";
-import { operatorPresenceStore } from "../../scripts/shared/firebase/client.js";
+import { operatorPresenceStore } from "../services/firebase/client.js";
 
 const run = { eventId: "", stop: null };
 

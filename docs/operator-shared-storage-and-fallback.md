@@ -10,7 +10,7 @@
 
 | ストレージ       | キー                         | 生成者 / 消費者                                                                                            | 保存されるフィールド                                                | 目的                                                                                                                                                                                                                               |
 | ---------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sessionStorage` | `sos:operatorAuthTransfer`   | `storeAuthTransfer` で生成、`consumeAuthTransfer` で消費（`scripts/shared/auth-transfer.js`）              | `providerId`, `signInMethod`, `idToken`, `accessToken`, `timestamp` | ナビゲーションステップ間で Firebase OAuth 認証情報を一時的に保持し、オペレーター埋め込みが同じサインイン結果を再利用できるようにする。ペイロードが欠落している場合、イベント画面はプリフライトキャッシュから認証情報を再構築する。 |
+| `sessionStorage` | `sos:operatorAuthTransfer`   | `storeAuthTransfer` で生成、`consumeAuthTransfer` で消費（`src/services/auth-transfer.js`）              | `providerId`, `signInMethod`, `idToken`, `accessToken`, `timestamp` | ナビゲーションステップ間で Firebase OAuth 認証情報を一時的に保持し、オペレーター埋め込みが同じサインイン結果を再利用できるようにする。ペイロードが欠落している場合、イベント画面はプリフライトキャッシュから認証情報を再構築する。 |
 | `localStorage`   | `telop-ops-dictionary-open`  | `applyInitialDictionaryState` と `toggleDictionaryDrawer`（`scripts/operator/panels/dictionary-panel.js`） | ブール値フラグ（`'0'` / `'1'` として保存）                          | ルビ辞書のドロワーを開いた状態で開始するか、折りたたんだ状態で開始するかを記憶する。                                                                                                                                               |
 | `localStorage`   | `telop-ops-logs-open`        | `applyInitialLogsState` と `toggleLogsDrawer`（`scripts/operator/panels/logs-panel.js`）                   | ブール値フラグ（`'0'` / `'1'` として保存）                          | 画面がリロードされたときにオペレーター活動ログのドロワー状態を復元する。                                                                                                                                                           |
 | `localStorage`   | `telop-ops-questions-subtab` | `loadPreferredSubTab` と `persistSubTabPreference`（`scripts/operator/questions.js`）                      | 正規化されたサブタブ識別子（`"all"`, `"normal"`, `"puq"`）          | オペレーターが最後に使用したタブ（例：通常キュー vs. ピックアップ）に質問リストをフォーカスし続ける。                                                                                                                              |
@@ -79,8 +79,8 @@
 
 ## 関連ドキュメント
 
-- `scripts/shared/auth-transfer.js`: 認証転送の実装
-- `scripts/shared/auth-preflight.js`: 認証プリフライトの実装
+- `src/services/auth-transfer.js`: 認証転送の実装
+- `src/services/auth-preflight.js`: 認証プリフライトの実装
 - `scripts/operator/context-manager.js`: コンテキスト管理の実装
 - `scripts/operator/channel-manager.js`: チャンネル管理の実装
 - `docs/firebase-data-structure.md`: Firebase データ構造の詳細

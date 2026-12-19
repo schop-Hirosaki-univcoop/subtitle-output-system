@@ -3,7 +3,7 @@
 import { initializeApp, getApps, getApp } from "./sdk-app.js";
 import { getDatabase, connectDatabaseEmulator } from "./sdk-database.js";
 import { connectAuthEmulator } from "./sdk-auth.js";
-import { FIREBASE_CONFIG } from "../firebase-config.js";
+import { FIREBASE_CONFIG } from "./config.js";
 import { EMULATOR_ENABLED, EMULATOR_SETTINGS, resolveFirebaseConfig } from "./emulator.js";
 
 /**

@@ -297,7 +297,7 @@ Firebase Realtime Database（RTDB）のデータ構造が第 3 正規形（3NF�
 - `scripts/operator/questions.js:1278-1292`（`handleClearDisplay`関数でクリア）
 - `display.html:1379-1390`（`buildNowShowingPayload`関数）
 - `display.html:1874-1923`（`handleNowShowingSnapshot`関数で読み取り）
-- `scripts/shared/channel-paths.js:70-73`（`getNowShowingPath`関数）
+- `src/lib/channel-paths.js:70-73`（`getNowShowingPath`関数）
 - `firebase.rules.json:80-91`（バリデーションルール）
 
 ## まとめ

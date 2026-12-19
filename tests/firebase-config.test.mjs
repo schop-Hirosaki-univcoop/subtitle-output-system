@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FIREBASE_CONFIG } from '../scripts/shared/firebase-config.js';
+import { FIREBASE_CONFIG } from '../src/services/firebase/config.js';
 
 test('FIREBASE_CONFIG is defined and frozen', () => {
   assert(typeof FIREBASE_CONFIG === 'object');

@@ -1,7 +1,7 @@
 // print.js: events の画面の印刷（プレビューのダイアログ。PrintDialog.vue）です。
 // 印刷するのは3種類：イベントの一覧（Ctrl/⌘+P・「印刷」）、GL のシフト表、GL のスタッフの一覧。
-// 中身の HTML は scripts/shared/print-utils.js（イベントの一覧）と src/events/gl-panel.js（GL）が作り、
-// iframe へ描いて印刷するのは scripts/shared/print-preview.js。
+// 中身の HTML は src/lib/print-utils.js（イベントの一覧）と src/events/gl-panel.js（GL）が作り、
+// iframe へ描いて印刷するのは src/events/print-preview.js。
 import { watch } from "vue";
 import {
   DEFAULT_PRINT_SETTINGS,
@@ -10,8 +10,8 @@ import {
   buildEventSelectionPrintHtml,
   logPrintInfo,
   logPrintWarn
-} from "../../scripts/shared/print-utils.js";
-import { DEFAULT_PREVIEW_NOTE, DEFAULT_LOAD_TIMEOUT_MS, createPrintPreviewController } from "../../scripts/shared/print-preview.js";
+} from "../lib/print-utils.js";
+import { DEFAULT_PREVIEW_NOTE, DEFAULT_LOAD_TIMEOUT_MS, createPrintPreviewController } from "./print-preview.js";
 import { buildShiftTablePrintPreview, buildStaffPrintPreview } from "./gl-panel.js";
 import { printState, settingsFromForm } from "./print-state.js";
 import { selectionState } from "./selection-state.js";

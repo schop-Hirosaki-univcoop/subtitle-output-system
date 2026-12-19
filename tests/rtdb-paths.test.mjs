@@ -19,8 +19,8 @@ import {
   displaySessionPath,
   operatorPresenceEntryPath,
   dictionaryEntryPath
-} from "../scripts/shared/rtdb-paths.js";
-import { getQuestionStatusPath, getRenderStatePath } from "../scripts/shared/channel-paths.js";
+} from "../src/lib/rtdb-paths.js";
+import { getQuestionStatusPath, getRenderStatePath } from "../src/lib/channel-paths.js";
 
 test("isUsableKey: 空と、Firebase のキーに使えない文字を含む値は使えない", () => {
   assert.equal(isUsableKey("evt_abc"), true);

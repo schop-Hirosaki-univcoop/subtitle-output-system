@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PREVIEW_NOTE,
   DEFAULT_LOAD_TIMEOUT_MS
-} from '../scripts/shared/print-preview.js';
+} from '../src/events/print-preview.js';
 
 test('DEFAULT_PREVIEW_NOTE is defined', () => {
   assert.equal(DEFAULT_PREVIEW_NOTE, '印刷設定を選ぶとここに最新のプレビューが表示されます。');

@@ -5,7 +5,7 @@ import {
   storeAuthTransfer,
   consumeAuthTransfer,
   clearAuthTransfer
-} from '../scripts/shared/auth-transfer.js';
+} from '../src/services/auth-transfer.js';
 
 // モックストレージのヘルパー
 function createMockStorage() {

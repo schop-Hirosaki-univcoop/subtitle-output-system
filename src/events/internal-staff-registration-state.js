@@ -3,7 +3,7 @@
 // 入力の確かめと保存する形づくりは下の関数で行い、学部の下の所属は academic-path.js、項目の確かめは GL リストの内部スタッフと同じ関数を使う。
 import { reactive, inject } from "vue";
 import { emptyInternalStaffForm, validateInternalStaffForm } from "./gl-internal-staff-state.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 
 export const INTERNAL_STAFF_REGISTRATION_KEY = Symbol("internal-staff-registration-actions");
 

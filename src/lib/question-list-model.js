@@ -1,8 +1,8 @@
 // question-list-model.js: 質問一覧（Vue の QuestionList）の表示に使う純粋関数をまとめます。
 // Firebase や DOM に依存しないため、Node のテストから直接読み込めます。
 import { GENRE_ALL_VALUE } from "./operator-constants.js";
-import { normalizeScheduleId, getQuestionStatusPath, buildScheduleKey } from "../../scripts/shared/channel-paths.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { normalizeScheduleId, getQuestionStatusPath, buildScheduleKey } from "./channel-paths.js";
+import { ensureString } from "./text.js";
 
 /**
  * Pick Up Question（運営が用意した質問）かどうかを判定します。

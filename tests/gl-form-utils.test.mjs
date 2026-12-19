@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CUSTOM_OPTION_VALUE, parseTimestamp, formatPeriod, createUnitTreeFromArray, parseUnitOption, parseUnitLevel, formatShiftRange, formatScheduleOption, parseFaculties, parseSchedules } from '../src/lib/gl-form-utils.js';
-import { ensureString } from "../scripts/shared/text.js";
+import { ensureString } from "../src/lib/text.js";
 
 test('CUSTOM_OPTION_VALUE is defined', () => {
   assert.equal(CUSTOM_OPTION_VALUE, '__custom');

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../scripts/shared/display-key.js";
+import { generateDisplayKey, isDisplayKey, buildDisplayUrl } from "../src/lib/display-key.js";
 
 test("合言葉: URL にそのまま入る32文字を作り、毎回違う", () => {
   const first = generateDisplayKey();

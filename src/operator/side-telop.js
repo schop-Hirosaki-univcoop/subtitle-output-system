@@ -13,8 +13,8 @@ import {
   clampSideTelopIndex,
   clampSideTelopSelection
 } from "../lib/side-telop.js";
-import { normalizeScheduleId, buildScheduleKey } from "../../scripts/shared/channel-paths.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { normalizeScheduleId, buildScheduleKey } from "../lib/channel-paths.js";
+import { ensureString } from "../lib/text.js";
 
 export const SIDE_TELOP_DIALOG_ID = "side-telop-dialog";
 

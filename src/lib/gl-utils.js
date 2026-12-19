@@ -2,7 +2,7 @@
 // gl-panel.js から分離（フェーズ2 段階1）
 
 import { formatDateTimeLocal } from "./datetime-local.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "./text.js";
 import { normalizeFacultyList } from "./gl-faculty-utils.js";
 
 // 定数

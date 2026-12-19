@@ -52,7 +52,7 @@ export const questionIntakeSchedulePath = (eventId, scheduleId) =>
 
 export const questionIntakeTokenPath = (token) => `${QUESTION_INTAKE_TOKENS_PATH}/${requireKey(token, "token")}`;
 
-/** 日程ごとの共通リンクの token（scripts/shared/question-links.js を参照） */
+/** 日程ごとの共通リンクの token（src/lib/question-links.js を参照） */
 export const questionIntakeScheduleTokensPath = (eventId) =>
   `questionIntake/scheduleTokens/${requireKey(eventId, "eventId")}`;
 

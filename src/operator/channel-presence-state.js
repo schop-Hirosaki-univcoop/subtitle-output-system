@@ -1,8 +1,8 @@
 // channel-presence-state.js: オペレーター画面のバナーの「オペレーターの選択状況」（ChannelPresenceList.vue）の状態です。
 // まとめ方は下の関数で決め、src/operator/telop-view.js が状態から computed で求める。
 // 日程ごとのまとめ方は下の関数で決める（Vue も DOM も使わない）。
-import { readPresenceEntry } from "../../scripts/shared/presence-keys.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { readPresenceEntry } from "../lib/presence-keys.js";
+import { ensureString } from "../lib/text.js";
 
 /**
  * 在席を、日程ごとにまとめて日程の名前の順に並べます。

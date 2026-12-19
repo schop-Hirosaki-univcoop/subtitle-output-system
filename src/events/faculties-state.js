@@ -1,7 +1,7 @@
 // faculties-state.js: 学部・学科設定（FacultiesPanel.vue）の状態です。
 // 読み込み・保存は src/events/faculties-panel.js が行い、ここに中身を入れます。
 import { reactive, inject } from "vue";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "../lib/text.js";
 import { formatDateTimeLocal } from "../lib/datetime-local.js";
 
 export const FACULTIES_KEY = Symbol("faculties-actions");

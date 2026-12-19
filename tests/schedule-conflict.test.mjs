@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildScheduleKey } from "../scripts/shared/channel-paths.js";
+import { buildScheduleKey } from "../src/lib/channel-paths.js";
 import {
   parseActiveSchedule,
   evaluateScheduleConflict,
   parseLockResponse,
   isLegacyLockedByOtherError,
   isDisplayUnavailableError
-} from "../scripts/shared/schedule-conflict.js";
+} from "../src/lib/schedule-conflict.js";
 
 const assignmentA = parseActiveSchedule({
   eventId: "ev1",

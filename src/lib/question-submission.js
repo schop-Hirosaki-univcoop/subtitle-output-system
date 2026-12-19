@@ -1,6 +1,6 @@
 // question-submission.js: 質問送信レコードの生成や端末メタデータ収集を担うユーティリティ群です。
 import { coalesceTrimmed } from "./question-form-text.js";
-import { ensureString } from "../../scripts/shared/text.js";
+import { ensureString } from "./text.js";
 
 export const ZERO_WIDTH_SPACE_PATTERN = /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g;
 
