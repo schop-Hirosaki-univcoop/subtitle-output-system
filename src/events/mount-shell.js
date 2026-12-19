@@ -13,6 +13,7 @@ import ChatPanel from "../components/events/ChatPanel.vue";
 import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
 import ScheduleDialogForm from "../components/events/ScheduleDialogForm.vue";
+import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -23,6 +24,7 @@ import { CHAT_KEY } from "./chat-state.js";
 import { FACULTIES_KEY } from "./faculties-state.js";
 import { SCHEDULE_CONFLICT_KEY } from "./schedule-conflict-state.js";
 import { SCHEDULE_DIALOG_KEY } from "./schedule-dialog-state.js";
+import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-state.js";
 
 /**
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
@@ -94,6 +96,9 @@ export function mountEventsShell(app, doc = document) {
   const scheduleDialogActions = {
     submit: () => app.submitScheduleDialog()
   };
+  const internalStaffRegistrationActions = {
+    submit: () => void app.submitInternalStaffRegistration()
+  };
   const scheduleConflictActions = {
     submit: () => void app.scheduleConflictManager.handleSubmit()
   };
@@ -109,7 +114,8 @@ export function mountEventsShell(app, doc = document) {
     ["keyboard-help-dialog-root", KeyboardHelpDialog],
     ["gl-faculties-root", FacultiesPanel],
     ["flow-schedule-conflict-root", ScheduleConflictForm],
-    ["flow-schedule-dialog-root", ScheduleDialogForm]
+    ["flow-schedule-dialog-root", ScheduleDialogForm],
+    ["flow-internal-staff-registration-root", InternalStaffRegistrationForm]
   ];
   const vueApps = mounts
     .map(([id, component]) => {
@@ -128,6 +134,7 @@ export function mountEventsShell(app, doc = document) {
       vueApp.provide(FACULTIES_KEY, app.tools.glFaculties.actions);
       vueApp.provide(SCHEDULE_CONFLICT_KEY, scheduleConflictActions);
       vueApp.provide(SCHEDULE_DIALOG_KEY, scheduleDialogActions);
+      vueApp.provide(INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions);
       vueApp.mount(container);
       return vueApp;
     })
