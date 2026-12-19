@@ -104,19 +104,19 @@ export class EventNavigationManager {
    */
   async handlePanelSetup(panel, config) {
     if (config.stage !== "tabs") {
-      await this.app.tools.setDrawerState({ dictionary: false, logs: false });
+      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
       return;
     }
     if (config.requireSchedule) {
-      await this.app.tools.setDrawerState({ dictionary: false, logs: false });
+      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
       return;
     }
     if (panel === "dictionary") {
-      await this.app.tools.setDrawerState({ dictionary: true, logs: false });
+      await this.app.tools.setToolPanelsActive({ dictionary: true, logs: false });
     } else if (panel === "logs") {
-      await this.app.tools.setDrawerState({ dictionary: false, logs: true });
+      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: true });
     } else {
-      await this.app.tools.setDrawerState({ dictionary: false, logs: false });
+      await this.app.tools.setToolPanelsActive({ dictionary: false, logs: false });
     }
   }
 

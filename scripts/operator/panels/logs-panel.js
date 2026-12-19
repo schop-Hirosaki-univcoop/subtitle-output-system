@@ -1,5 +1,4 @@
 // logs-panel.js: 操作ログの取得と、更新の見張りです。画面（src/components/operator/LogsPanel.vue）は、src/operator/logs-state.js の状態から描かれます。
-import { LOGS_STATE_KEY } from "../constants.js";
 import { normalizeLogEntry } from "../log-entry.js";
 import { logsState, setLogRows, LOGS_LOADER_STEPS } from "../../../src/operator/logs-state.js";
 import { database, updateTriggerRef, onValue, ref, get, query, orderByChild, limitToLast } from "../../shared/firebase/client.js";
@@ -157,49 +156,23 @@ export function clearLogs() {
   logsState.appliedQuery = "";
 }
 
-export function applyInitialLogsState(app) {
-  let saved = "0";
-  try {
-    saved = localStorage.getItem(LOGS_STATE_KEY) || "0";
-  } catch (error) {
-    saved = "0";
-  }
-  const shouldOpen = saved === "1";
-  app.preferredLogsOpen = shouldOpen;
-  toggleLogsDrawer(app, shouldOpen, false);
-}
-
-export function toggleLogsDrawer(app, force, persist = true) {
-  const body = document.body;
-  if (!body) return;
-  const currentOpen = body.classList.contains("logs-open");
-  const nextOpen = typeof force === "boolean" ? force : !currentOpen;
-  body.classList.toggle("logs-open", nextOpen);
-  body.classList.toggle("logs-collapsed", !nextOpen);
-  if (app.dom.logsPanel) {
-    if (nextOpen) {
-      app.dom.logsPanel.removeAttribute("hidden");
-    } else {
-      app.dom.logsPanel.setAttribute("hidden", "");
-    }
-  }
-  if (!nextOpen) {
+/**
+ * 操作ログのパネルが開いた・閉じたとき（events の画面のパネルの切り替えから）。
+ * パネルの出し入れは events の navigation-manager が行う。ここでは、開いたときにログを取る
+ * （まだ取っていなければ全部、閉じている間に更新があればその分だけ）。
+ * @param {boolean} active
+ */
+export function setLogsPanelActive(app, active) {
+  if (!active) {
     hideLogsLoader();
-  } else if (!app.logsLoaded) {
+    return;
+  }
+  if (!app.logsLoaded) {
     maybeShowLogsLoader(app);
   }
-  if (persist) {
-    try {
-      localStorage.setItem(LOGS_STATE_KEY, nextOpen ? "1" : "0");
-    } catch (error) {
-      console.debug("logs toggle state not persisted", error);
-    }
-    app.preferredLogsOpen = nextOpen;
-  }
-  if (nextOpen && logsState.rows.length === 0) {
+  if (logsState.rows.length === 0) {
     fetchLogs(app).catch((error) => console.error("ログの読み込みに失敗しました", error));
-  } else if (nextOpen && app.logsStale) {
-    // 閉じている間に届いた更新の分だけ取る
+  } else if (app.logsStale) {
     fetchNewLogs(app).catch((error) => console.error("ログの読み込みに失敗しました", error));
   }
 }

@@ -5,8 +5,6 @@ import {
   GAS_API_URL,
   GENRE_ALL_VALUE,
   GENRE_OPTIONS,
-  DICTIONARY_STATE_KEY,
-  LOGS_STATE_KEY,
   QUESTIONS_SUBTAB_KEY
 } from '../scripts/operator/constants.js';
 
@@ -22,14 +20,6 @@ test('GENRE_ALL_VALUE is defined', () => {
 
 test('GENRE_OPTIONS is defined', () => {
   assert.deepEqual(GENRE_OPTIONS, ['学び', '活動', '暮らし', '食・スポット', '移動・季節', 'その他']);
-});
-
-test('DICTIONARY_STATE_KEY is defined', () => {
-  assert.equal(DICTIONARY_STATE_KEY, 'telop-ops-dictionary-open');
-});
-
-test('LOGS_STATE_KEY is defined', () => {
-  assert.equal(LOGS_STATE_KEY, 'telop-ops-logs-open');
 });
 
 test('QUESTIONS_SUBTAB_KEY is defined', () => {

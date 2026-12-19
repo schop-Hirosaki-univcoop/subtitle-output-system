@@ -122,11 +122,12 @@ export class AuthManager {
       }
       this.app.displayMonitor.startSessions();
       this.app.displayMonitor.startPresence();
-      // 操作ログは、開いたときに取る（toggleLogsDrawer）
+      // ルビ辞書と操作ログは、パネルを開いたときに読む（setDictionaryPanelActive・setLogsPanelActive）。
+      // ログインの前から開いていれば、ここで読む
       this.app.finishLoaderSteps("準備完了");
       this.app.hideLoader();
-      this.app.toggleDictionaryDrawer(!!this.app.preferredDictionaryOpen, false);
-      this.app.toggleLogsDrawer(!!this.app.preferredLogsOpen, false);
+      this.app.setDictionaryPanelActive(!this.app.dom.dictionaryPanel?.hidden);
+      this.app.setLogsPanelActive(!this.app.dom.logsPanel?.hidden);
       this.app.toast(`ようこそ、${user.displayName || ""}さん`, "success");
       this.app.startLogsUpdateMonitor();
       this.app.resolveEmbedReady();
@@ -185,8 +186,8 @@ export class AuthManager {
     this.app.isAuthorized = false;
     this.app.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.app.dictionaryLoaded = false;
-    this.app.toggleDictionaryDrawer(false, false);
-    this.app.toggleLogsDrawer(false, false);
+    this.app.setDictionaryPanelActive(false);
+    this.app.setLogsPanelActive(false);
     this.app.cleanupRealtime();
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
     this.app.showLoader("サインイン状態を確認しています…");

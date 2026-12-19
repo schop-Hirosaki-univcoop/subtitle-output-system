@@ -431,19 +431,6 @@ body.events-page::after{ display:none; }
   max-width:min(128rem, 94vw);
   margin-inline:auto;
 }
-body.dictionary-open:not(.logs-open) .layout-grid,
-body.logs-open:not(.dictionary-open) .layout-grid{
-  grid-template-columns:minmax(0,2.35fr) minmax(0,1.2fr);
-}
-body.dictionary-open.logs-open .layout-grid{
-  grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);
-}
-body.dictionary-collapsed #dictionary-panel,
-body.dictionary-collapsed:not(.dictionary-open) #dictionary-panel{ display:none !important; }
-body.logs-collapsed #logs-panel,
-body.logs-collapsed:not(.logs-open) #logs-panel{ display:none !important; }
-body.dictionary-open #dictionary-panel,
-body.logs-open #logs-panel{ display:flex; }
 
 .module{
   display:flex;

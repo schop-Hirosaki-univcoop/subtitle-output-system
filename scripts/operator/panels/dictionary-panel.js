@@ -1,7 +1,6 @@
 // dictionary-panel.js: ルビ辞書のパネル（読み込み・選択・追加・編集・有効と無効・削除）です。
 // 書き込みは画面から DB（dictionary/{uid}）にだけ行う。形と長さは firebase.rules.json の dictionary が確かめる。
 import { database, dictionaryRef, onValue, ref, set, update, get } from "../../shared/firebase/client.js";
-import { DICTIONARY_STATE_KEY } from "../constants.js";
 import { normalizeDictionaryEntries } from "../../shared/ruby-dictionary.js";
 import { dictionaryEntryPath } from "../../shared/rtdb-paths.js";
 import {
@@ -546,47 +545,18 @@ export function stopDictionaryListener(app) {
   }
 }
 
-export function applyInitialDictionaryState(app) {
-  let saved = "0";
-  try {
-    saved = localStorage.getItem(DICTIONARY_STATE_KEY) || "0";
-  } catch (error) {
-    saved = "0";
-  }
-  app.preferredDictionaryOpen = saved === "1";
-  toggleDictionaryDrawer(app, false, false);
-}
-
-export function toggleDictionaryDrawer(app, force, persist = true) {
-  const body = document.body;
-  if (!body) return;
-  const currentOpen = body.classList.contains("dictionary-open");
-  const nextOpen = typeof force === "boolean" ? force : !currentOpen;
-  body.classList.toggle("dictionary-open", nextOpen);
-  body.classList.toggle("dictionary-collapsed", !nextOpen);
-  if (app.dom.dictionaryPanel) {
-    if (nextOpen) {
-      app.dom.dictionaryPanel.removeAttribute("hidden");
-    } else {
-      app.dom.dictionaryPanel.setAttribute("hidden", "");
-    }
-  }
-  if (persist) {
-    try {
-      localStorage.setItem(DICTIONARY_STATE_KEY, nextOpen ? "1" : "0");
-    } catch (error) {
-      console.debug("dictionary toggle state not persisted", error);
-    }
-    app.preferredDictionaryOpen = nextOpen;
-  }
-  if (!nextOpen) {
+/**
+ * 辞書のパネルが開いた・閉じたとき（events の画面のパネルの切り替えから）。
+ * パネルの出し入れは events の navigation-manager が行う。ここでは、開いたときにまだ読んでいなければ読む。
+ * @param {boolean} active
+ */
+export function setDictionaryPanelActive(app, active) {
+  if (!active || app.dictionaryLoaded) {
     hideDictionaryLoader();
-  } else if (!app.dictionaryLoaded) {
-    maybeShowDictionaryLoader(app);
-  } else {
-    hideDictionaryLoader();
+    return;
   }
-  if (nextOpen && app.isAuthorized && !app.dictionaryLoaded) {
+  maybeShowDictionaryLoader(app);
+  if (app.isAuthorized) {
     fetchDictionary(app).catch((error) => console.error("辞書の読み込みに失敗しました", error));
   }
 }

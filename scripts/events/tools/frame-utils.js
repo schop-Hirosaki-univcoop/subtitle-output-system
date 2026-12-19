@@ -15,11 +15,6 @@ export function prepareEmbeddedFrames(dom) {
       html.dataset.operatorEmbedPrefix = "op-";
     }
   }
-
-  if (document.body) {
-    document.body.classList.add("dictionary-collapsed", "logs-collapsed");
-    document.body.classList.remove("dictionary-open", "logs-open");
-  }
 }
 
 /**
