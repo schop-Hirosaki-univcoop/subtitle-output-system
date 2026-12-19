@@ -62,9 +62,7 @@ export function queryDom() {
     chatScroll: document.getElementById("flow-chat-scroll"),
     chatInput: document.getElementById("flow-chat-input"),
     glFacultyPanel: document.getElementById("flow-panel-gl-faculties"),
-    panelButtons: Array.from(document.querySelectorAll("[data-panel-target]")),
     navigationButtons: Array.from(document.querySelectorAll("[data-flow-nav-target]")),
-    flowNavigations: Array.from(document.querySelectorAll(".flow-navigation")),
     mobileToggleButtons: Array.from(document.querySelectorAll("[data-mobile-target]")),
     mobileCloseButtons: Array.from(document.querySelectorAll("[data-mobile-close]")),
     mobileOverlay: document.getElementById("events-mobile-overlay")

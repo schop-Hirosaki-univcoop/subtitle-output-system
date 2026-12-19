@@ -1,13 +1,9 @@
 // navigation-manager.js: イベント管理画面の画面遷移制御を担当します。
-// パネル表示、ステージ管理、ナビゲーションボタンの制御を管理します。
+// どのパネルを開くか（開けなければ選ぶよう促す）と、開いたときの準備を受け持つ。パネルの出し入れとボタンの押せる・押せないは部品が状態から決める（EventsWorkspace.vue）。
 
-import {
-  STAGE_SEQUENCE,
-  PANEL_CONFIG,
-  FOCUSABLE_SELECTOR
-} from "../config.js";
+import { PANEL_CONFIG } from "../config.js";
 import { logError } from "../helpers.js";
-import { selectionState, canActivatePanelNow } from "../../../src/events/selection-state.js";
+import { selectionState, activeStage, canActivatePanelNow } from "../../../src/events/selection-state.js";
 
 /**
  * 画面遷移制御クラス
@@ -15,12 +11,9 @@ import { selectionState, canActivatePanelNow } from "../../../src/events/selecti
  */
 export class EventNavigationManager {
   // 開いているパネルと進み具合の正本は src/events/selection-state.js
+  /** 進み具合（開いているパネルから求める） */
   get stage() {
-    return selectionState.stage;
-  }
-
-  set stage(value) {
-    selectionState.stage = value;
+    return activeStage.value;
   }
 
   get activePanel() {
@@ -35,26 +28,11 @@ export class EventNavigationManager {
     this.app = app;
     
     // 画面遷移関連のプロパティ
-    this.stage = "events";
-    this.stageHistory = new Set(["events"]);
     this.activePanel = "events";
     this.pendingNavigationTarget = "";
     this.pendingNavigationClearTimer = 0;
   }
 
-  /**
-   * ステージを設定します。
-   * @param {string} stage
-   */
-  setStage(stage) {
-    if (!STAGE_SEQUENCE.includes(stage)) {
-      return;
-    }
-    this.stage = stage;
-    this.stageHistory.add(stage);
-    this.updateStageUi();
-    this.updateFlowButtons();
-  }
 
   /**
    * パネルを表示します。
@@ -66,23 +44,14 @@ export class EventNavigationManager {
     if (config.requireEvent && !this.app.selectedEventId) {
       this.app.uiRenderer.revealEventSelectionCue();
       this.activePanel = "events";
-      this.setStage("events");
-      this.updatePanelVisibility();
-      this.updatePanelNavigation();
       return;
     }
     if (config.requireSchedule && !this.app.selectedScheduleId) {
       this.app.uiRenderer.revealScheduleSelectionCue();
       this.activePanel = this.app.selectedEventId ? "schedules" : "events";
-      this.setStage(this.activePanel);
-      this.updatePanelVisibility();
-      this.updatePanelNavigation();
       return;
     }
     this.activePanel = normalized;
-    this.setStage(config.stage);
-    this.updatePanelVisibility();
-    this.updatePanelNavigation();
     if (config.stage === "tabs") {
       this.app.tools.prepareFrames();
       const hasSelection = this.app.selectedEventId && this.app.selectedScheduleId;
@@ -156,178 +125,16 @@ export class EventNavigationManager {
     return "events";
   }
 
-  /**
-   * パネルモジュールを取得します。
-   * @returns {object}
-   */
-  getPanelModules() {
-    return {
-      events: this.app.dom.eventsModule,
-      schedules: this.app.dom.schedulesModule,
-      gl: this.app.dom.glPanel,
-      "gl-faculties": this.app.dom.glFacultyPanel,
-      operator: this.app.dom.operatorPanel,
-      dictionary: this.app.dom.dictionaryPanel,
-      pickup: this.app.dom.pickupPanel,
-      logs: this.app.dom.logsPanel
-    };
-  }
-
-  /**
-   * モジュールの可視性を設定します。
-   * @param {HTMLElement} module
-   * @param {boolean} isVisible
-   */
-  setModuleVisibility(module, isVisible) {
-    if (!module) return;
-    module.hidden = !isVisible;
-    this.setModuleAccessibility(module, isVisible);
-  }
-
-  /**
-   * パネルの可視性を更新します。
-   */
-  updatePanelVisibility() {
-    const activePanel = PANEL_CONFIG[this.activePanel] ? this.activePanel : "events";
-    const modules = this.getPanelModules();
-    Object.entries(modules).forEach(([name, element]) => {
-      this.setModuleVisibility(element, name === activePanel);
-    });
-    // GL リストは、パネルを開いているときだけ読み込んで描く
-    this.app.tools?.gl?.setPanelActive?.(activePanel === "gl");
-  }
-
-  /**
-   * パネルナビゲーションを更新します。
-   */
-  updatePanelNavigation() {
-    const buttons = this.app.dom.panelButtons || [];
-    buttons.forEach((button) => {
-      const target = button.dataset.panelTarget || "";
-      const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const disabled = !this.canActivatePanel(target, config);
-      button.disabled = disabled;
-      const isActive = target === this.activePanel;
-      button.classList.toggle("is-active", isActive);
-      if (isActive) {
-        button.setAttribute("aria-current", "page");
-      } else {
-        button.removeAttribute("aria-current");
-      }
-    });
-    const activeConfig = PANEL_CONFIG[this.activePanel] || PANEL_CONFIG.events;
-    const shouldHidePanelNavigation = activeConfig.stage === "tabs";
-    const navigations = this.app.dom.flowNavigations || [];
-    navigations.forEach((nav) => {
-      if (!nav) return;
-      const isPanelNavigation = nav.classList.contains("flow-navigation--panel");
-      if (isPanelNavigation) {
-        nav.hidden = shouldHidePanelNavigation;
-      } else {
-        nav.hidden = false;
-      }
-    });
-    this.updateNavigationButtons();
-  }
-
-  /**
-   * ナビゲーションボタンを更新します。
-   */
-  updateNavigationButtons() {
-    const buttons = this.app.dom.navigationButtons || [];
-    // 一覧で2件以上を選んでいるときは、どれで進むのか分からないので「確定」（次へ）を押せない
-    const hasMultipleSelection = {
-      events: this.app.eventBatchSet.size > 0,
-      schedules: this.app.scheduleBatchSet.size > 0
-    };
-    buttons.forEach((button) => {
-      if (!button) return;
-      const target = button.dataset.flowNavTarget || "";
-      const config = PANEL_CONFIG[target] || PANEL_CONFIG.events;
-      const panel = button.closest("[data-panel]")?.dataset.panel || "";
-      const blockedByMultiple = button.dataset.flowNavDirection === "next" && hasMultipleSelection[panel] === true;
-      const disabled =
-        !target || target === this.activePanel || !this.canActivatePanel(target, config) || blockedByMultiple;
-      button.disabled = disabled;
-    });
-  }
-
-
-  /**
-   * モジュールのアクセシビリティを設定します。
-   * @param {HTMLElement} module
-   * @param {boolean} isActive
-   */
-  setModuleAccessibility(module, isActive) {
-    if (!module) return;
-    if (typeof module.inert !== "undefined") {
-      module.inert = !isActive;
-    } else if (!isActive) {
-      module.setAttribute("inert", "");
-    } else {
-      module.removeAttribute("inert");
-    }
-
-    if (isActive) {
-      module.removeAttribute("aria-hidden");
-      module.classList.remove("is-inert");
-    } else {
-      module.setAttribute("aria-hidden", "true");
-      module.classList.add("is-inert");
-    }
-
-    const focusable = module.querySelectorAll(FOCUSABLE_SELECTOR);
-    focusable.forEach((element) => {
-      if (isActive) {
-        if (Object.prototype.hasOwnProperty.call(element.dataset, "flowSavedTabindex")) {
-          const previous = element.dataset.flowSavedTabindex;
-          if (previous === "") {
-            element.removeAttribute("tabindex");
-          } else {
-            element.setAttribute("tabindex", previous);
-          }
-          delete element.dataset.flowSavedTabindex;
-        }
-      } else if (!Object.prototype.hasOwnProperty.call(element.dataset, "flowSavedTabindex")) {
-        const current = element.getAttribute("tabindex");
-        element.dataset.flowSavedTabindex = current ?? "";
-        element.setAttribute("tabindex", "-1");
-      } else {
-        element.setAttribute("tabindex", "-1");
-      }
-    });
-  }
 
 
 
-  /**
-   * フローボタンを更新します。
-   */
-  updateFlowButtons() {
-    const signedIn = Boolean(this.app.currentUser);
-    const hasEvent = Boolean(this.app.selectedEventId);
-    const hasSchedule = Boolean(this.app.selectedScheduleId);
 
-    if (this.app.dom.nextButton) {
-      this.app.dom.nextButton.disabled = !signedIn || !hasEvent;
-    }
-    if (this.app.dom.scheduleNextButton) {
-      this.app.dom.scheduleNextButton.disabled = !signedIn || !hasSchedule;
-    }
-    this.updateNavigationButtons();
-  }
 
-  /**
-   * ステージUIを更新します。
-   */
-  updateStageUi() {
-    if (this.app.dom.main) {
-      this.app.dom.main.dataset.stage = this.stage;
-    }
-    this.updatePanelVisibility();
-    this.updatePanelNavigation();
-    this.app.layout.updateChatHeight();
-  }
+
+
+
+
+
 
   /**
    * 保留中のナビゲーションタイマーをクリアします。
@@ -382,8 +189,6 @@ export class EventNavigationManager {
    * 状態をリセットします。
    */
   resetState() {
-    this.stage = "events";
-    this.stageHistory = new Set(["events"]);
     this.activePanel = "events";
     this.pendingNavigationTarget = "";
     this.clearPendingNavigationTimer();

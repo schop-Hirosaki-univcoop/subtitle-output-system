@@ -21,10 +21,25 @@ export const selectionState = shallowReactive({
   committedScheduleId: "",
   committedScheduleLabel: "",
   /** 開いているパネル（PANEL_CONFIG のキー） */
-  activePanel: "events",
-  /** 進み具合（STAGE_SEQUENCE） */
-  stage: "events"
+  activePanel: "events"
 });
+
+/** 開いているパネル（PANEL_CONFIG に無ければイベント） */
+export const activePanel = computed(() => (PANEL_CONFIG[selectionState.activePanel] ? selectionState.activePanel : "events"));
+
+/** 進み具合（events・schedules・tabs。開いているパネルから求める） */
+export const activeStage = computed(() => PANEL_CONFIG[activePanel.value].stage);
+
+/**
+ * フローの「前へ」「確定」のボタンを押せるか。行き先を開けて、今いるパネルでないとき。
+ * 「確定」は、一覧で2件以上を選んでいる（一緒に選んでいるものがある）と、どれで進むのか分からないので押せない。
+ * @param {{ target: string, from: "events" | "schedules", next: boolean }} button
+ */
+export function canUseFlowButton({ target, from, next }) {
+  if (!target || target === activePanel.value || !canActivatePanelNow(target)) return false;
+  const batch = from === "events" ? selectionState.eventBatch : selectionState.scheduleBatch;
+  return !(next && batch.size > 0);
+}
 
 /** 選んでいるイベント（一覧に無ければ null） */
 export const selectedEvent = computed(() => {
@@ -86,7 +101,6 @@ export function resetSelection() {
     eventCommitted: false,
     committedScheduleId: "",
     committedScheduleLabel: "",
-    activePanel: "events",
-    stage: "events"
+    activePanel: "events"
   });
 }
