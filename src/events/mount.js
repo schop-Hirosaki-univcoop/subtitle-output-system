@@ -1,5 +1,5 @@
-// mount-shell.js: events 画面の外枠（ステップ表示・サイドバー）の Vue の部品を、EventAdminApp に結び付けてマウントします。
-import { createApp } from "vue";
+// mount.js: events 画面の Vue の部品（外枠・パネル・ダイアログ・チャット・知らせ）を、EventAdminApp に結び付けてマウントします。
+// どの部品をどこに置き、どの操作を渡すかをここにまとめる。マウントの手順は src/mount.js。
 import FlowStepper from "../components/events/FlowStepper.vue";
 import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
@@ -14,7 +14,8 @@ import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
 import ScheduleDialogForm from "../components/events/ScheduleDialogForm.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
-import { mountConfirmDialog } from "../mount-confirm-dialog.js";
+import ScheduleConsensusToast from "../components/events/ScheduleConsensusToast.vue";
+import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
@@ -31,7 +32,7 @@ import { INTERNAL_STAFF_REGISTRATION_KEY } from "./internal-staff-registration-s
  * @param {import('../../scripts/events/app.js').EventAdminApp} app
  * @param {Document} doc
  */
-export function mountEventsShell(app, doc = document) {
+export function mountEventsUi(app, doc = document) {
   const actions = {
     showPanel: (panelId) => app.showPanel(panelId),
     copyDisplayUrl: () => {
@@ -118,40 +119,30 @@ export function mountEventsShell(app, doc = document) {
     ["flow-schedule-dialog-root", ScheduleDialogForm],
     ["flow-internal-staff-registration-root", InternalStaffRegistrationForm]
   ];
-  const vueApps = mounts
-    .map(([id, component]) => {
-      const container = doc.getElementById(id);
-      if (!container) {
-        console.warn(`[Vue] events の外枠のマウント先（#${id}）が見つかりません`);
-        return null;
-      }
-      const vueApp = createApp(component);
-      vueApp.provide(EVENTS_SHELL_KEY, actions);
-      vueApp.provide(EVENTS_PANEL_KEY, panelActions);
-      vueApp.provide(SCHEDULES_PANEL_KEY, schedulesActions);
-      vueApp.provide(GL_APPLICATIONS_KEY, glApplicationsActions);
-      vueApp.provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
-      vueApp.provide(GL_CONFIG_KEY, glConfigActions);
-      vueApp.provide(FACULTIES_KEY, app.tools.glFaculties.actions);
-      vueApp.provide(SCHEDULE_CONFLICT_KEY, scheduleConflictActions);
-      vueApp.provide(SCHEDULE_DIALOG_KEY, scheduleDialogActions);
-      vueApp.provide(INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions);
-      vueApp.mount(container);
-      return vueApp;
-    })
-    .filter(Boolean);
-  vueApps.push(...mountChat(app, doc));
-  const confirmApp = mountConfirmDialog(
-    {
+  const vueApps = mountAll(doc, mounts, [
+    [EVENTS_SHELL_KEY, actions],
+    [EVENTS_PANEL_KEY, panelActions],
+    [SCHEDULES_PANEL_KEY, schedulesActions],
+    [GL_APPLICATIONS_KEY, glApplicationsActions],
+    [GL_INTERNAL_STAFF_KEY, glInternalStaffActions],
+    [GL_CONFIG_KEY, glConfigActions],
+    [FACULTIES_KEY, app.tools.glFaculties.actions],
+    [SCHEDULE_CONFLICT_KEY, scheduleConflictActions],
+    [SCHEDULE_DIALOG_KEY, scheduleDialogActions],
+    [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
+  ]);
+  // 「テロップ操作は○○で進行します」の知らせ（枠は ui-renderer.js が hidden と .is-visible で出し入れする）
+  vueApps.push(mountAt(doc, "flow-schedule-consensus-toast", ScheduleConsensusToast));
+  vueApps.push(mountChat(app, doc));
+  vueApps.push(
+    mountConfirmDialog(doc, {
       idPrefix: "flow",
       state: app.confirmDialogState,
       accept: () => app.resolveConfirm(true),
       cancel: () => app.resolveConfirm(false)
-    },
-    doc
+    })
   );
-  if (confirmApp) vueApps.push(confirmApp);
-  return vueApps;
+  return vueApps.filter(Boolean);
 }
 
 /**
@@ -159,17 +150,10 @@ export function mountEventsShell(app, doc = document) {
  * キー操作（/・M・↑↓）が使う入力欄とスクロールの要素を、マウントのあとで app.dom に入れ直す。
  */
 function mountChat(app, doc) {
-  const container = doc.getElementById("flow-chat-panel");
-  if (!container) {
-    console.warn("[Vue] オペレーターチャットのマウント先（#flow-chat-panel）が見つかりません");
-    return [];
-  }
-  const vueApp = createApp(ChatPanel);
-  vueApp.provide(CHAT_KEY, app.chat.actions);
-  vueApp.mount(container);
-  if (app.dom) {
+  const vueApp = mountAt(doc, "flow-chat-panel", ChatPanel, [[CHAT_KEY, app.chat.actions]]);
+  if (vueApp && app.dom) {
     app.dom.chatScroll = doc.getElementById("flow-chat-scroll");
     app.dom.chatInput = doc.getElementById("flow-chat-input");
   }
-  return [vueApp];
+  return vueApp;
 }

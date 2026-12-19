@@ -61,7 +61,7 @@ export function queryDom() {
     chatMobileToggle: document.getElementById("events-chat-toggle"),
     chatMobileBadge: document.getElementById("events-chat-badge"),
     chatMobileBadgeText: document.getElementById("events-chat-badge-text"),
-    // チャットの中身は Vue が描く。入力欄とスクロールは、マウントのあとで入れ直す（src/events/mount-shell.js）
+    // チャットの中身は Vue が描く。入力欄とスクロールは、マウントのあとで入れ直す（src/events/mount.js）
     chatScroll: document.getElementById("flow-chat-scroll"),
     chatInput: document.getElementById("flow-chat-input"),
     glFacultyPanel: document.getElementById("flow-panel-gl-faculties"),
