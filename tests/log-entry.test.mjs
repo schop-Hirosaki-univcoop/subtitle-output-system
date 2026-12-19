@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normalizeLogEntry } from "../scripts/operator/log-entry.js";
+import { normalizeLogEntry } from "../src/lib/log-entry.js";
 import { filterLogs } from "../src/operator/logs-state.js";
 
 const ts = Date.UTC(2026, 11, 18, 16, 5, 6); // 日本時間 2026/12/19 1:05:06

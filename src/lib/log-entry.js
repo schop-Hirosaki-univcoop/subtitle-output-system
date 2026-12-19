@@ -1,5 +1,5 @@
 // log-entry.js: 操作ログ1件を、表示と検索に使う形にします（DOM も Firebase も使わない）。
-import { getLogLevel, parseLogTimestamp } from "./utils.js";
+import { getLogLevel, parseLogTimestamp } from "../../scripts/operator/utils.js";
 
 // 日時の書式は作るのが重いので、1つを使い回す（toLocaleString("ja-JP") と同じ形）
 const LOG_TIME_FORMAT = new Intl.DateTimeFormat("ja-JP", {

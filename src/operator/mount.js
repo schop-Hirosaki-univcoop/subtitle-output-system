@@ -29,7 +29,7 @@ import { LOGS_KEY } from "./logs-state.js";
 import { CHANNEL_BANNER_KEY } from "./channel-banner-state.js";
 import { resolveNormalScheduleKey, loadingUids, loadingUidStates } from "../../scripts/operator/questions.js";
 import * as Dictionary from "../../scripts/operator/panels/dictionary-panel.js";
-import * as Logs from "../../scripts/operator/panels/logs-panel.js";
+import { logsActions } from "./logs.js";
 import * as Pickup from "../../scripts/operator/panels/pickup-panel.js";
 import * as Questions from "../../scripts/operator/questions.js";
 import * as SideTelop from "../../scripts/operator/panels/side-telop-panel.js";
@@ -49,7 +49,7 @@ export function mountOperatorUi(app, doc = document) {
     ...mountSideTelop(app, doc),
     // 操作ログ（枠の <section id="op-logs-panel"> は、パネルの切り替えが hidden で開閉するので残す）
     mountAt(doc, "op-logs-panel", LogsPanel, [
-      [LOGS_KEY, { refresh: () => void Logs.fetchLogs(app), search: (text) => Logs.scheduleRenderLogs(app, text) }]
+      [LOGS_KEY, logsActions]
     ]),
     // バナー。利用者が明示的に押した「固定」は、表示中の割り当てを前提に引き継ぐ
     mountAt(doc, "op-channel-banner-root", ChannelBanner, [

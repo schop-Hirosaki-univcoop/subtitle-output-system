@@ -27,7 +27,7 @@ import { DisplayMonitor } from "./display-monitor.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
-import * as Logs from "./panels/logs-panel.js";
+import { stopLogs } from "../../src/operator/logs.js";
 import * as Display from "./display.js";
 import * as UIHelpers from "./ui-helpers.js";
 import * as Pickup from "./panels/pickup-panel.js";
@@ -153,10 +153,8 @@ export class OperatorApp {
       onPickupError: (error) => Pickup.handlePickupSnapshotError(this, error)
     });
     this.displayMonitor = new DisplayMonitor(this);
-    this.updateTriggerUnsubscribe = null;
     this.renderUnsubscribe = null;
     this.currentRenderPath = null;
-    this.logsUpdateTimer = null;
     this.eventsUnsubscribe = null;
     this.schedulesUnsubscribe = null;
     this.dictionaryUnsubscribe = null;
@@ -177,10 +175,6 @@ export class OperatorApp {
     this.pickupLoaderCompleted = false;
     this.sideTelopUnsubscribe = null;
     this.dictionaryLoaded = false;
-    this.logsLoaded = false;
-    this.logsLoaderCompleted = false;
-    this.logsLoaderHasData = false;
-    this.logsLoaderMonitorReady = false;
     this.activeDialog = null;
     this.dialogLastFocused = null;
     this.pendingEditUid = null;
@@ -199,9 +193,6 @@ export class OperatorApp {
     }
     if (typeof Pickup.resetPickupLoader === "function") {
       Pickup.resetPickupLoader(this);
-    }
-    if (typeof Logs.resetLogsLoader === "function") {
-      Logs.resetLogsLoader(this);
     }
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
@@ -433,10 +424,6 @@ export class OperatorApp {
       this.questionStatusUnsubscribe();
       this.questionStatusUnsubscribe = null;
     }
-    if (this.updateTriggerUnsubscribe) {
-      this.updateTriggerUnsubscribe();
-      this.updateTriggerUnsubscribe = null;
-    }
     if (this.eventsUnsubscribe) {
       this.eventsUnsubscribe();
       this.eventsUnsubscribe = null;
@@ -452,10 +439,6 @@ export class OperatorApp {
       clearInterval(this.renderTicker);
       this.renderTicker = null;
     }
-    if (this.logsUpdateTimer) {
-      clearTimeout(this.logsUpdateTimer);
-      this.logsUpdateTimer = null;
-    }
     this.presenceManager.stopSubscription();
     resetOperatorState();
     this.contextManager.resetPageContextSelection();
@@ -464,7 +447,8 @@ export class OperatorApp {
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
     setAllChecked(false);
-    Logs.clearLogs();
+    // 操作ログの見張りを止め、取ったログを空にする
+    stopLogs();
     this.dictionaryData = [];
     this.dictionaryEntries = [];
     Dictionary.clearDictionaryList(this);
@@ -475,18 +459,11 @@ export class OperatorApp {
     Pickup.applyInitialPickupState(this);
     this.dictionaryLoaderCompleted = false;
     this.pickupLoaderCompleted = false;
-    this.logsLoaded = false;
-    this.logsLoaderHasData = false;
-    this.logsLoaderMonitorReady = false;
-    this.logsLoaderCompleted = false;
     if (typeof Dictionary.resetDictionaryLoader === "function") {
       Dictionary.resetDictionaryLoader(this);
     }
     if (typeof Pickup.resetPickupLoader === "function") {
       Pickup.resetPickupLoader(this);
-    }
-    if (typeof Logs.resetLogsLoader === "function") {
-      Logs.resetLogsLoader(this);
     }
     Questions.updateScheduleContext(this, { onlyIfChanged: true });
   }
