@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { computeActionPanel, GENRE_TABS, SUB_TABS } from "../src/operator/telop-controls-state.js";
+import { sideTelopSummary, sideTelopSelection } from "../src/operator/side-telop-state.js";
 
 // ディスプレイがつながっていて、日程も合っている状態
 const online = {
@@ -87,4 +88,18 @@ test("ディスプレイの日程が合っていなければ、固定されて�
 test("絞り込みのタブは、すべて＋ジャンル6つ、すべて＋通常質問＋Pick Up Question", () => {
   assert.deepEqual(GENRE_TABS.map((tab) => tab.value), ["all", "学び", "活動", "暮らし", "食・スポット", "移動・季節", "その他"]);
   assert.deepEqual(SUB_TABS.map((tab) => tab.value), ["all", "normal", "puq"]);
+});
+
+// ---- 右サイドテロップ ----
+
+test("右サイドテロップ：たたんだときの1行は、表示中の文言", () => {
+  assert.deepEqual(sideTelopSummary(["あ", "い"], 1), { text: "い", onAir: true });
+  assert.deepEqual(sideTelopSummary(["", "い"], 0), { text: "（未設定）", onAir: true });
+  assert.deepEqual(sideTelopSummary([], 0), { text: "まだ文言がありません", onAir: false });
+});
+
+test("右サイドテロップ：選んでいれば編集でき、削除は1件は残す", () => {
+  assert.deepEqual(sideTelopSelection(["あ", "い"], 1), { label: "#2 を選択中", canEdit: true, canDelete: true, deleteTitle: "" });
+  assert.deepEqual(sideTelopSelection(["あ"], 0), { label: "#1 を選択中", canEdit: true, canDelete: false, deleteTitle: "少なくとも1件は残してください" });
+  assert.deepEqual(sideTelopSelection(["あ", "い"], null), { label: "テロップを選択してください", canEdit: false, canDelete: false, deleteTitle: "" });
 });

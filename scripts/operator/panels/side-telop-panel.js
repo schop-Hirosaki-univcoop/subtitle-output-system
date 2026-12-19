@@ -4,6 +4,7 @@ import { getSideTelopsRef } from "../firebase.js";
 import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
 import { resolveNowShowingReference } from "../questions.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
+import { sideTelopState } from "../../../src/operator/side-telop-state.js";
 
 const DEFAULT_SIDE_TELOP_ITEMS = [
   "まずは自己紹介です…",
@@ -51,29 +52,9 @@ function clampSelectedIndex(selectedIndex, items, fallbackIndex = null) {
   return null;
 }
 
-function renderSideTelopEmptyState(app, visible) {
-  if (app.dom.sideTelopEmpty) {
-    app.dom.sideTelopEmpty.hidden = !visible;
-  }
-  if (app.dom.sideTelopList) {
-    app.dom.sideTelopList.hidden = visible;
-  }
-}
-
+/** 日程が決まっていて操作できるかを、右サイドテロップの欄（SideTelopPanel.vue）に伝えます。 */
 function renderSideTelopControls(app, enabled) {
-  const disabled = !enabled;
-  [
-    app.dom.sideTelopAddButton,
-    app.dom.sideTelopEditButton,
-    app.dom.sideTelopDeleteButton
-  ].forEach((el) => {
-    if (el) el.disabled = disabled;
-  });
-  if (app.dom.sideTelopList) {
-    app.dom.sideTelopList.querySelectorAll("button").forEach((el) => {
-      el.disabled = disabled;
-    });
-  }
+  sideTelopState.enabled = Boolean(enabled);
 }
 
 function getActiveSideTelopText(app) {
@@ -276,144 +257,41 @@ export function stopSideTelopListener(app) {
  * force に true・false を渡すと、その状態にする（Alt/⌥+T で移るときは開く）。
  */
 export function toggleSideTelopPanel(app, force) {
-  const content = app.dom?.sideTelopContent;
-  const button = app.dom?.sideTelopToggle;
-  if (!content || !button) return;
-  const expand = typeof force === "boolean" ? force : content.hidden;
-  content.hidden = !expand;
-  button.setAttribute("aria-expanded", String(expand));
-  if (button.firstChild) {
-    button.firstChild.nodeValue = expand ? "たたむ " : "開く ";
-  }
+  sideTelopState.expanded = typeof force === "boolean" ? force : !sideTelopState.expanded;
 }
 
-/** たたんだときの1行（表示中の文言）を合わせます。 */
-function renderSideTelopSummary(app, entries, activeIndex) {
-  const hasEntries = entries.length > 0;
-  if (app.dom?.sideTelopSummary) {
-    app.dom.sideTelopSummary.textContent = hasEntries
-      ? ensureString(entries[activeIndex]) || "（未設定）"
-      : "まだ文言がありません";
-  }
-  if (app.dom?.sideTelopOnair) {
-    app.dom.sideTelopOnair.hidden = !hasEntries;
-  }
-}
-
+/** 文言の一覧・表示中・選んでいるものを、右サイドテロップの欄（SideTelopPanel.vue）に入れます。 */
 export function renderSideTelopList(app) {
-  const listEl = app.dom?.sideTelopList;
-  const emptyEl = app.dom?.sideTelopEmpty;
   const entries = Array.isArray(app.state?.sideTelopEntries) ? app.state.sideTelopEntries : [];
   const activeIndex = clampActiveIndex(app.state?.sideTelopActiveIndex ?? 0, entries);
-  renderSideTelopSummary(app, entries, activeIndex);
   const selectedIndex = clampSelectedIndex(app.state?.sideTelopSelectedIndex, entries, activeIndex);
   app.state.sideTelopSelectedIndex = selectedIndex;
-  if (!listEl) return;
-  listEl.innerHTML = "";
-  const hasEntries = entries.length > 0;
-  renderSideTelopEmptyState(app, !hasEntries);
-  if (!hasEntries) {
-    updateSideTelopSelectionUI(app, entries);
-    return;
-  }
-
-  entries.forEach((text, index) => {
-    const li = document.createElement("li");
-    li.className = "side-telop-item";
-    const isActive = index === activeIndex;
-    if (isActive) {
-      li.classList.add("is-active");
-    }
-    if (selectedIndex === index) {
-      li.classList.add("is-selected");
-    }
-    li.dataset.index = String(index);
-    li.tabIndex = 0;
-
-    const header = document.createElement("div");
-    header.className = "side-telop-item__header";
-    const number = document.createElement("span");
-    number.className = "side-telop-item__number";
-    number.textContent = `#${index + 1}`;
-    const activate = document.createElement("button");
-    activate.type = "button";
-    activate.className = "side-telop-item__activate";
-    activate.dataset.action = "activate";
-    activate.setAttribute("aria-label", `#${index + 1} を右サイドに表示する`);
-    activate.innerHTML = `<span aria-hidden="true">⏵</span>${isActive ? "表示中" : "この文言を表示"}`;
-    activate.disabled = isActive;
-    activate.title = isActive ? "現在表示中" : "右サイドテロップを切り替え";
-
-    header.append(number, activate);
-
-    const body = document.createElement("p");
-    body.className = "side-telop-item__text";
-    body.textContent = ensureString(text) || "（未設定）";
-    li.append(header, body);
-    listEl.appendChild(li);
-  });
-  if (emptyEl) emptyEl.hidden = hasEntries;
-  updateSideTelopSelectionUI(app, entries);
+  sideTelopState.entries = entries.map((entry) => ensureString(entry));
+  sideTelopState.activeIndex = activeIndex;
+  sideTelopState.selectedIndex = selectedIndex;
 }
 
 function setSideTelopDialogError(app, message) {
-  const errorEl = app.dom?.sideTelopDialogError;
-  if (!errorEl) return;
-  if (message) {
-    errorEl.textContent = message;
-    errorEl.hidden = false;
-  } else {
-    errorEl.textContent = "";
-    errorEl.hidden = true;
-  }
+  sideTelopState.dialog.error = message || "";
 }
 
-function setupSideTelopDialog(app) {
-  if (app.sideTelopDialogSetup) {
-    return;
-  }
-  const dialog = app.dom?.sideTelopDialog;
-  if (!dialog) {
-    return;
-  }
-  dialog.querySelectorAll("[data-dialog-dismiss]").forEach((element) => {
-    if (element instanceof HTMLElement) {
-      element.addEventListener("click", (event) => {
-        event.preventDefault();
-        closeSideTelopDialog(app);
-      });
-    }
-  });
-  app.sideTelopDialogSetup = true;
+/** 追加・編集のダイアログの要素を受け取ります（SideTelopDialog.vue がマウントしたとき）。 */
+export function registerSideTelopDialog(app, element) {
+  app.sideTelopDialog = element || null;
 }
 
 function openSideTelopDialog(app, mode = "create", editingIndex = null) {
-  setupSideTelopDialog(app);
-  const dialog = app.dom?.sideTelopDialog;
-  const form = app.dom?.sideTelopDialogForm;
-  const title = app.dom?.sideTelopDialogTitle;
-  const textarea = app.dom?.sideTelopDialogText;
-  const submitButton = app.dom?.sideTelopDialogSubmit;
-  if (!dialog || !form || !textarea) return;
-
-  form.reset();
-  setSideTelopDialogError(app, "");
-  app.state.sideTelopEditingIndex = editingIndex;
-
+  const dialog = app.sideTelopDialog;
+  if (!dialog) return;
   const entries = Array.isArray(app.state?.sideTelopEntries) ? app.state.sideTelopEntries : [];
   const isEditing = mode === "edit" && Number.isInteger(editingIndex) && editingIndex >= 0 && editingIndex < entries.length;
-
-  if (title) {
-    title.textContent = isEditing ? "右サイドテロップを編集" : "右サイドテロップを追加";
-  }
-  if (textarea) {
-    textarea.value = isEditing ? ensureString(entries[editingIndex] || "") : "";
-  }
-  if (submitButton) {
-    submitButton.textContent = isEditing ? "更新" : "追加";
-  }
-
-  openDialog(app, dialog, textarea);
+  app.state.sideTelopEditingIndex = isEditing ? editingIndex : null;
+  sideTelopState.dialog = {
+    editing: isEditing,
+    text: isEditing ? ensureString(entries[editingIndex] || "") : "",
+    error: ""
+  };
+  openDialog(app, dialog);
 }
 
 function updateSideTelopSelectionUI(app, entriesOverride = null) {
@@ -422,33 +300,7 @@ function updateSideTelopSelectionUI(app, entriesOverride = null) {
     : Array.isArray(app.state?.sideTelopEntries)
     ? app.state.sideTelopEntries
     : [];
-  const selectedIndex = clampSelectedIndex(app.state?.sideTelopSelectedIndex, entries, app.state?.sideTelopActiveIndex);
-  const hasSelection = Number.isInteger(selectedIndex);
-  const selectionLabel = app.dom?.sideTelopSelectionLabel;
-  const editBtn = app.dom?.sideTelopEditButton;
-  const deleteBtn = app.dom?.sideTelopDeleteButton;
-
-  if (app.dom?.sideTelopList) {
-    app.dom.sideTelopList.querySelectorAll(".side-telop-item").forEach((itemEl) => {
-      const index = Number(itemEl.dataset.index || "-1");
-      itemEl.classList.toggle("is-selected", index === selectedIndex);
-    });
-  }
-
-  if (selectionLabel) {
-    selectionLabel.textContent = hasSelection
-      ? `#${(selectedIndex || 0) + 1} を選択中`
-      : "テロップを選択してください";
-  }
-
-  if (editBtn) {
-    editBtn.disabled = !hasSelection;
-  }
-
-  if (deleteBtn) {
-    deleteBtn.disabled = !hasSelection || entries.length <= 1;
-    deleteBtn.title = deleteBtn.disabled && entries.length <= 1 ? "少なくとも1件は残してください" : "";
-  }
+  sideTelopState.selectedIndex = clampSelectedIndex(app.state?.sideTelopSelectedIndex, entries, app.state?.sideTelopActiveIndex);
 }
 
 function setSideTelopSelection(app, nextIndex, entriesOverride = null) {
@@ -463,15 +315,16 @@ function setSideTelopSelection(app, nextIndex, entriesOverride = null) {
   return selection;
 }
 
-export function handleSideTelopListKeydown(app, event) {
-  if (!(event?.target instanceof HTMLElement)) return;
-  const itemEl = event.target.closest(".side-telop-item");
-  if (!itemEl) return;
-  const index = Number(itemEl.dataset.index || "-1");
-  if (!Number.isInteger(index) || index < 0) return;
-  if (event.key === "Enter" || event.key === " ") {
-    setSideTelopSelection(app, index);
-  }
+/** 文言を選びます（行を押す・Enter・Space・↑↓）。 */
+export function selectSideTelop(app, index) {
+  setSideTelopSelection(app, index);
+}
+
+/** その文言をディスプレイに出します（「この文言を表示」）。 */
+export function activateSideTelop(app, index) {
+  const entries = Array.isArray(app.state?.sideTelopEntries) ? [...app.state.sideTelopEntries] : [];
+  setSideTelopSelection(app, index, entries);
+  persistSideTelops(app, entries, clampActiveIndex(index, entries));
 }
 
 export function handleSideTelopAddRequest(app) {
@@ -508,13 +361,11 @@ export function handleSideTelopDeleteRequest(app) {
 }
 
 export function handleSideTelopDialogSubmit(app, event) {
-  event.preventDefault();
-  const textarea = app.dom?.sideTelopDialogText;
-  if (!textarea) return;
-  const text = ensureString(textarea.value);
+  event?.preventDefault?.();
+  const text = ensureString(sideTelopState.dialog.text);
   if (!text) {
     setSideTelopDialogError(app, "テロップの文言を入力してください。");
-    textarea.focus();
+    app.sideTelopDialog?.querySelector("textarea")?.focus();
     return;
   }
   const entries = Array.isArray(app.state?.sideTelopEntries) ? [...app.state.sideTelopEntries] : [];
@@ -534,28 +385,11 @@ export function handleSideTelopDialogSubmit(app, event) {
 }
 
 export function closeSideTelopDialog(app) {
-  const dialog = app.dom?.sideTelopDialog;
+  const dialog = app.sideTelopDialog;
   if (!dialog) return;
   app.state.sideTelopEditingIndex = null;
   setSideTelopDialogError(app, "");
   closeDialog(app, dialog);
-}
-
-export function handleSideTelopListClick(app, event) {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return;
-  const action = target.dataset.action;
-  const itemEl = target.closest(".side-telop-item");
-  if (!itemEl) return;
-  const index = Number(itemEl.dataset.index || "-1");
-  if (!Number.isInteger(index) || index < 0) return;
-
-  const entries = Array.isArray(app.state?.sideTelopEntries) ? [...app.state.sideTelopEntries] : [];
-  setSideTelopSelection(app, index, entries);
-  if (action === "activate") {
-    const activeIndex = clampActiveIndex(index, entries);
-    persistSideTelops(app, entries, activeIndex);
-  }
 }
 
 export function syncSideTelopToChannel(app) {

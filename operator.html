@@ -305,31 +305,8 @@
                       <div id="op-telop-band-root" class="vue-contents"></div>
                       <!-- 右サイドテロップ：日程ごとの設定。本番中はほとんど触らないので、表示中の文言の1行にたたんでおく -->
                       <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title" tabindex="-1">
-                        <div class="side-telop-panel__summary">
-                          <h2 id="side-telop-title">右サイドテロップ</h2>
-                          <span id="side-telop-onair" class="side-telop-panel__onair">表示中</span>
-                          <span id="side-telop-summary" class="side-telop-panel__summary-text">—</span>
-                          <button id="side-telop-toggle" class="btn btn-ghost btn-sm" type="button" aria-expanded="false" aria-controls="side-telop-content">開く <kbd>Alt</kbd><span class="kbd-separator">/</span><kbd>⌥</kbd><span class="kbd-separator">+</span><kbd>T</kbd></button>
-                        </div>
-                        <div id="side-telop-content" class="side-telop-panel__content" hidden>
-                          <div class="side-telop-panel__header">
-                            <p class="side-telop-panel__description">
-                              表示する文言をあらかじめ登録し、どれか1つを常に表示します（この日程のディスプレイの右上）。
-                            </p>
-                            <button id="side-telop-add" class="btn btn-primary btn-sm" type="button">文言を追加 <kbd>A</kbd></button>
-                          </div>
-                          <div class="side-telop-panel__body">
-                            <p id="side-telop-empty" class="side-telop-empty">まだ文言がありません。「文言を追加」から追加してください。</p>
-                            <ol id="side-telop-list" class="side-telop-list"></ol>
-                          </div>
-                          <div class="side-telop-panel__actions">
-                            <div class="side-telop-panel__toolbar">
-                              <button id="side-telop-edit" class="btn btn-ghost btn-sm" type="button" disabled>編集 <kbd>E</kbd></button>
-                              <button id="side-telop-delete" class="btn btn-ghost btn-sm" type="button" disabled>削除 <kbd>Delete</kbd></button>
-                            </div>
-                            <span id="side-telop-selection-label" class="side-telop-selection" role="status">テロップを選択してください</span>
-                          </div>
-                        </div>
+                        <!-- Vue: SideTelopPanel.vue -->
+                        <div id="side-telop-root" class="vue-contents"></div>
                       </section>
                       <div class="module-body" id="op-questions-content">
                         <div class="cards-scroll">
@@ -750,26 +727,8 @@
     </div>
   </div>
 
-  <div id="side-telop-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="side-telop-dialog-title" hidden>
-    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-    <div class="modal-panel">
-      <form id="side-telop-dialog-form" class="modal-form">
-        <div class="modal-header">
-          <h2 id="side-telop-dialog-title">右サイドテロップを追加</h2>
-        </div>
-        <div class="modal-body">
-          <div class="modal-field">
-            <label for="side-telop-dialog-text">文言</label>
-            <textarea id="side-telop-dialog-text" class="input" rows="4" placeholder="右サイドテロップに表示する文言を入力" required data-autofocus></textarea>
-          </div>
-          <p id="side-telop-dialog-error" class="form-error" role="alert" hidden></p>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="side-telop-dialog-cancel" data-dialog-dismiss="true">キャンセル</button>
-          <button type="submit" class="btn btn-primary" id="side-telop-dialog-submit">追加</button>
-        </div>
-      </form>
-    </div>
+  <!-- Vue: SideTelopDialog.vue -->
+  <div id="side-telop-dialog-root" class="vue-contents"></div>
   </div>
 
   <!-- GL リストの内部スタッフの追加・編集（Vue: GlInternalStaffDialog.vue） -->
