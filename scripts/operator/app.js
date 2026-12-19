@@ -90,7 +90,6 @@ function createInitialState() {
     displaySessions: [], // 複数display.htmlの同時表示に対応
     isDisplaySessionActive: false,
     displaySessionLastActive: null,
-    displayPresenceEntries: [],
     renderChannelOnline: null,
     /** display.html があるか（display-asset.js の DISPLAY_ASSET） */
     displayAsset: DISPLAY_ASSET.UNCHECKED,
@@ -359,7 +358,6 @@ export class OperatorApp {
     this.displayPresenceLastInactiveAt = 0;
     this.displayPresencePrimedForSession = false;
     this.displayPresencePrimedSessionId = "";
-    this.displaySessionStatusFromSnapshot = false;
     this.displayAssetProbe = null;
     this.updateTriggerUnsubscribe = null;
     this.renderUnsubscribe = null;
@@ -498,6 +496,14 @@ export class OperatorApp {
     }
 
     return sharedDerivePresenceScheduleKey(eventId, payload, entryId);
+  }
+
+  /**
+   * 選んでいるイベントに、期限内の有効なディスプレイのセッションがあるか（セッションの購読で集めた一覧から求める）。
+   * @returns {boolean}
+   */
+  hasActiveDisplaySession() {
+    return Array.isArray(this.state?.displaySessions) && this.state.displaySessions.length > 0;
   }
 
   /**
@@ -1324,7 +1330,6 @@ export class OperatorApp {
       this.displaySessionSignature = null;
       this.state.displaySession = null;
       this.state.displaySessions = [];
-      this.displaySessionStatusFromSnapshot = false;
       return;
     }
     this.displaySessionSignature = null;
@@ -1384,7 +1389,6 @@ export class OperatorApp {
             if (target) copyVolatileSessionFields(target, session);
           });
           copyVolatileSessionFields(this.state.displaySession, representativeSession);
-          this.displaySessionStatusFromSnapshot = hasActiveSession;
           this.evaluateDisplaySessionActivity("session-snapshot");
           return;
         }
@@ -1392,7 +1396,6 @@ export class OperatorApp {
 
         this.state.displaySession = representativeSession;
         this.state.displaySessions = activeSessions.map(({ session }) => session); // 全有効セッションを保存
-        this.displaySessionStatusFromSnapshot = hasActiveSession;
         this.evaluateDisplaySessionActivity("session-snapshot");
         
         // デバッグログ: セッション情報を確認
@@ -1444,7 +1447,6 @@ export class OperatorApp {
       (snapshot) => {
         const raw = snapshot.val() || {};
         this.displayPresenceEntries = this.normalizeDisplayPresenceEntries(raw);
-        this.state.displayPresenceEntries = this.displayPresenceEntries;
         this.evaluateDisplaySessionActivity("presence-update");
         this.performDisplayPresenceCleanup({ scheduleNext: false, reason: "presence-snapshot" });
         this.scheduleDisplayPresenceCleanup();
@@ -1516,8 +1518,8 @@ export class OperatorApp {
     let hasActiveConnection = false;
     let activePresenceEntry = null;
     
-    // セッションスナップショットが有効な場合
-    if (this.displaySessionStatusFromSnapshot) {
+    // 有効なセッションがある場合
+    if (this.hasActiveDisplaySession()) {
       // セッションスナップショットから有効なセッションを確認
       if (representativeSession) {
         const sessionEventId = String(representativeSession?.eventId || "").trim();

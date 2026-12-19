@@ -76,7 +76,7 @@ export class UIRenderer {
       return;
     }
     const sessionActive = this.app.state.isDisplaySessionActive === true;
-    const snapshotActive = this.app.displaySessionStatusFromSnapshot === true;
+    const snapshotActive = this.app.hasActiveDisplaySession();
     let normalized = status === true ? true : status === false ? false : null;
     if (normalized === false && (sessionActive || snapshotActive)) {
       normalized = null;

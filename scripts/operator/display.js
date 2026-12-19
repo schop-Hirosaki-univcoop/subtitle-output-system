@@ -8,7 +8,7 @@ export function handleRenderUpdate(app, snapshot) {
   const exists = typeof snapshot?.exists === "function" ? snapshot.exists() : rawSnapshotData != null;
   const hadState = app?.state?.renderState != null;
   const sessionActive = app?.state?.isDisplaySessionActive === true;
-  const snapshotActive = app?.displaySessionStatusFromSnapshot === true;
+  const snapshotActive = typeof app?.hasActiveDisplaySession === "function" && app.hasActiveDisplaySession();
   if (typeof app.updateRenderAvailability === "function") {
     const status = exists ? true : hadState && !(sessionActive || snapshotActive) ? false : null;
     app.updateRenderAvailability(status);
