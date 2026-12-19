@@ -1,5 +1,5 @@
 // tool-lists-state.js: オペレーター画面の「ルビ辞書」と「Pick Up Question」の一覧の状態です。
-// イベント・日程の一覧と同じ部品（EntityList・EntityActionBar）で描く。中身は dictionary-panel.js・pickup-panel.js が入れる。
+// イベント・日程の一覧と同じ部品（EntityList・EntityActionBar）で描く。中身は dictionary-panel.js が入れる（Pick Up は src/operator/pickup.js の pickupView）。
 // 一覧の行と下の操作のバーに出す形づくりは、ここの関数で行う（Vue も DOM も使わない）。
 import { shallowReactive, inject } from "vue";
 
@@ -83,13 +83,6 @@ export const dictionaryListState = shallowReactive({
   canDisable: false,
   allSelected: false,
   someSelected: false
-});
-
-export const pickupListState = shallowReactive({
-  ready: false,
-  items: [],
-  selectedId: "",
-  selectedLabel: ""
 });
 
 /** @returns {{

@@ -2,9 +2,9 @@
   タブは ←→↑↓・Home・End で移ると、そのジャンルに絞り込む（選んでいるタブだけ Tab で止まる） -->
 <template>
   <ToolLoader
-    :visible="state.loader.visible"
+    :visible="view.loader.visible"
     :steps="PICKUP_LOADER_STEPS"
-    :step="state.loader.step"
+    :step="view.loader.step"
     steps-label="Pick Up 初期化ステップ"
   />
   <div class="hub-alert" role="alert" :hidden="!state.alert">{{ state.alert }}</div>
@@ -29,6 +29,7 @@
 import { ref } from 'vue';
 import ToolLoader from './ToolLoader.vue';
 import { pickupState as state, usePickupActions, PICKUP_LOADER_STEPS, PICKUP_FILTER_TABS } from '../../operator/pickup-state.js';
+import { pickupView as view } from '../../operator/pickup.js';
 
 const actions = usePickupActions();
 const tablist = ref(null);

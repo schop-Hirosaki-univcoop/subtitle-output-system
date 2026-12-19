@@ -30,7 +30,7 @@ import * as Dictionary from "./panels/dictionary-panel.js";
 import { stopLogs } from "../../src/operator/logs.js";
 import * as Display from "./display.js";
 import * as UIHelpers from "./ui-helpers.js";
-import * as Pickup from "./panels/pickup-panel.js";
+import { openPickupAddDialog, refreshPickupQuestions, handlePickupLoadError, resetPickup } from "../../src/operator/pickup.js";
 import { ContextManager } from "./context-manager.js";
 import { AuthManager } from "./auth-manager.js";
 import { PresenceManager } from "./presence-manager.js";
@@ -54,8 +54,8 @@ import { isTypingInField } from "../shared/key-utils.js";
 const DOM_EVENT_BINDINGS = [
   { element: "fetchDictionaryButton", type: "click", handler: Dictionary.fetchDictionary },
   { element: "dictionaryOpenAddButton", type: "click", handler: Dictionary.openDictionaryAddDialog },
-  { element: "pickupOpenAddButton", type: "click", handler: Pickup.openPickupAddDialog },
-  { element: "pickupRefreshButton", type: "click", handler: Pickup.fetchPickupQuestions },
+  { element: "pickupOpenAddButton", type: "click", handler: () => openPickupAddDialog() },
+  { element: "pickupRefreshButton", type: "click", handler: () => void refreshPickupQuestions() },
   { element: "editCancelButton", type: "click", handler: UIHelpers.closeEditDialog },
   { element: "editSaveButton", type: "click", handler: UIHelpers.handleEditSubmit },
 ];
@@ -149,8 +149,12 @@ export class OperatorApp {
         questionSources.questions = { normal, pickup };
         questionSources.tokens = tokens;
       },
-      onPickup: (pickup) => Pickup.receivePickupSnapshot(this, pickup),
-      onPickupError: (error) => Pickup.handlePickupSnapshotError(this, error)
+      // Pick Up のパネルも、この購読の結果を使う（届いたらすぐ入れる。質問の一覧はまとめて onChange）
+      onPickup: (pickup) => {
+        questionSources.questions = { ...questionSources.questions, pickup };
+        questionSources.pickupLoaded = true;
+      },
+      onPickupError: (error) => handlePickupLoadError(error)
     });
     this.displayMonitor = new DisplayMonitor(this);
     this.renderUnsubscribe = null;
@@ -166,13 +170,6 @@ export class OperatorApp {
     this.dictionaryConfirmLastFocused = null;
     this.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", lastFocused: null };
     this.dictionaryLoaderCompleted = false;
-    this.pickupEntries = [];
-    this.pickupLoaded = false;
-    this.pickupActiveFilter = "all";
-    this.pickupAddLastFocused = null;
-    this.pickupEditState = { uid: "", lastFocused: null };
-    this.pickupConfirmState = { uid: "", lastFocused: null, question: "" };
-    this.pickupLoaderCompleted = false;
     this.dictionaryLoaded = false;
     this.activeDialog = null;
     this.dialogLastFocused = null;
@@ -186,12 +183,8 @@ export class OperatorApp {
     this.toast = showToast;
     // ダイアログのキー操作（開いている間だけ document に付け外しするので、同じ関数を使い続ける）
     this.handleDialogKeydown = (event) => UIHelpers.handleDialogKeydown(this, event);
-    Pickup.applyInitialPickupState(this);
     if (typeof Dictionary.resetDictionaryLoader === "function") {
       Dictionary.resetDictionaryLoader(this);
-    }
-    if (typeof Pickup.resetPickupLoader === "function") {
-      Pickup.resetPickupLoader(this);
     }
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
@@ -432,7 +425,6 @@ export class OperatorApp {
       this.schedulesUnsubscribe = null;
     }
     Dictionary.stopDictionaryListener(this);
-    Pickup.stopPickupListener(this);
     if (this.renderTicker) {
       clearInterval(this.renderTicker);
       this.renderTicker = null;
@@ -451,17 +443,11 @@ export class OperatorApp {
     this.dictionaryEntries = [];
     Dictionary.clearDictionaryList(this);
     this.dictionaryLoaded = false;
-    this.pickupEntries = [];
-    this.pickupLoaded = false;
-    this.pickupActiveFilter = "all";
-    Pickup.applyInitialPickupState(this);
+    // Pick Up の選択・絞り込み・ダイアログを初めに戻す（一覧は購読のデータから求めるので、上で空になっている）
+    resetPickup();
     this.dictionaryLoaderCompleted = false;
-    this.pickupLoaderCompleted = false;
     if (typeof Dictionary.resetDictionaryLoader === "function") {
       Dictionary.resetDictionaryLoader(this);
-    }
-    if (typeof Pickup.resetPickupLoader === "function") {
-      Pickup.resetPickupLoader(this);
     }
     Questions.updateScheduleContext(this, { onlyIfChanged: true });
   }

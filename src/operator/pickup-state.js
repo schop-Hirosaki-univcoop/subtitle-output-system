@@ -1,5 +1,5 @@
 // pickup-state.js: Pick Up Question のパネルの、読み込み中の表示・知らせ・ジャンルの絞り込み・ダイアログ（追加・編集・削除の確認）の状態です。
-// 一覧の状態は tool-lists-state.js。中身は scripts/operator/panels/pickup-panel.js が入れる。
+// 一覧・選択・読み込み中の表示は src/operator/pickup.js の pickupView（購読のデータから求める）。動きも pickup.js。
 import { reactive, inject } from "vue";
 import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../../scripts/operator/constants.js";
 
@@ -31,7 +31,8 @@ export function pickupDeleteMessage(question) {
 }
 
 export const pickupState = reactive({
-  loader: { visible: false, step: 0 },
+  /** 選んでいる Pick Up の uid */
+  selectedId: "",
   /** パネルの上の知らせ（空なら出さない） */
   alert: "",
   /** 絞り込み中のジャンル（"all" はすべて） */

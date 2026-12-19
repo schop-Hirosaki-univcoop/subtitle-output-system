@@ -10,7 +10,6 @@ import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
 import { startLogs, setLogsPanelActive } from "../../src/operator/logs.js";
-import * as Pickup from "./panels/pickup-panel.js";
 import * as UIHelpers from "./ui-helpers.js";
 import { operatorContext } from "../../src/events/operator-embed.js";
 import { questionSources } from "../../src/operator/operator-state.js";
@@ -119,7 +118,6 @@ export class AuthManager {
       this.app.startScheduleMetadataStreams();
       // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）
       Dictionary.startDictionaryListener(this.app);
-      Pickup.startPickupListener(this.app);
       // 初期化時にchannelAssignmentをクリアして、古い割り当て情報が表示されないようにする
       if (this.app.state) {
         this.app.state.channelAssignment = null;

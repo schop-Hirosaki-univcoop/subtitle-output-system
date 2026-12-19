@@ -30,7 +30,7 @@ import { CHANNEL_BANNER_KEY } from "./channel-banner-state.js";
 import { resolveNormalScheduleKey, loadingUids, loadingUidStates } from "../../scripts/operator/questions.js";
 import * as Dictionary from "../../scripts/operator/panels/dictionary-panel.js";
 import { logsActions } from "./logs.js";
-import * as Pickup from "../../scripts/operator/panels/pickup-panel.js";
+import { pickupActions, pickupListActions } from "./pickup.js";
 import * as Questions from "../../scripts/operator/questions.js";
 import { sideTelopActions } from "./side-telop.js";
 import * as UIHelpers from "../../scripts/operator/ui-helpers.js";
@@ -97,11 +97,7 @@ function mountToolLists(app, doc) {
       enable: () => void Dictionary.handleDictionaryEnable(app),
       disable: () => void Dictionary.handleDictionaryDisable(app)
     },
-    pickup: {
-      select: (id) => Pickup.selectPickupEntry(app, id),
-      edit: (id) => Pickup.handlePickupActionEdit(app, id),
-      remove: (id) => Pickup.handlePickupActionDelete(app, id)
-    }
+    pickup: pickupListActions
   };
   const dictionaryDialogs = {
     submitAdd: () => void Dictionary.addTerm(app),
@@ -109,15 +105,6 @@ function mountToolLists(app, doc) {
     submitEdit: () => void Dictionary.handleDictionaryEditSubmit(app),
     closeEdit: () => Dictionary.closeDictionaryEditDialog(app),
     answerConfirm: (accepted) => Dictionary.answerDictionaryConfirm(app, accepted)
-  };
-  const pickup = {
-    setFilter: (value) => Pickup.setPickupFilter(app, value),
-    submitAdd: () => void Pickup.handlePickupFormSubmit(app),
-    closeAdd: () => Pickup.closePickupAddDialog(app),
-    submitEdit: () => void Pickup.handlePickupEditSubmit(app),
-    closeEdit: () => Pickup.closePickupEditDialog(app),
-    acceptDelete: () => void Pickup.handlePickupDelete(app),
-    closeConfirm: () => Pickup.closePickupConfirmDialog(app)
   };
   return mountAll(
     doc,
@@ -134,7 +121,7 @@ function mountToolLists(app, doc) {
     [
       [TOOL_LISTS_KEY, actions],
       [DICTIONARY_DIALOGS_KEY, dictionaryDialogs],
-      [PICKUP_KEY, pickup]
+      [PICKUP_KEY, pickupActions]
     ]
   );
 }
