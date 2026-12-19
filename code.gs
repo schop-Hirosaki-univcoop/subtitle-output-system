@@ -1421,11 +1421,6 @@ function getEventActiveSchedulePath_(eventId) {
   return eventKey ? `render/events/${eventKey}/activeSchedule` : "";
 }
 
-function getEventRotationPath_(eventId) {
-  const eventKey = normalizeEventId_(eventId);
-  return eventKey ? `render/events/${eventKey}/rotationAssignments` : "";
-}
-
 function getEventSessionPath_(eventId, uid = null) {
   const eventKey = normalizeEventId_(eventId);
   if (!eventKey) {
@@ -1844,10 +1839,6 @@ function lockDisplayScheduleLocked_(
   );
   if (activeSchedulePath && activeRecord) {
     updates[activeSchedulePath] = activeRecord;
-  }
-  const rotationPath = getEventRotationPath_(eventId);
-  if (rotationPath) {
-    updates[rotationPath] = null;
   }
   patchRtdb_(updates, token);
   return { assignment };
