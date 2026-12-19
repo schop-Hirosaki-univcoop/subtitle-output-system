@@ -1,6 +1,6 @@
 <!-- EventsApp.vue: events の画面（operator.html）の全体。テロップ操作も、この中のパネルに入る。
   部品に渡す操作をここで provide し、画面の流れ（ログイン・読み込み・選ぶ・確定して進む）と見張りを始める。
-  テロップ操作（src/operator）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする（第3段で、この中に入れる）。
+  テロップ操作（src/operator）の部品もこの中にあり、操作は src/operator/telop.js の telopProvides で渡す。
   docs/standards/vue-architecture.md -->
 <template>
   <AppHeader />
@@ -41,7 +41,8 @@ import { copySelectedScheduleQuestionLink } from "../../events/question-link-act
 import { toggleFullscreen, initFullscreen } from "../../events/fullscreen.js";
 import { printEvents, printGlShift, printGlStaff, initPrint } from "../../events/print.js";
 import { initLayout } from "../../events/layout.js";
-import { initOperatorEmbed } from "../../events/operator-embed.js";
+import { initTelopLink } from "../../events/telop-link.js";
+import { initTelop, telopProvides } from "../../operator/telop.js";
 
 // --- 部品に渡す操作 ---
 provide(EVENTS_SHELL_KEY, {
@@ -84,6 +85,8 @@ provide(GL_INTERNAL_STAFF_KEY, glInternalStaffActions);
 provide(FACULTIES_KEY, facultiesActions);
 provide(CHAT_KEY, chatActions);
 provide(INTERNAL_STAFF_REGISTRATION_KEY, { submit: () => void submitInternalStaffRegistration() });
+// テロップ操作の部品（質問の一覧・帯・操作のバー・右サイドテロップ・ルビ辞書・Pick Up・操作ログ・バナー）
+telopProvides.forEach(([key, actions]) => provide(key, actions));
 
 // --- 見張り（止める関数は、外すときに呼ぶ） ---
 const stops = [];
@@ -106,8 +109,8 @@ keep(initGlPanel({ confirm: confirmDialog }));
 keep(initFacultiesPanel());
 keep(initChat());
 keep(initInternalStaffRegistration());
-// 埋め込みのテロップ操作に、選んでいるものを渡す
-keep(initOperatorEmbed());
+// テロップ操作に、選んでいるもの・開いているパネルを渡す
+keep(initTelopLink());
 // フルスクリーンのボタンの状態・キー操作
 keep(initFullscreen());
 keep(initKeyboard());
@@ -117,6 +120,8 @@ keep(flow.initEventsFlow());
 onMounted(() => {
   keep(initPrint());
   keep(initLayout());
+  // テロップ操作（質問の一覧は、描いた枠を使う）
+  keep(initTelop());
 });
 onBeforeUnmount(() => stops.forEach((stop) => stop()));
 </script>

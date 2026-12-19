@@ -137,10 +137,8 @@ subtitle-output-system-1/
 
 - **形式**: `PascalCase`（各単語の先頭を大文字）
 - **例**:
-  - ✅ `OperatorApp`
-  - ✅ `ContextManager`
-  - ✅ `AuthManager`
-  - ❌ `operatorApp`（camelCase は使用しない）
+  - ✅ `EventsKeyboard`
+  - ❌ `eventsKeyboard`（camelCase は使用しない）
 
 ### 関数・メソッド名（JavaScript）
 
@@ -663,20 +661,6 @@ export class QuestionFormApp {
    */
   async init() {
     // 処理
-  }
-}
-
-// static メソッド/プロパティの使用
-export class OperatorApp {
-  /**
-   * 埋め込みモード時に使用されるURLプレフィックスを取得します。
-   * @returns {string}
-   */
-  static get embedPrefix() {
-    if (typeof document === "undefined") {
-      return "";
-    }
-    return document.documentElement?.dataset?.operatorEmbedPrefix || "";
   }
 }
 ```

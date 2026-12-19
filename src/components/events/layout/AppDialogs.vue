@@ -1,12 +1,10 @@
-<!-- AppDialogs.vue: events の画面とテロップ操作のダイアログ。テロップ操作のもの（Pick Up の追加・右サイドテロップ）は、まだ別の Vue のアプリとして src/operator/mount.js がマウントする -->
+<!-- AppDialogs.vue: events の画面とテロップ操作のダイアログ -->
 <template>
   <EventDialog />
 
-  <!-- Vue: PickupAddDialog.vue -->
-  <div id="op-pickup-add-dialog-root" class="vue-contents"></div>
-
-  <!-- Vue: SideTelopDialog.vue -->
-  <div id="side-telop-dialog-root" class="vue-contents"></div>
+  <!-- Pick Up Question の追加・右サイドテロップの文言 -->
+  <PickupAddDialog />
+  <SideTelopDialog />
 
   <!-- GL リストの内部スタッフの追加・編集 -->
   <GlInternalStaffDialog />
@@ -57,13 +55,16 @@
   <BaseDialog id="flow-internal-staff-registration-dialog" managed labelledby="flow-internal-staff-registration-dialog-title" persistent panel-class="modal-panel--large">
     <InternalStaffRegistrationForm />
   </BaseDialog>
-  <!-- テロップ操作の知らせ（トースト）。中身は ToastStack.vue（src/mount-toasts.js がマウントする） -->
-  <div id="op-toast-root" class="vue-contents"></div>
+  <!-- テロップ操作の知らせ（トースト） -->
+  <ToastStack />
 </template>
 
 <script setup>
 import { provide } from "vue";
 import EventDialog from "../EventDialog.vue";
+import PickupAddDialog from "../../operator/PickupAddDialog.vue";
+import SideTelopDialog from "../../operator/SideTelopDialog.vue";
+import ToastStack from "../../operator/ToastStack.vue";
 import KeyboardHelpDialog from "../KeyboardHelpDialog.vue";
 import ConfirmDialogContent from "../../ConfirmDialogContent.vue";
 import InternalStaffRegistrationForm from "../InternalStaffRegistrationForm.vue";
