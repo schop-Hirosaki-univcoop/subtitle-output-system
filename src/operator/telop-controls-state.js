@@ -133,8 +133,6 @@ export const telopControlsState = reactive({
   genre: "",
   /** CSV の出力範囲（schedule・event） */
   exportScope: "schedule",
-  action: emptyActionPanel(),
-  selectAll: { checked: false, indeterminate: false }
 });
 
 /** @returns {{

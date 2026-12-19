@@ -1,5 +1,5 @@
 <!-- ChannelBanner.vue: オペレーター画面のバナー（ディスプレイの状態・表示している日程・「固定」のボタン・オペレーターの選択状況）。
-  中身は scripts/operator/ui-renderer.js の renderChannelBanner が channelBannerState に入れる -->
+  中身は src/operator/telop-view.js の channelBanner（状態から求める） -->
 <template>
   <div id="op-channel-banner" role="region" aria-live="polite" :hidden="!state.shown">
     <div class="channel-banner__heading">
@@ -27,7 +27,8 @@
 
 <script setup>
 import ChannelPresenceList from "./ChannelPresenceList.vue";
-import { channelBannerState as state, useChannelBannerActions } from "../../operator/channel-banner-state.js";
+import { useChannelBannerActions } from "../../operator/channel-banner-state.js";
+import { channelBanner as state } from "../../operator/telop-view.js";
 
 const actions = useChannelBannerActions();
 </script>

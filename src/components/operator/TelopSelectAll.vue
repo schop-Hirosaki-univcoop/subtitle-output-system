@@ -4,8 +4,8 @@
     <input
       id="op-select-all-checkbox"
       type="checkbox"
-      :checked="state.selectAll.checked"
-      :indeterminate="state.selectAll.indeterminate"
+      :checked="selectAll.checked"
+      :indeterminate="selectAll.indeterminate"
       @change="actions.selectAll($event.target.checked)"
     >
     全選択
@@ -13,7 +13,8 @@
 </template>
 
 <script setup>
-import { telopControlsState as state, useTelopControlsActions } from '../../operator/telop-controls-state.js';
+import { useTelopControlsActions } from '../../operator/telop-controls-state.js';
+import { selectAllState as selectAll } from '../../operator/telop-view.js';
 
 const actions = useTelopControlsActions();
 </script>

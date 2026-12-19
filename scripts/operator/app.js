@@ -24,7 +24,6 @@ import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DisplayMonitor } from "./display-monitor.js";
-import { startViewRefresh } from "./view-refresh.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import * as Dictionary from "./panels/dictionary-panel.js";
@@ -45,8 +44,7 @@ import {
   resetOperatorState,
   questionSources
 } from "../../src/operator/operator-state.js";
-import { buildQuestionList } from "../../src/lib/operator-questions.js";
-import { watch, watchEffect } from "vue";
+import { watch } from "vue";
 import { isTypingInField } from "../shared/key-utils.js";
 
 // ============================================================================
@@ -274,19 +272,7 @@ export class OperatorApp {
   init() {
     this.setupEventListeners();
     this.applyPreferredSubTab();
-    // 質問の一覧は、届いたデータ・質問の状態・扱っている日程から作り直す（作り直したら、日程の文脈・送出の購読・一覧を合わせる）
-    this.stopQuestionList = watchEffect(() => {
-      operatorState.allQuestions = buildQuestionList(
-        operatorState.questionsByUid,
-        operatorState.questionStatusEvent,
-        this.channelManager.getActiveChannel() || { eventId: "", scheduleId: "" },
-        {
-          scheduleMetadata: operatorState.scheduleMetadata,
-          eventsById: operatorState.eventsById,
-          tokensByToken: operatorState.tokensByToken
-        }
-      );
-    });
+    // 質問の一覧（operator-state.js で computed で求める）が変わったら、日程の文脈・送出の購読・一覧を合わせる
     watch(
       () => operatorState.allQuestions,
       () => {
@@ -297,8 +283,6 @@ export class OperatorApp {
     );
     // 日程の情報が変わったら、ディスプレイとの日程の食い違いを判定し直す
     watch(() => operatorState.scheduleMetadata, () => this.channelManager.evaluateScheduleConflict());
-    // バナーと送出の操作は、決めるための値が変わったら描き直す（view-refresh.js）
-    this.viewRefresh = startViewRefresh(this);
     this.attachRenderMonitor();
     this.displayMonitor.probeAsset().catch(() => {});
     onAuthStateChanged(auth, (user) => {
@@ -480,7 +464,6 @@ export class OperatorApp {
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
     setAllChecked(false);
-    this.viewRefresh?.request();
     Logs.clearLogs();
     this.dictionaryData = [];
     this.dictionaryEntries = [];
@@ -526,7 +509,7 @@ export class OperatorApp {
     questionSources.statusEvent = null;
 
     // 状態は questionStatus/{eventId}/{scheduleId}/{uid} に置かれる。イベント全体を購読し、
-    // 質問ごとにどの日程の状態を使うかは一覧を作るとき（buildQuestionList）に決める
+    // 質問ごとにどの日程の状態を使うかは一覧を作るとき（operator-state.js の allQuestions）に決める
     const eventStatusRef = ref(database, questionStatusEventPath(eventId));
     this.questionStatusUnsubscribe = onValue(eventStatusRef, (snapshot) => {
       if ((this.state?.activeEventId || "") !== eventId) {

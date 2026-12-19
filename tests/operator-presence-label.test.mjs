@@ -2,18 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extractScheduleKeyParts } from '../scripts/shared/channel-paths.js';
 
-// operator/channel-manager.js は Firebase 依存があるため、純粋関数のロジックを再現してテスト
-// sanitizePresenceLabel をテスト（extractScheduleKeyParts は shared/channel-paths.js の実物をテストする）
-
-// sanitizePresenceLabel のロジックを再現
-function sanitizePresenceLabel(value) {
-  const raw = String(value ?? "").trim();
-  if (!raw) {
-    return "";
-  }
-  return raw.replace(/\s+/g, " ").replace(/::/g, "／");
-}
-
+import { sanitizePresenceLabel } from '../src/lib/operator-channel.js';
 
 test('sanitizePresenceLabel trims and normalizes strings', () => {
   assert.equal(sanitizePresenceLabel('  hello  '), 'hello');

@@ -7,12 +7,11 @@ import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel } from "./utils.js";
 import { isDisplayAssetMissing } from "./display-status.js";
 import { resolveScheduleContext, scheduleContextChanged } from "./schedule-context.js";
-import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
+import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import {
   questionListState,
   setAllChecked,
-  setChecked,
-  selectAllStateOf
+  setChecked
 } from "../../src/operator/question-list-state.js";
 import {
   isPickUpQuestion,
@@ -420,7 +419,6 @@ export async function handleUnanswer(app) {
 /** 全選択（TelopSelectAll.vue から checked を受け取る） */
 export function handleSelectAll(app, checked) {
   setAllChecked(Boolean(checked));
-  refreshActionPanel(app);
 }
 
 export async function handleBatchUnanswer(app) {
@@ -466,7 +464,6 @@ export async function handleBatchUnanswer(app) {
   if (!reverted) return;
   app.api.logAction("BATCH_UNANSWER", `Count: ${questions.length}`);
   checkedUids.forEach((uid) => setChecked(uid, false));
-  refreshActionPanel(app);
 }
 
 /** 反映を待つローディング表示を、反映が届かなくても消すまでの時間 */
@@ -614,47 +611,6 @@ async function resolvePreviousQuestion(app, nowShowing) {
     console.warn(`[clearNowShowing] Failed to check pickup question for UID: ${uid}`, error);
   }
   return { UID: uid, ピックアップ: isPickup };
-}
-
-/**
- * 操作パネル（送出・未回答に戻す・一括操作のボタンと「すべて選択」）を、今の状態に合わせて更新します。
- * 選択やチェック、接続状態が変わったときは、個別の更新関数ではなくこれを呼びます。
- * @param {object} app
- */
-export function refreshActionPanel(app) {
-  syncSelectAllState(app);
-  updateActionAvailability(app);
-}
-
-/** 操作のバー（TelopActionBar.vue）に出すもの・押せるものを決めます（決め方は computeActionPanel）。 */
-export function updateActionAvailability(app) {
-  const sessionActive = !!app.state.isDisplaySessionActive;
-  const selection = app.state.selectedRowData;
-  const nowShowing = app.state.renderState?.nowShowing || app.state.displaySession?.nowShowing || null;
-  const channelAligned = !app.channelManager.hasChannelMismatch();
-  telopControlsState.action = computeActionPanel({
-    assetMissing: isDisplayAssetMissing(app.state.displayAsset),
-    renderOnline: app.state.renderChannelOnline !== false,
-    sessionActive,
-    displayOnline: app.displayMonitor.isOnline(),
-    channelAligned,
-    channelSummary:
-      !channelAligned ? app.channelManager.describeChannelAssignment() : "",
-    checkedCount: questionListState.checkedUids.size,
-    selection: selection
-      ? {
-          uid: String(selection.uid || "").trim(),
-          name: formatOperatorName(selection.name) || "—",
-          isAnswered: !!selection.isAnswered
-        }
-      : null,
-    nowShowingUid: nowShowing && typeof nowShowing.uid !== "undefined" ? String(nowShowing.uid || "").trim() : ""
-  });
-}
-
-/** 全選択のチェック（TelopSelectAll.vue）を、一覧のチェックに合わせます。 */
-export function syncSelectAllState(app) {
-  telopControlsState.selectAll = selectAllStateOf();
 }
 
 function encodeCsvValue(value) {

@@ -6,14 +6,15 @@ import {
   buildEventsById,
   buildScheduleMetadata,
   buildTokensMap,
-  buildQuestionsByUid
+  buildQuestionsByUid,
+  buildQuestionList
 } from "../lib/operator-questions.js";
+import { resolveActiveChannel } from "../lib/operator-channel.js";
 import { DISPLAY_ASSET } from "../../scripts/operator/display-status.js";
 
 /** 初めの状態 */
 export function createInitialState() {
   return {
-    allQuestions: [],
     currentSubTab: "all",
     currentGenre: "",
     currentSchedule: "",
@@ -92,6 +93,15 @@ const scheduleMetadata = computed(() => {
 });
 const tokensByToken = computed(() => buildTokensMap(questionSources.tokens));
 const questionsByUid = computed(() => buildQuestionsByUid(questionSources.questions));
+/** 質問の一覧。回答済・選択中は、扱っている日程（Pick Up の状態を置く場所）から読む */
+const allQuestions = computed(() =>
+  buildQuestionList(
+    questionsByUid.value,
+    questionSources.statusEvent,
+    resolveActiveChannel({ state: operatorState, pageContext: operatorSession.pageContext }),
+    { scheduleMetadata: scheduleMetadata.value, eventsById: eventsById.value, tokensByToken: tokensByToken.value }
+  )
+);
 
 // 求めた値は、今までと同じく operatorState から読めるようにする（書き換えない）
 const raw = createInitialState();
@@ -100,6 +110,7 @@ Object.defineProperties(raw, {
   scheduleMetadata: { get: () => scheduleMetadata.value, enumerable: true },
   tokensByToken: { get: () => tokensByToken.value, enumerable: true },
   questionsByUid: { get: () => questionsByUid.value, enumerable: true },
+  allQuestions: { get: () => allQuestions.value, enumerable: true },
   questionStatusEvent: { get: () => questionSources.statusEvent, enumerable: true }
 });
 

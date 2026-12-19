@@ -1,16 +1,8 @@
 // channel-banner-state.js: オペレーター画面のバナー（ChannelBanner.vue）の状態です。
-// 中身は scripts/operator/ui-renderer.js の renderChannelBanner が入れ、出す文とボタンは下の computeChannelBanner で決める（Vue も DOM も使わない）。
-import { reactive, inject } from "vue";
+// 出す文とボタンは下の computeChannelBanner で決め（Vue も DOM も使わない）、src/operator/telop-view.js が状態から computed で求める。
+import { inject } from "vue";
 
 export const CHANNEL_BANNER_KEY = Symbol("channel-banner-actions");
-
-export const channelBannerState = reactive({
-  shown: false,
-  status: { text: "ディスプレイの状態を確認しています…", alert: false },
-  /** ディスプレイが表示している日程（無ければ —） */
-  assignment: "—",
-  lock: { label: "この日程に固定", disabled: true }
-});
 
 /**
  * バナーに出す文と「固定」のボタンを決めます。

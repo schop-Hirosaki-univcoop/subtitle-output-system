@@ -15,9 +15,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
 import { telopControlsState as state, useTelopControlsActions } from '../../operator/telop-controls-state.js';
+import { actionPanel as action } from '../../operator/telop-view.js';
 
 const actions = useTelopControlsActions();
-const action = computed(() => state.action);
 </script>
