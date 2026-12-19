@@ -32,6 +32,7 @@ import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
 import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DISPLAY_ASSET, displayAssetStatusFrom, isDisplayAssetMissing } from "./display-asset.js";
+import { isLiveDisplaySession, liveDisplaySessions } from "./display-sessions.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
@@ -119,7 +120,6 @@ const DOM_EVENT_BINDINGS = [
 ];
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
-const DISPLAY_PRESENCE_HEARTBEAT_MS = 20_000;
 
 /** セッションの期限など（表示に関わらない項目）だけを写します。代入ではなく書き換えなので、質問一覧は読み直さない。 */
 function copyVolatileSessionFields(target, source) {
@@ -355,7 +355,6 @@ export class OperatorApp {
     this.displayPresenceUnsubscribe = null;
     this.displayPresenceCleanupTimer = 0;
     this.displayPresenceEntries = [];
-    this.displayPresenceLastInactiveAt = 0;
     this.displayPresencePrimedForSession = false;
     this.displayPresencePrimedSessionId = "";
     this.displayAssetProbe = null;
@@ -499,11 +498,11 @@ export class OperatorApp {
   }
 
   /**
-   * 選んでいるイベントに、期限内の有効なディスプレイのセッションがあるか（セッションの購読で集めた一覧から求める）。
+   * 選んでいるイベントに、期限内の有効なディスプレイのセッションがあるか（購読で集めた一覧を、いまの時刻で確かめる）。
    * @returns {boolean}
    */
-  hasActiveDisplaySession() {
-    return Array.isArray(this.state?.displaySessions) && this.state.displaySessions.length > 0;
+  hasActiveDisplaySession(now = Date.now()) {
+    return liveDisplaySessions(this.state?.displaySessions, now).length > 0;
   }
 
   /**
@@ -970,7 +969,6 @@ export class OperatorApp {
       this.displayPresenceCleanupTimer = 0;
     }
     this.displayPresenceEntries = [];
-    this.displayPresenceLastInactiveAt = 0;
     this.displayPresencePrimedForSession = false;
     this.displayPresencePrimedSessionId = "";
     if (this.questionStatusUnsubscribe) {
@@ -1510,8 +1508,10 @@ export class OperatorApp {
     const previousActive = this.state.isDisplaySessionActive;
     const activeEventId = String(this.state?.activeEventId || "").trim();
     const presenceEntries = Array.isArray(this.displayPresenceEntries) ? this.displayPresenceEntries : [];
-    const displaySessions = Array.isArray(this.state.displaySessions) ? this.state.displaySessions : [];
-    const representativeSession = this.state.displaySession || null;
+    // 購読で集めた一覧は、届いたときの時刻で選んだもの。閉じたディスプレイのセッションは期限切れで残るので、いまの時刻で確かめ直す
+    const now = Date.now();
+    const displaySessions = liveDisplaySessions(this.state.displaySessions, now);
+    const representativeSession = isLiveDisplaySession(this.state.displaySession, now) ? this.state.displaySession : null;
     
     // 複数display.html対応: いずれかのセッションが接続していればOK
     // presenceエントリとセッションを照合して、有効な接続があるか確認
@@ -1519,7 +1519,7 @@ export class OperatorApp {
     let activePresenceEntry = null;
     
     // 有効なセッションがある場合
-    if (this.hasActiveDisplaySession()) {
+    if (displaySessions.length > 0) {
       // セッションスナップショットから有効なセッションを確認
       if (representativeSession) {
         const sessionEventId = String(representativeSession?.eventId || "").trim();
@@ -1579,11 +1579,6 @@ export class OperatorApp {
       this.updateRenderAvailability(null);
     }
 
-    if (!nextActive && displaySessions.length > 0) {
-      // 有効なセッションがない場合、非アクティブ状態としてマーク
-      this.markDisplaySessionInactive(reason);
-    }
-
     if (this.state.displaySessionLastActive !== null && this.state.displaySessionLastActive !== nextActive) {
       this.toast(
         nextActive ? "ディスプレイと接続しました。" : "ディスプレイとの接続を確認できません。",
@@ -1632,39 +1627,4 @@ export class OperatorApp {
       this.scheduleDisplayPresenceCleanup();
     }
   }
-
-  /**
-   * presenceが確認できない場合にセッションを失効状態としてマークします。
-   * @param {string} reason
-   */
-  markDisplaySessionInactive(reason = "presence-missing") {
-    const session = this.state.displaySession || null;
-    if (!session) {
-      return;
-    }
-    const sessionId = String(session.sessionId || "").trim();
-    const uid = String(session.uid || "").trim();
-    if (!sessionId || !uid) {
-      return;
-    }
-    const now = Date.now();
-    if (now - this.displayPresenceLastInactiveAt < DISPLAY_PRESENCE_HEARTBEAT_MS) {
-      return;
-    }
-    const currentStatus = String(session.status || "").trim();
-    if (currentStatus && currentStatus !== "active") {
-      this.displayPresenceLastInactiveAt = now;
-      return;
-    }
-    const payload = {
-      status: "inactive",
-      expiresAt: now,
-      presenceUpdatedAt: now,
-      lastPresenceReason: reason,
-      lastPresenceUid: uid
-    };
-    update(displaySessionRef, payload).catch(() => {});
-    this.displayPresenceLastInactiveAt = now;
-  }
-
 }
