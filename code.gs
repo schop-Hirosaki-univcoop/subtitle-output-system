@@ -574,6 +574,16 @@ function rtdbUrl_(path) {
 // を受け取り、logs/history コレクションに1件として追加する。
 // これにより、後から「誰がいつどんな操作をしたか」を追跡できる。
 // 追加後は notifyUpdate('logs') を呼び、必要に応じて通知を飛ばす。
+// 操作ログの1件の長さの上限（GAS は管理者の権限で書くので、ルールでは止まらない）。
+// 長いものは捨てずに切り詰める（記録は残したいため）
+const LOG_ACTION_TYPE_MAX_LENGTH = 64;
+const LOG_DETAILS_MAX_LENGTH = 2000;
+
+function truncateText_(value, maxLength) {
+  const text = String(value || "");
+  return text.length > maxLength ? text.slice(0, maxLength - 1) + "…" : text;
+}
+
 function logAction_(principal, actionType, details) {
   const now = new Date();
   const timestampMs = now.getTime();
@@ -584,8 +594,8 @@ function logAction_(principal, actionType, details) {
     timestamp: timestampMs,
     User: userEmail,
     UserId: String((principal && principal.uid) || "").trim(),
-    Action: String(actionType || ""),
-    Details: String(details || ""),
+    Action: truncateText_(actionType, LOG_ACTION_TYPE_MAX_LENGTH),
+    Details: truncateText_(details, LOG_DETAILS_MAX_LENGTH),
     createdAt: timestampMs,
     updatedAt: timestampMs,
   };
@@ -1947,12 +1957,26 @@ function findDictionaryUidByTerm_(branch, termKey) {
 // 指定イベントに対して、新しい「表記→よみがな」辞書エントリを追加する。
 // term, reading, enabled などを受け取り、normalizeDictionaryTermKey_ で
 // キーを正規化した上で RTDB(dictionary/...) に保存する。
+// 辞書の語と読みの長さの上限（firebase.rules.json の dictionary と同じ。GAS の書き込みはルールを通らないため、ここでも確かめる）
+const DICTIONARY_TERM_MAX_LENGTH = 50;
+const DICTIONARY_RUBY_MAX_LENGTH = 100;
+
+function assertDictionaryTermLength_(term, ruby) {
+  if (term.length > DICTIONARY_TERM_MAX_LENGTH) {
+    throw new Error(`語は${DICTIONARY_TERM_MAX_LENGTH}文字以内にしてください。`);
+  }
+  if (ruby.length > DICTIONARY_RUBY_MAX_LENGTH) {
+    throw new Error(`読みは${DICTIONARY_RUBY_MAX_LENGTH}文字以内にしてください。`);
+  }
+}
+
 function addDictionaryTerm(term, ruby, providedUid) {
   const normalizedTerm = String(term || "").trim();
   const normalizedRuby = String(ruby || "").trim();
   if (!normalizedTerm || !normalizedRuby) {
     throw new Error("Term and ruby are required.");
   }
+  assertDictionaryTermLength_(normalizedTerm, normalizedRuby);
   const { token, branch } = loadDictionaryBranch_();
   const termKey = normalizeDictionaryTermKey_(normalizedTerm);
   const now = Date.now();
@@ -2004,6 +2028,7 @@ function updateDictionaryTerm(uid, term, ruby) {
   if (!normalizedTerm || !normalizedRuby) {
     throw new Error("Term and ruby are required.");
   }
+  assertDictionaryTermLength_(normalizedTerm, normalizedRuby);
   const { token, branch } = loadDictionaryBranch_();
   const current = resolveDictionaryEntry_(branch, normalizedUid);
   if (!current) {
