@@ -811,13 +811,6 @@ export class OperatorApp {
         }
       });
     }
-    if (this.dom.channelLockButton) {
-      this.dom.channelLockButton.addEventListener("click", (event) => {
-        event.preventDefault();
-        // 利用者が明示的に押した「固定」は、表示中の割り当てを前提に引き継ぐ
-        this.lockDisplayToCurrentSchedule({ takeover: true });
-      });
-    }
     this.setupConfirmDialog();
   }
 

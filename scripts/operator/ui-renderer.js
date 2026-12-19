@@ -1,6 +1,7 @@
 // ui-renderer.js: UI描画を担当します。
 import { auth } from "./firebase.js";
 import { channelPresenceState, buildChannelPresenceGroups } from "../../src/operator/channel-presence-state.js";
+import { channelBannerState, computeChannelBanner } from "../../src/operator/channel-banner-state.js";
 
 /**
  * UI描画クラス
@@ -16,87 +17,37 @@ export class UIRenderer {
    * ディスプレイの状態、割り当て情報、ロックボタンの状態を更新します。
    */
   renderChannelBanner() {
-    const banner = this.app.dom.channelBanner;
-    if (!banner) {
-      return;
-    }
     const eventId = String(this.app.state?.activeEventId || "").trim();
-    if (!eventId || !this.app.isAuthorized) {
-      banner.hidden = true;
+    const shown = Boolean(eventId && this.app.isAuthorized);
+    if (!shown) {
+      channelBannerState.shown = false;
       return;
     }
-    banner.hidden = false;
-    const statusEl = this.app.dom.channelStatus;
-    const assignmentEl = this.app.dom.channelAssignment;
-    const lockButton = this.app.dom.channelLockButton;
-    const displaySessionActive = !!this.app.state.isDisplaySessionActive;
-    const renderOnline = this.app.state.renderChannelOnline !== false;
+    // 選んでいるイベントの割り当てだけを出す（イベントを選ぶ前の古い割り当てや、別のイベントの割り当ては出さない）
+    const rawAssignment = this.app.state?.channelAssignment || this.app.getDisplayAssignment();
+    const assignment =
+      rawAssignment && String(rawAssignment.eventId || "").trim() === eventId && rawAssignment.eventId ? rawAssignment : null;
     const displayActive = this.app.isDisplayOnline();
-    // activeEventIdが空の場合は、getDisplayAssignment()を呼ばずにnullにする
-    // これにより、イベントを選んでいない状態で古いassignmentが表示されることを防ぐ
-    const rawAssignment = eventId ? (this.app.state?.channelAssignment || this.app.getDisplayAssignment()) : null;
-    // 現在選択中のイベントとディスプレイの割り当てのイベントが一致する場合のみ表示
-    // これにより、イベントを選んでいないのに別のイベントの情報が表示されることを防ぐ
-    const assignment = rawAssignment && String(rawAssignment.eventId || "").trim() === eventId ? rawAssignment : null;
-    
-    // デバッグログ: assignmentの取得状況を確認
-    const channelAligned = !this.app.hasChannelMismatch();
-    const assetChecked = this.app.state.isDisplayAssetChecked === true;
-    const assetAvailable = this.app.state.displayAssetAvailable !== false;
-    let statusText = "";
-    let statusClass = "channel-banner__status";
-    if (assetChecked && !assetAvailable) {
-      statusText = "ディスプレイのページ（display.html）が見つかりません。";
-      statusClass += " is-alert";
-    } else if (!renderOnline) {
-      statusText = "ディスプレイの画面との接続が切れています。";
-      statusClass += " is-alert";
-    } else if (!displaySessionActive) {
-      statusText = "ディスプレイが接続されていません。";
-      statusClass += " is-alert";
-    } else if (!assignment || !assignment.eventId) {
-      statusText = "ディスプレイの日程が未確定です。";
-      statusClass += " is-alert";
-    } else if (!channelAligned) {
-      const summary = this.app.describeChannelAssignment();
-      statusText = summary ? `ディスプレイは${summary}に固定されています。` : "ディスプレイは別の日程に固定されています。";
-      statusClass += " is-alert";
-    } else {
-      statusText = "ディスプレイと日程が同期しています。";
-    }
-    if (statusEl) {
-      statusEl.className = statusClass;
-      statusEl.textContent = statusText;
-    }
-    if (assignmentEl) {
-      // assignmentがnullの場合は空文字列を表示
-      const summary = assignment ? this.app.describeChannelAssignment() : "";
-      assignmentEl.textContent = summary || "—";
-    }
-    
-    if (lockButton) {
-      if (assetChecked && !assetAvailable) {
-        lockButton.textContent = "ページ未配置";
-        lockButton.disabled = true;
-      } else {
-        const { eventId: activeEventId, scheduleId } = this.app.getActiveChannel();
-        const canLock =
+    const { eventId: activeEventId, scheduleId } = this.app.getActiveChannel();
+    Object.assign(
+      channelBannerState,
+      computeChannelBanner({
+        shown,
+        assetChecked: this.app.state.isDisplayAssetChecked === true,
+        assetAvailable: this.app.state.displayAssetAvailable !== false,
+        renderOnline: this.app.state.renderChannelOnline !== false,
+        displaySessionActive: !!this.app.state.isDisplaySessionActive,
+        displayActive,
+        hasAssignment: Boolean(assignment),
+        channelAligned: !this.app.hasChannelMismatch(),
+        assignmentSummary: assignment ? this.app.describeChannelAssignment() : "",
+        canLock:
           displayActive &&
           !!String(activeEventId || "").trim() &&
           !!String(scheduleId || "").trim() &&
-          !this.app.state.isChannelLocking;
-        if (displayActive && assignment && assignment.eventId && channelAligned) {
-          lockButton.textContent = "固定済み";
-          lockButton.disabled = true;
-        } else {
-          lockButton.textContent = assignment && assignment.eventId ? "この日程に切り替え" : "この日程に固定";
-          lockButton.disabled = !canLock;
-        }
-        if (!displayActive) {
-          lockButton.textContent = "この日程に固定";
-        }
-      }
-    }
+          !this.app.state.isChannelLocking
+      })
+    );
     this.renderChannelPresenceList();
   }
 
