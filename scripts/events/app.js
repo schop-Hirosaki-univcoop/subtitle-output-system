@@ -1,5 +1,5 @@
 // app.js: イベント管理フローの中核ロジックを担い、Firebaseとの同期と画面遷移制御をまとめます。
-// イベント管理と日程管理の機能は event-panel.js と schedule-panel.js に分離されています。
+// イベント・日程の読み書きは src/services/events-data.js・schedules-data.js にあります。
 import { queryDom } from "./dom.js";
 import {
   database,
@@ -19,6 +19,8 @@ import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { shellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { watch } from "vue";
+import { createSchedule, updateSchedule, deleteSchedule } from "../../src/services/schedules-data.js";
+import { resolveScheduleFormValues } from "../../src/lib/schedule-form.js";
 import { fetchEventList, createEvent, renameEvent, deleteEvent } from "../../src/services/events-data.js";
 import { eventDialogState, prepareEventDialog } from "../../src/events/event-dialog-state.js";
 import { dialogState, openDialog as openDialogState, closeDialog as closeDialogState } from "../../src/events/dialog-state.js";
@@ -55,13 +57,11 @@ import { goToLogin } from "../shared/routes.js";
 import { PANEL_CONFIG } from "./config.js";
 import { ToolCoordinator } from "./tool-coordinator.js";
 import { EventChat } from "./panels/chat-panel.js";
-import { SchedulePanelManager } from "./panels/schedule-panel.js";
 import { EventStateManager } from "./managers/state-manager.js";
 import { EventNavigationManager } from "./managers/navigation-manager.js";
 import { EventUIRenderer } from "./managers/ui-renderer.js";
 import { EventFirebaseManager } from "./managers/firebase-manager.js";
 import { EventScheduleConflictManager } from "./managers/schedule-conflict-manager.js";
-import { EventQuestionLinkManager } from "./managers/question-link-manager.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventChatReadManager } from "./managers/chat-read-manager.js";
 import { EventLayoutManager } from "./managers/layout-manager.js";
@@ -145,7 +145,7 @@ export class EventAdminApp {
   }
 
   // 選んでいるものの正本は src/events/selection-state.js。app.stateManager が窓口になる。
-  // app・schedulePanel は getter / setter で同じ値を読み書きする（書き写しはしない）。
+  // app は getter / setter で同じ値を読み書きする（書き写しはしない）。
   get events() {
     return this.stateManager.events;
   }
@@ -229,13 +229,9 @@ export class EventAdminApp {
     this.firebaseManager = new EventFirebaseManager(this);
     // 日程の競合処理（ディスプレイの割り当てを正解として判定する）を初期化
     this.scheduleConflictManager = new EventScheduleConflictManager(this);
-    // 日程ごとの質問フォーム共通リンク
-    this.questionLinkManager = new EventQuestionLinkManager(this);
     // auth のアタッチ後に ToolCoordinator を初期化する
     this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
-    // 日程管理パネルを初期化
-    this.schedulePanel = new SchedulePanelManager(this);
     this.backupInFlight = false;
     this.restoreInFlight = false;
     this.displayUrlCopyTimer = 0;
@@ -344,7 +340,6 @@ export class EventAdminApp {
       });
     });
 
-    this.bindDialogDismiss(this.dom.scheduleDialog);
     this.bindDialogDismiss(this.dom.confirmDialog);
     this.bindDialogDismiss(this.dom.scheduleConflictDialog);
     this.bindDialogDismiss(this.dom.fullscreenPromptDialog);
@@ -1017,6 +1012,36 @@ export class EventAdminApp {
     void this.handleFlowNavigation("operator", { sourceButton: null, originPanel: "schedules" });
   }
 
+  /**
+   * 確認してから、日程と、その質問フォームのリンク・関連データを削除します。
+   * @param {{ id: string, label?: string }} schedule
+   */
+  async deleteScheduleWithConfirm(schedule) {
+    const label = schedule?.label || schedule?.id;
+    const confirmed = await this.confirm({
+      title: "日程の削除",
+      description: `日程「${label}」と、質問フォームのリンクを削除します。よろしいですか？`,
+      confirmLabel: "削除する",
+      cancelLabel: "キャンセル",
+      tone: "danger"
+    });
+    if (!confirmed) return;
+    this.scheduleLoadingTracker.begin(`日程「${label}」を削除しています…`);
+    try {
+      const { cleanedUp } = await deleteSchedule(this.selectedEventId, schedule.id);
+      if (!cleanedUp) {
+        this.showAlert(
+          `日程「${label}」を削除しました。表示用のデータや GL の割り当てなど、関連データの一部は削除できませんでした。`,
+          { tone: "warning" }
+        );
+      }
+      await this.loadEvents();
+      this.selectSchedule("");
+    } finally {
+      this.scheduleLoadingTracker.end();
+    }
+  }
+
   editSelectedSchedule() {
     const selected = this.getSelectedSchedule();
     if (selected) {
@@ -1027,7 +1052,7 @@ export class EventAdminApp {
   deleteSelectedSchedule() {
     const selected = this.getSelectedSchedule();
     if (!selected) return;
-    void this.schedulePanel.deleteSchedule(selected).catch((error) => {
+    void this.deleteScheduleWithConfirm(selected).catch((error) => {
       logError("Failed to delete schedule", error);
       this.showAlert(error?.message || "日程の削除に失敗しました。");
     });
@@ -1126,9 +1151,12 @@ export class EventAdminApp {
     // 確認は上でまとめて済ませたので、各削除では確認せず、1件ずつ順番に削除する
     // （並列に確認ダイアログを開くと、後のダイアログが前のダイアログをキャンセル扱いで閉じてしまう）
     const failures = [];
+    const partial = [];
+    this.scheduleLoadingTracker.begin(`${schedules.length}件の日程を削除しています…`);
     for (const schedule of schedules) {
       try {
-        await this.schedulePanel.deleteSchedule(schedule, { confirm: false, reload: false });
+        const { cleanedUp } = await deleteSchedule(this.selectedEventId, schedule.id);
+        if (!cleanedUp) partial.push(schedule.label || schedule.id);
       } catch (error) {
         logError("Failed to delete schedule in batch", { scheduleId: schedule.id, error });
         failures.push(schedule.label || schedule.id);
@@ -1139,9 +1167,16 @@ export class EventAdminApp {
       this.selectSchedule("");
     } catch (error) {
       logError("Failed to reload schedules after batch delete", error);
+    } finally {
+      this.scheduleLoadingTracker.end();
     }
     if (failures.length) {
       this.showAlert(`次の日程は削除できませんでした: ${failures.join("、")}`, { tone: "warning" });
+    } else if (partial.length) {
+      this.showAlert(
+        `日程を削除しました。次の日程は、表示用のデータや GL の割り当てなど、関連データの一部を削除できませんでした: ${partial.join("、")}`,
+        { tone: "warning" }
+      );
     }
   }
 
@@ -1390,21 +1425,21 @@ export class EventAdminApp {
     scheduleDialogState.error = "";
     try {
       const { mode, scheduleId, form } = scheduleDialogState;
-      const payload = {
-        label: form.label,
-        location: ensureString(form.location).trim(),
-        date: form.date,
-        start: form.start,
-        end: form.end,
-        recruitGl: form.recruitGl !== false
-      };
-      if (mode === "edit") {
-        await this.schedulePanel.updateSchedule(scheduleId, payload);
-      } else {
-        await this.schedulePanel.createSchedule(payload);
+      const values = resolveScheduleFormValues({ ...form, recruitGl: form.recruitGl !== false });
+      const eventId = this.selectedEventId;
+      const editing = mode === "edit";
+      this.scheduleLoadingTracker.begin(editing ? "日程を更新しています…" : "日程を保存しています…");
+      try {
+        const savedId = editing
+          ? (await updateSchedule(eventId, scheduleId, values), scheduleId)
+          : await createSchedule(eventId, values, this.schedules.map((schedule) => schedule.id));
+        await this.loadEvents();
+        this.selectSchedule(savedId);
+      } finally {
+        this.scheduleLoadingTracker.end();
       }
-      this.rememberLastScheduleLocation(payload.location);
-      this.rememberLastScheduleTimeRange(payload.start, payload.end);
+      this.rememberLastScheduleLocation(values.location);
+      this.rememberLastScheduleTimeRange(form.start, form.end);
       this.closeDialog(this.dom.scheduleDialog);
     } finally {
       scheduleDialogState.submitting = false;

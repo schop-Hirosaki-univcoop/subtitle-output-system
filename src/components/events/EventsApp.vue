@@ -16,9 +16,11 @@ import AppFooter from "./layout/AppFooter.vue";
 import { provide } from "vue";
 import { actionsFor } from "../../events/app-actions.js";
 import { EVENTS_PANEL_KEY } from "../../events/events-panel-state.js";
+import { SCHEDULES_PANEL_KEY } from "../../events/schedules-panel-state.js";
+import { SCHEDULE_DIALOG_KEY } from "../../events/schedule-dialog-state.js";
 
 // 中に直接置いた部品に渡す操作（中身は src/events/mount.js が入れる）
-for (const key of [EVENTS_PANEL_KEY]) {
+for (const key of [EVENTS_PANEL_KEY, SCHEDULES_PANEL_KEY, SCHEDULE_DIALOG_KEY]) {
   provide(key, actionsFor(key));
 }
 </script>

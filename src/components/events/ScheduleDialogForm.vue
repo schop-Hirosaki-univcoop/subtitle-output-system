@@ -1,4 +1,4 @@
-<!-- ScheduleDialogForm.vue: 「日程を追加・編集」のダイアログの中身（#flow-schedule-dialog の .modal-panel にマウントする）。
+<!-- ScheduleDialogForm.vue: 「日程を追加・編集」のダイアログの中身（AppDialogs.vue の #flow-schedule-dialog の中に置く）。
      開閉は EventAdminApp の openScheduleDialog・closeDialog、保存は handleScheduleFormSubmit が行う -->
 <template>
   <form id="flow-schedule-form" @submit.prevent="actions.submit()">
@@ -105,7 +105,7 @@
       <p v-if="state.error" id="flow-schedule-error" class="form-error" role="alert">{{ state.error }}</p>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-ghost" data-dialog-dismiss="true">キャンセル</button>
+      <button type="button" class="btn btn-ghost" @click="actions.close()">キャンセル</button>
       <button type="submit" class="btn btn-primary" :disabled="state.submitting">{{ isEdit ? '更新' : '追加' }}</button>
     </div>
   </form>

@@ -74,8 +74,7 @@
 
         <!-- 日程パネル: イベント決定後に担当日程を選択・整合 -->
         <section class="module module--primary admin-module flow-card flow-card--schedules flow-stage-panel" aria-labelledby="schedule-admin-title" data-panel="schedules" :hidden="activePanel !== 'schedules'">
-        <!-- 見出し・一覧・下の操作（Vue: src/components/events/SchedulesPanel.vue） -->
-        <div id="schedules-panel-root" class="events-shell-root"></div>
+        <SchedulesPanel />
         <div class="flow-navigation">
           <button class="btn btn-ghost btn-sm flow-nav-button flow-nav-button--prev" type="button" data-flow-nav-direction="prev" data-flow-nav-target="events" :disabled="!canUseFlowButton({ target: 'events', from: 'schedules', next: false })">前へ</button>
           <button class="btn btn-primary btn-sm flow-nav-button flow-nav-button--next" type="button" data-flow-nav-direction="next" data-flow-nav-target="operator" :disabled="!canUseFlowButton({ target: 'operator', from: 'schedules', next: true })">確定</button>
@@ -276,6 +275,7 @@
 
 <script setup>
 import EventsPanel from "../EventsPanel.vue";
+import SchedulesPanel from "../SchedulesPanel.vue";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";
 import BaseDialog from "../../BaseDialog.vue";
 </script>

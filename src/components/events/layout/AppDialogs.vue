@@ -12,8 +12,8 @@
   <div id="gl-internal-staff-dialog-root"></div>
   <div id="keyboard-help-dialog-root"></div>
 
-  <!-- 中身は ScheduleDialogForm.vue（mount-shell.js がマウントする） -->
-  <BaseDialog id="flow-schedule-dialog" managed labelledby="flow-schedule-dialog-title" panel-id="flow-schedule-dialog-root">
+  <BaseDialog id="flow-schedule-dialog" managed labelledby="flow-schedule-dialog-title" @dismiss="scheduleDialogActions.close()">
+    <ScheduleDialogForm />
   </BaseDialog>
 
   <!-- 中身は ScheduleConflictForm.vue（mount-shell.js がマウントする） -->
@@ -213,5 +213,9 @@
 
 <script setup>
 import EventDialog from "../EventDialog.vue";
+import ScheduleDialogForm from "../ScheduleDialogForm.vue";
+import { useScheduleDialogActions } from "../../../events/schedule-dialog-state.js";
+
+const scheduleDialogActions = useScheduleDialogActions();
 import BaseDialog from "../../BaseDialog.vue";
 </script>

@@ -4,19 +4,18 @@ import FlowStepper from "../components/events/FlowStepper.vue";
 import SidebarSelection from "../components/events/SidebarSelection.vue";
 import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
-import SchedulesPanel from "../components/events/SchedulesPanel.vue";
 import GlPanel from "../components/events/GlPanel.vue";
 import GlInternalStaffDialog from "../components/events/GlInternalStaffDialog.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import ChatPanel from "../components/events/ChatPanel.vue";
 import FacultiesPanel from "../components/events/FacultiesPanel.vue";
 import ScheduleConflictForm from "../components/events/ScheduleConflictForm.vue";
-import ScheduleDialogForm from "../components/events/ScheduleDialogForm.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
 import ScheduleConsensusToast from "../components/events/ScheduleConsensusToast.vue";
 import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { provideActions } from "./app-actions.js";
+import { copySelectedScheduleQuestionLink } from "./question-link-actions.js";
 import { EVENTS_PANEL_KEY } from "./events-panel-state.js";
 import { SCHEDULES_PANEL_KEY } from "./schedules-panel-state.js";
 import { GL_APPLICATIONS_KEY } from "./gl-applications-state.js";
@@ -71,8 +70,10 @@ export function mountEventsUi(app, doc = document) {
     editSelected: () => app.editSelectedSchedule(),
     deleteSelected: () => app.deleteSelectedSchedule(),
     deleteSelection: () => app.handleScheduleBatchDelete(),
-    copyQuestionLink: () => void app.questionLinkManager.copySelectedScheduleLink()
+    copyQuestionLink: () => void copySelectedScheduleQuestionLink()
   };
+  // 日程のパネルとダイアログは EventsApp.vue の中にある
+  provideActions(SCHEDULES_PANEL_KEY, schedulesActions);
   const gl = () => app.tools.gl;
   const glApplicationsActions = {
     setView: (view) => gl().setActiveApplicationView(view),
@@ -99,9 +100,10 @@ export function mountEventsUi(app, doc = document) {
     save: () => void gl().saveConfig(),
     copyUrl: () => void gl().copyFormUrl()
   };
-  const scheduleDialogActions = {
-    submit: () => app.submitScheduleDialog()
-  };
+  provideActions(SCHEDULE_DIALOG_KEY, {
+    submit: () => app.submitScheduleDialog(),
+    close: () => app.closeDialog(app.dom.scheduleDialog)
+  });
   const internalStaffRegistrationActions = {
     submit: () => void app.submitInternalStaffRegistration()
   };
@@ -113,24 +115,20 @@ export function mountEventsUi(app, doc = document) {
     ["events-sidebar-selection-root", SidebarSelection],
     ["events-sidebar-tools-root", SidebarTools],
     ["events-header-actions-root", HeaderActions],
-    ["schedules-panel-root", SchedulesPanel],
     ["gl-panel-root", GlPanel],
     ["gl-internal-staff-dialog-root", GlInternalStaffDialog],
     ["keyboard-help-dialog-root", KeyboardHelpDialog],
     ["gl-faculties-root", FacultiesPanel],
     ["flow-schedule-conflict-root", ScheduleConflictForm],
-    ["flow-schedule-dialog-root", ScheduleDialogForm],
     ["flow-internal-staff-registration-root", InternalStaffRegistrationForm]
   ];
   const vueApps = mountAll(doc, mounts, [
     [EVENTS_SHELL_KEY, actions],
-    [SCHEDULES_PANEL_KEY, schedulesActions],
     [GL_APPLICATIONS_KEY, glApplicationsActions],
     [GL_INTERNAL_STAFF_KEY, glInternalStaffActions],
     [GL_CONFIG_KEY, glConfigActions],
     [FACULTIES_KEY, app.tools.glFaculties.actions],
     [SCHEDULE_CONFLICT_KEY, scheduleConflictActions],
-    [SCHEDULE_DIALOG_KEY, scheduleDialogActions],
     [INTERNAL_STAFF_REGISTRATION_KEY, internalStaffRegistrationActions]
   ]);
   // 「テロップ操作は○○で進行します」の知らせ（枠は ui-renderer.js が hidden で出し入れする）
