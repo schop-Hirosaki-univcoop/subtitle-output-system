@@ -175,7 +175,7 @@ import {
   truncateGraphemes,
 } from "../../scripts/question-form/string-utils.js";
 import { formatScheduleSummary } from "../../scripts/question-form/schedule-format.js";
-import { buildContextDescription } from "../../scripts/question-form/context-copy.js";
+import { buildContextDescription } from "../../scripts/question-form/context-data.js";
 import {
   createSubmissionController,
   isSubmissionAbortError,

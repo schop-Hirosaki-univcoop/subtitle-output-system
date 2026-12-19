@@ -5,7 +5,7 @@ import {
   CONTEXT_DESCRIPTION_SUFFIX,
   DEFAULT_CONTEXT_DESCRIPTION,
   buildContextDescription
-} from '../scripts/question-form/context-copy.js';
+} from '../scripts/question-form/context-data.js';
 
 test('CONTEXT_DESCRIPTION_SUFFIX is defined', () => {
   assert.equal(CONTEXT_DESCRIPTION_SUFFIX, '気になることや相談したいことをお気軽にお寄せください。');

@@ -1,5 +1,6 @@
-// context-data.js: 質問フォームのリンクから読んだ情報（イベント・日程）を、フォームで使う形にそろえます（Firebase を使わない）。
-import { ensureTrimmedString } from "./value-utils.js";
+// context-data.js: 質問フォームのリンクから読んだ情報（イベント・日程）を、フォームで使う形にそろえ、
+// 画面の上に出す説明文を作ります（Firebase を使わない）。
+import { ensureTrimmedString } from "./string-utils.js";
 
 /**
  * リンクから読んだ情報を、空白を除いた文字列だけの形にします。オブジェクトでなければ null。
@@ -22,4 +23,21 @@ export function normalizeContextData(rawContext) {
     scheduleEnd: ensureTrimmedString(rawContext.scheduleEnd),
     guidance: ensureTrimmedString(rawContext.guidance)
   };
+}
+
+export const CONTEXT_DESCRIPTION_SUFFIX = "気になることや相談したいことをお気軽にお寄せください。";
+export const DEFAULT_CONTEXT_DESCRIPTION =
+  `こちらは【なんでも相談ラジオ】の質問受付フォームです。${CONTEXT_DESCRIPTION_SUFFIX}`;
+
+/**
+ * 画面上部に表示する挨拶文の定型フレーズを生成します。
+ * @param {string} eventName
+ * @returns {string}
+ */
+export function buildContextDescription(eventName) {
+  const trimmedEventName = ensureTrimmedString(eventName);
+  if (!trimmedEventName) {
+    return DEFAULT_CONTEXT_DESCRIPTION;
+  }
+  return `こちらは「${trimmedEventName}」の中で行われる【なんでも相談ラジオ】の質問受付フォームです。${CONTEXT_DESCRIPTION_SUFFIX}`;
 }
