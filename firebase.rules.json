@@ -470,7 +470,8 @@
             "updatedAt": {
               ".write": "(auth != null && ((root.child('admins').child(auth.uid).val() == true || auth.token.admin == true) || (auth.token.firebase.sign_in_provider == 'anonymous' && root.child('screens/approved').child(auth.uid).val() == true))) || (newData.isNumber() && root.child('questions/pickup').child($uid).exists())",
               ".validate": "newData.isNumber() || newData.val() == now || !newData.exists()"
-            }
+            },
+            "$other": { ".validate": false }
           }
         }
       }
@@ -478,7 +479,18 @@
 
     "dictionary": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child(auth.uid).val() == true"
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() == true",
+      "$entryId": {
+        ".validate": "newData.hasChildren(['uid','term','ruby','enabled'])",
+        "uid": { ".validate": "newData.isString() && newData.val() == $entryId" },
+        "term": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50" },
+        "ruby": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+        "enabled": { ".validate": "newData.isBoolean()" },
+        "termKey": { ".validate": "newData.isString() && newData.val().length <= 50" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
     },
 
     "logs": {
@@ -597,7 +609,7 @@
       },
       "submissionErrors": {
         ".read": "auth != null && root.child('admins').child(auth.uid).val() == true",
-        ".write": "auth != null && root.child('admins').child(auth.uid).val() == true"
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() == true && !newData.exists()"
       }
     },
 
