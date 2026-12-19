@@ -63,27 +63,10 @@ export class AuthManager {
     const preflight = this.app.preflightContext;
     try {
       this.app.showLoader("利用準備を確認しています…");
-      const loginEmail = String(user.email || "").trim().toLowerCase();
-      if (!preflight) {
-        this.app.setLoaderStep(0, "利用状態を確認しています…");
-        const result = await this.app.api.apiPost({ action: "fetchSheet", sheet: "users" });
-        this.app.setLoaderStep(1, "必要な設定を確認しています…");
-        if (!result.success || !result.data) {
-          throw new Error("ユーザー権限の確認に失敗しました。");
-        }
-        const authorizedUsers = result.data
-          .map((item) => String(item["メールアドレス"] || "").trim().toLowerCase())
-          .filter(Boolean);
-        if (!authorizedUsers.includes(loginEmail)) {
-          this.app.toast("あなたのアカウントはこのシステムへのアクセスが許可されていません。", "error");
-          await this.logout();
-          this.app.hideLoader();
-          return;
-        }
-      } else {
-        this.app.setLoaderStep(0, "プリフライト結果を確認しています…");
-        this.app.setLoaderStep(1, "権限キャッシュを適用しています…");
-      }
+      // 利用できるアカウントか（users シートに載っているか）は、GAS の ensureAdmin が確かめる。
+      // ログイン画面のプリフライトで済んでいれば、ここでは呼ばない
+      this.app.setLoaderStep(0, preflight ? "プリフライト結果を確認しています…" : "利用状態を確認しています…");
+      this.app.setLoaderStep(1, "必要な設定を確認しています…");
 
       const shouldEnsureAdmin = !preflight?.admin?.ensuredAt;
       if (shouldEnsureAdmin) {

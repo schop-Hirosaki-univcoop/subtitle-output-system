@@ -146,10 +146,7 @@ export function useLoginFlow() {
       completeStep("popup");
       const credential = GoogleAuthProvider.credentialFromResult(result);
       const context = await runAuthPreflight({ auth, credential, onProgress: handlePreflightProgress });
-      appendAuthDebugLog("login:preflight:success", {
-        adminSheetHash: context?.admin?.sheetHash || null,
-        questionCount: context?.mirror?.questionCount ?? null
-      });
+      appendAuthDebugLog("login:preflight:success", { isSuperAdmin: context?.admin?.isSuperAdmin === true });
       activateStep("transfer", "資格情報を保存しています…");
       await waitForVisualUpdate({ minimumDelay: 120 });
       storeCredential(credential);

@@ -188,17 +188,14 @@ export async function runAuthPreflight({
   }
 
   const api = apiClientFactory(auth, onAuthStateChanged);
-  const normalizedEmail = normalizeEmail(user.email);
 
+  // 利用できるアカウントか（users シートに載っているか）は、GAS の ensureAdmin が確かめる。
+  // 載っていれば管理者（admins/{uid}）を付け、載っていなければ「Not in users sheet」で失敗する
   let ensureAdminResponse = null;
   try {
     report("ensureAdmin", "start");
     ensureAdminResponse = await api.apiPost({ action: "ensureAdmin" });
-    const sheetHash =
-      typeof ensureAdminResponse?.sheetHash === "string"
-        ? ensureAdminResponse.sheetHash
-        : ensureAdminResponse?.data?.sheetHash || null;
-    report("ensureAdmin", "success", { sheetHash });
+    report("ensureAdmin", "success");
   } catch (error) {
     report("ensureAdmin", "error", { code: "ENSURE_ADMIN_FAILED", message: error?.message || null });
     if (isNotInUsersSheetError(error)) {
@@ -211,42 +208,7 @@ export async function runAuthPreflight({
     throw new AuthPreflightError("管理者権限の同期に失敗しました。", "ENSURE_ADMIN_FAILED", error);
   }
 
-  try {
-    report("userSheet", "start");
-    const userSheetResult = await api.apiPost({ action: "fetchSheet", sheet: "users" });
-    const authorizedUsers = Array.isArray(userSheetResult?.data)
-      ? userSheetResult.data
-          .map((row) => normalizeEmail(row?.["メールアドレス"] || row?.email))
-          .filter(Boolean)
-      : [];
-    if (authorizedUsers.length && normalizedEmail && !authorizedUsers.includes(normalizedEmail)) {
-      report("userSheet", "error", { code: "NOT_IN_USER_SHEET", message: null });
-      throw new AuthPreflightError(
-        "あなたのアカウントはこのシステムへのアクセスが許可されていません。",
-        "NOT_IN_USER_SHEET"
-      );
-    }
-    report("userSheet", "success", { totalUsers: authorizedUsers.length, fallback: false });
-  } catch (error) {
-    if (isNotInUsersSheetError(error)) {
-      report("userSheet", "error", { code: "NOT_IN_USER_SHEET", message: error?.message || null });
-      throw new AuthPreflightError(
-        "あなたのアカウントはこのシステムへのアクセスが許可されていません。",
-        "NOT_IN_USER_SHEET",
-        error
-      );
-    }
-    console.warn("Failed to fetch users sheet during auth preflight", error);
-    report("userSheet", "success", { totalUsers: null, fallback: true });
-  }
-
   const now = getNow();
-  // 以前はここで質問を全件読んで数を数えていた（ログイン画面の案内に出すだけ）。
-  // 全イベントの質問を読むのは重いので読まない。質問はオペレーター画面で、選んでいるイベントの分だけ読む
-  report("mirror", "start");
-  const mirrorInfo = { syncedAt: now, questionCount: null };
-  report("mirror", "success", { questionCount: null, fallback: false });
-
   const context = {
     version: CONTEXT_VERSION,
     checkedAt: now,
@@ -256,13 +218,8 @@ export async function runAuthPreflight({
     admin: {
       ensuredAt: now,
       // 「復元」（DB 全体の上書き）を出してよいか（GAS の SUPER_ADMIN_EMAILS に載っているか）
-      isSuperAdmin: ensureAdminResponse?.isSuperAdmin === true,
-      sheetHash:
-        typeof ensureAdminResponse?.sheetHash === "string"
-          ? ensureAdminResponse.sheetHash
-          : ensureAdminResponse?.data?.sheetHash || null
-    },
-    mirror: mirrorInfo
+      isSuperAdmin: ensureAdminResponse?.isSuperAdmin === true
+    }
   };
 
   storeAuthPreflightContext(context);
