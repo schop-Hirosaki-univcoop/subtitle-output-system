@@ -15,8 +15,7 @@ const DEFAULT_SIDE_TELOP = DEFAULT_SIDE_TELOP_ITEMS[0];
 
 
 function resolveSideTelopChannel(app) {
-  const hasChannelAccessor = app && typeof app.getActiveChannel === "function";
-  const { eventId = "", scheduleId = "" } = hasChannelAccessor ? app.getActiveChannel() || {} : {};
+  const { eventId = "", scheduleId = "" } = app?.channelManager?.getActiveChannel() || {};
   const normalizedEventId = ensureString(eventId);
   const normalizedScheduleId = normalizeScheduleId(scheduleId || "");
   if (!normalizedEventId || !normalizedScheduleId) {

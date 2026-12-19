@@ -47,8 +47,7 @@ function normalizeSubTab(value) {
 }
 
 export function resolveNowShowingReference(app) {
-  const hasChannelAccessor = app && typeof app.getActiveChannel === "function";
-  const { eventId = "", scheduleId = "" } = hasChannelAccessor ? app.getActiveChannel() || {} : {};
+  const { eventId = "", scheduleId = "" } = app?.channelManager?.getActiveChannel() || {};
   const normalizedSchedule = scheduleId ? normalizeScheduleId(scheduleId) : "";
   const refInstance = getNowShowingRef(eventId, scheduleId);
   return { ref: refInstance, eventId: eventId || "", scheduleId: normalizedSchedule };
@@ -59,27 +58,21 @@ async function ensureChannelAligned(app) {
     app.toast("ディスプレイのページ（display.html）が見つからないため送出できません。", "error");
     return false;
   }
-  const hasMismatch = typeof app.hasChannelMismatch === "function" ? app.hasChannelMismatch() : false;
+  const hasMismatch = app.channelManager.hasChannelMismatch();
   if (!hasMismatch) {
     return true;
   }
 
   const showMismatchToast = () => {
-    const summary = typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "";
+    const summary = app.channelManager.describeChannelAssignment();
     const message = summary
       ? `ディスプレイは${summary}に固定されています。日程を合わせてから操作してください。`
       : "ディスプレイのチャンネルが未設定です。先に日程を固定してください。";
     app.toast(message, "error");
   };
 
-  const hasChannelAccess =
-    app && typeof app.getActiveChannel === "function" && typeof app.lockDisplayToSchedule === "function";
-  if (!hasChannelAccess) {
-    showMismatchToast();
-    return false;
-  }
 
-  const { eventId, scheduleId } = app.getActiveChannel();
+  const { eventId, scheduleId } = app.channelManager.getActiveChannel();
   const normalizedEvent = String(eventId || "").trim();
   const normalizedSchedule = normalizeScheduleId(scheduleId || "");
   if (!normalizedEvent || !normalizedSchedule) {
@@ -97,9 +90,8 @@ async function ensureChannelAligned(app) {
   if (sessionEvent && sessionSchedule && sessionEvent === normalizedEvent && sessionSchedule === normalizedSchedule) {
     // 完全正規化: scheduleLabelは参照先から取得
     scheduleKey = buildScheduleKey(sessionEvent, sessionSchedule);
-    const scheduleLabel = typeof app.resolveScheduleLabel === "function"
-      ? app.resolveScheduleLabel(scheduleKey, session?.scheduleLabel, sessionSchedule) || sessionSchedule
-      : String(session?.scheduleLabel || sessionSchedule || "").trim();
+    const scheduleLabel =
+      app.channelManager.resolveScheduleLabel(scheduleKey, session?.scheduleLabel, sessionSchedule) || sessionSchedule;
     const assignment =
       sessionAssignment || {
         eventId: sessionEvent,
@@ -109,31 +101,19 @@ async function ensureChannelAligned(app) {
         canonicalScheduleKey: scheduleKey,
         canonicalScheduleId: sessionSchedule
       };
-    if (typeof app.applyAssignmentLocally === "function") {
-      app.applyAssignmentLocally(assignment);
-    } else if (app?.state) {
-      app.state.channelAssignment = assignment;
-    }
+    app.channelManager.applyAssignmentLocally(assignment);
     return true;
   }
 
   scheduleKey = buildScheduleKey(normalizedEvent, normalizedSchedule);
-  let scheduleLabel = normalizedSchedule;
-  if (typeof app.resolveScheduleLabel === "function") {
-    scheduleLabel =
-      app.resolveScheduleLabel(scheduleKey, app?.state?.activeScheduleLabel, normalizedSchedule) || scheduleLabel;
-  } else if (typeof app?.state?.activeScheduleLabel === "string") {
-    const candidate = app.state.activeScheduleLabel.trim();
-    if (candidate) {
-      scheduleLabel = candidate;
-    }
-  }
+  const scheduleLabel =
+    app.channelManager.resolveScheduleLabel(scheduleKey, app?.state?.activeScheduleLabel, normalizedSchedule) || normalizedSchedule;
 
   try {
-    const appliedAssignment = await app.lockDisplayToSchedule(normalizedEvent, normalizedSchedule, scheduleLabel, {
+    const appliedAssignment = await app.channelManager.lockDisplayToSchedule(normalizedEvent, normalizedSchedule, scheduleLabel, {
       silent: true
     });
-    let resolved = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
+    let resolved = !app.channelManager.hasChannelMismatch();
     if (!resolved && appliedAssignment && appliedAssignment.eventId) {
       resolved = true;
     }
@@ -183,8 +163,8 @@ export function resolveNormalScheduleKey(app) {
       break;
     }
   }
-  if (!selectedSchedule && typeof app.getCurrentScheduleKey === "function") {
-    selectedSchedule = String(app.getCurrentScheduleKey() || "").trim();
+  if (!selectedSchedule) {
+    selectedSchedule = String(app.channelManager.getCurrentScheduleKey() || "").trim();
   }
   return selectedSchedule;
 }
@@ -218,8 +198,8 @@ export function updateScheduleContext(app, options = {}) {
     selectionConfirmedOption,
     currentSchedule: state.currentSchedule,
     activeEventId: state.activeEventId,
-    getAssignment: () => state.channelAssignment || app.getDisplayAssignment(),
-    resolveLabel: (key, fallbackLabel, fallbackScheduleId) => app.resolveScheduleLabel(key, fallbackLabel, fallbackScheduleId),
+    getAssignment: () => state.channelAssignment || app.channelManager.getDisplayAssignment(),
+    resolveLabel: (key, fallbackLabel, fallbackScheduleId) => app.channelManager.resolveScheduleLabel(key, fallbackLabel, fallbackScheduleId),
     metadataMap: state.scheduleMetadata instanceof Map ? state.scheduleMetadata : null,
     eventsMap: state.eventsById instanceof Map ? state.eventsById : null
   });
@@ -254,8 +234,8 @@ export function updateScheduleContext(app, options = {}) {
   };
   state.selectionConfirmed = next.selectionConfirmed;
 
-  app.refreshOperatorPresenceSubscription();
-  app.refreshChannelSubscriptions();
+  app.presenceManager.refreshOperatorPresenceSubscription();
+  app.channelManager.refreshChannelSubscriptions();
 
   // 割り当てから決めたのでなければ、確定した日程にディスプレイを合わせる
   if (next.selectionConfirmed && eventId && scheduleId && !next.assignmentDerivedSelection) {
@@ -268,13 +248,13 @@ export function updateScheduleContext(app, options = {}) {
  * 失敗しても画面の更新は止めない。
  */
 function autoLockDisplaySchedule(app, eventId, scheduleId, scheduleLabel) {
-  const assignment = app.state?.channelAssignment || app.getDisplayAssignment();
+  const assignment = app.state?.channelAssignment || app.channelManager.getDisplayAssignment();
   const matches =
     assignment &&
     String(assignment.eventId || "").trim() === eventId &&
     String(assignment.scheduleId || "").trim() === normalizeScheduleId(scheduleId);
   if (matches || !app.displayMonitor.isOnline()) return;
-  app.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel || scheduleId, { silent: true }).catch((error) => {
+  app.channelManager.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel || scheduleId, { silent: true }).catch((error) => {
     console.warn("[DisplaySchedule] Failed to auto-lock display schedule:", error);
   });
 }
@@ -296,9 +276,7 @@ export function switchSubTab(app, tabName) {
     app.state.currentSchedule = "";
   }
   updateScheduleContext(app, { onlyIfChanged: true });
-  if (typeof app.refreshChannelSubscriptions === "function") {
-    app.refreshChannelSubscriptions();
-  }
+  app.channelManager.refreshChannelSubscriptions();
   renderQuestions(app);
   persistSubTabPreference(tabName);
 }
@@ -318,9 +296,7 @@ export function switchGenre(app, genreKey) {
     app.state.currentSchedule = app.state.lastNormalSchedule;
   }
   updateScheduleContext(app, { onlyIfChanged: true });
-  if (typeof app.refreshChannelSubscriptions === "function") {
-    app.refreshChannelSubscriptions();
-  }
+  app.channelManager.refreshChannelSubscriptions();
   renderQuestions(app);
 }
 
@@ -655,7 +631,7 @@ export function updateActionAvailability(app) {
   const sessionActive = !!app.state.isDisplaySessionActive;
   const selection = app.state.selectedRowData;
   const nowShowing = app.state.renderState?.nowShowing || app.state.displaySession?.nowShowing || null;
-  const channelAligned = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
+  const channelAligned = !app.channelManager.hasChannelMismatch();
   telopControlsState.action = computeActionPanel({
     assetMissing: isDisplayAssetMissing(app.state.displayAsset),
     renderOnline: app.state.renderChannelOnline !== false,
@@ -663,7 +639,7 @@ export function updateActionAvailability(app) {
     displayOnline: app.displayMonitor.isOnline(),
     channelAligned,
     channelSummary:
-      !channelAligned && typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "",
+      !channelAligned ? app.channelManager.describeChannelAssignment() : "",
     checkedCount: questionListState.checkedUids.size,
     selection: selection
       ? {

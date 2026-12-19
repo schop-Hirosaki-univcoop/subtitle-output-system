@@ -9,10 +9,7 @@ export function handleRenderUpdate(app, snapshot) {
   const hadState = app?.state?.renderState != null;
   const sessionActive = app?.state?.isDisplaySessionActive === true;
   const snapshotActive = Boolean(app?.displayMonitor?.hasActiveSession());
-  if (typeof app.updateRenderAvailability === "function") {
-    const status = exists ? true : hadState && !(sessionActive || snapshotActive) ? false : null;
-    app.updateRenderAvailability(status);
-  }
+  app.uiRenderer.updateRenderAvailability(exists ? true : hadState && !(sessionActive || snapshotActive) ? false : null);
   const snapshotData = rawSnapshotData || {};
   setLamp(app, snapshotData.phase);
   const phase = snapshotData.phase || "";

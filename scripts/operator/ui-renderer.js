@@ -25,11 +25,11 @@ export class UIRenderer {
       return;
     }
     // 選んでいるイベントの割り当てだけを出す（イベントを選ぶ前の古い割り当てや、別のイベントの割り当ては出さない）
-    const rawAssignment = this.app.state?.channelAssignment || this.app.getDisplayAssignment();
+    const rawAssignment = this.app.state?.channelAssignment || this.app.channelManager.getDisplayAssignment();
     const assignment =
       rawAssignment && String(rawAssignment.eventId || "").trim() === eventId && rawAssignment.eventId ? rawAssignment : null;
     const displayActive = this.app.displayMonitor.isOnline();
-    const { eventId: activeEventId, scheduleId } = this.app.getActiveChannel();
+    const { eventId: activeEventId, scheduleId } = this.app.channelManager.getActiveChannel();
     Object.assign(
       channelBannerState,
       computeChannelBanner({
@@ -39,8 +39,8 @@ export class UIRenderer {
         displaySessionActive: !!this.app.state.isDisplaySessionActive,
         displayActive,
         hasAssignment: Boolean(assignment),
-        channelAligned: !this.app.hasChannelMismatch(),
-        assignmentSummary: assignment ? this.app.describeChannelAssignment() : "",
+        channelAligned: !this.app.channelManager.hasChannelMismatch(),
+        assignmentSummary: assignment ? this.app.channelManager.describeChannelAssignment() : "",
         canLock:
           displayActive &&
           !!String(activeEventId || "").trim() &&
@@ -60,8 +60,8 @@ export class UIRenderer {
       presence: presence instanceof Map ? presence : null,
       eventId: this.app.state?.activeEventId,
       selfUid: this.app.operatorIdentity?.uid || auth.currentUser?.uid,
-      currentKey: this.app.getCurrentScheduleKey(),
-      resolveLabel: (key, label, scheduleId) => this.app.resolveScheduleLabel(key, label, scheduleId)
+      currentKey: this.app.channelManager.getCurrentScheduleKey(),
+      resolveLabel: (key, label, scheduleId) => this.app.channelManager.resolveScheduleLabel(key, label, scheduleId)
     });
   }
 

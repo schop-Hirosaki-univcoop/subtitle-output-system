@@ -558,7 +558,7 @@ export class ChannelManager {
       return;
     }
     this.app.state.isChannelLocking = true;
-    this.app.renderChannelBanner();
+    this.app.uiRenderer.renderChannelBanner();
     try {
       const knownAssignment = parseActiveSchedule(this.app.state?.channelAssignment || this.getDisplayAssignment());
       const expectedScheduleKey =
@@ -645,7 +645,7 @@ export class ChannelManager {
       }
     } finally {
       this.app.state.isChannelLocking = false;
-      this.app.renderChannelBanner();
+      this.app.uiRenderer.renderChannelBanner();
       this.evaluateScheduleConflict();
     }
   }
@@ -694,9 +694,7 @@ export class ChannelManager {
    */
   refreshChannelSubscriptions() {
     // 選んでいるイベントが変わっていたら、そのイベントの質問を購読し直す（同じイベントなら何もしない）
-    if (typeof this.app.startQuestionsStream === "function") {
-      this.app.startQuestionsStream();
-    }
+    this.app.questionSource.setEvent(String(this.app.state?.activeEventId || "").trim());
     const { eventId, scheduleId } = this.getActiveChannel();
     // eventIdが必須のため、空の場合は購読を解除
     if (!eventId || !String(eventId).trim()) {
@@ -705,7 +703,7 @@ export class ChannelManager {
         this.app.renderUnsubscribe = null;
       }
       this.app.currentRenderPath = null;
-      this.app.updateRenderAvailability(null);
+      this.app.uiRenderer.updateRenderAvailability(null);
       return;
     }
     let path;
@@ -718,7 +716,7 @@ export class ChannelManager {
         this.app.renderUnsubscribe = null;
       }
       this.app.currentRenderPath = null;
-      this.app.updateRenderAvailability(null);
+      this.app.uiRenderer.updateRenderAvailability(null);
       return;
     }
     // イベントが変わった場合、セッション監視も更新する（複数イベントの同時操作に対応）
@@ -735,7 +733,7 @@ export class ChannelManager {
       this.app.renderUnsubscribe = null;
     }
     this.app.currentRenderPath = path;
-    this.app.updateRenderAvailability(null);
+    this.app.uiRenderer.updateRenderAvailability(null);
     const channelRef = getRenderRef(eventId, scheduleId);
     this.app.renderUnsubscribe = onValue(
       channelRef,
@@ -748,8 +746,8 @@ export class ChannelManager {
     if (typeof this.app.startSideTelopListener === "function") {
       this.app.startSideTelopListener();
     }
-    this.app.refreshOperatorPresenceSubscription();
-    this.app.renderChannelBanner();
+    this.app.presenceManager.refreshOperatorPresenceSubscription();
+    this.app.uiRenderer.renderChannelBanner();
     this.evaluateScheduleConflict();
     
     // 日程変更時にquestionStatusの監視を更新

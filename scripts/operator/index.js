@@ -14,26 +14,17 @@ if (typeof window !== "undefined") {
   window.operatorEmbed = {
     app,
     setContext(context) {
-      if (app && typeof app.setExternalContext === "function") {
-        return app.setExternalContext(context);
-      } else {
-        if (typeof console !== "undefined" && typeof console.warn === "function") {
-          console.warn("[operatorEmbed.setContext] Cannot call setExternalContext", {
-            hasApp: !!app,
-            hasSetExternalContext: app ? typeof app.setExternalContext === "function" : false
-          });
-        }
-      }
+      return app.contextManager.setExternalContext(context);
     },
     waitUntilReady() {
-      return app.waitUntilReady();
+      return app.contextManager.waitUntilReady();
     },
     reset() {
       // 埋め込み先が初期状態へ戻したい場合に備えて状態をクリアします。
       try {
         app.redirectingToIndex = false;
         app.embedReadyDeferred = null;
-        app.showLoggedOutState();
+        app.authManager.showLoggedOutState();
       } catch (error) {
         console.error("operatorEmbed.reset failed", error);
       }

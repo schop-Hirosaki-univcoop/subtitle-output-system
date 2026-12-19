@@ -388,7 +388,7 @@ export async function handlePickupFormSubmit(app) {
     const record = createPickupRecord(uid, question, genre, null, now);
     const eventIdRaw = app.state?.activeEventId;
     const eventId = eventIdRaw ? String(eventIdRaw).trim() : "";
-    const activeChannel = typeof app.getActiveChannel === "function" ? app.getActiveChannel() : null;
+    const activeChannel = app.channelManager.getActiveChannel();
     const scheduleId = activeChannel ? String(activeChannel.scheduleId || "").trim() : "";
     // questionStatusへの書き込みはeventIdとscheduleIdが存在する場合のみ
     // eventIdが空文字列やnull/undefinedの場合はスキップ
@@ -469,7 +469,7 @@ export async function handlePickupEditSubmit(app) {
     const record = createPickupRecord(state.uid, question, genre, existing?.raw || null, now);
     const eventIdRaw = app.state?.activeEventId;
     const eventId = eventIdRaw ? String(eventIdRaw).trim() : "";
-    const activeChannel = typeof app.getActiveChannel === "function" ? app.getActiveChannel() : null;
+    const activeChannel = app.channelManager.getActiveChannel();
     const scheduleId = activeChannel ? String(activeChannel.scheduleId || "").trim() : "";
     const updates = {
       [pickupQuestionPath(state.uid)]: record
