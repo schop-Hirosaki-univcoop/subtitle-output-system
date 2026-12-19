@@ -34,9 +34,7 @@ import {
   ensureString,
   logError
 } from "./helpers.js";
-import { INTERNAL_GRADE_OPTIONS, INTERNAL_CUSTOM_OPTION_VALUE } from "./panels/gl-utils.js";
 import { normalizeFacultyList } from "./tools/gl-faculty-utils.js";
-import { renderAcademicLevel, collectAcademicState, parseAcademicLevelChange } from "./tools/gl-academic-utils.js";
 import {
   scheduleDialogState,
   prepareScheduleDialog,
@@ -44,6 +42,11 @@ import {
   normalizeDateInputValue,
   formatDateKey
 } from "../../src/events/schedule-dialog-state.js";
+import {
+  internalStaffRegistrationState,
+  prepareInternalStaffRegistration,
+  buildInternalStaffRegistration
+} from "../../src/events/internal-staff-registration-state.js";
 import { normalizeScheduleId } from "../shared/channel-paths.js";
 import { operatorChatReadPath } from "../shared/rtdb-paths.js";
 import { goToLogin } from "../shared/routes.js";
@@ -426,13 +429,6 @@ export class EventAdminApp {
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
     this.scheduleConsensusHideTimer = 0;
-    this._internalStaffRegistrationSubmitHandler = null;
-    this._internalStaffRegistrationCancelHandler = null;
-    this._internalStaffRegistrationFacultyChangeHandler = null;
-    this._internalStaffRegistrationAcademicChangeHandlers = new Map();
-    this.internalStaffRegistrationSharedFaculties = [];
-    this.internalStaffRegistrationAcademicState = { currentCustomLabel: "", unitSelections: [] };
-    this.internalStaffRegistrationUnitLevelMap = new WeakMap();
     this.internalStaffRegistrationCatalogUnsubscribe = null;
     this.handleWindowResize = this.handleWindowResize.bind(this);
     this.updateChatLayoutMetrics = this.updateChatLayoutMetrics.bind(this);
@@ -3218,29 +3214,6 @@ export class EventAdminApp {
       this.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
     }
-    if (element === this.dom.internalStaffRegistrationDialog) {
-      if (this.dom.internalStaffRegistrationForm) {
-        this.dom.internalStaffRegistrationForm.reset();
-      }
-      this.setFormError(this.dom.internalStaffRegistrationError, "");
-      this.clearInternalStaffRegistrationAcademicFields();
-      // イベントハンドラをクリーンアップ
-      if (this._internalStaffRegistrationSubmitHandler && this.dom.internalStaffRegistrationForm) {
-        this.dom.internalStaffRegistrationForm.removeEventListener("submit", this._internalStaffRegistrationSubmitHandler);
-        this._internalStaffRegistrationSubmitHandler = null;
-      }
-      if (this._internalStaffRegistrationFacultyChangeHandler && this.dom.internalStaffRegistrationFacultyInput) {
-        this.dom.internalStaffRegistrationFacultyInput.removeEventListener("change", this._internalStaffRegistrationFacultyChangeHandler);
-        this._internalStaffRegistrationFacultyChangeHandler = null;
-      }
-      // 学術レベル変更ハンドラをクリーンアップ
-      this._internalStaffRegistrationAcademicChangeHandlers.forEach((handler, select) => {
-        if (select instanceof HTMLSelectElement) {
-          select.removeEventListener("change", handler);
-        }
-      });
-      this._internalStaffRegistrationAcademicChangeHandlers.clear();
-    }
   }
 
   handleGlobalKeydown(event) {
@@ -3766,538 +3739,76 @@ export class EventAdminApp {
   }
 
   /**
-   * 内部スタッフ登録モーダルを表示します。
+   * 内部スタッフ登録のダイアログを開きます（初めてログインした人。中身は InternalStaffRegistrationForm.vue）。
    * @param {import("firebase/auth").User} user
-   * @param {string[]} eventIds
+   * @param {string[]} eventIds 登録できるイベント
    */
   async showInternalStaffRegistrationModal(user, eventIds = []) {
     const dialog = this.dom.internalStaffRegistrationDialog;
     if (!dialog) {
       return;
     }
-
-    // フォームをリセット
-    const form = this.dom.internalStaffRegistrationForm;
-    if (form) {
-      form.reset();
-    }
-
-    // エラーメッセージをクリア
-    this.setFormError(this.dom.internalStaffRegistrationError, "");
-
-    // 学術フィールドをクリア（form.reset()だけでは動的に追加された要素はクリアされないため）
-    this.clearInternalStaffRegistrationAcademicFields();
-
-    // イベント選択肢を更新
-    const eventSelect = this.dom.internalStaffRegistrationEventSelect;
-    if (eventSelect) {
-      eventSelect.innerHTML = '<option value="">イベントを選択してください</option>';
-      if (eventIds.length === 0) {
-        const emptyOption = document.createElement("option");
-        emptyOption.value = "";
-        emptyOption.textContent = "登録可能なイベントがありません";
-        emptyOption.disabled = true;
-        eventSelect.appendChild(emptyOption);
-      } else {
-        // 各イベントの情報を取得（エラーが発生しても続行）
-        const eventPromises = eventIds.map(async (eventId) => {
-          let eventName = eventId;
-          try {
-            // まず、通常のイベントリストから名前を取得
-            const foundEvent = this.events.find((e) => ensureString(e.id) === eventId);
-            if (foundEvent) {
-              eventName = ensureString(foundEvent.name);
-            } else {
-              // GLイベントから個別に取得を試みる（権限がある場合のみ）
-              try {
-                const glEventRef = getGlEventConfigRef(eventId);
-                const glEventSnapshot = await get(glEventRef);
-                const glEvent = glEventSnapshot.val();
-                if (glEvent && typeof glEvent === "object" && glEvent.name) {
-                  eventName = ensureString(glEvent.name);
-                }
-              } catch (error) {
-                // GLイベントの取得に失敗しても、イベントIDを表示する
-                // エラーは無視
-              }
-            }
-          } catch (error) {
-            // エラーが発生しても、イベントIDを表示する
-          }
-          return { eventId, eventName };
-        });
-        
-        const eventInfos = await Promise.all(eventPromises);
-        eventInfos.forEach(({ eventId, eventName }) => {
-          const option = document.createElement("option");
-          option.value = eventId;
-          option.textContent = eventName;
-          eventSelect.appendChild(option);
-        });
-        
-        // イベントが1つの場合はデフォルトで選択
-        if (eventIds.length === 1) {
-          eventSelect.value = eventIds[0];
-        }
-      }
-    }
-
-    // フォームにユーザー情報を設定
-    if (this.dom.internalStaffRegistrationNameInput && user.displayName) {
-      this.dom.internalStaffRegistrationNameInput.value = String(user.displayName || "").trim();
-    }
-    if (this.dom.internalStaffRegistrationEmailInput && user.email) {
-      this.dom.internalStaffRegistrationEmailInput.value = String(user.email || "").trim();
-    }
-
-    // 学年と学部のオプションを初期化（GLパネルと同様に、form.reset()の直後に実行）
-    // form.reset()の後に学年と学部の値を空にしてから同期（GLパネルのresetInternalForm()と同じパターン）
-    if (this.dom.internalStaffRegistrationGradeInput instanceof HTMLSelectElement) {
-      this.dom.internalStaffRegistrationGradeInput.value = "";
-    }
-    if (this.dom.internalStaffRegistrationFacultyInput instanceof HTMLSelectElement) {
-      this.dom.internalStaffRegistrationFacultyInput.value = "";
-    }
-    this.syncInternalStaffRegistrationAcademicInputs();
-
-    // 学部変更ハンドラを設定
-    const facultySelect = this.dom.internalStaffRegistrationFacultyInput;
-    if (facultySelect) {
-      const handleFacultyChange = () => {
-        const facultyValue = ensureString(facultySelect.value);
-        this.renderInternalStaffRegistrationAcademicTreeForFaculty(facultyValue);
-      };
-      facultySelect.removeEventListener("change", this._internalStaffRegistrationFacultyChangeHandler);
-      this._internalStaffRegistrationFacultyChangeHandler = handleFacultyChange;
-      facultySelect.addEventListener("change", handleFacultyChange);
-    }
-
-    // フォーム送信ハンドラを設定
-    if (form) {
-      const handleSubmit = async (event) => {
-        event.preventDefault();
-        await this.handleInternalStaffRegistrationSubmit(user);
-      };
-      form.removeEventListener("submit", this._internalStaffRegistrationSubmitHandler);
-      this._internalStaffRegistrationSubmitHandler = handleSubmit;
-      form.addEventListener("submit", handleSubmit);
-    }
-
-    // キャンセルボタンのハンドラを設定
-    // モーダルを表示
+    const events = await Promise.all(
+      eventIds.map(async (eventId) => ({ id: eventId, name: await this.resolveRegistrationEventName(eventId) }))
+    );
+    prepareInternalStaffRegistration({ events, user });
     this.openDialog(dialog);
   }
 
-  /**
-   * 内部スタッフ登録フォームの送信を処理します。
-   * @param {import("firebase/auth").User} user
-   */
-  async handleInternalStaffRegistrationSubmit(user) {
-    const errorElement = this.dom.internalStaffRegistrationError;
-    const form = this.dom.internalStaffRegistrationForm;
-    const submitButton = this.dom.internalStaffRegistrationSubmitButton;
-    if (!form) {
+  /** 登録できるイベントの名前。イベントの一覧に無ければ GL の設定から読み、読めなければイベントの ID にする。 */
+  async resolveRegistrationEventName(eventId) {
+    const found = this.events.find((event) => ensureString(event.id) === eventId);
+    if (found) {
+      return ensureString(found.name) || eventId;
+    }
+    try {
+      const glEvent = (await get(getGlEventConfigRef(eventId))).val();
+      if (glEvent && typeof glEvent === "object" && glEvent.name) {
+        return ensureString(glEvent.name);
+      }
+    } catch {
+      // 読む権限が無いこともある。そのときはイベントの ID を出す
+    }
+    return eventId;
+  }
+
+  /** 内部スタッフ登録のダイアログの「登録する」（InternalStaffRegistrationForm.vue から）。 */
+  async submitInternalStaffRegistration() {
+    const state = internalStaffRegistrationState;
+    if (state.busy) {
       return;
     }
-
-    // 送信ボタンを無効化
-    if (submitButton) {
-      submitButton.disabled = true;
-      submitButton.classList.add("is-busy");
+    const result = buildInternalStaffRegistration(state);
+    if (result.error) {
+      state.error = result.error;
+      document.getElementById(`flow-internal-staff-${result.focus}`)?.focus();
+      return;
     }
-
+    state.busy = true;
+    state.error = "";
     try {
-      this.setFormError(errorElement, "");
-
-      const eventId = ensureString(this.dom.internalStaffRegistrationEventSelect?.value);
-      if (!eventId) {
-        this.setFormError(errorElement, "イベントを選択してください。");
-        this.dom.internalStaffRegistrationEventSelect?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-
-      const name = ensureString(this.dom.internalStaffRegistrationNameInput?.value).trim();
-      if (!name) {
-        this.setFormError(errorElement, "氏名を入力してください。");
-        this.dom.internalStaffRegistrationNameInput?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-
-      const email = ensureString(this.dom.internalStaffRegistrationEmailInput?.value).trim();
-      if (!email) {
-        this.setFormError(errorElement, "メールアドレスを入力してください。");
-        this.dom.internalStaffRegistrationEmailInput?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-      // メールアドレスの形式チェック
-      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailPattern.test(email)) {
-        this.setFormError(errorElement, "有効なメールアドレスを入力してください。");
-        this.dom.internalStaffRegistrationEmailInput?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-
-      const faculty = ensureString(this.dom.internalStaffRegistrationFacultyInput?.value).trim();
-      if (!faculty || faculty === INTERNAL_CUSTOM_OPTION_VALUE) {
-        this.setFormError(errorElement, "学部を選択してください。");
-        this.dom.internalStaffRegistrationFacultyInput?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-
-      // 学術状態を収集
-      const academic = this.collectInternalStaffRegistrationAcademicState();
-      if (academic.pendingSelect instanceof HTMLSelectElement) {
-        const label = ensureString(academic.pendingSelect.dataset.levelLabel) || "所属";
-        this.setFormError(errorElement, `${label}を選択してください。`);
-        academic.pendingSelect.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-      if (!academic.path.length) {
-        const label = this.internalStaffRegistrationAcademicState.currentCustomLabel || "所属情報";
-        this.setFormError(errorElement, `${label}を選択してください。`);
-        if (academic.firstSelect instanceof HTMLSelectElement) {
-          academic.firstSelect.focus();
-        }
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-      if (academic.requiresCustom && !academic.customValue) {
-        const label = academic.customLabel || this.internalStaffRegistrationAcademicState.currentCustomLabel || "所属";
-        this.setFormError(errorElement, `${label}を入力してください。`);
-        this.dom.internalStaffRegistrationAcademicCustomInput?.focus();
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-      const departmentSegment = academic.path[academic.path.length - 1];
-      const department = ensureString(departmentSegment?.value);
-      if (!department) {
-        const label = ensureString(departmentSegment?.label) || "所属";
-        this.setFormError(errorElement, `${label}を入力してください。`);
-        if (departmentSegment?.element instanceof HTMLElement) {
-          departmentSegment.element.focus();
-        }
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.classList.remove("is-busy");
-        }
-        return;
-      }
-      const academicPath = academic.path
-        .map((segment) => ({
-          label: ensureString(segment.label),
-          value: ensureString(segment.value),
-          display: ensureString(segment.displayLabel ?? segment.value),
-          isCustom: Boolean(segment.isCustom)
-        }))
-        .filter((segment) => segment.value);
-
-      // 内部スタッフとして登録
-      const applicationsRef = getGlApplicationsRef(eventId);
-      const newApplicationRef = push(applicationsRef);
-
-      const payload = {
-        name,
-        email,
-        phonetic: ensureString(this.dom.internalStaffRegistrationPhoneticInput?.value).trim(),
-        grade: ensureString(this.dom.internalStaffRegistrationGradeInput?.value).trim(),
-        gender: ensureString(this.dom.internalStaffRegistrationGenderInput?.value).trim(),
-        faculty,
-        department,
-        academicPath: Array.isArray(academicPath) && academicPath.length > 0 ? academicPath : [],
-        club: ensureString(this.dom.internalStaffRegistrationClubInput?.value).trim(),
-        note: ensureString(this.dom.internalStaffRegistrationNoteInput?.value).trim(),
-        shifts: { __default__: true },
-        sourceType: "internal",
-        eventId,
-        slug: eventId,
+      await set(push(getGlApplicationsRef(result.eventId)), {
+        ...result.data,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
-      };
-
-      // 空のフィールドを削除
-      if (!payload.phonetic) delete payload.phonetic;
-      if (!payload.grade) delete payload.grade;
-      if (!payload.gender) delete payload.gender;
-      if (!payload.club) delete payload.club;
-      if (!payload.note) delete payload.note;
-      if (!Array.isArray(payload.academicPath) || !payload.academicPath.length) {
-        delete payload.academicPath;
-      }
-
-      await set(newApplicationRef, payload);
-
-      // モーダルを閉じる
+      });
       this.closeDialog(this.dom.internalStaffRegistrationDialog);
       this.showAlert("内部スタッフとして登録しました。", { tone: "success" });
     } catch (error) {
       logError("Failed to register internal staff", error);
-      this.setFormError(errorElement, error?.message || "内部スタッフの登録に失敗しました。");
+      state.error = error?.message || "内部スタッフの登録に失敗しました。";
     } finally {
-      // 送信ボタンを再有効化
-      if (submitButton) {
-        submitButton.disabled = false;
-        submitButton.classList.remove("is-busy");
-      }
+      state.busy = false;
     }
   }
 
-  // ============================================
-  // 内部スタッフ登録モーダル用のヘルパーメソッド
-  // ============================================
-  // 注意: 学術レベル（学部以下の所属）の描画と処理は共通ユーティリティ（gl-academic-utils.js）を使用しています。
-  // 関連: scripts/events/tools/gl-academic-utils.js, scripts/events/panels/gl-panel.js
-
-  /**
-   * 学部カタログを初期化
-   */
+  /** 内部スタッフ登録のダイアログの学部の一覧を、学部・学科のカタログに合わせます。 */
   initInternalStaffRegistrationCatalog() {
     if (this.internalStaffRegistrationCatalogUnsubscribe) {
       this.internalStaffRegistrationCatalogUnsubscribe();
     }
     this.internalStaffRegistrationCatalogUnsubscribe = onValue(glIntakeFacultyCatalogRef, (snapshot) => {
-      const raw = snapshot.val() || {};
-      const catalog = normalizeFacultyList(raw);
-      this.internalStaffRegistrationSharedFaculties = catalog;
-      this.syncInternalStaffRegistrationAcademicInputs();
+      internalStaffRegistrationState.faculties = normalizeFacultyList(snapshot.val() || {});
     });
-  }
-
-  /**
-   * 学年と学部のオプションを同期
-   */
-  syncInternalStaffRegistrationAcademicInputs() {
-    // 学年オプションを描画（GLフォームのrenderFacultiesと同じパターン）
-    const gradeSelect = this.dom.internalStaffRegistrationGradeInput;
-    if (gradeSelect instanceof HTMLSelectElement) {
-      const current = gradeSelect.value;
-      gradeSelect.innerHTML = "";
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "学年を選択してください";
-      placeholder.disabled = true;
-      placeholder.selected = true;
-      placeholder.dataset.placeholder = "true";
-      gradeSelect.append(placeholder);
-      INTERNAL_GRADE_OPTIONS.forEach((value) => {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = value;
-        gradeSelect.append(option);
-      });
-      // 既存の値が有効な場合のみ設定（GLフォームと同じパターン）
-      if (INTERNAL_GRADE_OPTIONS.includes(current)) {
-        gradeSelect.value = current;
-      }
-      // そうでない場合は何もしない（プレースホルダーが選択されたまま）
-    }
-
-    // 学部オプションを描画（GLフォームのrenderFacultiesと同じパターン）
-    const facultySelect = this.dom.internalStaffRegistrationFacultyInput;
-    if (facultySelect instanceof HTMLSelectElement) {
-      const faculties = this.getInternalStaffRegistrationFaculties();
-      const current = facultySelect.value;
-      facultySelect.innerHTML = "";
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "学部を選択してください";
-      placeholder.disabled = true;
-      placeholder.selected = true;
-      placeholder.dataset.placeholder = "true";
-      facultySelect.append(placeholder);
-      faculties.forEach((entry) => {
-        const faculty = ensureString(entry.faculty);
-        if (!faculty) return;
-        const option = document.createElement("option");
-        option.value = faculty;
-        option.textContent = faculty;
-        facultySelect.append(option);
-      });
-      const customOption = document.createElement("option");
-      customOption.value = INTERNAL_CUSTOM_OPTION_VALUE;
-      customOption.textContent = "その他";
-      facultySelect.append(customOption);
-      // 既存の値が有効な場合のみ設定（GLフォームと同じパターン）
-      if (faculties.some((entry) => ensureString(entry.faculty) === current)) {
-        facultySelect.value = current;
-      }
-      // そうでない場合は何もしない（プレースホルダーが選択されたまま）
-    }
-  }
-
-  /**
-   * 利用可能な学部リストを取得
-   * @returns {Array} 学部リスト
-   * @note GLパネル（gl-panel.js）の `getInternalFaculties()` と同様のロジック
-   */
-  getInternalStaffRegistrationFaculties() {
-    const catalog = Array.isArray(this.internalStaffRegistrationSharedFaculties) ? this.internalStaffRegistrationSharedFaculties : [];
-    // TODO: イベント固有の学部設定も取得できるようにする（GLパネルと同様）
-    return catalog;
-  }
-
-  /**
-   * 学術フィールドをクリア
-   */
-  clearInternalStaffRegistrationAcademicFields() {
-    this.internalStaffRegistrationAcademicState.unitSelections = [];
-    const fields = this.dom.internalStaffRegistrationAcademicFields;
-    if (fields) {
-      fields.innerHTML = "";
-    }
-    this.updateInternalStaffRegistrationAcademicCustomField();
-  }
-
-  /**
-   * 学術カスタムフィールドを更新
-   */
-  updateInternalStaffRegistrationAcademicCustomField(label) {
-    const field = this.dom.internalStaffRegistrationAcademicCustomField;
-    const labelEl = this.dom.internalStaffRegistrationAcademicCustomLabel;
-    const input = this.dom.internalStaffRegistrationAcademicCustomInput;
-    if (!field || !labelEl || !input) {
-      return;
-    }
-    if (label) {
-      this.internalStaffRegistrationAcademicState.currentCustomLabel = label;
-      field.hidden = false;
-      labelEl.textContent = `${label}（その他入力）`;
-      input.placeholder = `${label}名を入力してください`;
-      input.required = true;
-    } else {
-      this.internalStaffRegistrationAcademicState.currentCustomLabel = "";
-      field.hidden = true;
-      input.placeholder = "所属名を入力してください";
-      input.required = false;
-      input.value = "";
-    }
-  }
-
-  /**
-   * 指定された深さ以降の学術フィールドを削除
-   */
-  removeInternalStaffRegistrationAcademicFieldsAfter(depth) {
-    const fields = Array.from(this.dom.internalStaffRegistrationAcademicFields?.querySelectorAll(".gl-academic-field") ?? []);
-    fields.forEach((field) => {
-      const fieldDepth = Number(field.dataset.depth ?? "0");
-      if (fieldDepth > depth) {
-        field.remove();
-      }
-    });
-    this.internalStaffRegistrationAcademicState.unitSelections = this.internalStaffRegistrationAcademicState.unitSelections.filter((_, index) => index <= depth);
-  }
-
-  /**
-   * 学術レベルを描画
-   */
-  renderInternalStaffRegistrationAcademicLevel(level, depth) {
-    const fields = this.dom.internalStaffRegistrationAcademicFields;
-    const template = this.dom.internalStaffRegistrationAcademicSelectTemplate;
-    if (!fields || !template) return;
-    const select = renderAcademicLevel(
-      level,
-      depth,
-      fields,
-      template,
-      this.internalStaffRegistrationUnitLevelMap,
-      null, // イベントリスナーはここで追加する
-      "flow-internal-staff-academic-select"
-    );
-    if (select) {
-      const handleChange = (event) => {
-        if (event.target instanceof HTMLSelectElement) {
-          this.handleInternalStaffRegistrationAcademicLevelChange(event.target);
-        }
-      };
-      select.addEventListener("change", handleChange);
-      this._internalStaffRegistrationAcademicChangeHandlers.set(select, handleChange);
-    }
-  }
-
-  /**
-   * 学術レベル変更を処理
-   */
-  handleInternalStaffRegistrationAcademicLevelChange(select) {
-    const parsed = parseAcademicLevelChange(select, this.internalStaffRegistrationUnitLevelMap);
-    if (!parsed) {
-      this.updateInternalStaffRegistrationAcademicCustomField();
-      return;
-    }
-    this.removeInternalStaffRegistrationAcademicFieldsAfter(parsed.depth);
-    if (parsed.isCustom) {
-      this.internalStaffRegistrationAcademicState.unitSelections[parsed.depth] = { label: parsed.level.label, value: "", isCustom: true };
-      this.updateInternalStaffRegistrationAcademicCustomField(parsed.level.label);
-      return;
-    }
-    this.internalStaffRegistrationAcademicState.unitSelections[parsed.depth] = {
-      label: parsed.level.label,
-      value: parsed.value,
-      displayLabel: parsed.displayLabel,
-      isCustom: false
-    };
-    this.updateInternalStaffRegistrationAcademicCustomField();
-    if (parsed.option?.children) {
-      this.renderInternalStaffRegistrationAcademicLevel(parsed.option.children, parsed.depth + 1);
-    }
-  }
-
-  /**
-   * 学部に基づいて学術ツリーを描画
-   */
-  renderInternalStaffRegistrationAcademicTreeForFaculty(facultyName) {
-    this.clearInternalStaffRegistrationAcademicFields();
-    const name = ensureString(facultyName);
-    if (!name || name === INTERNAL_CUSTOM_OPTION_VALUE) {
-      return;
-    }
-    const entry = this.getInternalStaffRegistrationFaculties().find((item) => ensureString(item.faculty) === name);
-    if (entry?.unitTree) {
-      this.renderInternalStaffRegistrationAcademicLevel(entry.unitTree, 0);
-    } else if (entry?.fallbackLabel) {
-      this.updateInternalStaffRegistrationAcademicCustomField(entry.fallbackLabel);
-    } else {
-      this.updateInternalStaffRegistrationAcademicCustomField("所属");
-    }
-  }
-
-  /**
-   * 学術状態を収集
-   */
-  collectInternalStaffRegistrationAcademicState() {
-    return collectAcademicState(
-      this.dom.internalStaffRegistrationAcademicFields,
-      this.internalStaffRegistrationUnitLevelMap,
-      this.dom.internalStaffRegistrationAcademicCustomInput,
-      this.internalStaffRegistrationAcademicState
-    );
   }
 }
