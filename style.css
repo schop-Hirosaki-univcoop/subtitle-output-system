@@ -250,119 +250,17 @@ body.events-page::after{ display:none; }
 /* グリッド背景（オペ室っぽく） */
 
 /* ===== Auth ===== */
-.login-panel{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-item);
-  align-items:center;
-}
-
-.login-lead{
-  margin:0;
-  color:var(--muted);
-  line-height:1.65;
-  font-size: 0.75rem;
-}
-
-.login-status{
-  align-self:stretch;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  width:100%;
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  border:0.0625rem solid rgba(70,96,142,.48);
-  background:linear-gradient(180deg, rgba(18,26,42,.78), rgba(12,18,32,.82));
-  box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.03);
-}
-
-.login-status__title{
-  margin:0;
-  font-size:0.75rem;
-  letter-spacing:0.015625em;
-  font-weight:600;
-  color:var(--txt);
-}
-
-.login-status__list{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  margin:0;
-  padding:0;
-  list-style:none;
-}
-
-.login-status__item{
-  display:flex;
-  align-items:flex-start;
-  gap:var(--space-inner);
-  font-size:0.75rem;
-  line-height:1.6;
-  color:var(--muted);
-  transition:color .2s ease;
-}
-
-.login-status__label{
-  align-self: center;
-  flex:1 1 auto;
-}
-
-.login-status__icon{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:2rem;
-  height:2rem;
-  border-radius:64rem;
-  border:0.0625rem solid rgba(100,140,196,.5);
-  background:rgba(20,30,48,.6);
-  color:rgba(160,190,230,.85);
-  font-size:0.875rem;
-  line-height:1;
-  flex-shrink:0;
-  transition:all .2s ease;
-}
 
 .login-status__item.is-active{
   color:var(--txt);
-}
-
-.login-status__item.is-active .login-status__icon{
-  border-color:var(--accent);
-  background:rgba(30,200,255,.16);
-  color:var(--accent);
-  box-shadow:0 0 0 0.0625rem rgba(30,200,255,.18);
 }
 
 .login-status__item.is-complete{
   color:var(--txt);
 }
 
-.login-status__item.is-complete .login-status__icon{
-  border-color:var(--success);
-  background:rgba(24,209,143,.18);
-  color:var(--success);
-  box-shadow:0 0 0 0.0625rem rgba(24,209,143,.18);
-}
-
 .login-status__item.is-error{
   color:var(--danger);
-}
-
-.login-status__item.is-error .login-status__icon{
-  border-color:var(--danger);
-  background:rgba(255,107,107,.22);
-  color:var(--danger);
-  box-shadow:0 0 0 0.0625rem rgba(255,107,107,.22);
-}
-
-.login-status__detail{
-  margin:0;
-  font-size:0.75rem;
-  line-height:1.6;
-  color:var(--muted);
 }
 
 .login-status__detail.is-error{
@@ -845,37 +743,6 @@ input[type="checkbox"]{
 table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text); }
 
 /* ===== Action Panel (glass dock) ===== */
-.entity-action-bar{
-  position:sticky;
-  bottom:0;
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  justify-content:space-between;
-  gap:var(--space-item);
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  border:0.0625rem solid rgba(46,64,92,.7);
-  background:linear-gradient(180deg, rgba(24,32,54,.88), rgba(13,19,32,.9));
-  box-shadow:0 1rem 2rem rgba(0,0,0,.32);
-  backdrop-filter:blur(0.5rem);
-  transition:opacity .2s ease;
-  width:100%;
-  max-width:100%;
-  box-sizing:border-box;
-}
-.entity-action-bar.is-idle{ opacity:.82; }
-.entity-action-bar .action-panel__toolbar{
-  display:flex;
-  align-items:center;
-  gap:var(--space-related);
-  flex-wrap:wrap;
-}
-.entity-action-bar .action-panel__meta{
-  font-size:0.75rem;
-  color:var(--muted);
-  margin-left:auto;
-}
 /* どのボタンを出すかは TelopActionBar.vue が決める。まとめての操作の欄は、チェックがあるときだけ */
 #op-action-panel .action-panel-right{
   order:50;
@@ -889,51 +756,9 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   color:var(--muted);
   font-weight:500;
 }
-.channel-presence-list{
-  list-style:none;
-  margin:0;
-  padding:0;
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-}
-.channel-presence-group{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:var(--space-related);
-  padding:var(--padding-control);
-  border-radius:var(--radius-control);
-  background:rgba(18,26,44,.65);
-  border:0.0625rem solid rgba(63,86,124,.55);
-}
 .channel-presence-group.is-active{
   border-color:var(--accent, #5dd0ff);
   box-shadow:0 0 0 0.0625rem color-mix(in srgb, var(--accent, #5dd0ff) 55%, transparent);
-}
-.channel-presence-group__label{
-  font-weight:600;
-}
-.channel-presence-group__names{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-inner);
-  color:var(--muted);
-}
-.channel-presence-group__name{
-  display:flex;
-  align-items:center;
-  gap:var(--space-inner);
-}
-.channel-presence-self{
-  display:inline-flex;
-  align-items:center;
-  font-size:0.75rem;
-  font-weight:600;
-  padding:var(--padding-tag);
-  border-radius:64rem;
-  background:rgba(93,208,255,.22);
-  color:var(--accent, #5dd0ff);
 }
 .conflict-option.is-selected{
   border-color:rgba(93,208,255,.85);
@@ -1098,48 +923,8 @@ label kbd{
   z-index:200;
 }
 
-.modal-backdrop{
-  position:absolute;
-  inset:0;
-  background:rgba(5,11,23,.72);
-  backdrop-filter:blur(0.5rem);
-}
-
-.modal-panel{
-  position:relative;
-  z-index:1;
-  width:min(32rem, 92vw);
-  max-height:88vh;
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  background:linear-gradient(180deg, rgba(18,26,42,.96), rgba(10,16,28,.94));
-  border:0.0625rem solid rgba(58,86,126,.6);
-  box-shadow:var(--shadow-dialog);
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-item);
-  overflow:auto;
-}
-.modal--fullscreen{
-  align-items:stretch;
-  justify-content:stretch;
-}
-.modal--fullscreen .modal-panel{
-  width:100%;
-  max-width:none;
-  height:100%;
-  max-height:none;
-  border-radius:0;
-  margin:0;
-}
-
 .modal--inline{
   position:absolute;
-}
-
-.modal--inline .modal-backdrop{
-  background:rgba(5,11,23,.6);
-  backdrop-filter:blur(0.25rem);
 }
 
 .modal-panel form{
@@ -1436,7 +1221,6 @@ body.events-page .flow-stage-panel{
 }
 
 /* Vue の部品のマウント先。中身だけをレイアウトに並べる */
-.events-shell-root{ display:contents; }
 /* Vue のマウント先。中身をそのまま親の子として並べる */
 .vue-contents{ display:contents; }
 
@@ -1576,86 +1360,10 @@ body.events-page .flow-stage-panel{
   overflow: hidden;              /* はみ出しを隠す */
 }
 
-.entity-list{
-  list-style:none;
-  margin:0;
-  padding:0;
-  display:grid;
-  gap:var(--space-related);
-}
-
-.entity-item{
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:var(--space-related);
-  padding:var(--padding-surface);
-  border-radius:var(--radius-surface);
-  background:rgba(8,20,34,.75);
-  border:0.0625rem solid rgba(56,96,144,.4);
-  transition:transform .2s ease, border-color .2s ease, box-shadow .3s ease;
-}
-
-.entity-item:hover{
-  transform:translateY(-0.125rem);
-  border-color:rgba(0,142,255,.5);
-  box-shadow:0 1rem 2rem rgba(0,78,140,.2);
-}
-
-.entity-item{
-  cursor:pointer;
-  display:flex;
-  align-items:flex-start;
-  gap:var(--space-related);
-  position:relative;
-}
-
-.entity-checkbox{
-  margin-left:auto;
-  flex-shrink:0;
-  width:1rem;
-  height:1rem;
-  accent-color:var(--accent);
-  cursor:pointer;
-}
-
 .entity-item.is-selected{
   border-color:rgba(0,155,255,.75);
   background:linear-gradient(180deg, rgba(8,42,70,.85), rgba(6,20,36,.92));
   box-shadow:0 1rem 2rem rgba(0,78,140,.35);
-}
-
-.entity-item.is-selected .entity-name{
-  color:#e6f6ff;
-}
-
-.entity-item.is-selected .entity-meta{
-  color:rgba(190,232,255,.75);
-}
-
-.entity-item:focus-visible{
-  outline:0.125rem solid rgba(0,155,255,.7);
-  outline-offset:0.125rem;
-}
-
-.entity-label{
-  margin-right: auto;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-inner);
-  min-width:0;
-}
-
-.entity-name{
-  /* Pick Up Question の質問は改行を含む */
-  white-space:pre-line;
-  display:flex;
-  align-items:center;
-  gap:var(--space-related);
-  flex-wrap:wrap;
-  font-size:0.75rem;
-  font-weight:600;
-  color:#f4f9ff;
 }
 
 .entity-badge{
@@ -1673,22 +1381,6 @@ body.events-page .flow-stage-panel{
 
 .entity-badge--active{
   border-color:rgba(93,208,255,.5);
-}
-
-/* 無効の語句など、いまは使っていない行 */
-.entity-badge--muted{
-  border-color:var(--line);
-  background:transparent;
-  color:var(--muted);
-}
-
-.entity-item.is-muted .entity-name{
-  color:var(--muted);
-}
-
-.entity-meta{
-  color:var(--muted);
-  font-size:0.75rem;
 }
 
 .flow-card--tabs .module-body{
@@ -1869,7 +1561,6 @@ body.events-page .flow-stage-panel{
 .gl-card-tools .input{width:auto;}
 
 /* Vue のマウント先（GlPanel.vue）。中のタブとカードを .gl-panel の子として並べる */
-#gl-panel-root{display:contents;}
 .gl-application-view-tab.is-active{
   color:#e8f4ff;
   border-color:rgba(90, 180, 255, .6);

@@ -46,3 +46,29 @@
 /** 弘前大学生協の個人情報保護方針（2022年10月1日制定） */
 const policyUrl = 'https://www.hirosaki.u-coop.or.jp/home/privacypolicy/';
 </script>
+
+<style scoped>
+.privacy-notice{
+  display:grid;
+  gap:var(--space-related);
+  padding:var(--padding-surface);
+  border:0.0625rem solid rgba(78,122,186,.36);
+  border-radius:var(--radius-surface);
+  background:rgba(12,20,36,.6);
+  font-size:0.875rem;
+  line-height:1.6;
+}
+.privacy-notice__title{
+  margin:0;
+  font-size:1rem;
+}
+.privacy-notice__lead,
+.privacy-notice__policy{
+  margin:0;
+}
+.privacy-notice__list{
+  display:grid;
+  gap:var(--space-related);
+  margin:0;
+}
+</style>

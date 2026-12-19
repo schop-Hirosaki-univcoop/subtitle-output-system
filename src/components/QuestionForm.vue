@@ -545,3 +545,24 @@ onUnmounted(() => {
 });
 </script>
 
+<style scoped>
+.context-text--welcome{
+  font-size:1rem;
+  font-weight:600;
+  color:var(--text);
+}
+.context-text--intro{
+  color:var(--muted);
+}
+.context-text--schedule{
+  color:var(--accent);
+  font-weight:500;
+}
+.field-hint--status{
+  font-variant-numeric:tabular-nums;
+  color:var(--accent);
+}
+.status-error{
+  color:var(--danger);
+}
+</style>

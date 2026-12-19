@@ -69,3 +69,16 @@ const computedButtonLabel = computed(() => {
 });
 </script>
 
+<style scoped>
+.form-actions{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+  align-items:flex-start;
+}
+.form-feedback--success{color:var(--success);}
+.form-feedback--error{color:var(--danger);}
+@media (max-width: 32em) {
+  .form-actions{ align-items:stretch; }
+}
+</style>

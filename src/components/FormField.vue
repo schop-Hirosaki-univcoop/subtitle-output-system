@@ -70,3 +70,21 @@ const dataAttributes = computed(() => {
 });
 </script>
 
+<style scoped>
+.field-tag{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:var(--padding-tag);
+  border-radius:var(--radius-pill);
+  border:0.0625rem solid rgba(80,104,142,.55);
+  font-size:0.75rem;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:0.125em;
+}
+.field-tag--required{
+  color:#fca5a5;
+  border-color:rgba(252,165,165,.6);
+}
+</style>

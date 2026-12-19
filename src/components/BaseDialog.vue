@@ -64,3 +64,43 @@ if (props.managed) {
   });
 }
 </script>
+
+<style scoped>
+.modal-backdrop{
+  position:absolute;
+  inset:0;
+  background:rgba(5,11,23,.72);
+  backdrop-filter:blur(0.5rem);
+}
+.modal-panel{
+  position:relative;
+  z-index:1;
+  width:min(32rem, 92vw);
+  max-height:88vh;
+  padding:var(--padding-surface);
+  border-radius:var(--radius-surface);
+  background:linear-gradient(180deg, rgba(18,26,42,.96), rgba(10,16,28,.94));
+  border:0.0625rem solid rgba(58,86,126,.6);
+  box-shadow:var(--shadow-dialog);
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-item);
+  overflow:auto;
+}
+.modal--fullscreen{
+  align-items:stretch;
+  justify-content:stretch;
+}
+.modal--fullscreen .modal-panel{
+  width:100%;
+  max-width:none;
+  height:100%;
+  max-height:none;
+  border-radius:0;
+  margin:0;
+}
+.modal--inline .modal-backdrop{
+  background:rgba(5,11,23,.6);
+  backdrop-filter:blur(0.25rem);
+}
+</style>
