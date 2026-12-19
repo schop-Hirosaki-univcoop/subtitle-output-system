@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { checkCss, collectTokens, extractStyleBlocks } from "../tools/css-rules/rules.mjs";
 import { snapPow2, evaluatePx } from "../tools/css-rules/convert.mjs";
 
-// display.html はあとで直す（TODO の CSS の軸）
+// display.html は放送の画面なので、別の決まり（docs/standards/display-rules.md、tests/display-rules.test.mjs）に従う
 const EXCLUDED = new Set(["display.html"]);
 const root = new URL("../", import.meta.url);
 const cssFiles = readdirSync(root).filter((name) => name.endsWith(".css"));
