@@ -68,10 +68,11 @@ test("応募者別：日程ごとに回答と班割当の選択肢を出す", ()
   assert.equal(board.sections.length, 0, "表示していない日程別は作らない");
 });
 
-test("該当なし：表示している見え方で判定する（内部スタッフの表示では出さない）", () => {
+test("該当なし：表示している見え方で判定する", () => {
   const none = computeGlApplications({ ...base, applications: [], view: "schedule" });
   assert.equal(isGlApplicationsEmpty({ view: "schedule", ...none }), true);
-  assert.equal(isGlApplicationsEmpty({ view: "internal", ...none }), false);
+  const some = computeGlApplications({ ...base, view: "applicant" });
+  assert.equal(isGlApplicationsEmpty({ view: "applicant", ...some }), false);
 });
 
 test("列の決め方と「表示」の絞り込み", () => {

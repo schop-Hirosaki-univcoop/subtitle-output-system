@@ -40,17 +40,19 @@ export const GL_BUCKET_FILTERS = [
 ];
 export const GL_VIEWS = [
   { value: "schedule", label: "日程別" },
-  { value: "applicant", label: "応募者別" },
-  { value: "internal", label: "内部スタッフ" }
+  { value: "applicant", label: "応募者別" }
 ];
 
 export const glApplicationsState = shallowReactive({
   hasEvent: false,
   loading: false,
+  /** "schedule"（日程別）か "applicant"（応募者別） */
   view: "schedule",
   sourceFilter: "all",
   roleFilter: "all",
   bucketFilter: "all",
+  /** 見出しの下の知らせ（内部スタッフを追加・更新・削除したときなど） */
+  notice: { message: "", variant: "info" },
   /** 日程別：{ sections, visibleCount }（日程別を表示しているときだけ作る） */
   board: { sections: [], visibleCount: 0 },
   /** 応募者別：{ schedules, rows }（応募者別を表示しているときだけ作る） */
@@ -263,11 +265,10 @@ export function computeGlApplications({
 /** 表示中の見え方で、該当する応募が1件も無いか。 */
 export function isGlApplicationsEmpty(state) {
   if (state.view === "applicant") return state.matrix.rows.length === 0;
-  if (state.view === "internal") return false;
   return state.board.visibleCount === 0;
 }
 
-/** @returns {{ setView: Function, setSourceFilter: Function, setRoleFilter: Function, setBucketFilter: Function, assign: Function, print: Function, printStaff: Function, mountInternal: Function }} */
+/** @returns {{ setView: Function, setSourceFilter: Function, setRoleFilter: Function, setBucketFilter: Function, assign: Function, print: Function, printStaff: Function, addInternal: Function, editInternal: Function }} */
 export function useGlApplicationsActions() {
   return inject(GL_APPLICATIONS_KEY);
 }

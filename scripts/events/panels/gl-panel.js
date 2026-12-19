@@ -6,7 +6,7 @@ import {
 } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
-import { collectAcademicState, parseAcademicLevelChange } from "../tools/gl-academic-utils.js";
+
 import {
   buildGlShiftTablePrintHtml,
   buildStaffPrintHtml,
@@ -25,8 +25,16 @@ import { GlAssignmentManager } from "./gl-assignment-manager.js";
 import { GlConfigManager } from "./gl-config-manager.js";
 import { glApplicationsState, computeGlApplications } from "../../../src/events/gl-applications-state.js";
 import {
+  glInternalStaffState,
+  buildShiftOptions,
+  emptyInternalStaffForm,
+  internalStaffFormFromApplication,
+  changeFaculty,
+  validateInternalStaffForm
+} from "../../../src/events/gl-internal-staff-state.js";
+import { selectAcademicLevel } from "../../../src/events/academic-path.js";
+import {
   MAX_TEAM_COUNT,
-  INTERNAL_CUSTOM_OPTION_VALUE,
   toDateTimeLocalString,
   toTimestamp,
   parseTeamCount,
@@ -61,10 +69,6 @@ export class GlToolManager {
     this.sharedFaculties = [];
     this.sharedSignature = "";
     this.sharedMeta = { updatedAt: 0, updatedByUid: "", updatedByName: "" };
-    this.internalEditingId = "";
-    this.internalEditingShifts = {};
-    this.internalAcademicState = { currentCustomLabel: "", unitSelections: [] };
-    this.internalUnitLevelMap = new WeakMap();
     // GL リストのパネルを開いているときだけ、読み込んで描く（setPanelActive）
     this.panelActive = false;
     this.sharedCatalogUnsubscribe = null;
@@ -84,8 +88,6 @@ export class GlToolManager {
         assignments: this.assignments,
         loading: this.loading
       }),
-      onInternalAcademicLevelChange: (select) => this.handleInternalAcademicLevelChange(select),
-      getInternalFaculties: () => this.getInternalFaculties(),
       updateScheduleTeamNote: (element, scheduleId) => this.updateScheduleTeamNote(element, scheduleId)
     });
     
@@ -127,7 +129,6 @@ export class GlToolManager {
         }
         this.updateSlugPreview();
         this.refreshSchedules();
-        this.syncInternalAcademicInputs();
         this.renderApplications();
       },
       getCurrentEventId: () => this.currentEventId,
@@ -140,7 +141,6 @@ export class GlToolManager {
     
     this.bindDom();
     this.updateConfigVisibility();
-    this.resetInternalForm();
   }
 
   getAvailableSchedules({ includeConfigFallback = false } = {}) {
@@ -189,127 +189,126 @@ export class GlToolManager {
     this.currentSchedules = this.getAvailableSchedules({ includeConfigFallback: true });
     // syncScheduleSummaryCache()は削除 - 設定保存時(saveConfig())にのみ処理されるため不要
     this.renderScheduleTeamControls();
-    this.renderInternalShiftList();
   }
 
-  renderInternalGradeOptions() {
-    // GlRendererに委譲（フェーズ2 段階2）
-    this.renderer.renderInternalGradeOptions();
+  // ---------------------------------------------------------------------------
+  // 内部スタッフの追加・編集（GlInternalStaffDialog.vue）
+  // ---------------------------------------------------------------------------
+
+  /** ダイアログの要素を受け取ります（Vue がマウントしたとき）。 */
+  registerInternalStaffDialog(element) {
+    this.internalStaffDialog = element || null;
+    if (element && typeof this.app.bindDialogDismiss === "function") {
+      this.app.bindDialogDismiss(element);
+    }
+  }
+
+  /**
+   * 内部スタッフのダイアログを開きます。applicationId を渡すと、その人の編集になります。
+   * @param {string} [applicationId]
+   */
+  openInternalStaffDialog(applicationId = "") {
+    if (!this.currentEventId || !this.internalStaffDialog) {
+      return;
+    }
+    const id = ensureString(applicationId);
+    const existing = id
+      ? this.applications.find((entry) => ensureString(entry.id) === id && entry.sourceType === "internal") || null
+      : null;
+    const faculties = this.getInternalFaculties();
+    const shiftOptions = buildShiftOptions(this.currentSchedules);
+    glInternalStaffState.mode = existing ? "edit" : "create";
+    glInternalStaffState.editingId = existing ? ensureString(existing.id) : "";
+    glInternalStaffState.faculties = faculties;
+    glInternalStaffState.shiftOptions = shiftOptions;
+    glInternalStaffState.form = existing
+      ? internalStaffFormFromApplication(existing, { faculties, shiftOptions })
+      : emptyInternalStaffForm(shiftOptions);
+    glInternalStaffState.error = "";
+    glInternalStaffState.busy = false;
+    this.app.openDialog(this.internalStaffDialog);
+  }
+
+  closeInternalStaffDialog() {
+    if (this.internalStaffDialog) {
+      this.app.closeDialog(this.internalStaffDialog);
+    }
+  }
+
+  /** 学部を選び直したとき。 */
+  changeInternalFaculty() {
+    changeFaculty(glInternalStaffState.form, glInternalStaffState.faculties);
+  }
+
+  /** 学部以下の所属のある段を選んだとき。 */
+  selectInternalAcademic(depth, value) {
+    const form = glInternalStaffState.form;
+    form.academic = selectAcademicLevel(form.academic, depth, value);
+    if (!form.academic.customVisible) {
+      form.academicCustom = "";
+    }
+  }
+
+  async submitInternalStaff() {
+    if (!this.currentEventId || glInternalStaffState.busy) {
+      return;
+    }
+    const result = validateInternalStaffForm(glInternalStaffState.form);
+    if (result.error) {
+      glInternalStaffState.error = result.error;
+      document.getElementById(`gl-internal-${result.focus}`)?.focus();
+      return;
+    }
+    const editingId = glInternalStaffState.editingId;
+    glInternalStaffState.busy = true;
+    glInternalStaffState.error = "";
+    try {
+      await this.applicationManager.saveInternalApplication(result.data, editingId, this.applications);
+      this.closeInternalStaffDialog();
+      this.setApplicationsNotice(editingId ? "内部スタッフを更新しました。" : "内部スタッフを追加しました。", "success");
+    } catch (error) {
+      logError("Failed to save internal staff", error);
+      glInternalStaffState.error = "内部スタッフの保存に失敗しました。";
+    } finally {
+      glInternalStaffState.busy = false;
+    }
+  }
+
+  async deleteInternalStaff() {
+    const id = glInternalStaffState.editingId;
+    if (!this.currentEventId || !id || glInternalStaffState.busy) {
+      return;
+    }
+    const name = ensureString(glInternalStaffState.form.name) || "この内部スタッフ";
+    // 確かめのダイアログを開くと、内部スタッフのダイアログは閉じる
+    const confirmed = await this.app.confirm({
+      title: "内部スタッフの削除",
+      description: `「${name}」と、その班割当を削除します。よろしいですか？`,
+      confirmLabel: "削除する",
+      cancelLabel: "キャンセル",
+      tone: "danger"
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await this.applicationManager.deleteInternalApplication(id, this.assignments);
+      this.setApplicationsNotice("内部スタッフを削除しました。", "success");
+    } catch (error) {
+      logError("Failed to delete internal staff", error);
+      this.setApplicationsNotice("内部スタッフの削除に失敗しました。", "error");
+    }
+  }
+
+  /** 応募一覧の見出しの下に知らせを出します（空なら消す）。 */
+  setApplicationsNotice(message = "", variant = "info") {
+    glApplicationsState.notice = { message: ensureString(message), variant };
   }
 
   getInternalFaculties() {
     const catalog = Array.isArray(this.sharedFaculties) ? this.sharedFaculties : [];
     const configFaculties = this.getConfigFaculties();
     return catalog.length ? catalog : configFaculties;
-  }
-
-  renderInternalFaculties() {
-    // GlRendererに委譲（フェーズ2 段階2）
-    this.renderer.renderInternalFaculties();
-  }
-
-  clearInternalAcademicFields() {
-    this.internalAcademicState.unitSelections = [];
-    const fields = this.dom.glInternalAcademicFields;
-    if (fields) {
-      fields.innerHTML = "";
-    }
-    this.updateInternalAcademicCustomField();
-  }
-
-  updateInternalAcademicCustomField(label) {
-    const field = this.dom.glInternalAcademicCustomField;
-    const labelEl = this.dom.glInternalAcademicCustomLabel;
-    const input = this.dom.glInternalAcademicCustomInput;
-    if (!field || !labelEl || !input) {
-      return;
-    }
-    if (label) {
-      this.internalAcademicState.currentCustomLabel = label;
-      field.hidden = false;
-      labelEl.textContent = `${label}（その他入力）`;
-      input.placeholder = `${label}名を入力してください`;
-      input.required = true;
-    } else {
-      this.internalAcademicState.currentCustomLabel = "";
-      field.hidden = true;
-      input.placeholder = "所属名を入力してください";
-      input.required = false;
-      input.value = "";
-    }
-  }
-
-  removeInternalAcademicFieldsAfter(depth) {
-    const fields = Array.from(this.dom.glInternalAcademicFields?.querySelectorAll(".gl-academic-field") ?? []);
-    fields.forEach((field) => {
-      const fieldDepth = Number(field.dataset.depth ?? "0");
-      if (fieldDepth > depth) {
-        field.remove();
-      }
-    });
-    this.internalAcademicState.unitSelections = this.internalAcademicState.unitSelections.filter((_, index) => index <= depth);
-  }
-
-  renderInternalAcademicLevel(level, depth) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    this.renderer.renderInternalAcademicLevel(level, depth, this.internalUnitLevelMap, (select) => {
-      this.handleInternalAcademicLevelChange(select);
-    });
-  }
-
-  handleInternalAcademicLevelChange(select) {
-    const parsed = parseAcademicLevelChange(select, this.internalUnitLevelMap);
-    if (!parsed) {
-      this.updateInternalAcademicCustomField();
-      return;
-    }
-    this.removeInternalAcademicFieldsAfter(parsed.depth);
-    if (parsed.isCustom) {
-      this.internalAcademicState.unitSelections[parsed.depth] = { label: parsed.level.label, value: "", isCustom: true };
-      this.updateInternalAcademicCustomField(parsed.level.label);
-      return;
-    }
-    this.internalAcademicState.unitSelections[parsed.depth] = {
-      label: parsed.level.label,
-      value: parsed.value,
-      displayLabel: parsed.displayLabel,
-      isCustom: false
-    };
-    this.updateInternalAcademicCustomField();
-    if (parsed.option?.children) {
-      this.renderInternalAcademicLevel(parsed.option.children, parsed.depth + 1);
-    }
-  }
-
-  renderInternalAcademicTreeForFaculty(facultyName) {
-    this.clearInternalAcademicFields();
-    const name = ensureString(facultyName);
-    if (!name || name === INTERNAL_CUSTOM_OPTION_VALUE) {
-      return;
-    }
-    const entry = this.getInternalFaculties().find((item) => ensureString(item.faculty) === name);
-    if (entry?.unitTree) {
-      this.renderInternalAcademicLevel(entry.unitTree, 0);
-    } else if (entry?.fallbackLabel) {
-      this.updateInternalAcademicCustomField(entry.fallbackLabel);
-    } else {
-      this.updateInternalAcademicCustomField("所属");
-    }
-  }
-
-  collectInternalAcademicState() {
-    return collectAcademicState(
-      this.dom.glInternalAcademicFields,
-      this.internalUnitLevelMap,
-      this.dom.glInternalAcademicCustomInput,
-      this.internalAcademicState
-    );
-  }
-
-  syncInternalAcademicInputs() {
-    this.renderInternalGradeOptions();
-    this.renderInternalFaculties();
-    this.renderInternalAcademicTreeForFaculty(this.dom.glInternalFacultyInput?.value || "");
   }
 
   bindDom() {
@@ -375,61 +374,6 @@ export class GlToolManager {
       });
     });
     this.setActiveTab(this.activeTab);
-    if (this.dom.glInternalForm) {
-      this.dom.glInternalForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        this.handleInternalSubmit().catch((error) => {
-          logError("Failed to save internal staff", error);
-          this.setInternalStatus("内部スタッフの保存に失敗しました。", "error");
-        });
-      });
-    }
-    if (this.dom.glInternalShiftList) {
-      this.dom.glInternalShiftList.addEventListener("change", (event) => {
-        const target = event.target;
-        if (!(target instanceof HTMLInputElement) || target.type !== "checkbox" || !target.dataset.scheduleId) {
-          return;
-        }
-        this.internalEditingShifts = this.collectInternalShifts();
-      });
-    }
-    if (this.dom.glInternalResetButton) {
-      this.dom.glInternalResetButton.addEventListener("click", () => {
-        this.resetInternalForm();
-      });
-    }
-    if (this.dom.glInternalDeleteButton) {
-      this.dom.glInternalDeleteButton.addEventListener("click", () => {
-        this.handleInternalDelete().catch((error) => {
-          logError("Failed to delete internal staff", error);
-          this.setInternalStatus("内部スタッフの削除に失敗しました。", "error");
-        });
-      });
-    }
-    if (this.dom.glInternalList) {
-      this.dom.glInternalList.addEventListener("click", (event) => {
-        const button = event.target instanceof HTMLElement
-          ? event.target.closest("[data-internal-id]")
-          : null;
-        if (!button) {
-          return;
-        }
-        const id = ensureString(button.dataset.internalId);
-        if (!id) {
-          return;
-        }
-        const target = this.applications.find((entry) => ensureString(entry.id) === id);
-        if (target) {
-          this.populateInternalForm(target);
-        }
-      });
-    }
-    if (this.dom.glInternalFacultyInput) {
-      this.dom.glInternalFacultyInput.addEventListener("change", (event) => {
-        const value = event.target instanceof HTMLSelectElement ? event.target.value : "";
-        this.renderInternalAcademicTreeForFaculty(value);
-      });
-    }
   }
 
   setActiveTab(tab) {
@@ -455,7 +399,7 @@ export class GlToolManager {
 
   /** 応募一覧の見え方（日程別・応募者別・内部スタッフ）を切り替えます（GlApplications.vue から呼ぶ）。 */
   setActiveApplicationView(view) {
-    glApplicationsState.view = view === "applicant" ? "applicant" : view === "internal" ? "internal" : "schedule";
+    glApplicationsState.view = view === "applicant" ? "applicant" : "schedule";
     this.renderApplications();
   }
 
@@ -464,14 +408,6 @@ export class GlToolManager {
     if (!["sourceFilter", "roleFilter", "bucketFilter"].includes(key)) return;
     glApplicationsState[key] = ensureString(value) || "all";
     this.renderApplications();
-  }
-
-  /** まだ Vue に移していない内部スタッフの登録・編集を、応募一覧の「内部スタッフ」の表示の中へ移します。 */
-  mountInternalCard(container) {
-    const card = document.getElementById("gl-internal-card");
-    if (container && card && card.parentElement !== container) {
-      container.append(card);
-    }
   }
 
   getDefaultTeamCountPreview() {
@@ -742,7 +678,6 @@ export class GlToolManager {
     this.setStatus("", "info");
     if (changed) {
       this.resetApplicationFilters();
-      this.resetInternalForm();
       this.setActiveTab("config");
       this.attachListeners();
     }
@@ -802,7 +737,6 @@ export class GlToolManager {
       this.config = null;
       this.applications = [];
       this.assignments = new Map();
-      this.resetInternalForm();
       this.renderApplications();
       return;
     }
@@ -833,7 +767,6 @@ export class GlToolManager {
     }
     this.updateSlugPreview();
     this.refreshSchedules();
-    this.syncInternalAcademicInputs();
     this.renderApplications();
   }
 
@@ -843,7 +776,6 @@ export class GlToolManager {
     this.sharedFaculties = catalog.faculties;
     this.sharedSignature = catalog.signature;
     this.sharedMeta = catalog.meta;
-    this.syncInternalAcademicInputs();
     this.updateConfigVisibility();
   }
 
@@ -883,34 +815,6 @@ export class GlToolManager {
     }
     if (this.dom.glConfigSaveButton) {
       this.dom.glConfigSaveButton.disabled = !hasEvent;
-    }
-    const internalControls = [
-      this.dom.glInternalNameInput,
-      this.dom.glInternalEmailInput,
-      this.dom.glInternalPhoneticInput,
-      this.dom.glInternalGradeInput,
-      this.dom.glInternalFacultyInput,
-      this.dom.glInternalAcademicCustomInput,
-      this.dom.glInternalClubInput,
-      this.dom.glInternalNoteInput,
-      this.dom.glInternalSubmitButton,
-      this.dom.glInternalResetButton
-    ];
-    internalControls.forEach((element) => {
-      if (!element) return;
-      element.disabled = !hasEvent;
-    });
-    if (this.dom.glInternalAcademicFields) {
-      this.dom.glInternalAcademicFields
-        .querySelectorAll("select")
-        .forEach((select) => {
-          if (select instanceof HTMLSelectElement) {
-            select.disabled = !hasEvent;
-          }
-        });
-    }
-    if (this.dom.glInternalDeleteButton) {
-      this.dom.glInternalDeleteButton.disabled = !hasEvent || !this.internalEditingId;
     }
   }
 
@@ -997,276 +901,8 @@ export class GlToolManager {
     this.dom.glConfigStatus.hidden = !text;
   }
 
-  setInternalStatus(message, variant = "info") {
-    if (!this.dom.glInternalStatus) return;
-    const text = ensureString(message);
-    this.dom.glInternalStatus.textContent = text;
-    this.dom.glInternalStatus.dataset.variant = variant;
-    this.dom.glInternalStatus.hidden = !text;
-  }
-
-  buildInternalDefaultShifts() {
-    const shifts = { __default__: true };
-    this.currentSchedules.forEach((schedule) => {
-      const id = ensureString(schedule?.id);
-      if (id) {
-        shifts[id] = true;
-      }
-    });
-    return shifts;
-  }
-
-  renderInternalShiftList(shiftsOverride = null) {
-    // GlRendererに委譲（フェーズ2 段階2）
-    const schedules = Array.isArray(this.currentSchedules) ? this.currentSchedules : [];
-    const shiftMap = shiftsOverride && typeof shiftsOverride === "object"
-      ? { __default__: true, ...shiftsOverride }
-      : this.internalEditingShifts && typeof this.internalEditingShifts === "object"
-        ? { __default__: true, ...this.internalEditingShifts }
-        : this.buildInternalDefaultShifts();
-    this.renderer.renderInternalShiftList(schedules, shiftMap);
-  }
-
-  collectInternalShifts() {
-    const container = this.dom.glInternalShiftList;
-    const shifts = { __default__: true };
-    if (!container) {
-      return this.buildInternalDefaultShifts();
-    }
-    const inputs = Array.from(container.querySelectorAll("input[type='checkbox'][data-schedule-id]"));
-    if (!inputs.length) {
-      return this.buildInternalDefaultShifts();
-    }
-    inputs.forEach((input) => {
-      if (!(input instanceof HTMLInputElement)) {
-        return;
-      }
-      const id = ensureString(input.dataset.scheduleId);
-      if (!id) {
-        return;
-      }
-      shifts[id] = Boolean(input.checked);
-    });
-    return shifts;
-  }
-
-  collectInternalFormData() {
-    const name = ensureString(this.dom.glInternalNameInput?.value);
-    if (!name) {
-      this.setInternalStatus("氏名を入力してください。", "error");
-      this.dom.glInternalNameInput?.focus();
-      return null;
-    }
-    const email = ensureString(this.dom.glInternalEmailInput?.value);
-    if (!email) {
-      this.setInternalStatus("メールアドレスを入力してください。", "error");
-      this.dom.glInternalEmailInput?.focus();
-      return null;
-    }
-    const faculty = ensureString(this.dom.glInternalFacultyInput?.value);
-    if (!faculty || faculty === INTERNAL_CUSTOM_OPTION_VALUE) {
-      this.setInternalStatus("学部を選択してください。", "error");
-      this.dom.glInternalFacultyInput?.focus();
-      return null;
-    }
-    const academic = this.collectInternalAcademicState();
-    if (academic.pendingSelect instanceof HTMLSelectElement) {
-      const label = ensureString(academic.pendingSelect.dataset.levelLabel) || "所属";
-      this.setInternalStatus(`${label}を選択してください。`, "error");
-      academic.pendingSelect.focus();
-      return null;
-    }
-    if (!academic.path.length) {
-      const label = this.internalAcademicState.currentCustomLabel || "所属情報";
-      this.setInternalStatus(`${label}を選択してください。`, "error");
-      if (academic.firstSelect instanceof HTMLSelectElement) {
-        academic.firstSelect.focus();
-      }
-      return null;
-    }
-    if (academic.requiresCustom && !academic.customValue) {
-      const label = academic.customLabel || this.internalAcademicState.currentCustomLabel || "所属";
-      this.setInternalStatus(`${label}を入力してください。`, "error");
-      this.dom.glInternalAcademicCustomInput?.focus();
-      return null;
-    }
-    const departmentSegment = academic.path[academic.path.length - 1];
-    const department = ensureString(departmentSegment?.value);
-    if (!department) {
-      const label = ensureString(departmentSegment?.label) || "所属";
-      this.setInternalStatus(`${label}を入力してください。`, "error");
-      if (departmentSegment?.element instanceof HTMLElement) {
-        departmentSegment.element.focus();
-      }
-      return null;
-    }
-    const academicPath = academic.path
-      .map((segment) => ({
-        label: ensureString(segment.label),
-        value: ensureString(segment.value),
-        display: ensureString(segment.displayLabel ?? segment.value),
-        isCustom: Boolean(segment.isCustom)
-      }))
-      .filter((segment) => segment.value);
-    const shifts = this.collectInternalShifts();
-    return {
-      name,
-      phonetic: ensureString(this.dom.glInternalPhoneticInput?.value),
-      email,
-      grade: ensureString(this.dom.glInternalGradeInput?.value),
-      gender: ensureString(this.dom.glInternalGenderInput?.value),
-      faculty,
-      department,
-      academicPath,
-      club: ensureString(this.dom.glInternalClubInput?.value),
-      note: ensureString(this.dom.glInternalNoteInput?.value),
-      shifts
-    };
-  }
-
-  populateInternalForm(application) {
-    if (!application) {
-      return;
-    }
-    this.internalEditingId = ensureString(application.id);
-    if (this.dom.glInternalIdInput) {
-      this.dom.glInternalIdInput.value = this.internalEditingId;
-    }
-    if (this.dom.glInternalNameInput) {
-      this.dom.glInternalNameInput.value = ensureString(application.name);
-    }
-    if (this.dom.glInternalPhoneticInput) {
-      this.dom.glInternalPhoneticInput.value = ensureString(application.phonetic);
-    }
-    if (this.dom.glInternalEmailInput) {
-      this.dom.glInternalEmailInput.value = ensureString(application.email);
-    }
-    if (this.dom.glInternalGradeInput) {
-      this.dom.glInternalGradeInput.value = ensureString(application.grade);
-    }
-    if (this.dom.glInternalGenderInput) {
-      this.dom.glInternalGenderInput.value = ensureString(application.gender);
-    }
-    const facultyValue = ensureString(application.faculty);
-    if (this.dom.glInternalFacultyInput) {
-      this.dom.glInternalFacultyInput.value = facultyValue;
-    }
-    this.renderInternalAcademicTreeForFaculty(facultyValue);
-    this.applyInternalAcademicPath(application);
-    if (this.dom.glInternalClubInput) {
-      this.dom.glInternalClubInput.value = ensureString(application.club);
-    }
-    if (this.dom.glInternalNoteInput) {
-      this.dom.glInternalNoteInput.value = ensureString(application.note);
-    }
-    this.internalEditingShifts = application.shifts && typeof application.shifts === "object"
-      ? { __default__: true, ...application.shifts }
-      : this.buildInternalDefaultShifts();
-    this.renderInternalShiftList(this.internalEditingShifts);
-    if (this.dom.glInternalDeleteButton) {
-      this.dom.glInternalDeleteButton.disabled = !this.currentEventId;
-    }
-    if (this.dom.glInternalSubmitButton) {
-      this.dom.glInternalSubmitButton.textContent = "内部スタッフを更新";
-    }
-    this.setInternalStatus("編集モードです。変更後に保存してください。", "info");
-  }
-
-  applyInternalAcademicPath(application) {
-    const path = Array.isArray(application?.academicPath) ? application.academicPath : [];
-    const department = ensureString(application?.department);
-    let depth = 0;
-    path.forEach((segment) => {
-      const value = ensureString(segment?.value ?? segment);
-      const select = this.dom.glInternalAcademicFields?.querySelector(
-        `.gl-academic-select[data-depth="${depth}"]`
-      );
-      if (!(select instanceof HTMLSelectElement)) {
-        return;
-      }
-      if (segment?.isCustom) {
-        select.value = INTERNAL_CUSTOM_OPTION_VALUE;
-        if (this.dom.glInternalAcademicCustomInput) {
-          this.dom.glInternalAcademicCustomInput.value = value;
-        }
-      } else {
-        select.value = value;
-      }
-      this.handleInternalAcademicLevelChange(select);
-      depth += 1;
-    });
-    if (!path.length && department) {
-      const firstSelect = this.dom.glInternalAcademicFields?.querySelector(
-        ".gl-academic-select[data-depth=\"0\"]"
-      );
-      if (firstSelect instanceof HTMLSelectElement && this.internalUnitLevelMap.has(firstSelect)) {
-        firstSelect.value = INTERNAL_CUSTOM_OPTION_VALUE;
-        this.handleInternalAcademicLevelChange(firstSelect);
-      }
-      if (this.dom.glInternalAcademicCustomInput) {
-        this.dom.glInternalAcademicCustomInput.value = department;
-      }
-    }
-  }
-
-  resetInternalForm() {
-    this.internalEditingId = "";
-    this.internalEditingShifts = this.buildInternalDefaultShifts();
-    if (this.dom.glInternalForm) {
-      this.dom.glInternalForm.reset();
-    }
-    if (this.dom.glInternalFacultyInput) {
-      this.dom.glInternalFacultyInput.value = "";
-    }
-    if (this.dom.glInternalIdInput) {
-      this.dom.glInternalIdInput.value = "";
-    }
-    this.syncInternalAcademicInputs();
-    if (this.dom.glInternalSubmitButton) {
-      this.dom.glInternalSubmitButton.textContent = "内部スタッフを追加";
-    }
-    if (this.dom.glInternalDeleteButton) {
-      this.dom.glInternalDeleteButton.disabled = true;
-    }
-    this.renderInternalShiftList(this.internalEditingShifts);
-    this.setInternalStatus("", "info");
-    this.updateConfigVisibility();
-  }
-
-  async handleInternalSubmit() {
-    if (!this.currentEventId) {
-      this.setInternalStatus("イベントを選択してください。", "warning");
-      return;
-    }
-    const data = this.collectInternalFormData();
-    if (!data) {
-      return;
-    }
-    const existing = this.applications.find((entry) => ensureString(entry.id) === ensureString(this.internalEditingId));
-    // GlApplicationManagerに委譲（フェーズ2 段階3）
-    await this.applicationManager.saveInternalApplication(data, this.internalEditingId, this.applications);
-    this.resetInternalForm();
-    this.setInternalStatus(existing ? "内部スタッフを更新しました。" : "内部スタッフを追加しました。", "success");
-    this.renderApplications();
-  }
-
-  async handleInternalDelete() {
-    if (!this.currentEventId || !this.internalEditingId) {
-      return;
-    }
-    // GlApplicationManagerに委譲（フェーズ2 段階3）
-    await this.applicationManager.deleteInternalApplication(this.internalEditingId, this.assignments);
-    this.resetInternalForm();
-    this.setInternalStatus("内部スタッフを削除しました。", "success");
-    this.renderApplications();
-  }
-
-  renderInternalList() {
-    // GlRendererに委譲（フェーズ2 段階2）
-    this.renderer.renderInternalList(this.applications, this.currentEventId);
-  }
-
   resetApplicationFilters() {
+    glApplicationsState.notice = { message: "", variant: "info" };
     glApplicationsState.sourceFilter = "all";
     glApplicationsState.roleFilter = "all";
     glApplicationsState.bucketFilter = "all";
@@ -1287,7 +923,6 @@ export class GlToolManager {
 
   /** 表示している見え方の分だけ、応募一覧の中身を作ります。 */
   flushApplications() {
-    this.renderInternalList();
     const hasEvent = Boolean(this.currentEventId);
     glApplicationsState.hasEvent = hasEvent;
     glApplicationsState.loading = hasEvent && this.loading;
