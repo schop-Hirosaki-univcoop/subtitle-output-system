@@ -459,7 +459,8 @@
       position: relative;
       padding-left:1vw;
       z-index: 1;
-      width: fit-content;
+      /* 枠の幅。長体のときは、縮めたあとの見た目の幅を question-fit.js が --q-box-width に入れる */
+      width: var(--q-box-width, fit-content);
       max-width: 100%;
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       font-weight: 800;
@@ -480,6 +481,17 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       margin: auto;
+    }
+
+    /* 質問文の中身：文節で改行し（word-break: auto-phrase。lang="ja" が要る）、
+       長体は「枠の幅 ÷ 縮める割合」の幅（--q-text-width）で組んでから、横に縮める（--q-scale）。
+       どこまで縮めて何行にするかは scripts/display/question-fit.js が決める */
+    .question__text {
+      display: block;
+      width: var(--q-text-width, auto);
+      transform: scaleX(var(--q-scale, 1));
+      transform-origin: left top;
+      word-break: auto-phrase;
     }
 
     /* プロポーショナル関連の機能を“明示的にON”にする */
@@ -563,7 +575,7 @@
             <span class="genre-panel__label" aria-hidden="true">ジャンル</span>
             <span id="genre-label" class="genre-panel__value"></span>
           </div>
-          <div id="question" role="status" aria-live="polite"></div>
+          <div id="question" role="status" aria-live="polite"><span id="question-text" class="question__text"></span></div>
         </div>
       </div>
     </div>
