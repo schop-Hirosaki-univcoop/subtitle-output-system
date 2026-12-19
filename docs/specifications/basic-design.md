@@ -36,49 +36,54 @@
 
 #### フロントエンド
 
-- **言語**: JavaScript (ES6+)
-- **フレームワーク**: バニラ JavaScript（モジュール化）
-- **スタイリング**: CSS3
-- **ビルドツール**: なし（ネイティブ ES Modules）
+- **言語**: JavaScript（ES Modules）
+- **フレームワーク**: Vue 3（ディスプレイ以外の画面。状態は `reactive` のモジュール、Pinia・vue-router は使わない）。ディスプレイ（`display.html`）は Vue を使わない（OBS のブラウザソースで動かすため。[ディスプレイの決まり](../standards/display-rules.md)）
+- **スタイリング**: CSS。部品の見た目は部品の `<style scoped>`、全体に共通するものは `style.css`（[CSS のルール](../standards/css-rules.md)・[デザインの基準](../standards/design-tokens.md)）
+- **ビルドツール**: Vite（ページごとの入口を持つ複数ページの構成。`vite.config.js`）
+- **テスト**: `node --test`（`npm test`）。Firebase のルールはエミュレーターで確かめる（`npm run test:rules`）
 
 #### バックエンド
 
 - **データベース**: Firebase Realtime Database
-- **認証**: Firebase Authentication (OAuth, Anonymous)
-- **補助処理**: Google Apps Script (GAS)（権限の確認、ディスプレイの日程の設定など）
+- **認証**: Firebase Authentication（Google アカウント。ディスプレイは匿名）
+- **補助処理**: Google Apps Script (GAS)（利用できるアカウントかの確認、ディスプレイの日程の設定、操作ログ、バックアップと復元）
 
 #### ホスティング
 
-- **静的ホスティング**: Firebase Hosting（推測）
-- **カスタムドメイン対応**: 可能
+- **静的ホスティング**: GitHub Pages（`main` にマージすると GitHub Actions がビルドして公開する。`.github/workflows/deploy.yml`）
+- `firebase.rules.json` と `code.gs` は自動では反映されない（[手動デプロイ チェックリスト](../manual-deploy-checklist.md)）
 
 ### 1.3 ディレクトリ構造
+
+置き場所の決まりは [Vue の作りの決まり](../standards/vue-architecture.md) にまとめている。
 
 ```
 /
 ├── index.html              # トップページ（アクセス案内）
-├── login.html              # ログインページ
-├── operator.html           # オペレーター管理画面
-├── question-form.html      # 質問投稿フォーム
-├── display.html            # テロップ表示画面
-├── gl-form.html            # GL応募フォーム
-├── scripts/                # JavaScriptモジュール
-│   ├── shared/            # 共通モジュール
-│   │   ├── firebase-config.js
-│   │   ├── auth-transfer.js
-│   │   └── ...
-│   ├── login.js
-│   ├── operator/          # オペレーター機能
-│   ├── question-form/     # 質問フォーム機能
-│   ├── question-admin/    # 質問管理機能
-│   └── events/            # イベント管理機能
-├── style.css              # 共通スタイル
-├── question-form.css      # 質問フォーム専用スタイル
-├── assets/                # 静的リソース
-│   ├── fonts/            # フォントファイル
-│   └── favicon.svg
-├── firebase.rules.json    # Firebase Security Rules
-└── code.gs                # Google Apps Script
+├── 404.html                # 見つからないときのページ
+├── login.html              # ログイン
+├── operator.html           # イベント管理とテロップ操作（1つの画面）
+├── question-form.html      # 質問フォーム
+├── gl-form.html            # GL 応募フォーム
+├── display.html            # テロップ表示（OBS のブラウザソース）
+├── src/
+│   ├── main-*.js           # 画面ごとの入口（createApp とマウント）
+│   ├── components/         # Vue の部品（events/・operator/・common/ など）
+│   ├── composables/        # 部品から使う、状態と操作のひとまとまり（use…）
+│   ├── events/             # events の画面の状態（…-state.js）と動き（flow.js・gl-panel.js など）
+│   ├── operator/           # テロップ操作の状態と動き（telop.js から始まる）
+│   ├── login/              # ログイン画面
+│   ├── services/           # Firebase と GAS の読み書き・購読（firebase/ に SDK の入口と接続設定）
+│   ├── lib/                # Vue にも DOM にも Firebase にも依存しない関数（パス・日付・文字など。ディスプレイも読む）
+│   └── shared/             # 画面をまたいで使う Vue の部品の状態
+├── scripts/display/        # ディスプレイ（Vue を使わない）
+├── style.css               # 全体に共通する見た目（変数・リセット・共通の部品）
+├── question-form.css       # フォームのページに共通する見た目
+├── assets/                 # 静的リソース（フォント・favicon）
+├── tests/                  # npm test のテスト（rules/ はルールのテスト）
+├── tools/                  # 手元の確認環境（local/）・CSS のルールの道具（css-rules/）
+├── firebase.rules.json     # Firebase Security Rules
+└── code.gs                 # Google Apps Script
 ```
 
 ## 2. データベース設計
@@ -348,7 +353,7 @@ operatorChat/
 
 - **質問投稿**: トークンが有効な場合のみ書き込み可能
 - **オペレーター操作**: `admins/{uid}` が `true` の場合のみ書き込み可能
-- **ディスプレイ操作**: 匿名認証 + `screens/approved/{uid}` が `true` の場合のみ書き込み可能
+- **ディスプレイ操作**: 匿名認証 + そのイベントで承認されている（`screens/approved/{eventId}/{uid}` が `true`）場合のみ、そのイベントの表示状態に書き込み可能
 - **質問データ読み取り**: 認証済みユーザーは読み取り可能
 
 ## 4. モジュール設計
@@ -371,49 +376,23 @@ operatorChat/
 
 - Firebase パスの生成・解析
 
-### 4.2 質問フォームモジュール（scripts/question-form/）
+### 4.2 フォーム（質問フォーム・GL 応募フォーム）
 
-#### 4.2.1 app.js
+- 画面：`QuestionForm.vue`・`GlForm.vue`（入口は `src/main-question-form.js`・`src/main-gl-form.js`）
+- データベースとのやり取り：`src/services/question-form-api.js`・`question-form-context.js`（リンクの token からイベントと日程を読む）・`question-submission.js`（質問を送る）、`src/services/gl-form-api.js`・`gl-form.js`
+- 形を整える関数：`src/lib/question-form-*.js`・`question-submission.js`・`schedule-format.js`・`gl-form-utils.js`
 
-- アプリケーション初期化
+### 4.3 events の画面とテロップ操作（operator.html）
 
-#### 4.2.2 submission-service.js
+- 1つの Vue のアプリ（`src/components/events/EventsApp.vue`）。テロップ操作の部品もこの中にあり、操作は `src/operator/telop.js` の `telopProvides` で渡す
+- events の画面：イベント・日程の選択と確定、GL リスト、学部・学科設定、チャット、印刷など（`src/events/`）
+- テロップ操作：質問の一覧と送出（`telop-actions.js`）、扱う日程と購読（`telop-context.js`・`question-streams.js`）、ディスプレイの見張りと日程の固定（`display-monitor.js`・`render-monitor.js`・`display-lock.js`）、ルビ辞書・Pick Up・右サイドテロップ・操作ログ、ログインとログアウト（`telop-session.js`）（`src/operator/`）
 
-- 質問投稿処理
+### 4.4 ログイン（login.html）
 
-#### 4.2.3 context-service.js
+- `src/components/LoginPage.vue`・`src/composables/useLoginFlow.js`。ログインの結果は `src/services/auth-transfer.js` で operator.html に引き継ぐ
 
-- コンテキスト情報（イベント・日程情報）の管理
-
-### 4.3 オペレーターモジュール（scripts/operator/）
-
-#### 4.3.1 app.js
-
-- オペレーター画面の初期化
-
-#### 4.3.2 panels/
-
-- 各パネル（質問管理など）の実装
-
-#### 4.3.3 display.js
-
-- テロップ操作機能
-
-### 4.4 イベント管理モジュール（scripts/events/）
-
-#### 4.4.1 app.js
-
-- イベント管理画面の初期化
-
-#### 4.4.2 managers/
-
-- 各種マネージャー（認証、Firebase、状態管理など）
-
-#### 4.4.3 panels/
-
-- 各パネル（イベント、日程、GL など）の実装
-
-### 4.5 テロップ表示モジュール（display.html 内）
+### 4.5 テロップ表示（display.html・scripts/display/）
 
 - Firebase Realtime Database の `render/events/{eventId}/{scheduleId}/nowShowing` を監視
 - 質問データを `questions/normal/{uid}` または `questions/pickup/{uid}` から取得
@@ -425,25 +404,23 @@ operatorChat/
 ### 5.1 デザイン原則
 
 - **ダークテーマ**: オペレーター画面・テロップ表示はダークテーマ
-- **レスポンシブデザイン**: モバイル・デスクトップ対応
+- **画面の幅**: スマホに合わせるのは、トップ・404・質問フォーム・GL 応募フォームだけ（タッチの画面では入力欄・ボタンを押しやすい大きさにする）。events の画面とテロップ操作はパソコンで操作する前提、ディスプレイは OBS の 16:9 の前提
 - **アクセシビリティ**: ARIA 属性の適切な使用
 - **アニメーション**: CSS transitions/animations による滑らかな動作
 
 ### 5.2 コンポーネント設計
 
-#### 5.2.1 共通コンポーネント
+#### 5.2.1 共通の部品
 
-- `<header class="op-header">`: ヘッダー（各ページの HTML）
-- `<footer class="site-footer">`: フッター（各ページの HTML）
-- `<module>`: モジュールコンテナ
-- `<btn>`: ボタン
+- `<header class="op-header">`・`<footer class="site-footer">`：ヘッダーとフッター（各ページの HTML）
+- `BaseDialog.vue`：ダイアログの外枠（開閉は `src/events/dialog-state.js`）
+- `EntityList.vue`・`EntityActionBar.vue`：一覧と下の操作のバー（イベント・日程・ルビ辞書・Pick Up）
+- `.btn`・`.input`・`.module` など、いくつもの部品で使う形は `style.css`
 
-#### 5.2.2 フォームコンポーネント
+#### 5.2.2 フォームの部品
 
-- `<input>`: 入力フィールド
-- `<textarea>`: テキストエリア
-- `<select>`: セレクトボックス
-- バリデーションメッセージ表示
+- `FormField.vue`（見出し・必須・ヒント）・`FormFieldError.vue`・`FormActions.vue`・`PrivacyNotice.vue`
+- 入力の確かめ：`src/composables/useFormValidation.js`
 
 ## 6. 通信設計
 
@@ -455,21 +432,21 @@ operatorChat/
 
 ### 6.2 Google Apps Script (GAS)
 
+- **呼ぶ所**: `src/services/gas-api.js` の `gasApi`（1つだけ。URL は `src/services/gas-url.js`）
 - **エンドポイント**: HTTPS POST
 - **認証**: ID Token による認証（すべての action で確かめる。ログインなしで呼べる action は無い）
 - **CORS 対応**: 適切な CORS ヘッダー設定
 - **アクション**: `doPost()` で `action` パラメータにより振り分け
 - **スプレッドシート連携**: Google スプレッドシートへの読み書き機能
   - `users` シート: 許可ユーザーリストの管理
-  - `backups` シート: データバックアップの記録
+  - `rtdbBackups` シート: データバックアップの記録（以前の `backups` シートは、復元のときに読むだけ）
 
 #### 主要アクション
 
 - `ensureAdmin`: 管理者権限の確認
-- `fetchSheet`: スプレッドシートデータの取得
 - `lockDisplaySchedule`: ディスプレイの日程ロック
 - `logAction`: 操作ログの記録
-- `backupRealtimeDatabase`, `restoreRealtimeDatabase`: データバックアップ・復元
+- `backupRealtimeDatabase`, `restoreRealtimeDatabase`: データバックアップ・復元（復元は `SUPER_ADMIN_EMAILS` の人だけ）
 
 ## 7. エラーハンドリング
 
@@ -549,14 +526,7 @@ operatorChat/
 - **復元**: バックアップデータからの復元処理
 - **実行場所**: Google Apps Script から実行
 
-### 11.3 スケジュールローテーション
-
-- **ローテーション設定**: 複数日程の表示順序と表示時間の設定
-- **自動ローテーション**: 設定に基づいた自動的な日程切り替え
-- **データ保存**: `render/events/{eventId}/rotation` に保存
-
-### 11.4 Google スプレッドシート連携
+### 11.3 Google スプレッドシート連携
 
 - **users シート**: 許可ユーザーリスト（管理者権限の確認に使用）
-- **backups シート**: Firebase Realtime Database のバックアップデータの記録
-- **取得方法**: `fetchSheet` API アクションを通じて取得
+- **rtdbBackups シート**: Firebase Realtime Database のバックアップ（セルの上限があるので、1回分を複数の行に分けて入れる）

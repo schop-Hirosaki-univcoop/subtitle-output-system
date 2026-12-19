@@ -59,3 +59,15 @@ npm run dev:local
   });
   location.href = "/subtitle-output-system/operator.html";
   ```
+- 上のやり方でログインしたあと、フルスクリーンにするかの確認を出したくないときは、同じ画面で `localStorage.setItem("events:fullscreen-preference", "normal")` を実行しておきます。
+
+## ビルドしたページで確かめる
+
+開発サーバー（`npm run dev:local`）とビルドしたページでは、CSS を読む順が違います（ビルドでは、部品と画面の CSS が `style.css` より先に読まれる）。同じ強さ（詳細度）の規則がぶつかると、開発サーバーでは出ない見た目の違いが、本番だけで出ることがあります。CSS を大きく変えたときは、ビルドしたページでも確かめます。
+
+```sh
+NODE_ENV=development VITE_FIREBASE_EMULATOR=true npx vite build --mode development --outDir <出力先>
+```
+
+- `--mode development` でビルドすると、CSS のまとめ方と読む順は本番と同じまま、エミュレータにつながります（`npm run dev:local` を動かしたままにしておく）。ふつうの `npm run build` では、エミュレータにはつながりません。
+- 出力先を `python3 -m http.server` などで開き、上と同じ手順でログインします（`/subtitle-output-system/` の部分は、出力先を開いたときの場所に合わせる）。ビルドしたページでは `import()` で `auth-transfer.js` を読めないので、sessionStorage の `sos:operatorAuthTransfer` に、`storeAuthTransfer` と同じ形（`providerId`・`signInMethod`・`idToken`・`accessToken`・`timestamp`）を直接入れます。

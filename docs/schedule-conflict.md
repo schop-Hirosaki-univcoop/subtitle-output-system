@@ -49,7 +49,7 @@
   3. この日程のテロップ操作をやめる（日程の確定を外す。GL リストなどイベントのツールは続けて使える）
 - GAS が一時的に使えないときは、画面上部にお知らせを出したうえで、操作は止めずに続けます。
 
-### オペレーター画面（`scripts/operator/channel-manager.js`）
+### テロップ操作（`src/operator/display-lock.js`）
 
 - 競合のダイアログは出しません（以前の `op-conflict-dialog` は削除しました）。
 - 割り当てが無く、ディスプレイが接続されているときだけ、自分の日程を設定します（`expectedScheduleKey: ""`。15秒ごとに再試行）。比較方式なので、先に誰かが設定していれば上書きしません。
@@ -62,7 +62,7 @@
 
 ## 5. 削除したもの
 
-- `operatorPresenceConsensus`（合意データ）の読み書き。Firebase ルールの定義は残っていますが、どこからも使われていません。
+- `operatorPresenceConsensus`（合意データ）の読み書きと、Firebase ルールの定義
 - イベント管理画面の代替案ダイアログ（`flow-schedule-fallback-dialog`）
 - オペレーター画面の競合ダイアログ（`op-conflict-dialog`）、presence の時刻による勝者判定、合意への自動追従（`applyConsensusAdoption`）
 - `display-lock-manager.js`（5秒ごとに固定を再試行し続ける処理）
