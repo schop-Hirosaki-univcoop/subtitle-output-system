@@ -447,16 +447,8 @@
                     <ol id="op-dictionary-loader-steps" class="loader-steps" aria-label="辞書の初期化ステップ"></ol>
                   </div>
                 </div>
-                <div class="dictionary-toolbar">
-                  <label class="chk">
-                    <input type="checkbox" id="op-dictionary-select-all" disabled>
-                    全選択
-                  </label>
-                  <span id="op-dictionary-count" class="dictionary-count" aria-live="polite">登録なし</span>
-                </div>
-                <div class="cards-scroll">
-                  <div id="op-dictionary-cards" class="dictionary-cards" aria-live="polite"></div>
-                </div>
+                <!-- 全選択・語数・語句の一覧は Vue（DictionaryList.vue） -->
+                <div id="op-dictionary-list-root" class="vue-contents"></div>
                 <div id="op-dictionary-confirm-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-dictionary-confirm-dialog-title" hidden>
                   <div class="modal-backdrop" data-dialog-dismiss="true"></div>
                   <div class="modal-panel">
@@ -521,18 +513,8 @@
                   </div>
                 </div>
               </div>
-              <div id="op-dictionary-action-panel" class="action-panel is-idle">
-                <button id="op-dictionary-btn-enable" class="btn btn-primary" type="button" disabled>有効にする</button>
-                <button id="op-dictionary-btn-disable" class="btn" type="button" disabled>無効にする</button>
-                <button id="op-dictionary-btn-edit" class="btn" type="button" disabled>編集</button>
-                <button id="op-dictionary-btn-delete" class="btn btn-danger" type="button" disabled>削除</button>
-                <span id="op-dictionary-selected-info">単語を選択してください</span>
-                <div class="action-panel-right">
-                  <button id="op-dictionary-btn-batch-enable" class="btn btn-ghost" type="button" hidden>選択項目を有効にする</button>
-                  <button id="op-dictionary-btn-batch-disable" class="btn btn-ghost" type="button" hidden>選択項目を無効にする</button>
-                  <button id="op-dictionary-btn-batch-delete" class="btn btn-danger" type="button" hidden>選択項目を削除</button>
-                </div>
-              </div>
+              <!-- 一覧の下の操作は Vue（DictionaryActionBar.vue） -->
+              <div id="op-dictionary-action-root" class="vue-contents"></div>
         </section>
         <!-- Pick Up Question: オンエア中の質問選出ワークスペース -->
         <section id="op-pickup-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="pickup" aria-labelledby="op-pickup-title" hidden>
@@ -559,8 +541,8 @@
             <div id="op-pickup-alert" class="hub-alert" role="alert" hidden></div>
             <div id="op-pickup-tabs" class="pickup-tabs" role="tablist" aria-label="ジャンルで絞り込む"></div>
             <div class="cards-scroll">
-              <ul id="op-pickup-list" class="pickup-list" aria-live="polite"></ul>
-              <p id="op-pickup-empty" class="entity-empty" hidden>条件に一致する Pick Up Question がありません。質問を追加するか、別のジャンルを選択してください。</p>
+              <!-- 一覧は Vue（PickupList.vue） -->
+              <div id="op-pickup-list-root" class="vue-contents"></div>
             </div>
             <div id="op-pickup-edit-dialog" class="modal modal--inline" role="dialog" aria-modal="true" aria-labelledby="op-pickup-edit-dialog-title" hidden>
               <div class="modal-backdrop" data-dialog-dismiss="true"></div>
@@ -617,11 +599,8 @@
               </div>
             </div>
           </div>
-          <div id="op-pickup-action-panel" class="action-panel is-idle">
-            <button id="op-pickup-btn-edit" class="btn" type="button" disabled>編集</button>
-            <button id="op-pickup-btn-delete" class="btn btn-danger" type="button" disabled>削除</button>
-            <span id="op-pickup-selected-info">質問を選択してください</span>
-          </div>
+          <!-- 一覧の下の操作は Vue（PickupActionBar.vue） -->
+          <div id="op-pickup-action-root" class="vue-contents"></div>
         </section>
         <!-- 操作ログ: 問題切り分け時に参照するトレースビュー -->
         <section id="op-logs-panel" class="module module--secondary flow-tool-panel flow-stage-panel" data-panel="logs" aria-labelledby="op-logs-title" hidden>

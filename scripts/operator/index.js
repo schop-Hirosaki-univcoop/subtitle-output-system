@@ -1,12 +1,15 @@
 // index.js: オペレーター画面の初期化とルーティング入口を定義します。
 import { OperatorApp } from "./app.js";
 import { mountQuestionList } from "../../src/mount-question-list.js";
+import { mountToolLists } from "../../src/mount-tool-lists.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
 const app = new OperatorApp();
 app.init();
 // 質問一覧は Vue が描画します。OperatorApp の生成直後にマウントするため、待ち時間による取りこぼしがありません。
 mountQuestionList(app, app.dom?.cardsContainer);
+// ルビ辞書と Pick Up Question の一覧も Vue が描く
+mountToolLists(app);
 
 if (typeof window !== "undefined") {
   // 埋め込み先から操作できるよう operatorEmbed API を提供します。
