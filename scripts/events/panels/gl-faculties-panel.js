@@ -1,3 +1,5 @@
+// gl-faculties-panel.js: 学部・学科設定の読み込みと保存です。画面（src/components/events/FacultiesPanel.vue）は、
+// src/events/faculties-state.js の状態から描かれます。下書きとの変換は src/events/faculty-draft.js。
 import {
   glIntakeFacultyCatalogRef,
   onValue,
@@ -5,8 +7,9 @@ import {
   serverTimestamp
 } from "../../operator/firebase.js";
 import { ensureString, formatDateTimeLocal, logError } from "../helpers.js";
-import { GlFacultyBuilder } from "../tools/gl-faculty-builder.js";
 import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
+import { facultiesState } from "../../../src/events/faculties-state.js";
+import { toDraft, fromDraft } from "../../../src/events/faculty-draft.js";
 
 function createSignature(list) {
   try {
@@ -19,16 +22,10 @@ function createSignature(list) {
 export class GlFacultyAdminManager {
   constructor(app) {
     this.app = app;
-    this.dom = app.dom;
-    this.builder = new GlFacultyBuilder(this.dom);
     this.catalogUnsubscribe = null;
     this.originalFaculties = [];
     this.originalSignature = "";
     this.catalogMeta = { updatedAt: 0, updatedByUid: "", updatedByName: "" };
-    this.saving = false;
-    this.builderObserver = null;
-    this.bindDom();
-    this.observeBuilder();
     this.showLoading(true);
     this.app.auth.onAuthStateChanged((user) => {
       if (user && !this.catalogUnsubscribe) {
@@ -37,9 +34,25 @@ export class GlFacultyAdminManager {
     });
   }
 
+  /** FacultiesPanel.vue のボタンから呼ぶ操作 */
+  get actions() {
+    return {
+      save: () => {
+        if (facultiesState.saving) {
+          return;
+        }
+        this.handleSave().catch((error) => {
+          logError("Failed to save faculty catalog", error);
+          this.setStatus("共通設定の保存に失敗しました。", "error");
+          facultiesState.saving = false;
+        });
+      },
+      reset: () => this.handleReset()
+    };
+  }
+
   attachListeners() {
     if (this.catalogUnsubscribe) {
-      console.warn("[FacultyAdmin] attachListeners: 既にリスナーが登録済みのため、処理を中断します。");
       return;
     }
     this.catalogUnsubscribe = onValue(
@@ -49,7 +62,6 @@ export class GlFacultyAdminManager {
         this.applyCatalog(value);
       },
       (error) => {
-        console.error("[FacultyAdmin] onValue (Error): データ受信に失敗しました。", error);
         logError("Failed to fetch faculty catalog", error);
         this.setStatus("共通設定の読み込みに失敗しました。", "error");
         this.showLoading(false);
@@ -57,67 +69,15 @@ export class GlFacultyAdminManager {
     );
   }
 
-  bindDom() {
-    if (this.dom.glFacultyAdminSaveButton) {
-      this.dom.glFacultyAdminSaveButton.addEventListener("click", () => {
-        if (this.saving) {
-          return;
-        }
-        this.handleSave().catch((error) => {
-          logError("Failed to save faculty catalog", error);
-          this.setStatus("共通設定の保存に失敗しました。", "error");
-          this.saving = false;
-          this.updateSavingState();
-        });
-      });
-    }
-    if (this.dom.glFacultyAdminResetButton) {
-      this.dom.glFacultyAdminResetButton.addEventListener("click", () => {
-        this.handleReset();
-      });
-    }
-  }
-
-  observeBuilder() {
-    if (this.builderObserver) {
-      this.builderObserver.disconnect();
-      this.builderObserver = null;
-    }
-    const list = this.dom.glFacultyList;
-    if (!list) {
-      return;
-    }
-    this.builderObserver = new MutationObserver(() => {
-      this.updateSavingState();
-    });
-    this.builderObserver.observe(list, { childList: true });
-  }
-
   showLoading(flag) {
-    if (this.dom.glFacultyAdminLoading) {
-      this.dom.glFacultyAdminLoading.hidden = !flag;
-    }
-    if (this.dom.glFacultyAdminContent) {
-      this.dom.glFacultyAdminContent.hidden = flag;
-    }
+    facultiesState.loading = Boolean(flag);
   }
 
   setStatus(message, variant = "info") {
-    const element = this.dom.glFacultyAdminStatus;
-    if (!element) {
-      return;
-    }
-    const text = ensureString(message);
-    element.textContent = text;
-    element.dataset.variant = variant;
-    element.hidden = !text;
+    facultiesState.status = { text: ensureString(message), variant };
   }
 
   updateMetaDisplay() {
-    const element = this.dom.glFacultyAdminUpdated;
-    if (!element) {
-      return;
-    }
     const parts = [];
     const updatedAt = Number(this.catalogMeta.updatedAt) || 0;
     const updatedBy = ensureString(this.catalogMeta.updatedByName || this.catalogMeta.updatedByUid);
@@ -130,8 +90,7 @@ export class GlFacultyAdminManager {
     if (updatedBy) {
       parts.push(`更新者: ${updatedBy}`);
     }
-    element.textContent = parts.join(" ／ ");
-    element.hidden = parts.length === 0;
+    facultiesState.meta = parts.join(" ／ ");
   }
 
   applyCatalog(raw) {
@@ -144,35 +103,23 @@ export class GlFacultyAdminManager {
       updatedByUid: ensureString(meta.updatedByUid),
       updatedByName: ensureString(meta.updatedByName)
     };
-    this.builder.setFaculties(faculties);
+    facultiesState.faculties = toDraft(faculties);
+    facultiesState.savedCount = faculties.length;
     this.showLoading(false);
     this.setStatus("", "info");
     this.updateMetaDisplay();
-    this.updateSavingState();
   }
 
   collectFaculties() {
-    const result = this.builder.collectFaculties();
-    const normalized = normalizeFacultyList(result.faculties);
+    const result = fromDraft(facultiesState.faculties);
     return {
-      normalized,
-      errors: Array.isArray(result.errors) ? result.errors : []
+      normalized: normalizeFacultyList(result.faculties),
+      errors: result.errors
     };
   }
 
   hasChanges(nextFaculties) {
     return createSignature(nextFaculties) !== this.originalSignature;
-  }
-
-  updateSavingState() {
-    if (this.dom.glFacultyAdminSaveButton) {
-      this.dom.glFacultyAdminSaveButton.disabled = this.saving;
-    }
-    if (this.dom.glFacultyAdminResetButton) {
-      const hasBuilderEntries = this.builder?.hasFaculties?.() || false;
-      const disableReset = this.saving || (this.originalFaculties.length === 0 && !hasBuilderEntries);
-      this.dom.glFacultyAdminResetButton.disabled = disableReset;
-    }
   }
 
   async handleSave() {
@@ -189,8 +136,7 @@ export class GlFacultyAdminManager {
       this.setStatus("変更はありません。", "info");
       return;
     }
-    this.saving = true;
-    this.updateSavingState();
+    facultiesState.saving = true;
     this.setStatus("保存しています…", "progress");
     const user = this.app?.currentUser || null;
     const payload = {
@@ -203,15 +149,13 @@ export class GlFacultyAdminManager {
       await set(glIntakeFacultyCatalogRef, payload);
       this.setStatus("共通設定を保存しました。", "success");
     } finally {
-      this.saving = false;
-      this.updateSavingState();
+      facultiesState.saving = false;
     }
   }
 
   handleReset() {
-    this.builder.setFaculties(this.originalFaculties);
+    facultiesState.faculties = toDraft(this.originalFaculties);
     this.setStatus("変更を元に戻しました。", "info");
-    this.updateSavingState();
   }
 
   resetFlowState() {
