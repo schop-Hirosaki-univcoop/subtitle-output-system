@@ -1,6 +1,6 @@
 // pickup-panel.js: Pick Up Question 管理パネルの実装です。 Pick Up Question機能の抽選・管理ロジックをまとめています。
-import { GENRE_OPTIONS, GENRE_ALL_VALUE } from "../constants.js";
-import { pickupQuestionsRef, database, ref, update, get, getQuestionStatusRef } from "../firebase.js";
+import { GENRE_ALL_VALUE } from "../constants.js";
+import { pickupQuestionsRef, database, ref, update, get } from "../firebase.js";
 import { resolveGenreLabel, formatRelative } from "../utils.js";
 import { pickupQuestionPath, questionStatusEventPath, questionStatusEntryPath } from "../../shared/rtdb-paths.js";
 import { pickupListState, pickupItems, pickupSelectedLabel } from "../../../src/operator/tool-lists-state.js";

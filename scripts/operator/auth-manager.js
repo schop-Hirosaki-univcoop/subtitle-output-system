@@ -1,7 +1,6 @@
 // auth-manager.js: 認証管理とユーザー権限チェックを担当します。
-import { auth, provider, signInWithPopup, signOut, onAuthStateChanged } from "./firebase.js";
+import { auth, signOut } from "./firebase.js";
 import { questionIntakeEventsRef, questionIntakeSchedulesRef, get, glIntakeEventsRef, getGlApplicationsRef } from "./firebase.js";
-import { goToLogin } from "../shared/routes.js";
 import {
   loadAuthPreflightContext,
   preflightContextMatchesUser
@@ -19,39 +18,6 @@ export class AuthManager {
   }
 
   /**
-   * Google認証でログインします。
-   */
-  async login() {
-    const btn = this.app.dom.loginButton;
-    const originalText = btn ? btn.textContent : "";
-    try {
-      this.app.authFlow = "prompting";
-      this.app.showLoader("サインイン中…");
-      if (btn) {
-        btn.disabled = true;
-        btn.classList.add("is-busy");
-        btn.textContent = "サインイン中…";
-      }
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      this.app.toast("ログインに失敗しました。", "error");
-      this.app.hideLoader();
-    } finally {
-      this.app.authFlow = "done";
-      if (btn) {
-        btn.disabled = false;
-        btn.classList.remove("is-busy");
-        btn.textContent = originalText;
-      }
-      if (this.app.pendingAuthUser !== null) {
-        const user = this.app.pendingAuthUser;
-        this.app.pendingAuthUser = null;
-        await this.handleAuthState(user);
-      }
-    }
-  }
-
-  /**
    * ログアウトします。
    */
   async logout() {
@@ -60,8 +26,6 @@ export class AuthManager {
     } catch (error) {
       // Ignore logout errors; UI state will refresh on auth callbacks.
     }
-    this.app.authFlow = "idle";
-    this.app.pendingAuthUser = null;
     this.app.preflightContext = null;
     this.app.hideLoader();
   }
@@ -98,12 +62,12 @@ export class AuthManager {
     this.app.preflightContext = this.loadPreflightContextForUser(user);
     const preflight = this.app.preflightContext;
     try {
-      this.app.showLoader(this.app.isEmbedded ? "利用準備を確認しています…" : "権限を確認しています…");
+      this.app.showLoader("利用準備を確認しています…");
       const loginEmail = String(user.email || "").trim().toLowerCase();
       if (!preflight) {
-        this.app.setLoaderStep(0, this.app.isEmbedded ? "利用状態を確認しています…" : "認証OK。ユーザー情報を確認中…");
+        this.app.setLoaderStep(0, "利用状態を確認しています…");
         const result = await this.app.api.apiPost({ action: "fetchSheet", sheet: "users" });
-        this.app.setLoaderStep(1, this.app.isEmbedded ? "必要な設定を確認しています…" : "在籍チェック中…");
+        this.app.setLoaderStep(1, "必要な設定を確認しています…");
         if (!result.success || !result.data) {
           throw new Error("ユーザー権限の確認に失敗しました。");
         }
@@ -117,13 +81,13 @@ export class AuthManager {
           return;
         }
       } else {
-        this.app.setLoaderStep(0, this.app.isEmbedded ? "プリフライト結果を確認しています…" : "プリフライト結果を適用しています…");
-        this.app.setLoaderStep(1, this.app.isEmbedded ? "権限キャッシュを適用しています…" : "在籍チェックをスキップしました。");
+        this.app.setLoaderStep(0, "プリフライト結果を確認しています…");
+        this.app.setLoaderStep(1, "権限キャッシュを適用しています…");
       }
 
       const shouldEnsureAdmin = !preflight?.admin?.ensuredAt;
       if (shouldEnsureAdmin) {
-        this.app.setLoaderStep(2, this.app.isEmbedded ? "必要な権限を同期しています…" : "管理者権限の確認/付与…");
+        this.app.setLoaderStep(2, "必要な権限を同期しています…");
         try {
           await this.app.api.apiPost({ action: "ensureAdmin" });
         } catch (error) {
@@ -140,14 +104,14 @@ export class AuthManager {
           throw new Error(message);
         }
       } else {
-        this.app.setLoaderStep(2, this.app.isEmbedded ? "管理者権限を適用しています…" : "管理者権限はプリフライト済みです。");
+        this.app.setLoaderStep(2, "管理者権限を適用しています…");
       }
 
       await this.renderLoggedInUi(user);
-      this.app.setLoaderStep(3, this.app.isEmbedded ? "初期データを準備しています…" : "初期ミラーを確認しています…");
+      this.app.setLoaderStep(3, "初期データを準備しています…");
       this.app.updateLoader("初期データを準備しています…");
       // 質問は、選んでいるイベントの分だけを購読で読む（startQuestionsStream）。ここで全件は読まない
-      this.app.setLoaderStep(4, this.app.isEmbedded ? "リアルタイム購読を開始しています…" : "購読開始…");
+      this.app.setLoaderStep(4, "リアルタイム購読を開始しています…");
       this.app.updateLoader("データ同期中…");
       // questionStatusはイベントごとに分離されているため、初期ロード時は取得しない
       // リアルタイム購読で取得する（startQuestionStatusStream）
@@ -273,7 +237,6 @@ export class AuthManager {
       email: String(user?.email || "").trim(),
       displayName: String(user?.displayName || "").trim()
     };
-    if (this.app.dom.loginContainer) this.app.dom.loginContainer.style.display = "none";
     if (this.app.dom.mainContainer) {
       this.app.dom.mainContainer.style.display = "";
       this.app.dom.mainContainer.hidden = false;
@@ -355,26 +318,13 @@ export class AuthManager {
     this.app.toggleDictionaryDrawer(false, false);
     this.app.toggleLogsDrawer(false, false);
     this.app.cleanupRealtime();
-    if (this.app.isEmbedded) {
-      this.app.showLoader("サインイン状態を確認しています…");
-    } else {
-      this.app.hideLoader();
-    }
+    // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
+    this.app.showLoader("サインイン状態を確認しています…");
     this.app.closeEditDialog();
-    if (this.app.dom.loginContainer) {
-      this.app.dom.loginContainer.style.display = this.app.isEmbedded ? "none" : "";
-    }
-    if (!this.app.isEmbedded && this.app.dom.loginButton) {
-      this.app.dom.loginButton.disabled = false;
-    }
     if (this.app.dom.mainContainer) {
       this.app.dom.mainContainer.style.display = "none";
     }
     telopControlsState.shown = false;
-    if (typeof window !== "undefined" && !this.app.isEmbedded) {
-      this.app.redirectingToIndex = true;
-      goToLogin();
-    }
   }
 }
 

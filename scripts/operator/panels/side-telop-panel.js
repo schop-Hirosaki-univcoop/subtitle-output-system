@@ -2,7 +2,6 @@
 import { get, onValue, serverTimestamp, update } from "../firebase.js";
 import { getSideTelopsRef } from "../firebase.js";
 import { normalizeScheduleId, buildScheduleKey } from "../../shared/channel-paths.js";
-import { resolveNowShowingReference } from "../questions.js";
 import { openDialog, closeDialog } from "../ui-helpers.js";
 import { sideTelopState } from "../../../src/operator/side-telop-state.js";
 

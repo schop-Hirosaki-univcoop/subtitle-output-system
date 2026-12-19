@@ -1,6 +1,5 @@
 // context-manager.js: ページコンテキストと外部コンテキストの管理を担当します。
-import { parseChannelParams, normalizeScheduleId } from "../shared/channel-paths.js";
-import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
+import { parseChannelParams } from "../shared/channel-paths.js";
 import { auth } from "./firebase.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 

@@ -40,17 +40,11 @@ function resolve(id) {
  */
 export function queryDom() {
   return {
-    loginButton: resolve("login-button"),
-    loginContainer: resolve("login-container"),
     mainContainer: resolve("main-container"),
-    dictionaryToggle: resolve("dictionary-toggle"),
     dictionaryPanel: resolve("dictionary-panel"),
     pickupPanel: resolve("pickup-panel"),
     logsPanel: resolve("logs-panel"),
     cardsContainer: resolve("questions-cards"),
-    scheduleEventName: resolve("schedule-event-name"),
-    scheduleLabel: resolve("schedule-label"),
-    scheduleTimeRange: resolve("schedule-time-range"),
     channelBanner: resolve("op-channel-banner"),
     channelStatus: resolve("op-channel-status"),
     channelLockButton: resolve("op-channel-lock-button"),

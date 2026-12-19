@@ -1,25 +1,14 @@
 // app.js: オペレーター向け操作画面のブートストラップとユーザー操作制御を担います。
 import {
   auth,
-  provider,
-  signInWithPopup,
-  signOut,
   onAuthStateChanged,
   onValue,
-  get,
-  getQuestionStatusRef,
   questionIntakeEventsRef,
   questionIntakeSchedulesRef,
   displayPresenceRootRef,
   getDisplayPresenceEntryRef,
-  getRenderRef,
-  getOperatorPresenceEventRef,
-  getOperatorPresenceEntryRef,
-  set,
   update,
   remove,
-  serverTimestamp,
-  onDisconnect,
   ref,
   database,
   query,
@@ -27,7 +16,7 @@ import {
 } from "./firebase.js";
 import { equalTo } from "../shared/firebase/sdk-database.js";
 import { createEventQuestionSource } from "./event-question-source.js";
-import { getRenderStatePath, parseChannelParams, normalizeScheduleId, normalizeEventId, buildScheduleKey, extractScheduleKeyParts } from "../shared/channel-paths.js";
+import { normalizeScheduleId, normalizeEventId, buildScheduleKey } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import {
   questionStatusEventPath,
@@ -36,16 +25,11 @@ import {
   NORMAL_QUESTIONS_PATH,
   PICKUP_QUESTIONS_PATH
 } from "../shared/rtdb-paths.js";
-import { goToLogin } from "../shared/routes.js";
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-session-signature.js";
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
-import {
-  loadAuthPreflightContext,
-  preflightContextMatchesUser
-} from "../shared/auth-preflight.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
 import { resolveGenreLabel } from "./utils.js";
@@ -125,8 +109,6 @@ function createInitialState() {
 }
 
 const DOM_EVENT_BINDINGS = [
-  { element: "loginButton", type: "click", handler: "login", guard: (app) => !app.isEmbedded },
-  { element: "dictionaryToggle", type: "click", handler: "toggleDictionaryDrawer" },
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
   { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
@@ -135,7 +117,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
 ];
-
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 const DISPLAY_PRESENCE_HEARTBEAT_MS = 20_000;
@@ -203,7 +184,6 @@ const MODULE_METHOD_GROUPS = [
     methods: [
       "startSideTelopListener",
       "stopSideTelopListener",
-      "renderSideTelopList",
       "toggleSideTelopPanel",
       "selectSideTelop",
       "activateSideTelop",
@@ -220,7 +200,6 @@ const MODULE_METHOD_GROUPS = [
     module: Logs,
     methods: [
       "fetchLogs",
-      "renderLogs",
       "scheduleRenderLogs",
       "applyInitialLogsState",
       "toggleLogsDrawer",
@@ -247,7 +226,7 @@ const MODULE_METHOD_GROUPS = [
   },
   {
     module: Display,
-    methods: ["handleRenderUpdate", "redrawUpdatedAt", "refreshStaleness", "refreshRenderSummary"]
+    methods: ["handleRenderUpdate", "refreshRenderSummary"]
   },
   {
     module: UIHelpers,
@@ -360,10 +339,6 @@ export class OperatorApp {
     
     // UI描画の初期化
     this.uiRenderer = new UIRenderer(this);
-    this.isEmbedded = Boolean(OperatorApp.embedPrefix);
-    if (this.isEmbedded && this.dom.loginContainer) {
-      this.dom.loginContainer.style.display = "none";
-    }
 
     this.lastUpdatedAt = 0;
     this.renderTicker = null;
@@ -411,8 +386,6 @@ export class OperatorApp {
     this.sideTelopUnsubscribe = null;
     this.eventsBranch = {};
     this.schedulesBranch = {};
-    this.authFlow = "idle";
-    this.pendingAuthUser = null;
     this.isAuthorized = false;
     this.dictionaryLoaded = false;
     this.preferredDictionaryOpen = false;
@@ -468,17 +441,6 @@ export class OperatorApp {
     }
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
-  }
-
-  /**
-   * 埋め込みモード時に使用されるURLプレフィックスを取得します。
-   * @returns {string}
-   */
-  static get embedPrefix() {
-    if (typeof document === "undefined") {
-      return "";
-    }
-    return document.documentElement?.dataset?.operatorEmbedPrefix || "";
   }
 
   /**
@@ -582,7 +544,6 @@ export class OperatorApp {
     return this.channelManager.describeChannelAssignment();
   }
 
-
   /**
    * 表示端末がロックしているチャンネルとオペレーターの選択が矛盾しているか判定します。
    * @returns {boolean}
@@ -590,7 +551,6 @@ export class OperatorApp {
   hasChannelMismatch() {
     return this.channelManager.hasChannelMismatch();
   }
-
 
   /**
    * 現在のチャンネル選択に基づいてリアルタイム購読を再設定します。
@@ -606,7 +566,6 @@ export class OperatorApp {
   refreshOperatorPresenceSubscription() {
     return this.presenceManager.refreshOperatorPresenceSubscription();
   }
-
 
   /**
    * presenceに自身のセッションを登録する準備を行います。
@@ -644,15 +603,12 @@ export class OperatorApp {
     return this.presenceManager.syncOperatorPresence(reason, options);
   }
 
-
-
   /**
    * ハートビートタイマーを解除して、追加のpresence更新を停止します。
    */
   stopOperatorPresenceHeartbeat() {
     return this.presenceManager.stopOperatorPresenceHeartbeat();
   }
-
 
   /**
    * オペレーターpresenceで使用する日程意図をクリアします。
@@ -735,7 +691,6 @@ export class OperatorApp {
     return this.contextManager.setExternalContext(context);
   }
 
-
   /**
    * 埋め込み利用時に外部ホストが完了通知を送るまで待機します。
    * 通常利用では即座に解決します。
@@ -768,10 +723,6 @@ export class OperatorApp {
     this.applyInitialLogsState();
     this.probeDisplayAssetAvailability().catch(() => {});
     onAuthStateChanged(auth, (user) => {
-      if (this.authFlow === "prompting") {
-        this.pendingAuthUser = user || null;
-        return;
-      }
       this.authManager.handleAuthState(user);
     });
   }
@@ -1028,10 +979,6 @@ export class OperatorApp {
     this.refreshChannelSubscriptions();
   }
 
-  async login() {
-    return this.authManager.login();
-  }
-
   loadPreflightContextForUser(user) {
     return this.authManager.loadPreflightContextForUser(user);
   }
@@ -1043,8 +990,6 @@ export class OperatorApp {
   showLoggedOutState() {
     return this.authManager.showLoggedOutState();
   }
-
-
 
   /**
    * すべてのリアルタイム購読とpresence関連のリソースを破棄します。
@@ -1118,10 +1063,6 @@ export class OperatorApp {
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
     telopControlsState.selectAll = { checked: false, indeterminate: false };
-    if (this.dom.scheduleTimeRange) {
-      this.dom.scheduleTimeRange.textContent = "";
-      this.dom.scheduleTimeRange.hidden = true;
-    }
     this.refreshActionPanel();
     Logs.clearLogs();
     this.renderChannelBanner();

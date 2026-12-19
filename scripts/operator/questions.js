@@ -4,7 +4,7 @@ import { database, ref, update, get, getNowShowingRef, serverTimestamp } from ".
 import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
-import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
+import { formatOperatorName, resolveGenreLabel } from "./utils.js";
 import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
   isPickUpQuestion,
@@ -195,9 +195,6 @@ export function renderQuestions(app) {
 
 export function updateScheduleContext(app, options = {}) {
   const context = app.pageContext || {};
-  const rangeEl = app.dom.scheduleTimeRange;
-  const eventLabelEl = app.dom.scheduleEventName;
-  const scheduleLabelEl = app.dom.scheduleLabel;
   const metadataMap = app.state.scheduleMetadata instanceof Map ? app.state.scheduleMetadata : null;
   const eventsMap = app.state.eventsById instanceof Map ? app.state.eventsById : null;
   const {
@@ -351,22 +348,6 @@ export function updateScheduleContext(app, options = {}) {
   
   // デバッグログ: activeEventIdの設定を確認
 
-  if (eventLabelEl) {
-    eventLabelEl.textContent = eventName || "イベント未選択";
-  }
-  if (scheduleLabelEl) {
-    scheduleLabelEl.textContent = scheduleLabel || "—";
-  }
-  if (rangeEl) {
-    const rangeText = formatScheduleRange(startText, endText);
-    if (rangeText) {
-      rangeEl.textContent = rangeText;
-      rangeEl.hidden = false;
-    } else {
-      rangeEl.textContent = "";
-      rangeEl.hidden = true;
-    }
-  }
 
   // 選択確定状態: applySelectionがtrueでeventIdとscheduleIdが存在し、
   // selectionConfirmedOptionが明示的に指定されている場合はそれを使用、

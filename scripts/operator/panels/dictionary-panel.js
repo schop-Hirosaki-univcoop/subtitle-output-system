@@ -588,13 +588,6 @@ export function toggleDictionaryDrawer(app, force, persist = true) {
       app.dom.dictionaryPanel.setAttribute("hidden", "");
     }
   }
-  if (app.dom.dictionaryToggle) {
-    app.dom.dictionaryToggle.setAttribute("aria-expanded", String(nextOpen));
-    app.dom.dictionaryToggle.setAttribute(
-      "aria-label",
-      nextOpen ? "ルビ辞書管理を閉じる" : "ルビ辞書管理を開く"
-    );
-  }
   if (persist) {
     try {
       localStorage.setItem(DICTIONARY_STATE_KEY, nextOpen ? "1" : "0");
