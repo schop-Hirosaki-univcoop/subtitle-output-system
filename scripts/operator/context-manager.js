@@ -2,6 +2,7 @@
 import { parseChannelParams, normalizeScheduleId } from "../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../shared/presence-keys.js";
 import { auth } from "./firebase.js";
+import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 
 /**
  * コンテキスト管理クラス
@@ -252,10 +253,7 @@ export class ContextManager {
         this.app.dom.mainContainer.style.display = "";
         this.app.dom.mainContainer.hidden = false;
       }
-      if (this.app.dom.actionPanel) {
-        this.app.dom.actionPanel.style.display = "flex";
-        this.app.dom.actionPanel.hidden = false;
-      }
+      telopControlsState.shown = true;
     }
 
     if (this.app.isAuthorized && typeof this.app.queueOperatorPresenceSync === "function") {

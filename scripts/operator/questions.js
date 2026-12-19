@@ -5,6 +5,7 @@ import { error as logDisplayLinkError } from "../shared/display-link-logger.js";
 import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../shared/channel-paths.js";
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel, formatScheduleRange } from "./utils.js";
+import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
   isPickUpQuestion,
   belongsToChannelEvent,
@@ -489,11 +490,7 @@ export function switchSubTab(app, tabName) {
     return;
   }
   app.state.currentSubTab = tabName;
-  document.querySelectorAll(".sub-tab-button").forEach((button) => {
-    const isActive = button.dataset.subTab === tabName;
-    button.classList.toggle("active", isActive);
-    button.setAttribute("aria-selected", String(isActive));
-  });
+  telopControlsState.subTab = tabName;
   if (previous === "normal" && tabName !== "normal") {
     app.state.lastNormalSchedule = app.state.currentSchedule || "";
   }
@@ -520,13 +517,7 @@ export function switchGenre(app, genreKey) {
     return;
   }
   app.state.currentGenre = nextGenre;
-  document.querySelectorAll(".genre-tab-button").forEach((button) => {
-    const value = String(button.dataset.genre ?? "").trim();
-    const buttonIsAll = !value || value.toLowerCase() === GENRE_ALL_VALUE;
-    const isActive = buttonIsAll ? nextGenre === "" : nextGenre !== "" && resolveGenreLabel(value) === nextGenre;
-    button.classList.toggle("active", isActive);
-    button.setAttribute("aria-selected", String(isActive));
-  });
+  telopControlsState.genre = nextGenre;
   if (app.state.currentSubTab === "normal" && app.state.lastNormalSchedule) {
     app.state.currentSchedule = app.state.lastNormalSchedule;
   }
@@ -654,9 +645,9 @@ export async function handleUnanswer(app) {
   }
 }
 
-export function handleSelectAll(app, event) {
-  if (!(event.target instanceof HTMLInputElement)) return;
-  const isChecked = event.target.checked;
+/** 全選択（TelopSelectAll.vue から checked を受け取る） */
+export function handleSelectAll(app, checked) {
+  const isChecked = Boolean(checked);
   app.dom.cardsContainer
     ?.querySelectorAll(".row-checkbox")
     .forEach((checkbox) => {
@@ -721,10 +712,7 @@ export async function handleBatchUnanswer(app) {
   checkedBoxes.forEach((checkbox) => {
     checkbox.checked = false;
   });
-  if (app.dom.selectAllCheckbox) {
-    app.dom.selectAllCheckbox.checked = false;
-    app.dom.selectAllCheckbox.indeterminate = false;
-  }
+  telopControlsState.selectAll = { checked: false, indeterminate: false };
   refreshActionPanel(app);
 }
 
@@ -883,47 +871,9 @@ function getBatchSelectionCount(app) {
   return container.querySelectorAll(".row-checkbox:checked").length || 0;
 }
 
-function setActionPanelMode(app, mode) {
-  if (!app.dom.actionPanel) return;
-  const normalized = mode || "idle";
-  app.dom.actionPanel.dataset.selection = normalized;
-}
-
-function readActionButtonState(button) {
-  if (!button) {
-    return null;
-  }
-  const text = typeof button.textContent === "string" ? button.textContent.trim() : "";
-  return {
-    id: button.id || "",
-    text,
-    disabled: button.disabled === true,
-    mode: button.dataset?.mode || "",
-    hidden: Boolean(button.hidden)
-  };
-}
-
-function readButtonSummary(state) {
-  if (!state) {
-    return "";
-  }
-  const parts = [];
-  const name = state.id || state.text || "(unnamed)";
-  parts.push(name);
-  parts.push(state.disabled ? "disabled" : "enabled");
-  if (state.hidden) {
-    parts.push("hidden");
-  }
-  if (state.mode) {
-    parts.push(`mode=${state.mode}`);
-  }
-  return parts.join(" ");
-}
-
 /**
  * 操作パネル（送出・未回答に戻す・一括操作のボタンと「すべて選択」）を、今の状態に合わせて更新します。
  * 選択やチェック、接続状態が変わったときは、個別の更新関数ではなくこれを呼びます。
- * （updateActionAvailability がチェック数を数えて一括ボタンも更新するため、ここでは別に呼ばない）
  * @param {object} app
  */
 export function refreshActionPanel(app) {
@@ -931,168 +881,42 @@ export function refreshActionPanel(app) {
   updateActionAvailability(app);
 }
 
+/** 操作のバー（TelopActionBar.vue）に出すもの・押せるものを決めます（決め方は computeActionPanel）。 */
 export function updateActionAvailability(app) {
-  const renderOnline = app.state.renderChannelOnline !== false;
   const sessionActive = !!app.state.isDisplaySessionActive;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : sessionActive;
-  const assetChecked = app.state.isDisplayAssetChecked === true;
-  const assetAvailable = app.state.displayAssetAvailable !== false;
   const selection = app.state.selectedRowData;
-  const checkedCount = getBatchSelectionCount(app);
-  const hasBatchSelection = displayOnline && checkedCount > 0;
-  const channelAligned = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
-  const mode =
-    !assetAvailable && assetChecked
-      ? "inactive"
-      : !displayOnline
-        ? "inactive"
-        : hasBatchSelection
-          ? "multi"
-          : selection
-            ? "single"
-            : "idle";
-
-  setActionPanelMode(app, mode);
-
-
-  app.dom.actionButtons.forEach((button) => {
-    if (button) button.disabled = true;
-  });
-  // 初期状態: 両方のボタンを非表示に設定（後で条件に応じて表示/非表示を切り替える）
-  if (app.dom.clearButton) {
-    app.dom.clearButton.hidden = true;
-  }
-  if (app.dom.actionButtons[0]) {
-    app.dom.actionButtons[0].hidden = true;
-  }
-  if (!app.dom.selectedInfo) {
-    updateBatchButtonVisibility(app, checkedCount);
-    return;
-  }
-  if (assetChecked && !assetAvailable) {
-    app.dom.selectedInfo.textContent = "ディスプレイのページ（display.html）が見つかりません";
-    updateBatchButtonVisibility(app, 0);
-    return;
-  }
-  if (!renderOnline) {
-    app.dom.selectedInfo.textContent = "ディスプレイの画面との接続が切れています";
-    updateBatchButtonVisibility(app, 0);
-    return;
-  }
-  if (!sessionActive) {
-    app.dom.selectedInfo.textContent = "ディスプレイが接続されていません";
-    updateBatchButtonVisibility(app, checkedCount);
-    return;
-  }
-  if (!channelAligned) {
-    const summary = typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "";
-    app.dom.selectedInfo.textContent = summary
-      ? `ディスプレイは${summary}に固定されています。`
-      : "ディスプレイの日程が未確定です";
-    updateBatchButtonVisibility(app, 0);
-    return;
-  }
-  if (hasBatchSelection) {
-    app.dom.selectedInfo.textContent = `${checkedCount}件の質問を選択中`;
-    updateBatchButtonVisibility(app, checkedCount);
-    return;
-  }
-  // 現在送出中の質問を取得
   const nowShowing = app.state.renderState?.nowShowing || app.state.displaySession?.nowShowing || null;
-  const nowShowingUid = nowShowing && typeof nowShowing.uid !== "undefined" ? String(nowShowing.uid || "").trim() : "";
-  const hasNowShowing = !!nowShowingUid;
-  
-  if (!selection) {
-    // 何も選択していない時
-    if (hasNowShowing) {
-      // 何かを送出している場合は、送出クリアボタンを表示
-    app.dom.selectedInfo.textContent = "行を選択してください";
-      if (app.dom.clearButton) {
-        app.dom.clearButton.hidden = false;
-        const canClear = assetAvailable && displayOnline;
-        app.dom.clearButton.disabled = !canClear;
-      }
-      // 送出ボタンは非表示
-      if (app.dom.actionButtons[0]) {
-        app.dom.actionButtons[0].hidden = true;
-      }
-    } else {
-      // 何も送出していない場合は、無効状態の送出ボタンを表示
-      app.dom.selectedInfo.textContent = "行を選択してください";
-      if (app.dom.clearButton) {
-        app.dom.clearButton.hidden = true;
-      }
-      if (app.dom.actionButtons[0]) {
-        app.dom.actionButtons[0].hidden = false;
-        app.dom.actionButtons[0].disabled = true;
-      }
-    }
-    updateBatchButtonVisibility(app, checkedCount);
-    return;
-  }
-
-  // 選択中の質問のUID
-  const selectedUid = String(selection.uid || "").trim();
-  const isSelectedNowShowing = hasNowShowing && selectedUid === nowShowingUid;
-
-  app.dom.actionButtons.forEach((button) => {
-    if (button) button.disabled = false;
+  const channelAligned = typeof app.hasChannelMismatch === "function" ? !app.hasChannelMismatch() : true;
+  telopControlsState.action = computeActionPanel({
+    assetChecked: app.state.isDisplayAssetChecked === true,
+    assetAvailable: app.state.displayAssetAvailable !== false,
+    renderOnline: app.state.renderChannelOnline !== false,
+    sessionActive,
+    displayOnline: typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : sessionActive,
+    channelAligned,
+    channelSummary:
+      !channelAligned && typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "",
+    checkedCount: getBatchSelectionCount(app),
+    selection: selection
+      ? {
+          uid: String(selection.uid || "").trim(),
+          name: formatOperatorName(selection.name) || "—",
+          isAnswered: !!selection.isAnswered
+        }
+      : null,
+    nowShowingUid: nowShowing && typeof nowShowing.uid !== "undefined" ? String(nowShowing.uid || "").trim() : ""
   });
-  
-  if (isSelectedNowShowing) {
-    // 送出中のものを選択した場合: 送出クリアボタンを表示
-    if (app.dom.clearButton) {
-      app.dom.clearButton.hidden = false;
-      const canClear = assetAvailable && displayOnline;
-      app.dom.clearButton.disabled = !canClear;
-    }
-    // 送出ボタンは非表示
-    if (app.dom.actionButtons[0]) {
-      app.dom.actionButtons[0].hidden = true;
-    }
-  } else {
-    // 送出していないものを選択した場合: 送出ボタンを表示
-    if (app.dom.actionButtons[0]) {
-      app.dom.actionButtons[0].hidden = false;
-      app.dom.actionButtons[0].disabled = !!selection.isAnswered;
-    }
-    // 送出クリアボタンは非表示
-    if (app.dom.clearButton) {
-      app.dom.clearButton.hidden = true;
-    }
-  }
-  
-  if (app.dom.actionButtons[1]) app.dom.actionButtons[1].disabled = !selection.isAnswered;
-  const safeName = formatOperatorName(selection.name) || "—";
-  app.dom.selectedInfo.textContent = `選択中: ${safeName}`;
-  updateBatchButtonVisibility(app, checkedCount);
 }
 
-export function updateBatchButtonVisibility(app, providedCount) {
-  if (!app.dom.batchUnanswerBtn) return;
-  const displayOnline = typeof app.isDisplayOnline === "function" ? app.isDisplayOnline() : !!app.state.isDisplaySessionActive;
-  const assetAvailable = app.state.displayAssetAvailable !== false;
-  const assetChecked = app.state.isDisplayAssetChecked === true;
-  const checkedCount = displayOnline ? providedCount ?? getBatchSelectionCount(app) : 0;
-  const disabled = assetChecked && !assetAvailable;
-  app.dom.batchUnanswerBtn.disabled = disabled || !displayOnline || checkedCount === 0;
-}
-
+/** 全選択のチェック（TelopSelectAll.vue）を、一覧のチェックに合わせます。 */
 export function syncSelectAllState(app) {
-  if (!app.dom.selectAllCheckbox) return;
   const checkboxes = Array.from(app.dom.cardsContainer?.querySelectorAll(".row-checkbox") || []);
   const total = checkboxes.length;
-  if (total === 0) {
-    app.dom.selectAllCheckbox.checked = false;
-    app.dom.selectAllCheckbox.indeterminate = false;
-    return;
-  }
-  let checked = 0;
-  checkboxes.forEach((checkbox) => {
-    if (checkbox instanceof HTMLInputElement && checkbox.checked) checked += 1;
-  });
-  app.dom.selectAllCheckbox.checked = checked === total;
-  app.dom.selectAllCheckbox.indeterminate = checked > 0 && checked < total;
+  const checked = checkboxes.filter((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked).length;
+  telopControlsState.selectAll = {
+    checked: total > 0 && checked === total,
+    indeterminate: checked > 0 && checked < total
+  };
 }
 
 function encodeCsvValue(value) {
@@ -1201,7 +1025,7 @@ function buildNormalQuestionFilename({ scope, answered, eventId, scheduleId }) {
 }
 
 function exportNormalQuestionsCsv(app, { answered }) {
-  const scope = app?.dom?.exportScopeSelect?.value === "event" ? "event" : "schedule";
+  const scope = telopControlsState.exportScope === "event" ? "event" : "schedule";
   const allQuestions = Array.isArray(app?.state?.allQuestions) ? app.state.allQuestions : [];
   const normalQuestions = allQuestions.filter((item) => !isPickUpQuestion(item));
   const selectedSchedule = resolveNormalScheduleKey(app);

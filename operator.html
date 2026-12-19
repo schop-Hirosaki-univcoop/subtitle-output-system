@@ -297,61 +297,12 @@
                         </div>
                         <!-- 全選択は一覧に対する操作なので、一覧の側に置く -->
                         <div class="module-actions">
-                          <label class="chk">
-                            <input id="op-select-all-checkbox" type="checkbox">
-                            全選択
-                          </label>
+                          <!-- Vue: TelopSelectAll.vue -->
+                          <div id="op-telop-select-all-root" class="vue-contents"></div>
                         </div>
                       </div>
-                      <!-- 帯：送出の状況・ジャンル・質問種別。ときどきしか使わない CSV の出力はたたむ -->
-                      <div id="op-controls-panel" class="op-band" role="group" aria-label="送出の状況と絞り込み">
-                        <div class="status-bar" role="group" aria-label="送出状況">
-                          <div class="render-indicator" title="OnAir 状態">
-                            <span id="op-render-lamp" class="lamp" aria-hidden="true"></span>
-                            <span id="op-render-phase" class="lamp-label">-</span>
-                          </div>
-                          <div class="render-summary" id="op-render-summary">
-                            <div class="render-line">
-                              <span class="label">オンエア:</span>
-                              <span id="op-render-title" class="text-strong">—</span>
-                            </div>
-                            <div id="op-render-question" class="text-soft">—</div>
-                            <div id="op-render-updated" class="text-meta">—</div>
-                          </div>
-                        </div>
-                        <div class="tab-group tab-group--genre">
-                          <span class="tab-group__label">ジャンル</span>
-                          <div id="op-genre-tab-buttons" class="genre-tabs" role="tablist" aria-label="ジャンル">
-                            <button class="genre-tab-button active" data-genre="all" role="tab" aria-selected="true">すべて</button>
-                            <button class="genre-tab-button" data-genre="学び" role="tab" aria-selected="false">学び</button>
-                            <button class="genre-tab-button" data-genre="活動" role="tab" aria-selected="false">活動</button>
-                            <button class="genre-tab-button" data-genre="暮らし" role="tab" aria-selected="false">暮らし</button>
-                            <button class="genre-tab-button" data-genre="食・スポット" role="tab" aria-selected="false">食・スポット</button>
-                            <button class="genre-tab-button" data-genre="移動・季節" role="tab" aria-selected="false">移動・季節</button>
-                            <button class="genre-tab-button" data-genre="その他" role="tab" aria-selected="false">その他</button>
-                          </div>
-                        </div>
-                        <div class="tab-group tab-group--sub">
-                          <span class="tab-group__label">質問種別</span>
-                          <div id="op-sub-tab-buttons" class="sub-tabs" role="tablist" aria-label="質問種別">
-                            <button class="sub-tab-button active" data-sub-tab="all" role="tab" aria-selected="true">すべて</button>
-                            <button class="sub-tab-button" data-sub-tab="normal" role="tab" aria-selected="false">通常質問</button>
-                            <button class="sub-tab-button" data-sub-tab="puq" role="tab" aria-selected="false">Pick Up Question</button>
-                          </div>
-                        </div>
-                        <details class="op-band__more">
-                          <summary class="btn btn-ghost btn-sm">CSV 出力</summary>
-                          <div class="op-band__menu">
-                            <label for="op-export-scope">出力範囲</label>
-                            <select id="op-export-scope" class="input">
-                              <option value="schedule">テロップ操作の日程</option>
-                              <option value="event">イベント全日程</option>
-                            </select>
-                            <button id="op-export-csv-unanswered" class="btn btn-ghost btn-sm" type="button">未回答CSV</button>
-                            <button id="op-export-csv-answered" class="btn btn-ghost btn-sm" type="button">回答済CSV</button>
-                          </div>
-                        </details>
-                      </div>
+                      <!-- 帯：送出の状況・ジャンル・質問種別・CSV 出力（Vue: TelopBand.vue） -->
+                      <div id="op-telop-band-root" class="vue-contents"></div>
                       <!-- 右サイドテロップ：日程ごとの設定。本番中はほとんど触らないので、表示中の文言の1行にたたんでおく -->
                       <section id="side-telop-panel" class="module module--secondary side-telop-panel" aria-labelledby="side-telop-title" tabindex="-1">
                         <div class="side-telop-panel__summary">
@@ -385,17 +336,8 @@
                           <div id="op-questions-cards" class="cards-list" aria-live="polite"></div>
                         </div>
                       </div>
-                      <!-- 選んだ質問の操作（送出・未回答へ戻す・原稿修正）は、一覧の下に置く -->
-                      <div id="op-action-panel" class="action-panel" hidden>
-                        <button id="op-btn-display" class="btn btn-primary" data-mode="single" disabled>送出</button>
-                        <button id="op-btn-clear" class="btn btn-danger" data-mode="any">送出クリア</button>
-                        <button id="op-btn-unanswer" class="btn" data-mode="single" disabled>未回答へ戻す</button>
-                        <button id="op-btn-edit" class="btn" data-mode="single" disabled>原稿修正</button>
-                        <span id="op-selected-info">行を選択してください</span>
-                        <div class="action-panel-right">
-                          <button id="op-btn-batch-unanswer" class="btn btn-ghost" data-mode="multi">選択項目を未回答へ戻す</button>
-                        </div>
-                      </div>
+                      <!-- 選んだ質問の操作（送出・送出クリア・未回答へ戻す・原稿修正）は、一覧の下に置く（Vue: TelopActionBar.vue） -->
+                      <div id="op-telop-actions-root" class="vue-contents"></div>
                     </section>
                   </main>
 

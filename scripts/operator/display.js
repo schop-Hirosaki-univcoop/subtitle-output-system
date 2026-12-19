@@ -1,6 +1,7 @@
 // display.js: テロップ表示画面への状態配信やレンダリング制御を担います。
 import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
 import { isPickUpQuestion } from "./question-list-model.js";
+import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 
 export function handleRenderUpdate(app, snapshot) {
   const rawSnapshotData = typeof snapshot?.val === "function" ? snapshot.val() : null;
@@ -24,11 +25,11 @@ export function handleRenderUpdate(app, snapshot) {
   app.lastUpdatedAt = updatedAt;
   redrawUpdatedAt(app);
   if (updatedAt > previous) {
-    app.dom.render.summary?.classList.add("is-updated");
-    app.dom.render.indicator?.classList.add("is-updated");
-    setTimeout(() => {
-      app.dom.render.summary?.classList.remove("is-updated");
-      app.dom.render.indicator?.classList.remove("is-updated");
+    // 帯（TelopBand.vue）の送出の状況を一瞬光らせる
+    telopControlsState.flash = true;
+    clearTimeout(app.renderFlashTimer);
+    app.renderFlashTimer = setTimeout(() => {
+      telopControlsState.flash = false;
     }, 800);
   }
   if (!app.renderTicker) {
@@ -156,54 +157,28 @@ function areNowShowingEqual(a, b) {
   );
 }
 
+const LAMP_BY_PHASE = { visible: "is-visible", showing: "is-showing", hiding: "is-showing", hidden: "is-hidden", error: "is-error" };
+
+/** 帯のランプと段階の文字を、ディスプレイの表示の段階に合わせます。 */
 export function setLamp(app, phase) {
-  if (!app.dom.render.lamp) return;
-  app.dom.render.lamp.className = "lamp";
-  switch (phase) {
-    case "visible":
-      app.dom.render.lamp.classList.add("is-visible");
-      break;
-    case "showing":
-    case "hiding":
-      app.dom.render.lamp.classList.add("is-showing");
-      break;
-    case "hidden":
-      app.dom.render.lamp.classList.add("is-hidden");
-      break;
-    case "error":
-      app.dom.render.lamp.classList.add("is-error");
-      break;
-    default:
-      app.dom.render.lamp.classList.add("is-hidden");
-      break;
-  }
-  if (app.dom.render.phase) {
-    app.dom.render.phase.textContent = phase || "-";
-  }
+  telopControlsState.lamp = LAMP_BY_PHASE[phase] || "is-hidden";
+  telopControlsState.phase = phase || "-";
 }
 
+/** 帯の「最後に更新した時刻（何秒前）」を書き直します。 */
 export function redrawUpdatedAt(app) {
-  if (!app.dom.render.updated) return;
   if (!app.lastUpdatedAt) {
-    app.dom.render.updated.textContent = "—";
+    telopControlsState.updated = "—";
     return;
   }
   const timeText = new Date(app.lastUpdatedAt).toLocaleTimeString("ja-JP", { hour12: false });
-  app.dom.render.updated.textContent = `${timeText}（${formatRelative(app.lastUpdatedAt)}）`;
+  telopControlsState.updated = `${timeText}（${formatRelative(app.lastUpdatedAt)}）`;
 }
 
+/** 30秒以上更新が無ければ、帯のランプを少し古く見せる（事故防止）。 */
 export function refreshStaleness(app) {
-  if (!app.dom.render.indicator) return;
-  if (!app.lastUpdatedAt) {
-    app.dom.render.indicator.classList.remove("is-stale");
-    return;
-  }
-  const age = Date.now() - app.lastUpdatedAt;
-  if (Number.isFinite(age) && age >= 30000) {
-    app.dom.render.indicator.classList.add("is-stale");
-  } else {
-    app.dom.render.indicator.classList.remove("is-stale");
-  }
+  const age = app.lastUpdatedAt ? Date.now() - app.lastUpdatedAt : 0;
+  telopControlsState.stale = Boolean(app.lastUpdatedAt) && Number.isFinite(age) && age >= 30000;
 }
 
 export function refreshRenderSummary(app) {
@@ -212,51 +187,28 @@ export function refreshRenderSummary(app) {
   renderNowShowingSummary(app, storedNow, phase);
 }
 
+/** 帯の「オンエア」の題と質問を書きます（ルビの HTML か、escape した文字）。 */
 function renderNowShowingSummary(app, now, phase = "") {
   const dictionaryEntries = Array.isArray(app.dictionaryEntries) ? app.dictionaryEntries : [];
-  const activeNow = now ? now : null;
-
-  if (!activeNow) {
-    if (app.dom.render.title) {
-      app.dom.render.title.textContent = "（送出なし）";
-    }
-    if (app.dom.render.question) {
-      app.dom.render.question.textContent = "";
-    }
+  if (!now) {
+    telopControlsState.titleHtml = "（送出なし）";
+    telopControlsState.questionHtml = "";
     return;
   }
-
-  const rawName = String(activeNow.name || "");
+  const rawName = String(now.name || "");
   const formattedName = formatOperatorName(rawName);
   const baseName = formattedName || rawName;
   const normalizedPickup = baseName.trim().toLowerCase().replace(/\s+/g, "");
-  const isPickup = activeNow.pickup === true || normalizedPickup === "pickupquestion";
-
-  if (app.dom.render.title) {
-    if (!baseName) {
-      app.dom.render.title.textContent = "—";
-    } else if (isPickup) {
-      const pickupDisplay = formattedName || baseName || "—";
-      const pickupHtml = renderRubyHtml(pickupDisplay, dictionaryEntries);
-      if (pickupHtml) {
-        app.dom.render.title.innerHTML = pickupHtml;
-      } else {
-        app.dom.render.title.textContent = pickupDisplay;
-      }
-    } else {
-      const nameHtml = renderRubyHtml(baseName, dictionaryEntries);
-      const safeName = nameHtml || escapeHtml(baseName);
-      app.dom.render.title.innerHTML = `ラジオネーム：${safeName}`;
-    }
+  const isPickup = now.pickup === true || normalizedPickup === "pickupquestion";
+  if (!baseName) {
+    telopControlsState.titleHtml = "—";
+  } else if (isPickup) {
+    const pickupDisplay = formattedName || baseName || "—";
+    telopControlsState.titleHtml = renderRubyHtml(pickupDisplay, dictionaryEntries) || escapeHtml(pickupDisplay);
+  } else {
+    const nameHtml = renderRubyHtml(baseName, dictionaryEntries);
+    telopControlsState.titleHtml = `ラジオネーム：${nameHtml || escapeHtml(baseName)}`;
   }
-
-  if (app.dom.render.question) {
-    const questionText = String(activeNow.question || "");
-    const questionHtml = renderRubyHtml(questionText, dictionaryEntries);
-    if (questionHtml) {
-      app.dom.render.question.innerHTML = questionHtml;
-    } else {
-      app.dom.render.question.textContent = questionText;
-    }
-  }
+  const questionText = String(now.question || "");
+  telopControlsState.questionHtml = renderRubyHtml(questionText, dictionaryEntries) || escapeHtml(questionText);
 }
