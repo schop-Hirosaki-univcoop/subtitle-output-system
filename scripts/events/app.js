@@ -64,6 +64,7 @@ import { EventPrintManager } from "./managers/print-manager.js";
 import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
 // consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
+import { GAS_ACTIONS } from "../shared/gas-actions.js";
 
 function extractTimePart(value) {
   const text = ensureString(value).trim();
@@ -430,7 +431,7 @@ export class EventAdminApp {
     this.backupInFlight = true;
     this.applyBackupRestoreState();
     try {
-      const result = await this.api.apiPost({ action: "backupRealtimeDatabase" });
+      const result = await this.api.apiPost({ action: GAS_ACTIONS.BACKUP_REALTIME_DATABASE });
       const timestamp = this.formatBackupTimestamp(result?.timestamp);
       const message = timestamp
         ? `最新のバックアップを作成しました（${timestamp}）。`
@@ -464,7 +465,7 @@ export class EventAdminApp {
     this.restoreInFlight = true;
     this.applyBackupRestoreState();
     try {
-      const result = await this.api.apiPost({ action: "restoreRealtimeDatabase" });
+      const result = await this.api.apiPost({ action: GAS_ACTIONS.RESTORE_REALTIME_DATABASE });
       const timestamp = this.formatBackupTimestamp(result?.timestamp);
       const message = timestamp
         ? `バックアップ（${timestamp}）を復元しました。`
