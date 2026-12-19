@@ -10,6 +10,7 @@
 - **css-rules.md**: CSS のルール - 相対単位・長さは 1rem × 2ⁿ・padding は V 2V・字は6つの大きさ・JS で作らない。`npm test` で確かめる。
 - **display-rules.md**: ディスプレイの決まり - display.html（OBS 33 のブラウザソース、16:9・セーフエリア 95%）だけの決まり。長さは vw、書体は源暎ゴシック、なめらかな縁取り、文字と縁取りの比 4.5 以上、文節で改行して長体と行数を決める、CSS でできることは CSS で。
 - **ui-conventions.md**: 画面の決まり - 追加のボタン（見出しの右の「〇〇を追加」からダイアログ）・「再読み込み」・「ディスプレイ」などの呼び方。
+- **vue-architecture.md**: Vue の作りの決まり - ディスプレイ以外は全部 Vue。置き場所（部品・状態・composable・services・lib）、状態は `reactive` のモジュール（Pinia なし）、パネルは状態で切り替え（vue-router なし）、Firebase と GAS は services、見た目は部品の `<style scoped>`、移し方。
 
 ## 関連ドキュメント
 
