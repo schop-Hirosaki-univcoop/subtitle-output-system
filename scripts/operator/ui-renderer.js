@@ -18,7 +18,7 @@ export class UIRenderer {
    * ディスプレイの状態、割り当て情報、ロックボタンの状態を更新します。
    */
   renderChannelBanner() {
-    const eventId = String(this.app.state?.activeEventId || "").trim();
+    const eventId = (this.app.state?.activeEventId || "");
     const shown = Boolean(eventId && this.app.isAuthorized);
     if (!shown) {
       channelBannerState.shown = false;

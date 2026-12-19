@@ -84,8 +84,8 @@ export class ContextManager {
         scheduleLabel: context.committedScheduleLabel
       }
     );
-    this.app.state.activeEventId = selectionConfirmed ? context.eventId || "" : "";
-    this.app.state.activeScheduleId = selectionConfirmed ? context.scheduleId || "" : "";
+    this.app.state.activeEventId = selectionConfirmed ? ensureString(context.eventId) : "";
+    this.app.state.activeScheduleId = selectionConfirmed ? ensureString(context.scheduleId) : "";
     this.app.state.activeEventName = selectionConfirmed ? context.eventName || "" : "";
     this.app.state.activeScheduleLabel = selectionConfirmed ? context.scheduleLabel || "" : "";
     this.app.state.selectionConfirmed = selectionConfirmed;

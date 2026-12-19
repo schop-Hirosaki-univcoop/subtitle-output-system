@@ -62,7 +62,7 @@ export class EventQuestionLinkManager {
       return;
     }
     const schedule = this.app.getSelectedSchedule();
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     if (!schedule || !eventId) {
       this.app.showAlert("日程を選択してください。");
       return;

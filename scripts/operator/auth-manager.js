@@ -109,7 +109,7 @@ export class AuthManager {
       this.app.setQuestionStatusEvent(null);
       this.app.rebuildScheduleMetadata();
       this.app.contextManager.applyContextToState();
-      this.app.questionSource.setEvent(String(this.app.state?.activeEventId || "").trim());
+      this.app.questionSource.setEvent((this.app.state?.activeEventId || ""));
       this.app.startQuestionStatusStream();
       this.app.startScheduleMetadataStreams();
       // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）

@@ -742,7 +742,7 @@ export class EventAdminApp {
   }
 
   confirmEventSelection({ reason = "event-confirm" } = {}) {
-    const eventId = ensureString(this.selectedEventId);
+    const eventId = this.selectedEventId;
     if (!eventId) {
       return false;
     }
@@ -827,7 +827,7 @@ export class EventAdminApp {
     if (this.displayUrlCopying) {
       return;
     }
-    const eventId = ensureString(this.selectedEventId);
+    const eventId = this.selectedEventId;
     if (!eventId) {
       this.announceDisplayUrlCopy(false);
       return;
@@ -913,7 +913,7 @@ export class EventAdminApp {
     }
 
     const assignment = this.firebaseManager.getAssignedScheduleFromPresence();
-    const committedId = ensureString(this.hostCommittedScheduleId);
+    const committedId = this.hostCommittedScheduleId;
     let targetScheduleId = committedId;
 
     if (!targetScheduleId && assignment?.scheduleId) {
@@ -940,7 +940,7 @@ export class EventAdminApp {
       return;
     }
 
-    if (schedule.id !== ensureString(this.selectedScheduleId)) {
+    if (schedule.id !== this.selectedScheduleId) {
       this.selectSchedule(schedule.id);
     }
 
@@ -1010,8 +1010,8 @@ export class EventAdminApp {
       batchIds: this.scheduleBatchSet,
       signedIn: Boolean(this.currentUser),
       hasEvent: Boolean(this.selectedEventId),
-      committedId: ensureString(this.hostCommittedScheduleId),
-      committedLabel: ensureString(this.hostCommittedScheduleLabel)
+      committedId: this.hostCommittedScheduleId,
+      committedLabel: this.hostCommittedScheduleLabel
     });
     schedulesPanelState.items = next.items;
     schedulesPanelState.selectedId = next.selectedId;
@@ -1310,7 +1310,7 @@ export class EventAdminApp {
   }
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
-    const scheduleId = ensureString(this.selectedScheduleId);
+    const scheduleId = this.selectedScheduleId;
     if (!scheduleId) {
       return false;
     }

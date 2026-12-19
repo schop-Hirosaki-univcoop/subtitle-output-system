@@ -56,7 +56,7 @@ export class EventScheduleConflictManager {
 
   /** 選択中のイベントに合わせて、割り当ての購読を張り替えます。 */
   syncSubscription() {
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     if (eventId === this.eventId) {
       this.refresh();
       return;
@@ -178,7 +178,7 @@ export class EventScheduleConflictManager {
    * @returns {Promise<"ok" | "conflict" | "no-display" | "error">}
    */
   async claim(scheduleId) {
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     const normalizedScheduleId = ensureString(scheduleId);
     if (!eventId || !normalizedScheduleId || !this.app.api) {
       return "error";
@@ -227,7 +227,7 @@ export class EventScheduleConflictManager {
    * @returns {Promise<boolean>}
    */
   async claimForNavigation(navigation) {
-    const scheduleId = ensureString(this.app.hostCommittedScheduleId);
+    const scheduleId = this.app.hostCommittedScheduleId;
     if (!scheduleId) {
       return true;
     }
@@ -310,7 +310,7 @@ export class EventScheduleConflictManager {
   }
 
   getPresenceEntries() {
-    const eventId = ensureString(this.app.selectedEventId);
+    const eventId = this.app.selectedEventId;
     const scheduleMap = new Map((this.app.schedules || []).map((schedule) => [schedule.id, schedule]));
     const selfUid = ensureString(this.app.currentUser?.uid);
     try {
@@ -454,7 +454,7 @@ export class EventScheduleConflictManager {
       this.setError("ディスプレイの日程がこのイベントの日程一覧に見つかりません。日程一覧を再読み込みしてください。");
       return false;
     }
-    if (ensureString(this.app.selectedScheduleId) !== schedule.id) {
+    if (this.app.selectedScheduleId !== schedule.id) {
       this.app.selectSchedule(schedule.id);
     }
     this.app.setHostCommittedSchedule(schedule.id, {

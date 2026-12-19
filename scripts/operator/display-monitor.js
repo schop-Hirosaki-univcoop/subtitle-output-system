@@ -107,14 +107,14 @@ export class DisplayMonitor {
 
   /** 選んでいるイベントが変わっていれば、セッションの購読を付け替えます */
   followActiveEvent() {
-    const eventId = String(this.state?.activeEventId || "").trim();
+    const eventId = (this.state?.activeEventId || "");
     if (eventId !== this.sessionEventId) this.startSessions();
   }
 
   /** 選んでいるイベントのセッションの購読を（付け直して）始めます */
   startSessions() {
     this.stopSessions();
-    const eventId = String(this.state?.activeEventId || "").trim();
+    const eventId = (this.state?.activeEventId || "");
     this.sessionEventId = eventId;
     if (!eventId) {
       this.state.displaySession = null;
@@ -156,7 +156,7 @@ export class DisplayMonitor {
     this.evaluate();
 
     // 日程の割り当ては、選んでいるイベントのものだけ
-    const eventId = String(this.state?.activeEventId || "").trim();
+    const eventId = (this.state?.activeEventId || "");
     const assignment = sessionAssignment(representative) || this.app.channelManager.getDisplayAssignment();
     this.state.channelAssignment =
       eventId && assignment && String(assignment.eventId || "").trim() === eventId ? assignment : null;
