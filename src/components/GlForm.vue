@@ -304,6 +304,8 @@
 
       <!-- 利用案内 -->
       <FormMeta :visible="formMetaVisible" id="gl-form-meta">
+        <!-- 送ったらフォームを隠すので、受け付けた知らせはここに出す -->
+        <p class="form-feedback" data-variant="success" role="status">{{ feedbackMessage }}</p>
         <p class="form-meta-line">送信完了後、運営からの案内をお待ちください。</p>
         <p class="form-meta-line">入力内容に誤りがあった場合は、案内元までご連絡ください。</p>
       </FormMeta>

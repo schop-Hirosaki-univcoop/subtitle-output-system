@@ -14,10 +14,7 @@
       v-if="feedbackMessage"
       :id="feedbackId"
       class="form-feedback"
-      :class="{
-        'form-feedback--success': feedbackType === 'success',
-        'form-feedback--error': feedbackType === 'error',
-      }"
+      :data-variant="feedbackType || undefined"
       role="alert"
       aria-live="polite"
     >
@@ -76,8 +73,6 @@ const computedButtonLabel = computed(() => {
   gap:var(--space-related);
   align-items:flex-start;
 }
-.form-feedback--success{color:var(--success);}
-.form-feedback--error{color:var(--danger);}
 @media (max-width: 32em) {
   .form-actions{ align-items:stretch; }
 }
