@@ -85,3 +85,120 @@ const actions = useSideTelopActions();
 const summary = computed(() => sideTelopSummary(state.entries, state.activeIndex));
 const selection = computed(() => sideTelopSelection(state.entries, state.selectedIndex));
 </script>
+
+<style scoped>
+.side-telop-panel__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-related);
+  min-width: 0;
+}
+.side-telop-panel__onair {
+  padding: var(--padding-tag);
+  border-radius: var(--radius-tag);
+  border: 0.0625rem solid var(--color-onair);
+  color: #ffb4ab;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.side-telop-panel__summary-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+}
+.side-telop-panel__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-related);
+}
+.side-telop-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-item);
+  flex-wrap: wrap;
+}
+.side-telop-panel__description {
+  margin: 0;
+  color: #dfe6fb;
+  line-height: 1.55;
+  font-size: 0.75rem;
+}
+.side-telop-panel__body {
+  margin: 0;
+  padding: var(--padding-surface);
+  border-radius: var(--radius-surface);
+  background: rgba(9, 12, 20, 0.45);
+  border: 0.0625rem solid rgba(255, 255, 255, 0.06);
+}
+.side-telop-item__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-item);
+}
+.side-telop-item__number {
+  font-weight: 700;
+  color: #a9d6ff;
+  font-size: 0.75rem;
+}
+.side-telop-item__text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.75rem;
+  line-height: 1.62;
+}
+.side-telop-item__activate {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-inner);
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  border: 0.0625rem solid rgba(62, 177, 255, 0.35);
+  color: #e8f6ff;
+  background: linear-gradient(120deg, rgba(62, 177, 255, 0.35), rgba(29, 203, 255, 0.15));
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.0078125em;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.side-telop-item.is-active .side-telop-item__activate,
+.side-telop-item.is-active .side-telop-item__activate:disabled {
+  opacity: 1;
+  border-color: rgba(248, 113, 113, 0.65);
+  background: linear-gradient(120deg, rgba(248, 113, 113, 0.32), rgba(239, 68, 68, 0.2));
+  color: #ffe4e6;
+}
+.side-telop-item__activate:hover:not(:disabled) {
+  transform: translateY(-0.0625rem);
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.25), 0 0 0 0.0625rem rgba(62, 177, 255, 0.4);
+  background: linear-gradient(120deg, rgba(62, 177, 255, 0.55), rgba(29, 203, 255, 0.25));
+}
+.side-telop-item__activate:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.22);
+}
+.side-telop-item__activate:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #c7d3e8;
+}
+.side-telop-empty {
+  margin: 0;
+  padding: var(--padding-surface);
+  color: #d7d9e3;
+  font-size: 0.75rem;
+}
+.side-telop-selection {
+  color: #b8c2d6;
+  font-size: 0.75rem;
+}
+</style>

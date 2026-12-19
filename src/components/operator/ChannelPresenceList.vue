@@ -14,3 +14,11 @@
 import PresenceGroups from "../PresenceGroups.vue";
 import { channelPresenceGroups as groups } from "../../operator/telop-view.js";
 </script>
+
+<style scoped>
+#op-channel-presence-empty{
+  margin:0;
+  font-size:0.75rem;
+  color:var(--muted);
+}
+</style>

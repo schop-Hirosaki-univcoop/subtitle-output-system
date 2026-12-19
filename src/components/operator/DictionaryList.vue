@@ -39,3 +39,17 @@ import { dictionaryView as state } from '../../operator/dictionary.js';
 
 const actions = useToolListsActions().dictionary;
 </script>
+
+<style scoped>
+.dictionary-toolbar{
+  display:flex;
+  align-items:center;
+  gap:var(--space-related);
+  padding:var(--padding-control);
+  border-radius:var(--radius-control);
+  border:0.0625rem solid rgba(80,124,194,.34);
+  background:linear-gradient(145deg, rgba(16,26,44,.8), rgba(10,18,32,.85));
+  box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.05);
+}
+.dictionary-count{ margin-left:auto; font-size:0.75rem; color:var(--muted); }
+</style>

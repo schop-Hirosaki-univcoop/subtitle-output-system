@@ -75,3 +75,70 @@ watch(
   { flush: 'post' }
 );
 </script>
+
+<style scoped>
+.log-stream::-webkit-scrollbar{
+  width:0.5rem;
+}
+.log-stream::-webkit-scrollbar-track{
+  background:rgba(10,16,26,.7);
+  border-radius:64rem;
+}
+.log-stream::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg, rgba(46,141,255,.5), rgba(30,200,255,.35));
+  border-radius:64rem;
+  border:0.125rem solid rgba(9,14,24,.9);
+}
+.log-stream::-webkit-scrollbar-thumb:hover{
+  background:linear-gradient(180deg, rgba(46,141,255,.7), rgba(30,200,255,.5));
+}
+.logs-body{ overflow:hidden; }
+.logs-body .log-stream{ flex:1 1 auto; }
+#op-logs-panel .logs-toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+}
+.logs-toolbar{ display:flex; gap:var(--space-related); align-items:center; flex-wrap:wrap; }
+#op-logs-panel #op-logs-stream-view{
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto;
+}
+#op-logs-panel #op-log-stream{
+  border-radius:var(--radius-surface);
+  border:0.0625rem solid rgba(78,122,188,.28);
+  background:rgba(8,14,26,.74);
+  padding:var(--padding-surface);
+  box-shadow:inset 0 0 0 0.0625rem rgba(255,255,255,.02);
+}
+.log-stream{
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background:linear-gradient(180deg, rgba(12,24,44,.82), rgba(8,18,32,.78));
+  color:#eaeef8;
+  border-radius:var(--radius-surface);
+  padding:var(--padding-surface);
+  min-height:16rem;
+  height:100%;
+  overflow:auto;
+  border:0.0625rem solid rgba(86,134,204,.32);
+  box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.03);
+}
+.log-line{ white-space:pre-wrap; line-height:1.5; padding:var(--padding-control); border-bottom:0.0625rem solid rgba(255,255,255,.06); }
+.log-line:last-child{ border-bottom:none; }
+.log-line.lvl-info{    border-left:0.25rem solid #64748b; }
+.log-line.lvl-success{ border-left:0.25rem solid #14b8a6; }
+.log-line.lvl-warn{    border-left:0.25rem solid #a78bfa; }
+.log-line.lvl-error{   border-left:0.25rem solid #ef4444; background:rgba(239,68,68,.05); }
+.log-line.lvl-debug{   border-left:0.25rem solid #94a3b8; opacity:.95; }
+#op-logs-panel .logs-toolbar{
+  gap:var(--space-related);
+}
+#op-logs-panel #op-logs-stream-view{
+  padding:0;
+  border:none;
+  border-radius:0;
+  background:none;
+  box-shadow:none;
+}
+</style>
