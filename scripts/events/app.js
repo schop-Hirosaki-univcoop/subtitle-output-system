@@ -19,7 +19,7 @@ import {
 import { createApiClient } from "../operator/api-client.js";
 import { normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
-import { shellState, syncShellState } from "../../src/events/shell-state.js";
+import { shellState, syncShellState, isScheduleSelectionCommitted } from "../../src/events/shell-state.js";
 import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
 import { schedulesPanelState, computeSchedulesPanel } from "../../src/events/schedules-panel-state.js";
 import { flowAlertState, ALERT_TONES } from "../../src/events/flow-alert.js";
@@ -150,6 +150,11 @@ export class EventAdminApp {
     this.navigationManager.pendingNavigationTarget = value;
   }
 
+  /** 日程を確定しているか（確定した日程と選んでいる日程から求める。別に持たない） */
+  get scheduleSelectionCommitted() {
+    return isScheduleSelectionCommitted(this.hostCommittedScheduleId, this.selectedScheduleId);
+  }
+
   get currentUser() {
     return this.authManager.currentUser;
   }
@@ -265,7 +270,6 @@ export class EventAdminApp {
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
-    this.scheduleSelectionCommitted = false;
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
@@ -853,7 +857,6 @@ export class EventAdminApp {
     const changed = previous !== normalized;
     if (changed) {
       this.eventSelectionCommitted = false;
-      this.scheduleSelectionCommitted = false;
       this.clearHostPresence();
     }
     if (changed) {
@@ -891,7 +894,6 @@ export class EventAdminApp {
     }
     if (!this.eventSelectionCommitted) {
       this.eventSelectionCommitted = true;
-      this.scheduleSelectionCommitted = false;
       // 前と同じ中身でも、在席を必ず送り直す（比べているのは firebaseManager の署名）
       this.firebaseManager.hostPresenceLastSignature = "";
     }
@@ -1097,10 +1099,6 @@ export class EventAdminApp {
       this.selectSchedule(schedule.id);
     }
 
-    if (ensureString(this.selectedScheduleId) === ensureString(this.hostCommittedScheduleId)) {
-      this.scheduleSelectionCommitted = true;
-    }
-
     if (this.navigationManager.canActivatePanel("operator", PANEL_CONFIG.operator)) {
       this.showPanel("operator");
     }
@@ -1145,7 +1143,6 @@ export class EventAdminApp {
     this.rememberLastScheduleTimeRange(selectedSchedule?.startAt, selectedSchedule?.endAt);
     if (changed) {
       this.tools.resetContext({ reason: "schedule-change" });
-      this.scheduleSelectionCommitted = false;
     }
     this.refreshSelectionViews();
     if (changed) {
@@ -2038,7 +2035,6 @@ export class EventAdminApp {
     this.hostCommittedScheduleId = "";
     this.hostCommittedScheduleLabel = "";
     this.eventSelectionCommitted = false;
-    this.scheduleSelectionCommitted = false;
     this.pendingNavigationTarget = "";
     this.clearPendingNavigationTimer();
     this.scheduleConflictManager.setSubmitting(false);
@@ -2063,7 +2059,6 @@ export class EventAdminApp {
       updateContext: false,
       force: true
     });
-    this.scheduleSelectionCommitted = true;
     if (this.tools?.syncOperatorContext) {
       this.tools
         .syncOperatorContext({ force: true, reason: "schedule-commit" })

@@ -766,12 +766,6 @@ export class EventFirebaseManager {
     this.app.hostCommittedScheduleId = normalizedId;
     this.app.hostCommittedScheduleLabel = normalizedId ? nextLabel : "";
     
-    if (normalizedId) {
-      this.app.scheduleSelectionCommitted = true;
-    } else {
-      this.app.scheduleSelectionCommitted = false;
-    }
-    
     // Firebase関連の処理
     if (force) {
       this.hostPresenceLastSignature = "";

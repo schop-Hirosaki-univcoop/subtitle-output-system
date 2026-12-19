@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { computeShellState } from "../src/events/shell-state.js";
+import { computeShellState, isScheduleSelectionCommitted } from "../src/events/shell-state.js";
 
 const base = {
   activePanel: "events",
@@ -63,4 +63,14 @@ test("ステップ：進み具合を示し、選んだ所までは押して戻�
   assert.equal(onTool.steps.some((step) => step.active), false);
   assert.equal(byId(onTool.sharedTools).dictionary.active, true);
   assert.equal(byId(onTool.sharedTools).dictionary.enabled, false, "今開いているツールは押せない");
+});
+
+test("日程の確定：確定した日程があり、選んでいる日程がそれと同じときだけ確定している", () => {
+  assert.equal(isScheduleSelectionCommitted("s1", "s1"), true);
+  assert.equal(isScheduleSelectionCommitted(" s1 ", "s1"), true);
+  // 確定したあとで別の日程を選んだ
+  assert.equal(isScheduleSelectionCommitted("s1", "s2"), false);
+  // まだ確定していない
+  assert.equal(isScheduleSelectionCommitted("", "s1"), false);
+  assert.equal(isScheduleSelectionCommitted("", ""), false);
 });

@@ -461,7 +461,6 @@ export class EventScheduleConflictManager {
       sync: true,
       force: true
     });
-    this.app.scheduleSelectionCommitted = true;
     const tools = this.app.tools;
     if (tools) {
       tools.prepareContextForSelection?.();
