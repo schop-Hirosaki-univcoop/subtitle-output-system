@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { toDraft, fromDraft, draftFaculty, draftLevel, draftOption, editFallback, syncFallbackFromRoot, suggestNextLabel, FACULTY_LEVEL_SUGGESTIONS } from "../src/events/faculty-draft.js";
-import { normalizeFacultyList } from "../scripts/events/tools/gl-faculty-utils.js";
+import { normalizeFacultyList } from "../src/lib/gl-faculty-utils.js";
 
 const saved = normalizeFacultyList([
   {

@@ -1,8 +1,9 @@
 // gl-utils.js: GLツール用のユーティリティ関数
 // gl-panel.js から分離（フェーズ2 段階1）
 
-import { formatDateTimeLocal } from "../helpers.js";
-import { ensureString } from "../../shared/text.js";
+import { formatDateTimeLocal } from "../../scripts/events/helpers.js";
+import { ensureString } from "../../scripts/shared/text.js";
+import { normalizeFacultyList } from "./gl-faculty-utils.js";
 
 // 定数
 export const ASSIGNMENT_VALUE_ABSENT = "__absent";
@@ -863,4 +864,56 @@ export function buildStaffPrintGroups(candidates) {
     current.members.push(entry);
   });
   return groups;
+}
+
+/**
+ * GL の募集設定（glIntake/events/{eventId}）を、画面で使う形にします。
+ * @param {object | null} raw
+ */
+export function normalizeGlConfig(raw) {
+  const config = raw && typeof raw === "object" ? raw : {};
+  const defaultTeams = sanitizeTeamList(config.defaultTeams || config.teams || []);
+  return {
+    slug: ensureString(config.slug),
+    faculties: normalizeFacultyList(config.faculties || []),
+    teams: defaultTeams,
+    defaultTeams,
+    scheduleTeams: normalizeScheduleTeamConfig(config.scheduleTeams || {}, defaultTeams),
+    schedules: normalizeScheduleConfig(config.schedules),
+    startAt: config.startAt || "",
+    endAt: config.endAt || "",
+    guidance: ensureString(config.guidance),
+    updatedAt: Number(config.updatedAt) || 0,
+    createdAt: Number(config.createdAt) || 0
+  };
+}
+
+/**
+ * GL 応募フォームの URL（?evt= にイベント）。
+ * @param {string} href 今のページの URL
+ * @param {string} slug
+ */
+export function buildGlFormUrl(href, slug) {
+  try {
+    const current = new URL(href);
+    const url = new URL("gl-form.html", `${current.origin}${current.pathname.replace(/[^/]*$/, "")}`);
+    url.searchParams.set("evt", slug);
+    return url.toString();
+  } catch {
+    return `gl-form.html?evt=${encodeURIComponent(slug)}`;
+  }
+}
+
+/**
+ * 応募者の、その日程の割り当て。日程ごとのものが無ければ、日程を問わないもの（古い形）。
+ * @param {Map<string, { schedules?: Map<string, object>, fallback?: object | null }>} assignments normalizeAssignmentSnapshot の結果
+ */
+export function getAssignmentForSchedule(assignments, glId, scheduleId) {
+  const entry = glId && assignments instanceof Map ? assignments.get(glId) : null;
+  if (!entry) return null;
+  const key = ensureString(scheduleId);
+  if (key && entry.schedules instanceof Map && entry.schedules.has(key)) {
+    return entry.schedules.get(key) || null;
+  }
+  return entry.fallback || null;
 }

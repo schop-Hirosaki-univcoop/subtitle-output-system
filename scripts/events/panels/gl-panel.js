@@ -1,12 +1,7 @@
-import {
-  onValue,
-  update,
-  push,
-  glIntakeFacultyCatalogRef
-} from "../../shared/firebase/client.js";
+import { onValue, glIntakeFacultyCatalogRef } from "../../shared/firebase/client.js";
 import { logError } from "../helpers.js";
 import { ensureString } from "../../shared/text.js";
-import { normalizeFacultyList } from "../tools/gl-faculty-utils.js";
+import { normalizeFacultyList } from "../../../src/lib/gl-faculty-utils.js";
 
 import {
   buildGlShiftTablePrintHtml,
@@ -14,14 +9,18 @@ import {
   formatPrintDateTimeRange,
   logPrintWarn
 } from "../../shared/print-utils.js";
-import { buildStaffPrintGroups } from "./gl-utils.js";
-// ユーティリティ関数と定数を gl-utils.js からインポート（フェーズ2 段階1）
-// 応募管理機能を gl-application-manager.js からインポート（フェーズ2 段階3）
-// 割り当て管理機能を gl-assignment-manager.js からインポート（フェーズ2 段階4）
-// 設定管理機能を gl-config-manager.js からインポート（フェーズ2 段階5）
-import { GlApplicationManager } from "./gl-application-manager.js";
-import { GlAssignmentManager } from "./gl-assignment-manager.js";
-import { GlConfigManager } from "./gl-config-manager.js";
+import { buildStaffPrintGroups } from "../../../src/lib/gl-utils.js";
+import {
+  watchGlConfig,
+  watchGlApplications,
+  watchGlAssignments,
+  saveGlConfig,
+  saveInternalApplication,
+  deleteInternalApplication,
+  applyGlAssignment
+} from "../../../src/services/gl-data.js";
+import { buildGlFormUrl, getAssignmentForSchedule } from "../../../src/lib/gl-utils.js";
+import { copyText } from "../../../src/events/clipboard.js";
 import { glApplicationsState, computeGlApplications } from "../../../src/events/gl-applications-state.js";
 import {
   glInternalStaffState,
@@ -50,9 +49,7 @@ import {
   buildRenderableSchedules,
   resolveEffectiveAssignmentValue,
   buildAcademicPathText
-} from "./gl-utils.js";
-
-// ユーティリティ関数は gl-utils.js に移行済み（フェーズ2 段階1）
+} from "../../../src/lib/gl-utils.js";
 
 export class GlToolManager {
   constructor(app) {
@@ -66,9 +63,6 @@ export class GlToolManager {
     this.assignments = new Map();
     this.loading = false;
     this.scheduleSyncPending = false;
-    // configUnsubscribeはGlConfigManagerに移行（フェーズ2 段階5）
-    // applicationsUnsubscribeはGlApplicationManagerに移行（フェーズ2 段階3）
-    // assignmentsUnsubscribeはGlAssignmentManagerに移行（フェーズ2 段階4）
     this.sharedFaculties = [];
     // GL リストのパネルを開いているときだけ、読み込んで描く（setPanelActive）
     this.panelActive = false;
@@ -78,40 +72,8 @@ export class GlToolManager {
     this.eventsUnsubscribe = this.app.stateManager.addEventListener((events) => this.handleEvents(events));
     
     
-    // GlApplicationManagerのインスタンスを作成（フェーズ2 段階3）
-    this.applicationManager = new GlApplicationManager({
-      onApplicationsLoaded: (applications) => {
-        this.loading = false;
-        this.applications = applications;
-        this.renderApplications();
-      },
-      getCurrentEventId: () => this.currentEventId,
-      getConfig: () => this.config,
-      getDefaultSlug: () => this.getDefaultSlug()
-    });
-    
-    // GlAssignmentManagerのインスタンスを作成（フェーズ2 段階4）
-    this.assignmentManager = new GlAssignmentManager({
-      onAssignmentsLoaded: (assignments) => {
-        this.assignments = assignments;
-        this.renderApplications();
-      },
-      getCurrentEventId: () => this.currentEventId,
-      getCurrentUser: () => this.app?.currentUser || null
-    });
-    
-    // GlConfigManagerのインスタンスを作成（フェーズ2 段階5）
-    this.configManager = new GlConfigManager({
-      onConfigLoaded: (config) => {
-        this.config = config;
-        this.fillConfigForm();
-        this.refreshSchedules();
-        this.renderApplications();
-      },
-      getCurrentEventId: () => this.currentEventId,
-      getDefaultSlug: () => this.getDefaultSlug(),
-      getAvailableSchedules: (options) => this.getAvailableSchedules(options)
-    });
+    // 購読を止める関数（attachListeners で始める）
+    this.stopListeners = [];
   }
 
   getAvailableSchedules({ includeConfigFallback = false } = {}) {
@@ -230,7 +192,12 @@ export class GlToolManager {
     glInternalStaffState.busy = true;
     glInternalStaffState.error = "";
     try {
-      await this.applicationManager.saveInternalApplication(result.data, editingId, this.applications);
+      const existing = this.applications.find((entry) => ensureString(entry.id) === ensureString(editingId)) || null;
+      await saveInternalApplication(this.currentEventId, {
+        data: result.data,
+        existing,
+        slug: ensureString(this.config?.slug) || this.getDefaultSlug()
+      });
       this.closeInternalStaffDialog();
       this.setApplicationsNotice(editingId ? "内部スタッフを更新しました。" : "内部スタッフを追加しました。", "success");
     } catch (error) {
@@ -259,7 +226,7 @@ export class GlToolManager {
       return;
     }
     try {
-      await this.applicationManager.deleteInternalApplication(id, this.assignments);
+      await deleteInternalApplication(this.currentEventId, id, this.assignments.get(id) || null);
       this.setApplicationsNotice("内部スタッフを削除しました。", "success");
     } catch (error) {
       logError("Failed to delete internal staff", error);
@@ -403,10 +370,16 @@ export class GlToolManager {
     const faculties = normalizeFacultyList(this.config?.faculties || []);
     glConfigState.busy = true;
     try {
-      await this.configManager.saveConfig(
-        { startAt: result.startAt, endAt: result.endAt, faculties, teamCount: result.teamCount, scheduleTeams },
-        this.config
-      );
+      await saveGlConfig(this.currentEventId, {
+        slug: this.getDefaultSlug(),
+        startAt: result.startAt,
+        endAt: result.endAt,
+        faculties,
+        teams,
+        scheduleTeams,
+        schedules: this.getAvailableSchedules({ includeConfigFallback: true }),
+        current: this.config
+      });
       if (!this.config || typeof this.config !== "object") {
         this.config = {};
       }
@@ -423,7 +396,12 @@ export class GlToolManager {
   /** GL 応募フォームの URL をコピーします。 */
   async copyFormUrl() {
     try {
-      await this.configManager.copyFormUrl();
+      if (!this.currentEventId) throw new Error("イベントを選択してください。");
+      const slug = this.getDefaultSlug();
+      if (!slug) throw new Error("イベントIDを取得できませんでした。");
+      if (!(await copyText(buildGlFormUrl(window.location.href, slug)))) {
+        throw new Error("応募URLのコピーに失敗しました。");
+      }
       this.setStatus("応募URLをコピーしました。", "success");
       glConfigState.copyAnnouncement = "GL応募フォームのURLをコピーしました。";
     } catch (error) {
@@ -548,12 +526,8 @@ export class GlToolManager {
   }
 
   detachListeners() {
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    this.configManager.unsubscribeConfig();
-    // GlApplicationManagerに委譲（フェーズ2 段階3）
-    this.applicationManager.unsubscribeApplications();
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    this.assignmentManager.unsubscribeAssignments();
+    this.stopListeners.forEach((stop) => stop());
+    this.stopListeners = [];
   }
 
   attachListeners() {
@@ -567,19 +541,27 @@ export class GlToolManager {
     }
     this.loading = true;
     this.renderApplications();
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    this.configManager.subscribeConfig(this.currentEventId);
-    // GlApplicationManagerに委譲（フェーズ2 段階3）
-    this.loading = true;
-    this.applicationManager.subscribeApplications(this.currentEventId);
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    this.assignmentManager.subscribeAssignments(this.currentEventId);
+    this.stopListeners = [
+      watchGlConfig(this.currentEventId, (config) => {
+        this.config = config;
+        this.fillConfigForm();
+        this.refreshSchedules();
+        this.renderApplications();
+      }),
+      watchGlApplications(this.currentEventId, (applications) => {
+        this.loading = false;
+        this.applications = applications;
+        this.renderApplications();
+      }),
+      watchGlAssignments(this.currentEventId, (assignments) => {
+        this.assignments = assignments;
+        this.renderApplications();
+      })
+    ];
   }
 
   applySharedCatalog(raw) {
-    // GlConfigManagerに委譲（フェーズ2 段階5）
-    const catalog = this.configManager.applySharedCatalog(raw);
-    this.sharedFaculties = catalog.faculties;
+    this.sharedFaculties = normalizeFacultyList(raw);
   }
 
   getConfigFaculties() {
@@ -777,8 +759,7 @@ export class GlToolManager {
   }
 
   getAssignmentForSchedule(glId, scheduleId) {
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    return this.assignmentManager.getAssignmentForSchedule(this.assignments, glId, scheduleId);
+    return getAssignmentForSchedule(this.assignments, glId, scheduleId);
   }
 
   /** 班割当の選択を変えたとき（GlApplications.vue から呼ぶ）。 */
@@ -791,7 +772,6 @@ export class GlToolManager {
   }
 
   async applyAssignment(glId, scheduleId, value) {
-    // GlAssignmentManagerに委譲（フェーズ2 段階4）
-    await this.assignmentManager.applyAssignment(glId, scheduleId, value);
+    await applyGlAssignment(this.currentEventId, { glId, scheduleId, value, user: this.app?.currentUser || null });
   }
 }

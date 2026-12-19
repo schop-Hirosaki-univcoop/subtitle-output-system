@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeFacultyList } from '../scripts/events/tools/gl-faculty-utils.js';
+import { normalizeFacultyList } from '../src/lib/gl-faculty-utils.js';
 
 test('normalizeFacultyList normalizes faculty list from array', () => {
   const source = [

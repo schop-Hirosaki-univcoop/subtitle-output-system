@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildStaffPrintGroups, GL_STAFF_PRINT_LABEL } from "../scripts/events/panels/gl-utils.js";
+import { buildStaffPrintGroups, GL_STAFF_PRINT_LABEL } from "../src/lib/gl-utils.js";
 
 test("班と運営待機の人だけを、学部ごとにまとめる", () => {
   const groups = buildStaffPrintGroups([

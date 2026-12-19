@@ -21,7 +21,7 @@ import {
   buildAssignmentOptionsForApplication,
   resolveEffectiveAssignmentValue,
   isApplicantAvailableForSchedule
-} from "../../scripts/events/panels/gl-utils.js";
+} from "../lib/gl-utils.js";
 
 export const GL_APPLICATIONS_KEY = Symbol("gl-applications-actions");
 

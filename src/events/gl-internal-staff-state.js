@@ -1,7 +1,7 @@
 // gl-internal-staff-state.js: GL リストの「内部スタッフを追加・編集」のダイアログ（GlInternalStaffDialog.vue）の状態です。
 // GlToolManager が開くときに中身を入れ、Vue が描きます。入力の確かめと保存する形づくりは、ここの関数で行う（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
-import { INTERNAL_GRADE_OPTIONS } from "../../scripts/events/panels/gl-utils.js";
+import { INTERNAL_GRADE_OPTIONS } from "../lib/gl-utils.js";
 import {
   ACADEMIC_CUSTOM_VALUE,
   emptyAcademicState,

@@ -147,7 +147,7 @@
 
 <script setup>
 import GlApplications from './GlApplications.vue';
-import { MAX_TEAM_COUNT } from '../../../scripts/events/panels/gl-utils.js';
+import { MAX_TEAM_COUNT } from '../../lib/gl-utils.js';
 import {
   glConfigState as state,
   useGlConfigActions,
