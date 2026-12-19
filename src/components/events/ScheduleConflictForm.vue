@@ -9,22 +9,14 @@
       <p id="flow-schedule-conflict-description" class="modal-helper">{{ description }}</p>
       <div class="modal-field">
         <h3 id="flow-schedule-conflict-presence-heading" class="modal-label">各オペレーターが開いている日程（参考）</h3>
-        <ul
-          v-if="state.presence.length"
+        <PresenceGroups
           id="flow-schedule-conflict-presence"
-          class="channel-presence-list"
           aria-labelledby="flow-schedule-conflict-presence-heading"
-        >
-          <li v-for="group in state.presence" :key="group.key" class="channel-presence-group">
-            <div class="channel-presence-group__label">{{ group.label }}</div>
-            <div class="channel-presence-group__names">
-              <span v-for="member in group.members" :key="member.key" class="channel-presence-group__name">
-                {{ member.name }}<span v-if="member.isSelf" class="channel-presence-self">自分</span>
-              </span>
-            </div>
-          </li>
-        </ul>
-        <p v-else id="flow-schedule-conflict-presence-empty" class="modal-helper" aria-live="polite">他のオペレーターの選択情報はありません。</p>
+          :groups="state.presence"
+          empty-id="flow-schedule-conflict-presence-empty"
+          empty-class="modal-helper"
+          empty-text="他のオペレーターの選択情報はありません。"
+        />
       </div>
       <fieldset id="flow-schedule-conflict-options" class="modal-field" aria-describedby="flow-schedule-conflict-description">
         <legend class="modal-label">対応を選んでください</legend>
@@ -65,6 +57,7 @@
 </template>
 
 <script setup>
+import PresenceGroups from "../PresenceGroups.vue";
 import { computed, inject } from "vue";
 import {
   SCHEDULE_CONFLICT_KEY,
