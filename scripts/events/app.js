@@ -1626,7 +1626,6 @@ export class EventAdminApp {
     this.activeDialog = element;
     this.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     element.removeAttribute("hidden");
-    document.body.classList.add("modal-open");
     const focusTarget = element.querySelector("[data-autofocus]") || element.querySelector("input, button, select, textarea");
     if (focusTarget instanceof HTMLElement) {
       requestAnimationFrame(() => focusTarget.focus());
@@ -1639,7 +1638,6 @@ export class EventAdminApp {
       element.setAttribute("hidden", "");
     }
     if (this.activeDialog === element) {
-      document.body.classList.remove("modal-open");
       const toFocus = this.lastFocused;
       this.activeDialog = null;
       this.lastFocused = null;

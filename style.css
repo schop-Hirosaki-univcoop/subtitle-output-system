@@ -146,6 +146,8 @@ body.op-theme::after{
   block-size:calc(var(--footer-clearance) + var(--footer-gap) + 4rem);
 }
 
+/* 画面の全体はスクロールさせない（中のパネル・一覧・チャットがそれぞれスクロールする）。
+   ダイアログやモバイルのパネルを開いても、後ろが動くことはない */
 body.events-page{
   overflow:hidden;
 }
@@ -168,8 +170,6 @@ body.op-theme::before{
   background-size:cover;
   will-change:transform;
 }
-
-body.modal-open{ overflow:hidden; }
 
 /* events 画面は、フッターの逃げの場所が要らない（画面いっぱいに使う） */
 body.events-page::after{ display:none; }
@@ -3302,9 +3302,6 @@ body.events-page .flow-stage-panel{
     align-items:center;
     justify-content:center;
     margin:calc(var(--space-related) * -1) calc(var(--space-related) * -1) var(--space-related) auto;
-  }
-  body.events-mobile-locked{
-    overflow:hidden;
   }
   .chat-scroll{
     flex:initial;

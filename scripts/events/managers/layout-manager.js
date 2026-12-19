@@ -249,10 +249,6 @@ export class EventLayoutManager {
       panel.setAttribute("data-mobile-open", "true");
       panel.setAttribute("aria-hidden", "false");
     }
-    const body = typeof document !== "undefined" ? document.body : null;
-    if (body) {
-      body.classList.add("events-mobile-locked");
-    }
     if (this.app.dom.mobileOverlay) {
       this.app.dom.mobileOverlay.removeAttribute("hidden");
     }
@@ -307,10 +303,6 @@ export class EventLayoutManager {
     }
     if (this.app.dom.mobileOverlay && !this.app.dom.mobileOverlay.hasAttribute("hidden")) {
       this.app.dom.mobileOverlay.setAttribute("hidden", "");
-    }
-    const body = typeof document !== "undefined" ? document.body : null;
-    if (body) {
-      body.classList.remove("events-mobile-locked");
     }
     (this.app.dom.mobileToggleButtons || []).forEach((button) => {
       if (button) {
