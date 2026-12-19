@@ -9,7 +9,7 @@ import {
   getNormalQuestionsByTokens
 } from "../../operator/firebase.js";
 import { ensureString, logError, formatDateTimeLocal } from "../helpers.js";
-import { normalizeDateInputValue } from "../schedule-calendar.js";
+import { normalizeDateInputValue } from "../../../src/events/schedule-dialog-state.js";
 import { generateShortId, normalizeKey } from "../../shared/admin-utils.js";
 import { buildScheduleCleanupUpdates } from "./event-cleanup.js";
 import {
