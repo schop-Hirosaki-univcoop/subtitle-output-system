@@ -63,10 +63,14 @@
       --side-telop-right-shadow: 0 0.55vw 1.35vw rgba(0, 0, 0, 0.5);
       --side-telop-right-accent: #114ba8;
       --side-telop-right-highlight: linear-gradient(120deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0));
-      /* 文字の色と縁取り：どの文字も同じものを使う */
+      /* 文字の色と縁取り：どの文字も同じものを使う。
+         縁取りは文字の外側に引くなめらかな線（-webkit-text-stroke）。線は文字の輪郭の内と外に半分ずつ描かれ、
+         内側は文字で隠れる（paint-order: stroke fill）ので、見える太さは線の幅の半分 */
       --telop-text: #f5f7ff;
-      --telop-outline: rgba(0,0,0,.6);
-      --telop-outline-diagonal: rgba(0,0,0,.5);
+      --telop-outline: rgba(0,0,0,.9);
+      --telop-stroke: 0.4vw;          /* 見える縁取り 0.2vw：ラジオネーム・ジャンル・サイドテロップ */
+      --telop-stroke-question: 0.6vw; /* 見える縁取り 0.3vw：質問文 */
+      --telop-stroke-ruby: 0.3vw;     /* 見える縁取り 0.15vw：ルビ */
     }
     /* 低負荷モード（?lowgpu=1 で body.low-gpu を付与） */
     .low-gpu {
@@ -89,6 +93,7 @@
       box-sizing: border-box;
       padding: var(--pad-y) var(--pad-x) var(--pad-y);
       color: #fff;
+      paint-order: stroke fill;  /* 縁取りの線を先に描き、その上に文字を描く（中の要素に受け継がれる） */
       font-family: "Noto Sans JP","Hiragino Sans","Meiryo",system-ui,sans-serif;
     }
 
@@ -121,10 +126,8 @@
       letter-spacing: .02em;
       line-height: 1.2;
       text-align: center;
-      text-shadow:
-        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
-        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline),
-        0 0 1vw rgba(0,234,255,.15);
+      -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
+      text-shadow: 0 0 1vw rgba(0,234,255,.15);
       transition: opacity .18s ease, transform .18s ease;
       transform-origin: center;
       overflow: visible;
@@ -203,11 +206,8 @@
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       font-weight: 700;
       letter-spacing: .01em;
+      -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
       text-shadow:
-        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
-        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline),
-        0.15vw 0.15vw 0 var(--telop-outline-diagonal), 0.15vw -0.15vw 0 var(--telop-outline-diagonal),
-        -0.15vw 0.15vw 0 var(--telop-outline-diagonal), -0.15vw -0.15vw 0 var(--telop-outline-diagonal),
         0 0 1vw rgba(0,234,255,.22),
         0 0 1.5vw rgba(255,42,109,.16);
       backdrop-filter: none;
@@ -393,12 +393,8 @@
       font-weight: 700;
       font-size: calc(90vw / 26);
       line-height: 1.2;
-      text-shadow:
-        0.2vw 0 0 rgba(0,0,0,.55), -0.2vw 0 0 rgba(0,0,0,.55),
-        0 0.2vw 0 rgba(0,0,0,.55),  0 -0.2vw 0 rgba(0,0,0,.55),
-        0.2vw 0.2vw 0 rgba(0,0,0,.45), 0.2vw -0.2vw 0 rgba(0,0,0,.45),
-        -0.2vw 0.2vw 0 rgba(0,0,0,.45), -0.2vw -0.2vw 0 rgba(0,0,0,.45),
-        0 0 1.6vw rgba(0,234,255,.18);
+      -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
+      text-shadow: 0 0 1.6vw rgba(0,234,255,.18);
       letter-spacing: .01em;
     }
     #radio-name::before{
@@ -429,9 +425,7 @@
       padding-right: 1vw;
       font-family: "源暎ゴシックP","Noto Sans JP",system-ui,sans-serif;
       border-right: 0.18vw solid rgba(255,255,255,.16);
-      text-shadow:
-        0.2vw 0 0 var(--telop-outline), -0.2vw 0 0 var(--telop-outline),
-        0 0.2vw 0 var(--telop-outline),  0 -0.2vw 0 var(--telop-outline);
+      -webkit-text-stroke: var(--telop-stroke) var(--telop-outline);
       margin-block: auto;
     }
     .genre-panel__label {
@@ -470,11 +464,8 @@
       line-break: strict;           /* 日本語の禁則寄り */
       overflow-wrap: anywhere;      /* 英数や句読点が続いても崩れにくく */
       color: var(--telop-text);
+      -webkit-text-stroke: var(--telop-stroke-question) var(--telop-outline);
       text-shadow:
-        0.3vw 0 0 rgba(0,0,0,.70),  -0.3vw 0 0 rgba(0,0,0,.70),
-        0 0.3vw 0 rgba(0,0,0,.70),   0 -0.3vw 0 rgba(0,0,0,.70),
-        0.3vw 0.3vw 0 rgba(0,0,0,.60), 0.3vw -0.3vw 0 rgba(0,0,0,.60),
-        -0.3vw 0.3vw 0 rgba(0,0,0,.60), -0.3vw -0.3vw 0 rgba(0,0,0,.60),
         0 0 1vw rgba(0,234,255,.22),
         0 0 1.5vw rgba(255,42,109,.16);
       -webkit-font-smoothing: antialiased;
@@ -522,10 +513,8 @@
     rt   {
       font-size: .5em; line-height: 1;
       color:#ffffff;
-      -webkit-text-stroke: 0.1vw rgba(0,0,0,.55);
-      text-shadow:
-        0.15vw 0 0 rgba(0,0,0,.45), -0.15vw 0 0 rgba(0,0,0,.45),
-        0 0.15vw 0 rgba(0,0,0,.45),  0 -0.15vw 0 rgba(0,0,0,.45);
+      -webkit-text-stroke: var(--telop-stroke-ruby) var(--telop-outline);
+      text-shadow: none;
     }
     /* 計測用クローンでは一切のモーションを無効化（高さだけ測る） */
     [data-probe],
