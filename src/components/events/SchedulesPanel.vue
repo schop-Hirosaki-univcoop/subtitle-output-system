@@ -4,7 +4,7 @@
     <div class="module-heading">
       <h2 id="schedule-admin-title">日程の管理</h2>
       <p class="module-description">
-        選択したイベントに紐づく日程を整理できます。日程を選択し、次のツールに引き継ぎます。<br>キーボードショートカット: <kbd>↑</kbd><kbd>↓</kbd> で日程を選択, <kbd>Space</kbd> か <kbd>Ctrl</kbd><span class="kbd-separator">/</span><kbd>⌘</kbd>+クリックで選択に追加, <kbd>A</kbd> で追加, <kbd>R</kbd> で再読み込み, <kbd>E</kbd> で編集, <kbd>Delete</kbd> で削除
+        選択したイベントに紐づく日程を整理できます。日程を選択し、次のツールに引き継ぎます。
       </p>
     </div>
     <div class="module-actions">

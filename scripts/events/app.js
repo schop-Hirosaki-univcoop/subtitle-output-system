@@ -3246,6 +3246,19 @@ export class EventAdminApp {
     }
   }
 
+  /** キーボード操作の一覧のダイアログを受け取ります（KeyboardHelpDialog.vue がマウントしたとき）。 */
+  registerKeyboardHelp(element) {
+    this.keyboardHelpDialog = element || null;
+    this.bindDialogDismiss(element);
+  }
+
+  /** キーボード操作の一覧を開きます（? かヘッダーのボタン）。 */
+  openKeyboardHelp() {
+    if (this.keyboardHelpDialog) {
+      this.openDialog(this.keyboardHelpDialog);
+    }
+  }
+
   bindDialogDismiss(element) {
     if (!element) return;
     element.addEventListener("click", (event) => {
@@ -3464,7 +3477,14 @@ export class EventAdminApp {
       target instanceof HTMLElement &&
       target.closest("input, textarea, select, [role='textbox'], [contenteditable=''], [contenteditable='true']");
 
-    // サイドバーボタンのキーボードショートカット（1-9）
+    // ? でキーボード操作の一覧を開く
+    if (!isFormField && !event.altKey && !event.ctrlKey && !event.metaKey && event.key === "?") {
+      event.preventDefault();
+      this.openKeyboardHelp();
+      return;
+    }
+
+    // パネルを開く番号キー（config.js の SHORTCUT_KEY_TO_PANEL）
     // 入力フィールドにフォーカスがある場合は無視
     if (!isFormField && !event.altKey && !event.ctrlKey && !event.metaKey) {
       const key = typeof event.key === "string" ? event.key : "";

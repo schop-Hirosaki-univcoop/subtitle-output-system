@@ -34,17 +34,17 @@ test('PANEL_CONFIG contains all panel configurations', () => {
   assert('logs' in PANEL_CONFIG);
 });
 
-test('SHORTCUT_KEY_TO_PANEL maps keys 1-2 and 4-9 to panels', () => {
-  assert.equal(SHORTCUT_KEY_TO_PANEL[1], 'events');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[2], 'schedules');
-  // 3 は参加者リストの廃止で空き番（他のキーの番号は変えない）
-  assert.equal(SHORTCUT_KEY_TO_PANEL[3], undefined);
-  assert.equal(SHORTCUT_KEY_TO_PANEL[4], 'gl');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[5], 'gl-faculties');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[6], 'operator');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[7], 'dictionary');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[8], 'pickup');
-  assert.equal(SHORTCUT_KEY_TO_PANEL[9], 'logs');
+test('SHORTCUT_KEY_TO_PANEL は画面に並ぶ順に 1〜8 を割り当てる', () => {
+  assert.deepEqual({ ...SHORTCUT_KEY_TO_PANEL }, {
+    1: 'events',
+    2: 'schedules',
+    3: 'operator',
+    4: 'gl',
+    5: 'gl-faculties',
+    6: 'dictionary',
+    7: 'pickup',
+    8: 'logs'
+  });
 });
 
 test('PANEL_STAGE_INFO contains all panel stage info', () => {

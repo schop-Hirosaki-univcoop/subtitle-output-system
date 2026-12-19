@@ -2,20 +2,25 @@
 // 外枠は Vue（src/components/events/）が描き、EventAdminApp は状態が変わったときに syncShellState を呼ぶだけにします。
 // 状態の決め方は computeShellState（Vue も DOM も使わない純粋な関数）にまとめ、テストします。
 import { reactive } from "vue";
+import { shortcutKeyForPanel } from "../../scripts/events/config.js";
 
-/** イベントを選んでから使うツール */
-export const EVENT_TOOLS = Object.freeze([
-  { id: "gl", label: "GLリスト", shortcut: "4" },
-  { id: "operator", label: "テロップ操作", shortcut: "6" }
-]);
+/** イベントを選んでから使うツール（番号キーは config.js の SHORTCUT_KEY_TO_PANEL） */
+export const EVENT_TOOLS = Object.freeze(
+  [
+    { id: "operator", label: "テロップ操作" },
+    { id: "gl", label: "GLリスト" }
+  ].map((tool) => ({ ...tool, shortcut: shortcutKeyForPanel(tool.id) }))
+);
 
 /** イベントを選ばなくても使えるツール（全体で共通のデータ） */
-export const SHARED_TOOLS = Object.freeze([
-  { id: "gl-faculties", label: "学部・学科設定", shortcut: "5" },
-  { id: "dictionary", label: "ルビ辞書", shortcut: "7" },
-  { id: "pickup", label: "Pick Up Question", shortcut: "8" },
-  { id: "logs", label: "操作ログ", shortcut: "9" }
-]);
+export const SHARED_TOOLS = Object.freeze(
+  [
+    { id: "gl-faculties", label: "学部・学科設定" },
+    { id: "dictionary", label: "ルビ辞書" },
+    { id: "pickup", label: "Pick Up Question" },
+    { id: "logs", label: "操作ログ" }
+  ].map((tool) => ({ ...tool, shortcut: shortcutKeyForPanel(tool.id) }))
+);
 
 /** ステップ表示（進み具合）。押すとそのパネルへ移る */
 export const STEPS = Object.freeze([
