@@ -23,9 +23,15 @@
       >
         {{ group }}
       </span>
-      <!-- チェックは DOM が持つ（まとめて未回答に戻す・全選択は questions.js が DOM を読む）。カードは UID で使い回すので消えない -->
+      <!-- チェックの状態は questionListState.checkedUids が持つ（まとめて未回答に戻す・全選択） -->
       <label class="q-check" :aria-label="statusText + 'の質問をバッチ選択'">
-        <input type="checkbox" class="row-checkbox" :data-uid="uid" />
+        <input
+          type="checkbox"
+          class="row-checkbox"
+          :data-uid="uid"
+          :checked="checked"
+          @change="emit('check', uid, $event.target.checked)"
+        />
         <span class="visually-hidden">選択</span>
       </label>
     </div>
@@ -58,9 +64,11 @@ const props = defineProps({
   isLive: { type: Boolean, default: false },
   isLoading: { type: Boolean, default: false },
   shouldFlash: { type: Boolean, default: false },
+  /** まとめて操作するためのチェック */
+  checked: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["click"]);
+const emit = defineEmits(["click", "check"]);
 const cardElement = ref(null);
 
 const statusText = computed(() => {

@@ -30,6 +30,7 @@ import { displaySessionSignature, VOLATILE_SESSION_KEYS } from "./display-sessio
 import { queryDom } from "./dom.js";
 import { createApiClient } from "./api-client.js";
 import { showToast } from "../../src/operator/toast-state.js";
+import { setAllChecked } from "../../src/operator/question-list-state.js";
 import * as Questions from "./questions.js";
 import { selectQuestionStatus } from "./question-list-model.js";
 import { resolveGenreLabel } from "./utils.js";
@@ -113,7 +114,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
   { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
   { element: "pickupRefreshButton", type: "click", handler: "fetchPickupQuestions" },
-  { element: "cardsContainer", type: "change", handler: "handleRowCheckboxChange" },
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
 ];
@@ -216,7 +216,6 @@ const MODULE_METHOD_GROUPS = [
       "handleDisplay",
       "handleUnanswer",
       "handleSelectAll",
-      "handleRowCheckboxChange",
       "exportUnansweredCsv",
       "exportAnsweredCsv",
       "handleBatchUnanswer",
@@ -819,11 +818,6 @@ export class OperatorApp {
         this.lockDisplayToCurrentSchedule({ takeover: true });
       });
     }
-    this.dom.cardsContainer?.addEventListener("change", (event) => {
-      if (event.target instanceof HTMLInputElement && event.target.classList.contains("row-checkbox")) {
-        this.refreshActionPanel();
-      }
-    });
     this.setupConfirmDialog();
   }
 
@@ -1062,7 +1056,7 @@ export class OperatorApp {
     // 帯の絞り込みと全選択を、初めの状態に戻す
     telopControlsState.subTab = "all";
     telopControlsState.genre = "";
-    telopControlsState.selectAll = { checked: false, indeterminate: false };
+    setAllChecked(false);
     this.refreshActionPanel();
     Logs.clearLogs();
     this.renderChannelBanner();

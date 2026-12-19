@@ -16,7 +16,9 @@
     :is-live="isLiveQuestion(card.question, state.live)"
     :is-loading="state.loadingUids.has(card.uid)"
     :should-flash="state.flashUid === card.uid"
+    :checked="state.checkedUids.has(card.uid)"
     @click="actions.select"
+    @check="actions.check"
   />
 </template>
 

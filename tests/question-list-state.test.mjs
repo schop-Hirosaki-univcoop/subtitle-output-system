@@ -2,7 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reactive, markRaw } from "vue";
 
-import { buildQuestionCards, visibleQuestions } from "../src/operator/question-list-state.js";
+import {
+  buildQuestionCards,
+  visibleQuestions,
+  setChecked,
+  setAllChecked,
+  keepVisibleChecks,
+  selectAllStateOf
+} from "../src/operator/question-list-state.js";
 import { createQuestionListController, settleLoadingUids } from "../src/operator/question-list-controller.js";
 import { normalizeLiveReference } from "../scripts/operator/question-list-model.js";
 
@@ -23,7 +30,8 @@ const freshState = () =>
     selectedUid: "",
     live: normalizeLiveReference(null),
     flashUid: "",
-    loadingUids: markRaw(new Set())
+    loadingUids: markRaw(new Set()),
+    checkedUids: markRaw(new Set())
   });
 
 function fakeApp(state = {}) {
@@ -108,4 +116,34 @@ test("質問の一覧：未回答に戻す操作が反映されたら、読み�
   const remaining = settleLoadingUids([question("q1", { 回答済: false }), question("q2", { 回答済: true })], uids, states);
   assert.deepEqual([...remaining], ["q2"]);
   assert.deepEqual([...uids], ["q2"]);
+});
+
+test("質問の一覧：チェックの付け外しと全選択。全選択の形（すべて・一部）", () => {
+  const state = freshState();
+  const { app, panelRefreshes } = fakeApp({ allQuestions: [question("q1"), question("q2")] });
+  const controller = controllerFor(app, state);
+  controller.refresh();
+  controller.check("q1", true);
+  assert.deepEqual([...state.checkedUids], ["q1"]);
+  assert.deepEqual(selectAllStateOf(state), { checked: false, indeterminate: true });
+  setAllChecked(true, state);
+  assert.deepEqual(selectAllStateOf(state), { checked: true, indeterminate: false });
+  setChecked("q2", false, state);
+  assert.deepEqual([...state.checkedUids], ["q1"]);
+  setAllChecked(false, state);
+  assert.deepEqual(selectAllStateOf(state), { checked: false, indeterminate: false });
+  assert.ok(panelRefreshes() >= 2);
+});
+
+test("質問の一覧：絞り込みで見えなくなった質問のチェックは外れる", () => {
+  const state = freshState();
+  const { app } = fakeApp({ allQuestions: [question("q1"), question("q2", { ジャンル: "暮らし" })] });
+  const controller = controllerFor(app, state);
+  controller.refresh();
+  setAllChecked(true, state);
+  app.state.currentGenre = "学び";
+  controller.refresh();
+  assert.deepEqual([...state.checkedUids], ["q1"]);
+  keepVisibleChecks(state);
+  assert.deepEqual([...state.checkedUids], ["q1"]);
 });

@@ -7,6 +7,12 @@ import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel } from "./utils.js";
 import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
+  questionListState,
+  setAllChecked,
+  setChecked,
+  selectAllStateOf
+} from "../../src/operator/question-list-state.js";
+import {
   isPickUpQuestion,
   belongsToChannelEvent,
   findQuestionForNowShowing,
@@ -628,20 +634,7 @@ export async function handleUnanswer(app) {
 
 /** 全選択（TelopSelectAll.vue から checked を受け取る） */
 export function handleSelectAll(app, checked) {
-  const isChecked = Boolean(checked);
-  app.dom.cardsContainer
-    ?.querySelectorAll(".row-checkbox")
-    .forEach((checkbox) => {
-      checkbox.checked = isChecked;
-    });
-  refreshActionPanel(app);
-}
-
-export function handleRowCheckboxChange(app, event) {
-  const target = event?.target;
-  if (!(target instanceof HTMLInputElement)) return;
-  if (!target.classList.contains("row-checkbox")) return;
-
+  setAllChecked(Boolean(checked));
   refreshActionPanel(app);
 }
 
@@ -659,17 +652,14 @@ export async function handleBatchUnanswer(app) {
   if (!(await ensureChannelAligned(app))) {
     return;
   }
-  const checkedBoxes = Array.from(app.dom.cardsContainer?.querySelectorAll(".row-checkbox:checked") || []);
-  if (checkedBoxes.length === 0) return;
-  
+  const checkedUids = [...questionListState.checkedUids];
+  if (checkedUids.length === 0) return;
+
   // 回答済の質問のみをフィルタリング（未回答のものはスキップ）
-  const answeredUids = checkedBoxes
-    .map((checkbox) => {
-      const uid = checkbox.dataset.uid;
-      const item = app.state.allQuestions.find((q) => String(q.UID) === uid);
-      return item && !!item["回答済"] ? uid : null;
-    })
-    .filter((uid) => uid !== null);
+  const answeredUids = checkedUids.filter((uid) => {
+    const item = app.state.allQuestions.find((q) => String(q.UID) === uid);
+    return Boolean(item && item["回答済"]);
+  });
   
   if (answeredUids.length === 0) {
     app.toast("選択された質問の中に、未回答に戻す対象（回答済みの質問）がありません。", "info");
@@ -690,10 +680,7 @@ export async function handleBatchUnanswer(app) {
   const reverted = await revertQuestionsToUnanswered(app, questions);
   if (!reverted) return;
   app.api.logAction("BATCH_UNANSWER", `Count: ${questions.length}`);
-  checkedBoxes.forEach((checkbox) => {
-    checkbox.checked = false;
-  });
-  telopControlsState.selectAll = { checked: false, indeterminate: false };
+  checkedUids.forEach((uid) => setChecked(uid, false));
   refreshActionPanel(app);
 }
 
@@ -844,14 +831,6 @@ async function resolvePreviousQuestion(app, nowShowing) {
   return { UID: uid, ピックアップ: isPickup };
 }
 
-function getBatchSelectionCount(app) {
-  const container = app.dom.cardsContainer;
-  if (!container) {
-    return 0;
-  }
-  return container.querySelectorAll(".row-checkbox:checked").length || 0;
-}
-
 /**
  * 操作パネル（送出・未回答に戻す・一括操作のボタンと「すべて選択」）を、今の状態に合わせて更新します。
  * 選択やチェック、接続状態が変わったときは、個別の更新関数ではなくこれを呼びます。
@@ -877,7 +856,7 @@ export function updateActionAvailability(app) {
     channelAligned,
     channelSummary:
       !channelAligned && typeof app.describeChannelAssignment === "function" ? app.describeChannelAssignment() : "",
-    checkedCount: getBatchSelectionCount(app),
+    checkedCount: questionListState.checkedUids.size,
     selection: selection
       ? {
           uid: String(selection.uid || "").trim(),
@@ -891,13 +870,7 @@ export function updateActionAvailability(app) {
 
 /** 全選択のチェック（TelopSelectAll.vue）を、一覧のチェックに合わせます。 */
 export function syncSelectAllState(app) {
-  const checkboxes = Array.from(app.dom.cardsContainer?.querySelectorAll(".row-checkbox") || []);
-  const total = checkboxes.length;
-  const checked = checkboxes.filter((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked).length;
-  telopControlsState.selectAll = {
-    checked: total > 0 && checked === total,
-    indeterminate: checked > 0 && checked < total
-  };
+  telopControlsState.selectAll = selectAllStateOf();
 }
 
 function encodeCsvValue(value) {
