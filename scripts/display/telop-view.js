@@ -1,6 +1,8 @@
 // telop-view.js: ディスプレイの質問のテロップ（ラジオネーム・ジャンル・質問）の表示とアニメーションです。
 // 何を出すかは now-showing.js が決め、ここは受け取った内容を画面に出すだけです。
 // 表示の段階（showing → visible、hiding → hidden）は reportRender で報告します（display-session.js）。
+// 質問文の行数と長体は question-fit.js が決めます（文字を入れたとき・フォントが読めたとき・画面の大きさが変わったとき）。
+import { createQuestionFitter } from "./question-fit.js";
 
 /**
  * @param {{
@@ -13,12 +15,30 @@
 export function createTelopView({ document, applyRuby, reportRender, logger }) {
   const radioNameEl = document.getElementById("radio-name");
   const questionEl = document.getElementById("question");
+  const questionTextEl = document.getElementById("question-text");
   const genrePanelEl = document.getElementById("genre-panel");
   const genreValueEl = document.getElementById("genre-label");
   const telopCanvas = document.getElementById("telop-canvas");
   const telopWrap = document.querySelector("#telop-canvas .telop-wrap");
   const nameTagEl = document.getElementById("name-tag");
   const window = document.defaultView;
+  const questionFitter = createQuestionFitter({ questionEl, textEl: questionTextEl });
+  /** 質問文を入れて、行数と長体を決める */
+  const setQuestion = (html) => {
+    questionTextEl.innerHTML = html;
+    questionFitter.fit();
+  };
+  // フォントが読めたあと・画面の大きさが変わったときは、測り直す
+  document.fonts?.addEventListener?.("loadingdone", () => questionFitter.fit());
+  if (typeof window.ResizeObserver === "function") {
+    let lastWidth = 0;
+    new window.ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width === lastWidth) return;
+      lastWidth = width;
+      questionFitter.fit();
+    }).observe(telopCanvas);
+  }
 
   // 初期状態は非表示に（データ到着まで）
   telopCanvas.classList.add("hidden");
@@ -103,7 +123,7 @@ export function createTelopView({ document, applyRuby, reportRender, logger }) {
         radioNameEl.textContent = "";
         genreValueEl.textContent = "";
         genrePanelEl.classList.add("is-empty");
-        questionEl.innerHTML = "";
+        setQuestion("");
         radioNameEl.classList.remove("no-label");
         prevName = "";
         prevQuestion = "";
@@ -178,7 +198,7 @@ export function createTelopView({ document, applyRuby, reportRender, logger }) {
     const genreText = (next.genre || "").trim();
     genreValueEl.textContent = genreText;
     genrePanelEl.classList.toggle("is-empty", !genreText);
-    questionEl.innerHTML = applyRuby(next.question || "");
+    setQuestion(applyRuby(next.question || ""));
   }
 
   async function fontsReady() {
@@ -285,7 +305,7 @@ export function createTelopView({ document, applyRuby, reportRender, logger }) {
       radioNameEl.textContent = name;
       genreValueEl.textContent = genre;
       genrePanelEl.classList.toggle("is-empty", !genre);
-      questionEl.innerHTML = applyRuby(question);
+      setQuestion(applyRuby(question));
       radioNameEl.classList.toggle("no-label", noLabel);
       showTelop(next);
     } else {
