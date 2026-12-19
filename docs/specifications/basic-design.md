@@ -468,10 +468,8 @@ operatorChat/
 - `ensureAdmin`: 管理者権限の確認
 - `fetchSheet`: スプレッドシートデータの取得
 - `lockDisplaySchedule`: ディスプレイの日程ロック
-- `saveScheduleRotation`, `clearScheduleRotation`: スケジュールローテーション管理
 - `logAction`: 操作ログの記録
 - `backupRealtimeDatabase`, `restoreRealtimeDatabase`: データバックアップ・復元
-- `whoami`: デバッグ用（現在の認証情報を返す）
 
 ## 7. エラーハンドリング
 
