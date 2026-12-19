@@ -1,10 +1,21 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 import vue from '@vitejs/plugin-vue';
+import { copyrightYears } from './tools/build/copyright-years.mjs';
+
+/** 各ページのフッター（ただの HTML）の %COPYRIGHT_YEARS% に年を入れる */
+function copyrightYearsPlugin() {
+  return {
+    name: 'copyright-years',
+    transformIndexHtml(html) {
+      return html.replaceAll('%COPYRIGHT_YEARS%', copyrightYears());
+    }
+  };
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), copyrightYearsPlugin()],
   
   // GitHub Pages 用のベースパス設定
   // リポジトリ名に合わせて設定

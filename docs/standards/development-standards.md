@@ -2957,53 +2957,11 @@ class FormValidationError extends Error {
 
 ---
 
-## Web Components
+## ヘッダーとフッター
 
-### カスタム要素の定義
-
-- **場所**: `scripts/shared/layout.js` に共通コンポーネントを定義
-- **命名**: `kebab-case`（例: `telop-header`, `telop-footer`）
-- **登録**: `customElements.define()` を使用
-- **重複登録の防止**: 登録前に `customElements.get()` で確認
-
-### カスタム要素の実装パターン
-
-```javascript
-class TelopHeader extends HTMLElement {
-  connectedCallback() {
-    if (this.dataset.initialized === "true") {
-      return;
-    }
-    this.dataset.initialized = "true";
-    // 初期化処理
-  }
-}
-
-if (!customElements.get("telop-header")) {
-  customElements.define("telop-header", TelopHeader);
-}
-```
-
-### スロットの使用
-
-- **スロット属性**: `slot="actions"`, `slot="meta"` などで子要素を配置
-- **例**:
-
-```html
-<telop-header tagline="Broadcast Subtitle Console" context-label="管理フロー">
-  <div slot="actions" class="flow-header-actions">
-    <!-- アクション要素 -->
-  </div>
-  <div slot="meta" class="flow-user-info">
-    <!-- メタ情報 -->
-  </div>
-</telop-header>
-```
-
-### アクセシビリティ
-
-- **ARIA 属性**: 必要に応じて `aria-label`, `role` などを設定
-- **セマンティック HTML**: 内部で適切な HTML 要素を使用
+- 各ページの HTML に、そのまま書きます（`<header class="op-header">`・`<footer class="site-footer">`）。JS で組み立てません（CSS のルール ④）
+- ページごとに違う操作（オペレーター画面のユーザー表示など）は、`.header-actions` の中の `.header-controls`・`.header-meta` に置きます
+- フッターの年は `%COPYRIGHT_YEARS%` と書き、`vite.config.js` がビルドのときに「2025 - 今年」を入れます
 
 ---
 

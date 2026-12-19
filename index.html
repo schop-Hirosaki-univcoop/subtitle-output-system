@@ -77,7 +77,15 @@
   </style>
 </head>
 <body class="op-theme flow-page access-guide-page">
-  <telop-header tagline="Subtitle Ops" context-label="Access Guide"></telop-header>
+  <!-- 共通のヘッダー -->
+  <header class="op-header">
+    <div class="header-inner">
+      <div class="brand-block" aria-label="Access Guide">
+        <span class="brand-mark">TELoP OPS</span>
+        <span class="brand-tagline">Subtitle Ops</span>
+      </div>
+    </div>
+  </header>
   <main class="access-guide-main">
     <section class="guide-card" aria-labelledby="access-guide-title">
       <h1 id="access-guide-title">アクセスのご案内</h1>
@@ -90,7 +98,10 @@
       </p>
     </section>
   </main>
-  <telop-footer year="2025"></telop-footer>
-  <script type="module" src="./scripts/shared/layout.js"></script>
+  <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
+  <footer class="site-footer">
+    <div class="credit-line">Created by <span class="credit-highlight">23schop Maruo Kyohei</span></div>
+    <div class="credit-line">© %COPYRIGHT_YEARS% Hirosaki Univ. Co-op. SCHOP</div>
+  </footer>
 </body>
 </html>

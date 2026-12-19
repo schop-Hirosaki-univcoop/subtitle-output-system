@@ -8,7 +8,6 @@
   <title>イベントコントロールセンターにログイン</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="./scripts/shared/layout.js"></script>
 </head>
 <body class="op-theme login-page">
   <noscript>
@@ -16,14 +15,30 @@
       このサービスを利用するにはブラウザの JavaScript を有効にしてください。
     </div>
   </noscript>
-  <telop-header tagline="Event Control" context-label="サインイン"></telop-header>
+  <!-- 共通のヘッダー -->
+  <header class="op-header">
+    <div class="header-inner">
+      <div class="brand-block" aria-label="サインイン">
+        <span class="brand-mark">TELoP OPS</span>
+        <span class="brand-tagline">Event Control</span>
+      </div>
+    </div>
+  </header>
 
   <!-- メインモジュール: Vueコンポーネントがマウントされるコンテナ -->
   <main class="single-main">
     <!-- Vueコンポーネント (LoginPage.vue) がここにマウントされます -->
   </main>
 
-  <telop-footer year="2025"></telop-footer>
+  <!-- 共通のフッター（年は vite.config.js がビルドのときに入れる） -->
+
+  <footer class="site-footer">
+
+    <div class="credit-line">Created by <span class="credit-highlight">23schop Maruo Kyohei</span></div>
+
+    <div class="credit-line">© %COPYRIGHT_YEARS% Hirosaki Univ. Co-op. SCHOP</div>
+
+  </footer>
 
   <script type="module" src="./src/main-login.js"></script>
 </body>
