@@ -55,10 +55,6 @@ export function queryDom() {
     pickupRefreshButton: resolve("pickup-refresh-button"),
     loadingOverlay: resolve("loading-overlay"),
     loadingText: resolve("loading-text"),
-    confirmDialog: resolve("confirm-dialog"),
-    confirmTitle: resolve("confirm-dialog-title"),
-    confirmMessage: resolve("confirm-dialog-message"),
-    confirmAcceptButton: resolve("confirm-accept-button"),
-    confirmCancelButton: resolve("confirm-cancel-button")
+    confirmDialog: resolve("confirm-dialog")
   };
 }

@@ -235,18 +235,8 @@
 
                   <div id="op-confirm-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-confirm-dialog-title" hidden>
                     <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <div class="modal-header">
-                        <h2 id="op-confirm-dialog-title">確認</h2>
-                      </div>
-                      <div class="modal-body">
-                        <p id="op-confirm-dialog-message"></p>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" id="op-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-                        <button type="button" class="btn btn-primary" id="op-confirm-accept-button">実行する</button>
-                      </div>
-                    </div>
+                    <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
+                    <div id="op-confirm-dialog-root" class="modal-panel"></div>
                   </div>
 
                 </div>
@@ -578,18 +568,8 @@
 
   <div id="flow-confirm-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="flow-confirm-dialog-title" hidden>
     <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 id="flow-confirm-dialog-title">確認</h2>
-      </div>
-      <div class="modal-body">
-        <p id="flow-confirm-dialog-message"></p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost" id="flow-confirm-cancel-button" data-dialog-dismiss="true">キャンセル</button>
-        <button type="button" class="btn btn-danger" id="flow-confirm-accept-button">実行する</button>
-      </div>
-    </div>
+    <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
+    <div id="flow-confirm-dialog-root" class="modal-panel"></div>
   </div>
 
   <div id="flow-internal-staff-registration-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="flow-internal-staff-registration-dialog-title" hidden>

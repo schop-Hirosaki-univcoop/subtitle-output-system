@@ -6,6 +6,7 @@ import { mountTelopControls } from "../../src/mount-telop-controls.js";
 import { mountSideTelop } from "../../src/mount-side-telop.js";
 import { mountLogs } from "../../src/mount-logs.js";
 import { mountChannelBanner } from "../../src/mount-channel-banner.js";
+import { mountConfirmDialog } from "../../src/mount-confirm-dialog.js";
 import { mountToasts } from "../../src/mount-toasts.js";
 
 // 埋め込み環境でも動作する OperatorApp を生成し、画面初期化を実行します。
@@ -22,6 +23,13 @@ mountSideTelop(app);
 mountLogs(app);
 // バナーの「オペレーターの選択状況」も Vue が描く
 mountChannelBanner(app);
+// 確認のダイアログの中身も Vue が描く（開閉は app.openConfirmDialog・finishConfirm）
+mountConfirmDialog({
+  idPrefix: "op",
+  state: app.confirmDialogState,
+  accept: () => app.finishConfirm(true),
+  cancel: () => app.finishConfirm(false)
+});
 // 知らせ（トースト）も Vue が描く
 mountToasts();
 
