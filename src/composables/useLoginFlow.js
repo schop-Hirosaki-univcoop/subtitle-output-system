@@ -47,23 +47,33 @@ function isFormField(target) {
   );
 }
 
+/**
+ * ログインの段階。
+ * - idle: ログインしていない（失敗のあとでログアウトされたときも）
+ * - signing-in: Google のログインとプリフライトの途中
+ * - signed-in: 済んで、ログイン状態が届くのを待っている（届いたら移動する）
+ * - failed: 失敗した（ログイン状態が届いても移動しない）
+ * - redirecting: イベント管理画面へ移動している
+ * @typedef {"idle" | "signing-in" | "signed-in" | "failed" | "redirecting"} LoginPhase
+ */
+
 export function useLoginFlow() {
-  const isBusy = ref(false);
+  /** @type {import('vue').Ref<LoginPhase>} */
+  const phase = ref("idle");
   const errorMessage = ref("");
-  const redirecting = ref(false);
-  const statusFlowActive = ref(false);
-  const statusDetail = ref(DEFAULT_STATUS_DETAIL);
-  const statusDetailIsError = ref(false);
+  /** 進み具合の文と、それがエラーか（文と色が食い違わないよう、1つに持つ） */
+  const detail = ref({ text: DEFAULT_STATUS_DETAIL, isError: false });
   const statusSteps = ref(createStatusSteps());
   let preflightPromise = null;
-  let preflightError = null;
   let unsubscribeAuth = null;
 
+  const isBusy = computed(() => phase.value === "signing-in");
   const buttonLabel = computed(() => (isBusy.value ? BUSY_LABEL : BUTTON_LABEL));
+  const statusDetail = computed(() => detail.value.text);
+  const statusDetailIsError = computed(() => detail.value.isError);
 
   function setStatusDetail(message, { isError = false } = {}) {
-    statusDetail.value = message || DEFAULT_STATUS_DETAIL;
-    statusDetailIsError.value = isError;
+    detail.value = { text: message || DEFAULT_STATUS_DETAIL, isError };
   }
 
   function activateStep(stepKey, message) {
@@ -78,14 +88,12 @@ export function useLoginFlow() {
   function startStatusFlow() {
     statusSteps.value = createStatusSteps();
     setStatusDetail(DEFAULT_STATUS_DETAIL);
-    statusFlowActive.value = true;
   }
 
   function markFlowError(message) {
     const step = failedStepOf(statusSteps.value);
     if (step) setStepState(statusSteps.value, step, "error");
     setStatusDetail(message, { isError: true });
-    statusFlowActive.value = false;
   }
 
   function handlePreflightProgress(progress) {
@@ -128,9 +136,8 @@ export function useLoginFlow() {
   }
 
   async function performLogin() {
-    isBusy.value = true;
+    phase.value = "signing-in";
     errorMessage.value = "";
-    preflightError = null;
     startStatusFlow();
     appendAuthDebugLog("login:perform-login:start");
 
@@ -155,6 +162,8 @@ export function useLoginFlow() {
       completeStep("transfer");
       await waitForVisualUpdate({ minimumDelay: 160 });
       setStatusDetail("ログイン情報を保存しました。アカウント状態を確認しています…");
+      // ここで段階を進める（この流れを待っているログイン状態の処理より先に、必ず signed-in になる）
+      phase.value = "signed-in";
       return context;
     })();
 
@@ -169,7 +178,7 @@ export function useLoginFlow() {
         { code: error?.code || null, message: error?.message || null },
         { level: "error" }
       );
-      preflightError = error;
+      phase.value = "failed";
       clearAuthTransfer();
       clearAuthPreflightContext();
       const isPreflightError = error instanceof AuthPreflightError;
@@ -181,7 +190,6 @@ export function useLoginFlow() {
       errorMessage.value = message.trim();
     } finally {
       preflightPromise = null;
-      isBusy.value = false;
     }
   }
 
@@ -198,14 +206,14 @@ export function useLoginFlow() {
   async function handleAuthStateChanged(user) {
     appendAuthDebugLog("login:handle-auth-state", { uid: user?.uid || null });
     if (!user) {
-      redirecting.value = false;
+      // ログインの途中（ポップアップの前など）なら段階はそのまま
+      if (phase.value !== "signing-in") phase.value = "idle";
       clearAuthTransfer();
       clearAuthPreflightContext();
-      preflightError = null;
       appendAuthDebugLog("login:handle-auth-state:cleared");
       return;
     }
-    if (redirecting.value) {
+    if (phase.value === "redirecting") {
       appendAuthDebugLog("login:handle-auth-state:already-redirecting");
       return;
     }
@@ -217,23 +225,20 @@ export function useLoginFlow() {
         return;
       }
     }
-    if (preflightError) {
-      appendAuthDebugLog(
-        "login:handle-auth-state:preflight-error-pending",
-        { message: preflightError?.message || null },
-        { level: "error" }
-      );
+    if (phase.value === "failed") {
+      appendAuthDebugLog("login:handle-auth-state:preflight-error-pending", { message: errorMessage.value || null }, { level: "error" });
       return;
     }
-    if (redirecting.value) return;
-    redirecting.value = true;
+    if (phase.value === "redirecting") return;
+    // この画面でログインした直後なら、移動の段階を見せてから移動する（すでにログインしていて開いたときはすぐ移動）
+    const showRedirectStep = phase.value === "signed-in";
+    phase.value = "redirecting";
     appendAuthDebugLog("login:redirect-to-events", { uid: user?.uid || null });
-    if (statusFlowActive.value) {
+    if (showRedirectStep) {
       activateStep("redirect", "イベント管理画面へ移動しています…");
       await waitForVisualUpdate({ minimumDelay: 200 });
       completeStep("redirect");
       await waitForVisualUpdate({ minimumDelay: 140 });
-      statusFlowActive.value = false;
     }
     goToEvents();
   }
