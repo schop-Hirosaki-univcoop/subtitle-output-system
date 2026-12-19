@@ -134,16 +134,16 @@
               <h2 id="flow-panel-operator-title" class="visually-hidden">テロップ操作</h2>
               <div id="operator-tool" class="embedded-tool" data-tool="operator">
                 <div class="embedded-tool__surface operator-embedded" data-operator-embed>
-                  <div id="op-loading-overlay" class="loading-overlay" aria-live="polite" hidden>
+                  <div id="op-loading-overlay" class="loading-overlay" aria-live="polite" :hidden="!telopLoader.visible">
                     <div class="loading-backdrop"></div>
                     <div class="loading-panel" role="status" aria-label="読み込み中">
                       <div class="spinner" aria-hidden="true"></div>
-                      <div class="loading-text"><span id="op-loading-text">初期化中…</span></div>
+                      <div class="loading-text"><span id="op-loading-text">{{ telopLoader.message }}</span></div>
                       <div class="loading-sub">数秒かかる場合があります</div>
                     </div>
                   </div>
 
-                  <main id="op-main-container" class="layout-grid" hidden>
+                  <main id="op-main-container" class="layout-grid" :hidden="!telopControlsState.shown">
                     <!-- 質問の一覧：上に送出の状況と絞り込みの帯・右サイドテロップ、下に選んだ質問の操作。一覧の幅をできるだけ広く取る -->
                     <section class="module module--primary" id="op-questions-panel" aria-labelledby="op-questions-title">
                       <div class="module-header">
@@ -270,6 +270,8 @@ import GlPanel from "../GlPanel.vue";
 import FacultiesPanel from "../FacultiesPanel.vue";
 import ChatPanel from "../ChatPanel.vue";
 import { layoutState, mobilePanelAttrs, mobileChatBadge } from "../../../events/layout-state.js";
+import { telopLoader } from "../../../operator/loader-state.js";
+import { telopControlsState } from "../../../operator/telop-controls-state.js";
 import { toggleMobilePanel, closeMobilePanel } from "../../../events/layout.js";
 import { chatUnreadCount, handleChatInteraction } from "../../../events/chat.js";
 import { activePanel, canUseFlowButton } from "../../../events/selection-state.js";

@@ -1,7 +1,7 @@
-// question-list-controller.js: OperatorApp の state から、質問の一覧の状態（question-list-state.js）に中身を入れます。
-// OperatorApp は Vue の外で state を書き換えるため、次の2つをきっかけに state を読み直します。
-// - app.questionListRefresh（questions.js の renderQuestions から呼ばれる）
-// - 一覧が読む状態の変化（src/operator/operator-state.js を見張る。ログアウトで初めに戻したときも含む）
+// question-list-controller.js: テロップ操作の状態（operator-state.js）から、質問の一覧の状態（question-list-state.js）に中身を入れます。
+// 次の2つをきっかけに読み直します。
+// - refreshQuestionList（送出の状態などが変わったとき。telop-context.js・render-monitor.js などが呼ぶ）
+// - 一覧が読む状態の変化（operator-state.js を見張る。ログアウトで初めに戻したときも含む）
 // 選んだ質問は state.selectedRowData に書き戻します（操作のバーは src/operator/telop-view.js が状態から求める）。
 import { nextTick, markRaw, watch } from "vue";
 import {
@@ -61,17 +61,25 @@ export function settleLoadingUids(questions, uids, states) {
   return new Set(uids);
 }
 
+/** 動いている一覧の「読み直す」（1つだけ） */
+let activeRefresh = null;
+
+/** 質問の一覧を読み直します（次の描画の前にまとめて1回） */
+export function refreshQuestionList() {
+  activeRefresh?.();
+}
+
 /**
- * @param {import('../../scripts/operator/app.js').OperatorApp} app
+ * @param {{ state: object, cardsContainer?: HTMLElement | null }} host state はテロップ操作の状態、cardsContainer は一覧の枠（外側を押したら選択を外す）
  * @param {{
- *   resolveNormalScheduleKey: (app: unknown) => string,
+ *   resolveNormalScheduleKey: () => string,
  *   loading: { uids: Set<string>, states: Map<string, { expectedAnswered: boolean, previousAnswered: boolean }> },
  *   state?: typeof questionListState,
  *   doc?: Document | null
- * }} deps questions.js の resolveNormalScheduleKey と loadingUids・loadingUidStates（Firebase を読むので外から渡す）
+ * }} deps telop-context.js の resolveNormalScheduleKey と、telop-actions.js の loadingUids・loadingUidStates
  */
 export function createQuestionListController(
-  app,
+  host,
   { resolveNormalScheduleKey, loading, state = questionListState, doc = globalThis.document ?? null }
 ) {
   let refreshQueued = false;
@@ -79,7 +87,7 @@ export function createQuestionListController(
 
   /** 選んでいる質問を最新の内容で state.selectedRowData に書き戻す（絞り込みで見えなくなったら選択を外す） */
   function syncSelection() {
-    const appState = app.state;
+    const appState = host.state;
     if (!appState) return;
     const uid = state.selectedUid;
     const visible = uid ? visibleQuestions(state).find((item) => String(item.UID) === uid) : null;
@@ -93,7 +101,7 @@ export function createQuestionListController(
 
   /** 送出した直後の質問を1回だけ光らせる（光らせたら印を消し、同じ質問をもう一度送出しても光るようにする） */
   function takeFlash() {
-    const appState = app.state;
+    const appState = host.state;
     const uid = appState?.lastDisplayedUid ? String(appState.lastDisplayedUid) : "";
     if (!uid) return;
     state.flashUid = uid;
@@ -103,18 +111,18 @@ export function createQuestionListController(
     });
   }
 
-  /** OperatorApp の state を読み直して一覧の状態に入れる */
+  /** テロップ操作の状態を読み直して一覧の状態に入れる */
   function refresh() {
-    const appState = app.state;
+    const appState = host.state;
     if (!appState) return;
     const allQuestions = Array.isArray(appState.allQuestions) ? appState.allQuestions : [];
-    // OperatorApp はレコードを直接書き換えるので、配列を作り直して Vue に伝える（中身はカードに渡す値で比べる）
+    // 配列を作り直して Vue に伝える（中身はカードに渡す値で比べる）
     state.questions = markRaw(allQuestions.slice());
     state.filter = {
       subTab: appState.currentSubTab || "all",
       genre: typeof appState.currentGenre === "string" ? appState.currentGenre.trim() : "",
       // テロップ操作パネルの日程を優先し、無ければ選んでいる日程
-      scheduleKey: resolveDisplayScheduleKey(appState.displaySession) || resolveNormalScheduleKey(app)
+      scheduleKey: resolveDisplayScheduleKey(appState.displaySession) || resolveNormalScheduleKey()
     };
     state.selectedUid = appState.selectedRowData ? String(appState.selectedRowData.uid || "") : "";
     state.live = normalizeLiveReference(appState.renderState?.nowShowing || appState.displaySession?.nowShowing || null);
@@ -135,14 +143,14 @@ export function createQuestionListController(
   }
 
   function clearSelection() {
-    if (!app.state) return;
+    if (!host.state) return;
     state.selectedUid = "";
-    app.state.selectedRowData = null;
+    host.state.selectedRowData = null;
   }
 
   /** カードを押したとき。選んでいるカードをもう一度押すと選択を外す */
   function select(uid) {
-    if (!app.state) return;
+    if (!host.state) return;
     const question = visibleQuestions(state).find((item) => String(item.UID) === uid);
     if (!question) return;
     if (state.selectedUid === uid) {
@@ -150,7 +158,7 @@ export function createQuestionListController(
       return;
     }
     state.selectedUid = uid;
-    app.state.selectedRowData = buildSelectedRowData(question);
+    host.state.selectedRowData = buildSelectedRowData(question);
   }
 
   /** カードのチェックを付け外ししたとき */
@@ -179,22 +187,22 @@ export function createQuestionListController(
   }
 
   function start() {
-    app.questionListRefresh = requestRefresh;
+    activeRefresh = requestRefresh;
     // renderQuestions を呼ばずに状態を変える経路もあるので、状態の変化も見張る
     stopWatching = watch(
       () => [...OBSERVED_STATE_KEYS.map((key) => operatorState[key]), operatorSession.pageContext],
       requestRefresh
     );
     refresh();
-    app.dom?.cardsContainer?.addEventListener("click", handleContainerClick);
+    host.cardsContainer?.addEventListener("click", handleContainerClick);
     doc?.addEventListener("keydown", handleKeydown);
   }
 
   function stop() {
     stopWatching?.();
     stopWatching = null;
-    if (app.questionListRefresh === requestRefresh) app.questionListRefresh = null;
-    app.dom?.cardsContainer?.removeEventListener("click", handleContainerClick);
+    if (activeRefresh === requestRefresh) activeRefresh = null;
+    host.cardsContainer?.removeEventListener("click", handleContainerClick);
     doc?.removeEventListener("keydown", handleKeydown);
   }
 

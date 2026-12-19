@@ -1,5 +1,5 @@
 // question-list-state.js: テロップ操作パネルの質問の一覧（QuestionList.vue）の状態です。
-// OperatorApp の state から中身を入れるのは question-list-controller.js、カードに渡す形を作るのは下の関数（Vue も DOM も使わない）。
+// テロップ操作の状態（operator-state.js）から中身を入れるのは question-list-controller.js、カードに渡す形を作るのは下の関数（Vue も DOM も使わない）。
 import { reactive, markRaw, inject } from "vue";
 import { formatOperatorName, resolveGenreLabel } from "../lib/operator-format.js";
 import {

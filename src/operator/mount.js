@@ -1,4 +1,4 @@
-// mount.js: オペレーター画面の Vue の部品を、OperatorApp に結び付けてマウントします。
+// mount.js: テロップ操作の Vue の部品を、events の画面に置いた場所にマウントします。
 // どの部品をどこに置き、どの操作を渡すかをここにまとめる。マウントの手順は src/mount.js。
 import QuestionList from "../components/QuestionList.vue";
 import DictionaryList from "../components/operator/DictionaryList.vue";
@@ -28,25 +28,26 @@ import { TELOP_CONTROLS_KEY } from "./telop-controls-state.js";
 import { SIDE_TELOP_KEY } from "./side-telop-state.js";
 import { LOGS_KEY } from "./logs-state.js";
 import { CHANNEL_BANNER_KEY } from "./channel-banner-state.js";
-import { resolveNormalScheduleKey, loadingUids, loadingUidStates } from "../../scripts/operator/questions.js";
+import { resolveNormalScheduleKey, switchSubTab, switchGenre } from "./telop-context.js";
+import { loadingUids, loadingUidStates, telopActions } from "./telop-actions.js";
+import { lockDisplayToCurrentSchedule } from "./display-lock.js";
+import { operatorState } from "./operator-state.js";
 import { dictionaryListActions, dictionaryDialogActions } from "./dictionary.js";
 import { logsActions } from "./logs.js";
 import { pickupActions, pickupListActions } from "./pickup.js";
-import * as Questions from "../../scripts/operator/questions.js";
 import { sideTelopActions } from "./side-telop.js";
 import { openQuestionEdit } from "./question-edit.js";
 
 /**
- * オペレーター画面の部品をすべてマウントします。OperatorApp の生成直後に呼ぶ（質問の一覧を取りこぼさないため）。
- * @param {import('../../scripts/operator/app.js').OperatorApp} app
+ * テロップ操作の部品をすべてマウントします（テロップ操作を始めるときに1回）。
  * @param {Document} doc
  * @returns {import('vue').App[]}
  */
-export function mountOperatorUi(app, doc = document) {
+export function mountOperatorUi(doc = document) {
   return [
-    mountQuestionList(app, doc),
-    ...mountToolLists(app, doc),
-    ...mountTelopControls(app, doc),
+    mountQuestionList(doc),
+    ...mountToolLists(doc),
+    ...mountTelopControls(doc),
     ...mountSideTelop(doc),
     // 操作ログ（枠の <section id="op-logs-panel"> は、パネルの切り替えが hidden で開閉するので残す）
     mountAt(doc, "op-logs-panel", LogsPanel, [
@@ -54,7 +55,7 @@ export function mountOperatorUi(app, doc = document) {
     ]),
     // バナー。利用者が明示的に押した「固定」は、表示中の割り当てを前提に引き継ぐ
     mountAt(doc, "op-channel-banner-root", ChannelBanner, [
-      [CHANNEL_BANNER_KEY, { lock: () => app.lockDisplayToCurrentSchedule({ takeover: true }) }]
+      [CHANNEL_BANNER_KEY, { lock: () => lockDisplayToCurrentSchedule({ takeover: true }) }]
     ]),
     // 質問の原稿を直すダイアログ（確認は events の画面の確認のダイアログを使う）
     mountAt(doc, "op-edit-dialog-root", QuestionEditDialog),
@@ -62,14 +63,14 @@ export function mountOperatorUi(app, doc = document) {
   ].filter(Boolean);
 }
 
-/** 質問の一覧。OperatorApp の state と結び付ける（question-list-controller.js） */
-function mountQuestionList(app, doc) {
-  const container = app.dom?.cardsContainer;
+/** 質問の一覧。テロップ操作の状態と結び付ける（question-list-controller.js） */
+function mountQuestionList(doc) {
+  const container = doc.getElementById("op-questions-cards");
   if (!container?.id) {
     console.warn("[Vue] 質問一覧のマウント先が見つかりません");
     return null;
   }
-  const controller = createQuestionListController(app, {
+  const controller = createQuestionListController({ state: operatorState, cardsContainer: container }, {
     resolveNormalScheduleKey,
     loading: { uids: loadingUids, states: loadingUidStates },
   });
@@ -81,7 +82,7 @@ function mountQuestionList(app, doc) {
 }
 
 /** ルビ辞書と Pick Up Question の一覧・操作のバー・ダイアログ */
-function mountToolLists(app, doc) {
+function mountToolLists(doc) {
   const actions = {
     dictionary: dictionaryListActions,
     pickup: pickupListActions
@@ -107,19 +108,8 @@ function mountToolLists(app, doc) {
 }
 
 /** テロップ操作パネルの帯・操作のバー・全選択 */
-function mountTelopControls(app, doc) {
-  const actions = {
-    switchSubTab: (value) => Questions.switchSubTab(app, value),
-    switchGenre: (value) => Questions.switchGenre(app, value),
-    exportUnanswered: () => Questions.exportUnansweredCsv(app),
-    exportAnswered: () => Questions.exportAnsweredCsv(app),
-    display: () => void Questions.handleDisplay(app),
-    clear: () => void Questions.clearNowShowing(app),
-    unanswer: () => void Questions.handleUnanswer(app),
-    edit: () => openQuestionEdit(),
-    batchUnanswer: () => void Questions.handleBatchUnanswer(app),
-    selectAll: (checked) => Questions.handleSelectAll(app, checked)
-  };
+function mountTelopControls(doc) {
+  const actions = { ...telopActions, switchSubTab, switchGenre, edit: () => openQuestionEdit() };
   return mountAll(
     doc,
     [

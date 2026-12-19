@@ -60,7 +60,7 @@ test("質問の一覧：カードに渡す値。ジャンルは「すべて」�
   assert.equal(buildQuestionCards([question("q1")], "学び")[0].genre, "");
 });
 
-test("質問の一覧：OperatorApp の state を読み、日程とタブで絞り込んで新しい順に並べる", () => {
+test("質問の一覧：テロップ操作の状態を読み、日程とタブで絞り込んで新しい順に並べる", () => {
   const state = freshState();
   const { app } = fakeApp({
     allQuestions: [question("q1"), question("q2"), question("q3", { __scheduleKey: "ev::s2" })]
