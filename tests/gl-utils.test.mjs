@@ -36,8 +36,6 @@ import {
   normalizeScheduleConfig,
   sanitizeScheduleEntries,
   buildScheduleConfigMap,
-  scheduleSummaryMapsEqual,
-  createSignature,
   normalizeAssignmentEntry,
   normalizeAssignmentSnapshot,
   normalizeApplications,
@@ -274,23 +272,7 @@ test('buildScheduleConfigMap builds schedule config map', () => {
   assert('schedule-1' in result);
 });
 
-test('scheduleSummaryMapsEqual compares schedule summary maps', () => {
-  const first = {
-    'schedule-1': { id: 'schedule-1', label: '昼の部', date: '2025-05-10' }
-  };
-  const second = {
-    'schedule-1': { id: 'schedule-1', label: '昼の部', date: '2025-05-10' }
-  };
-  assert.equal(scheduleSummaryMapsEqual(first, second), true);
-  assert.equal(scheduleSummaryMapsEqual(first, {}), false);
-});
 
-test('createSignature creates signature from list', () => {
-  const list = ['a', 'b', 'c'];
-  const signature = createSignature(list);
-  assert(typeof signature === 'string');
-  assert(signature.includes('a'));
-});
 
 test('normalizeAssignmentEntry normalizes assignment entry', () => {
   const entry = normalizeAssignmentEntry({

@@ -29,9 +29,6 @@ export const selectionState = shallowReactive({
 /** 開いているパネル（PANEL_CONFIG に無ければイベント） */
 export const activePanel = computed(() => (PANEL_CONFIG[selectionState.activePanel] ? selectionState.activePanel : "events"));
 
-/** 進み具合（events・schedules・tabs。開いているパネルから求める） */
-export const activeStage = computed(() => PANEL_CONFIG[activePanel.value].stage);
-
 /**
  * フローの「前へ」「確定」のボタンを押せるか。行き先を開けて、今いるパネルでないとき。
  * 「確定」は、一覧で2件以上を選んでいる（一緒に選んでいるものがある）と、どれで進むのか分からないので押せない。

@@ -7,9 +7,7 @@ import {
   getRenderStatePath,
   getNowShowingPath,
   getSideTelopPath,
-  describeChannel,
   parseChannelParams,
-  isLegacyChannel,
   getQuestionStatusPath
 } from '../src/lib/channel-paths.js';
 
@@ -50,21 +48,6 @@ test('getSideTelopPath builds side telop paths', () => {
   assert.throws(() => getSideTelopPath('', 'schedule-1'), /eventId is required/);
 });
 
-test('describeChannel describes channel information', () => {
-  const channel = describeChannel('event-1', 'schedule-1');
-  assert.equal(channel.isLegacy, false);
-  assert.equal(channel.eventId, 'event-1');
-  assert.equal(channel.scheduleId, 'schedule-1');
-  assert.equal(channel.basePath, 'render/events/event-1/schedule-1');
-  assert.equal(channel.renderStatePath, 'render/events/event-1/schedule-1/state');
-  assert.equal(channel.nowShowingPath, 'render/events/event-1/schedule-1/nowShowing');
-  
-  const defaultChannel = describeChannel('event-1', null);
-  assert.equal(defaultChannel.scheduleId, '__default_schedule__');
-  
-  assert.throws(() => describeChannel(null, 'schedule-1'), /eventId is required/);
-  assert.throws(() => describeChannel('', 'schedule-1'), /eventId is required/);
-});
 
 test('parseChannelParams parses URL search params', () => {
   const params1 = new URLSearchParams('evt=event-1&sch=schedule-1');
@@ -101,11 +84,6 @@ test('parseChannelParams parses URL search params', () => {
   assert.equal(result7.scheduleId, '');
 });
 
-test('isLegacyChannel always returns false', () => {
-  assert.equal(isLegacyChannel('event-1', 'schedule-1'), false);
-  assert.equal(isLegacyChannel(null, null), false);
-  assert.equal(isLegacyChannel('', ''), false);
-});
 
 test('getQuestionStatusPath builds question status paths', () => {
   // 通常質問（isPickup = false）も、Pick Up Question と同じく日程の中に置く

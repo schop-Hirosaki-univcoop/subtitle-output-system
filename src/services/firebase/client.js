@@ -34,7 +34,7 @@ import {
 } from "./sdk-auth.js";
 
 import { createOperatorPresenceStore } from "../operator-presence-store.js";
-import { getRenderStatePath, getNowShowingPath, getSideTelopPath, getQuestionStatusPath } from "../../lib/channel-paths.js";
+import { getRenderStatePath, getNowShowingPath, getSideTelopPath } from "../../lib/channel-paths.js";
 import {
   DISPLAY_PRESENCE_PATH,
   NORMAL_QUESTIONS_PATH,
@@ -44,9 +44,7 @@ import {
   LOGS_UPDATE_SIGNAL_PATH,
   DICTIONARY_PATH,
   OPERATOR_CHAT_MESSAGES_PATH,
-  GL_EVENTS_PATH,
   GL_FACULTY_CATALOG_PATH,
-  OPERATOR_PRESENCE_PATH,
   operatorPresenceEventPath,
   operatorPresenceEntryPath,
   displayPresencePath,
@@ -80,10 +78,7 @@ export const questionIntakeSchedulesRef = ref(database, QUESTION_INTAKE_SCHEDULE
 export const updateTriggerRef = ref(database, LOGS_UPDATE_SIGNAL_PATH);
 export const dictionaryRef = ref(database, DICTIONARY_PATH);
 export const operatorChatMessagesRef = ref(database, OPERATOR_CHAT_MESSAGES_PATH);
-export const glIntakeEventsRef = ref(database, GL_EVENTS_PATH);
 export const glIntakeFacultyCatalogRef = ref(database, GL_FACULTY_CATALOG_PATH);
-/** すべてのイベントの在席（自分の古い在席をまとめて消すときに読む） */
-export const operatorPresenceRootRef = ref(database, OPERATOR_PRESENCE_PATH);
 
 /**
  * レンダリング状態の参照を返します。
@@ -121,20 +116,6 @@ export function getNowShowingRef(eventId = "", scheduleId = "") {
  */
 export function getSideTelopsRef(eventId = "", scheduleId = "") {
   const path = getSideTelopPath(eventId, scheduleId);
-  return ref(database, path);
-}
-
-/**
- * 質問ステータスの参照を返します。
- * 通常質問: questionStatus/${eventId}/${scheduleId}
- * Pick Up Question: questionStatus/${eventId}/${scheduleId}
- * @param {string} eventId イベントID
- * @param {boolean} isPickup Pick Up Questionかどうか
- * @param {string} scheduleId スケジュールID（Pick Up Questionの場合に使用）
- * @returns {import("firebase/database").DatabaseReference}
- */
-export function getQuestionStatusRef(eventId = "", isPickup = false, scheduleId = "") {
-  const path = getQuestionStatusPath(eventId, isPickup, scheduleId);
   return ref(database, path);
 }
 
@@ -227,21 +208,3 @@ export {
   getIdToken,
   enableLogging
 };
-
-// Console helper for operators: expose auth/database handles so `firebase.auth()` style
-// snippets from the docs keep working in DevTools.
-if (typeof window !== "undefined") {
-  const compatFirebase = (window.firebase ||= {});
-  compatFirebase.auth = () => auth;
-  compatFirebase.database ||= {};
-  compatFirebase.database.enableLogging = enableLogging;
-
-  // Direct handles for debugging (e.g. window.__opFirebase.auth.currentUser)
-  window.__opFirebase = {
-    app,
-    auth,
-    database,
-    getIdToken,
-    enableLogging
-  };
-}

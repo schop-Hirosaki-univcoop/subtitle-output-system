@@ -34,10 +34,3 @@ export function goToEvents() {
   replaceLocation(EVENTS_PAGE);
 }
 
-/**
- * 任意のターゲットURLへ遷移します。
- * @param {string} target
- */
-export function redirectTo(target) {
-  replaceLocation(target);
-}

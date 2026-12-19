@@ -7,8 +7,7 @@ import { operatorState, operatorSession, questionSources } from "./operator-stat
 import { handlePickupLoadError } from "./pickup.js";
 import { createEventQuestionSource } from "../services/event-question-source.js";
 import { readQuestionIntake, watchQuestionIntake, watchQuestionStatus } from "../services/question-intake.js";
-import { database, ref, query, orderByChild, onValue } from "../services/firebase/client.js";
-import { equalTo } from "../services/firebase/sdk-database.js";
+import { database, ref, query, orderByChild, equalTo, onValue } from "../services/firebase/client.js";
 import { normalizeEventId } from "../lib/channel-paths.js";
 import { QUESTION_INTAKE_TOKENS_PATH, NORMAL_QUESTIONS_PATH, PICKUP_QUESTIONS_PATH } from "../lib/rtdb-paths.js";
 
