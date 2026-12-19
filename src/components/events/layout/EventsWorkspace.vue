@@ -173,31 +173,26 @@
                     </section>
                   </main>
 
-                  <div id="op-edit-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-edit-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <div class="modal-panel">
-                      <div class="modal-header">
-                        <h2 id="op-edit-dialog-title">質問原稿の編集</h2>
-                      </div>
-                      <div class="modal-body">
-                        <div class="modal-field">
-                          <label for="op-edit-textarea">質問内容</label>
-                          <textarea id="op-edit-textarea" class="input" rows="8" data-autofocus></textarea>
-                        </div>
-                        <p class="modal-helper">送出前に内容を整えてください。更新するとディスプレイにも即座に反映されます。</p>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-ghost" id="op-edit-cancel-button">キャンセル</button>
-                        <button type="button" class="btn btn-primary" id="op-edit-save-button">更新</button>
-                      </div>
+                  <BaseDialog id="op-edit-dialog" labelledby="op-edit-dialog-title">
+                    <div class="modal-header">
+                      <h2 id="op-edit-dialog-title">質問原稿の編集</h2>
                     </div>
-                  </div>
+                    <div class="modal-body">
+                      <div class="modal-field">
+                        <label for="op-edit-textarea">質問内容</label>
+                        <textarea id="op-edit-textarea" class="input" rows="8" data-autofocus></textarea>
+                      </div>
+                      <p class="modal-helper">送出前に内容を整えてください。更新するとディスプレイにも即座に反映されます。</p>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-ghost" id="op-edit-cancel-button">キャンセル</button>
+                      <button type="button" class="btn btn-primary" id="op-edit-save-button">更新</button>
+                    </div>
+                  </BaseDialog>
 
-                  <div id="op-confirm-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="op-confirm-dialog-title" hidden>
-                    <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-                    <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
-                    <div id="op-confirm-dialog-root" class="modal-panel"></div>
-                  </div>
+                  <!-- 中身は ConfirmDialogContent.vue（src/mount-confirm-dialog.js がマウントする） -->
+                  <BaseDialog id="op-confirm-dialog" labelledby="op-confirm-dialog-title" panel-id="op-confirm-dialog-root">
+                  </BaseDialog>
 
                 </div>
               </div>
@@ -279,3 +274,7 @@
     <div class="events-mobile-overlay__backdrop" data-mobile-overlay-dismiss aria-hidden="true"></div>
   </div>
 </template>
+
+<script setup>
+import BaseDialog from "../../BaseDialog.vue";
+</script>
