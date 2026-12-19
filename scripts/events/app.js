@@ -1,6 +1,9 @@
 // app.js: イベント管理フローの中核ロジックを担い、Firebaseとの同期と画面遷移制御をまとめます。
 // イベント・日程の読み書きは src/services/events-data.js・schedules-data.js にあります。
 import {
+  preloadOperatorEmbed
+} from "../../src/events/operator-embed.js";
+import {
   queryDom
 } from "./dom.js";
 import {
@@ -117,9 +120,6 @@ import {
 import {
   PANEL_CONFIG
 } from "./config.js";
-import {
-  ToolCoordinator
-} from "./tool-coordinator.js";
 import {
   EventStateManager
 } from "./managers/state-manager.js";
@@ -286,8 +286,6 @@ export class EventAdminApp {
     this.uiRenderer = new EventUIRenderer(this);
     // メタノートを適用（uiRenderer初期化後）
     this.uiRenderer.applyMetaNote();
-    // auth のアタッチ後に ToolCoordinator を初期化する
-    this.tools = new ToolCoordinator(this);
     // イベント管理パネルを初期化
     // パネルを切り替えたとき：GL リストは開いているときだけ読み込んで描く。チャットの高さはパネルの高さに合わせる
     // 日程の競合（ディスプレイの割り当ての購読と判定。src/events/schedule-conflict.js）
@@ -354,7 +352,6 @@ export class EventAdminApp {
     this.scheduleLoadingTracker.reset();
     this.clearOperatorPresenceState();
     this.eventCountNote = "";
-    this.tools.resetFlowState();
     this.uiRenderer.applyMetaNote();
     this.applyEventsLoadingState();
     this.applyScheduleLoadingState();
@@ -399,8 +396,6 @@ export class EventAdminApp {
   handleSignedOut({ wasSignedIn }) {
     this.events = [];
     this.renderEvents();
-    this.stateManager.notifyEventListeners();
-    this.stateManager.notifySelectionListeners("host");
     this.clearAlert();
     if (wasSignedIn) {
       appendAuthDebugLog("events:handle-auth-state:signed-out");
@@ -422,7 +417,7 @@ export class EventAdminApp {
       markSessionReady();
       this.eventsLoadingTracker.updateMessage("イベント情報を読み込んでいます…");
       await this.loadEvents();
-      this.tools.preloadOperatorGlobals();
+      preloadOperatorEmbed();
     } catch (error) {
       logError("Event admin initialization failed", error);
       if (isPermissionError(error)) {
@@ -504,28 +499,11 @@ export class EventAdminApp {
       });
     });
     this.scheduleLocationHistory = locationHistory;
-    this.tools.resetContext({ reason: "events-refreshed" });
     this.updateMetaNote();
     this.updateDocumentTitle();
     this.ensureSelectedEvent(previousEventId);
     // 選択中のイベント・日程が一覧から消えた場合も含め、表示と購読を選択に合わせる
     this.refreshSelectionViews({ preferredScheduleId: previousScheduleId });
-
-    if (this.stage === "tabs") {
-      const activeConfig = PANEL_CONFIG[this.activePanel] || PANEL_CONFIG.events;
-      if (activeConfig.requireSchedule && this.selectedEventId && this.selectedScheduleId) {
-        this.tools
-          .syncEmbeddedTools({ reason: "events-refreshed" })
-          .catch((error) => logError("Failed to sync tools after refresh", error));
-      }
-    }
-
-    const eventChanged = previousEventId !== this.selectedEventId;
-    const scheduleChanged = previousScheduleId !== this.selectedScheduleId;
-    if (eventChanged || scheduleChanged) {
-      this.stateManager.notifySelectionListeners("host");
-    }
-    this.stateManager.notifyEventListeners();
 
     return this.events;
   }
@@ -638,13 +616,9 @@ export class EventAdminApp {
       this.eventSelectionCommitted = false;
     }
     if (changed) {
-      this.tools.resetContext({ reason: "event-change" });
       this.setHostCommittedSchedule("");
     }
     this.refreshSelectionViews();
-    if (changed) {
-      this.stateManager.notifySelectionListeners("host");
-    }
   }
 
   /**
@@ -682,7 +656,6 @@ export class EventAdminApp {
     } else {
       const previousScheduleId = this.selectedScheduleId;
       this.selectedScheduleId = "";
-      this.tools.resetContext({ clearDataset: true });
       if (previousScheduleId && previousScheduleId === this.hostCommittedScheduleId) {
         this.setHostCommittedSchedule("");
       }
@@ -767,13 +740,7 @@ export class EventAdminApp {
     const selectedSchedule = this.getSelectedSchedule();
     this.rememberLastScheduleLocation(selectedSchedule?.location);
     this.rememberLastScheduleTimeRange(selectedSchedule?.startAt, selectedSchedule?.endAt);
-    if (changed) {
-      this.tools.resetContext({ reason: "schedule-change" });
-    }
     this.refreshSelectionViews();
-    if (changed) {
-      this.stateManager.notifySelectionListeners("host");
-    }
   }
 
   updateScheduleStateFromSelection(preferredScheduleId = "") {
@@ -783,7 +750,6 @@ export class EventAdminApp {
     this.rememberLastScheduleLocation(selectedSchedule?.location);
     this.renderScheduleList();
     this.navigationManager.showPanel(this.activePanel);
-    this.tools.prepareContextForSelection();
   }
 
   renderScheduleList() {
@@ -1059,7 +1025,7 @@ export class EventAdminApp {
 
 
   /**
-   * 競合のダイアログで「ディスプレイの日程に合わせる」を選んだとき：その日程を選んで確定し、テロップ操作の文脈を合わせる。
+   * 競合のダイアログで「ディスプレイの日程に合わせる」を選んだとき：その日程を選んで確定する（テロップ操作の文脈は operator-embed.js が合わせる）。
    * @param {{ id: string }} schedule
    */
   followDisplaySchedule(schedule) {
@@ -1067,13 +1033,6 @@ export class EventAdminApp {
       this.selectSchedule(schedule.id);
     }
     this.setHostCommittedSchedule(schedule.id, { schedule });
-    const tools = this.tools;
-    tools.prepareContextForSelection();
-    const sync =
-      tools.isPendingSync() || this.activePanel === "operator"
-        ? tools.syncEmbeddedTools({ reason: "conflict-follow" })
-        : tools.syncOperatorContext({ force: true, reason: "conflict-follow" });
-    sync?.catch?.((error) => logError("Failed to sync tools after following display schedule", error));
   }
 
   /**
@@ -1110,12 +1069,7 @@ export class EventAdminApp {
       return false;
     }
     const schedule = this.getSelectedSchedule();
-    const changed = this.setHostCommittedSchedule(scheduleId, { schedule });
-    if (this.tools?.syncOperatorContext) {
-      this.tools
-        .syncOperatorContext({ force: true, reason: "schedule-commit" })
-        .catch((error) => logError("Failed to sync operator context after schedule commit", error));
-    }
+    this.setHostCommittedSchedule(scheduleId, { schedule });
     return true;
   }
 
@@ -1129,10 +1083,6 @@ export class EventAdminApp {
     }
     if (typeof window !== "undefined") {
       window.removeEventListener("beforeunload", this.cleanup);
-    }
-    // EventStateManager のクリーンアップ
-    if (this.stateManager) {
-      this.stateManager.cleanup();
     }
     // 日程の競合処理（割り当ての購読）と GL リストの購読を止める
     this.stopScheduleConflict?.();
