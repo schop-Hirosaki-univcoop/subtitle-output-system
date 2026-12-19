@@ -271,11 +271,41 @@ export function stopSideTelopListener(app) {
   }
 }
 
+/**
+ * 右サイドテロップの欄を開く・たたむ（たたんでいる間は、表示中の文言の1行だけを見せる）。
+ * force に true・false を渡すと、その状態にする（Alt/⌥+T で移るときは開く）。
+ */
+export function toggleSideTelopPanel(app, force) {
+  const content = app.dom?.sideTelopContent;
+  const button = app.dom?.sideTelopToggle;
+  if (!content || !button) return;
+  const expand = typeof force === "boolean" ? force : content.hidden;
+  content.hidden = !expand;
+  button.setAttribute("aria-expanded", String(expand));
+  if (button.firstChild) {
+    button.firstChild.nodeValue = expand ? "たたむ " : "開く ";
+  }
+}
+
+/** たたんだときの1行（表示中の文言）を合わせます。 */
+function renderSideTelopSummary(app, entries, activeIndex) {
+  const hasEntries = entries.length > 0;
+  if (app.dom?.sideTelopSummary) {
+    app.dom.sideTelopSummary.textContent = hasEntries
+      ? ensureString(entries[activeIndex]) || "（未設定）"
+      : "まだ文言がありません";
+  }
+  if (app.dom?.sideTelopOnair) {
+    app.dom.sideTelopOnair.hidden = !hasEntries;
+  }
+}
+
 export function renderSideTelopList(app) {
   const listEl = app.dom?.sideTelopList;
   const emptyEl = app.dom?.sideTelopEmpty;
   const entries = Array.isArray(app.state?.sideTelopEntries) ? app.state.sideTelopEntries : [];
   const activeIndex = clampActiveIndex(app.state?.sideTelopActiveIndex ?? 0, entries);
+  renderSideTelopSummary(app, entries, activeIndex);
   const selectedIndex = clampSelectedIndex(app.state?.sideTelopSelectedIndex, entries, activeIndex);
   app.state.sideTelopSelectedIndex = selectedIndex;
   if (!listEl) return;

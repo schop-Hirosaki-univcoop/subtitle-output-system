@@ -3511,6 +3511,8 @@ export class EventAdminApp {
       // テロップ操作パネルの中にあるので、パネルが開いている（実際に見えている）ときだけ
       if (sideTelopPanel && sideTelopPanel.getClientRects().length > 0) {
         event.preventDefault();
+        // たたんでいれば開いてから移る
+        window.operatorEmbed?.app?.toggleSideTelopPanel?.(true);
         sideTelopPanel.focus();
         return;
       }
