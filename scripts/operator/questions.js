@@ -6,6 +6,7 @@ import { normalizeScheduleId, getNowShowingPath, buildScheduleKey } from "../sha
 import { pickupQuestionPath } from "../shared/rtdb-paths.js";
 import { formatOperatorName, resolveGenreLabel } from "./utils.js";
 import { isDisplayAssetMissing } from "./display-status.js";
+import { resolveScheduleContext, scheduleContextChanged } from "./schedule-context.js";
 import { telopControlsState, computeActionPanel } from "../../src/operator/telop-controls-state.js";
 import {
   questionListState,
@@ -200,10 +201,13 @@ export function renderQuestions(app) {
   }
 }
 
+/**
+ * オペレーター画面が扱うイベント・日程を決め直し、state・pageContext・在席・購読に反映します。
+ * 決め方は schedule-context.js の resolveScheduleContext。
+ * @param {import("./app.js").OperatorApp} app
+ * @param {{ syncPresence?: boolean, presenceReason?: string, presenceOptions?: object, trackIntent?: boolean, selectionConfirmed?: boolean, force?: boolean }} [options]
+ */
 export function updateScheduleContext(app, options = {}) {
-  const context = app.pageContext || {};
-  const metadataMap = app.state.scheduleMetadata instanceof Map ? app.state.scheduleMetadata : null;
-  const eventsMap = app.state.eventsById instanceof Map ? app.state.eventsById : null;
   const {
     syncPresence = true,
     presenceReason = "context-sync",
@@ -212,196 +216,35 @@ export function updateScheduleContext(app, options = {}) {
     selectionConfirmed: selectionConfirmedOption,
     force = false
   } = typeof options === "object" && options !== null ? options : {};
-
-  const ensureString = (value) => String(value ?? "").trim();
-  const contextSelectionConfirmed =
-    typeof selectionConfirmedOption === "boolean"
-      ? selectionConfirmedOption
-      : context.selectionConfirmed === true;
-  // contextSelectionConfirmedがfalseでも、pageContextにeventIdやscheduleIdがある場合は使用する
-  // （lockDisplayToScheduleでpageContextを更新した後に、別の処理でupdateScheduleContextが呼ばれる場合に対応）
-  const contextEventId = ensureString(context.eventId);
-  const contextScheduleId = ensureString(context.scheduleId);
-  const contextScheduleKey = ensureString(context.scheduleKey);
-  
-  // デバッグログ: contextの値を確認
-  
-  let eventId = contextEventId;
-  let scheduleId = contextScheduleId;
-  let scheduleKey = contextSelectionConfirmed ? ensureString(app.state.currentSchedule) : "";
-  if (!scheduleKey && contextSelectionConfirmed) {
-    scheduleKey = contextScheduleKey;
-  }
-  // contextSelectionConfirmedがfalseでも、contextScheduleKeyがある場合は使用
-  if (!scheduleKey && contextScheduleKey) {
-    scheduleKey = contextScheduleKey;
-  }
-  let assignmentLabel = "";
-  const hadEventBeforeAssignment = Boolean(eventId);
-  const hadScheduleBeforeAssignment = Boolean(scheduleId);
-  const hadKeyBeforeAssignment = Boolean(scheduleKey);
-  const contextProvidedExplicitSelection = Boolean(
-    contextEventId || contextScheduleId || contextScheduleKey
-  );
-  let assignmentDerivedSelection = false;
-
-  if (!scheduleKey && eventId && scheduleId) {
-    scheduleKey = buildScheduleKey(eventId, scheduleId);
-  }
-
-  if (!eventId || !scheduleId || !scheduleKey) {
-    // activeEventIdが空の場合は、getDisplayAssignment()を呼ばずにnullにする
-    // これにより、イベントを選んでいない状態で古いassignmentが評価されることを防ぐ
-    const activeEventId = String(app?.state?.activeEventId || "").trim();
-    const assignment = activeEventId
-      ? (app?.state?.channelAssignment || (typeof app.getDisplayAssignment === "function" ? app.getDisplayAssignment() : null))
-      : null;
-    const assignmentEvent = ensureString(assignment?.eventId);
-    const assignmentSchedule = ensureString(assignment?.scheduleId);
-    if (!eventId && assignmentEvent) {
-      eventId = assignmentEvent;
-    }
-    if (!scheduleId && assignmentSchedule) {
-      scheduleId = assignmentSchedule;
-    }
-    if (!scheduleKey && assignmentEvent && assignmentSchedule) {
-      scheduleKey = buildScheduleKey(assignmentEvent, assignmentSchedule);
-    }
-    // 完全正規化: scheduleLabelは参照先から取得（既存データとの互換性のため、assignmentから直接取得をフォールバックとして使用）
-    const fallbackAssignmentLabel = ensureString(assignment?.scheduleLabel);
-    assignmentLabel = scheduleKey && typeof app.resolveScheduleLabel === "function"
-      ? app.resolveScheduleLabel(scheduleKey, fallbackAssignmentLabel, assignmentSchedule) || fallbackAssignmentLabel || assignmentSchedule
-      : fallbackAssignmentLabel || assignmentSchedule;
-    assignmentDerivedSelection =
-      Boolean(assignmentEvent && assignmentSchedule) &&
-      !contextProvidedExplicitSelection &&
-      !hadEventBeforeAssignment &&
-      !hadScheduleBeforeAssignment &&
-      !hadKeyBeforeAssignment;
-  }
-
-  let meta = null;
-  if (scheduleKey && metadataMap) {
-    meta = metadataMap.get(scheduleKey) || null;
-  }
-  if (!meta && metadataMap && eventId && scheduleId) {
-    meta = metadataMap.get(buildScheduleKey(eventId, scheduleId)) || null;
-  }
-
-  if (meta) {
-    eventId = ensureString(meta.eventId) || eventId;
-    scheduleId = ensureString(meta.scheduleId) || scheduleId;
-  }
-
-  if (scheduleKey && (!eventId || !scheduleId)) {
-    const [eventPart, schedulePart] = scheduleKey.split("::");
-    if (!eventId && eventPart) eventId = ensureString(eventPart);
-    if (!scheduleId && schedulePart) scheduleId = ensureString(schedulePart);
-  }
-
-  let eventName = contextSelectionConfirmed ? ensureString(context.eventName) : "";
-  if (meta?.eventName) {
-    eventName = ensureString(meta.eventName);
-  } else if (!eventName && eventId && eventsMap) {
-    eventName = ensureString(eventsMap.get(eventId)?.name);
-  }
-
-  let scheduleLabel = contextSelectionConfirmed ? ensureString(context.scheduleLabel) : "";
-  if (!scheduleLabel && assignmentLabel) {
-    scheduleLabel = assignmentLabel;
-  }
-  if (meta?.label) {
-    scheduleLabel = ensureString(meta.label);
-  }
-
-  const startValue =
-    meta?.startAt ||
-    (contextSelectionConfirmed ? context.startAt || context.scheduleStart : "") ||
-    "";
-  const endValue =
-    meta?.endAt ||
-    (contextSelectionConfirmed ? context.endAt || context.scheduleEnd : "") ||
-    "";
-  let startText = ensureString(startValue);
-  let endText = ensureString(endValue);
-
-  // selectionConfirmedがfalseの場合、assignmentDerivedSelectionによる自動選択を適用しない
-  // これにより、初期状態で何も選択されていない状態を維持できる
-  const shouldApplyAssignmentSelection = assignmentDerivedSelection && contextSelectionConfirmed;
-  const applySelection = Boolean(scheduleKey) || !shouldApplyAssignmentSelection;
-
-  if (!applySelection) {
-    scheduleKey = "";
-    eventId = "";
-    scheduleId = "";
-    eventName = "";
-    scheduleLabel = "";
-    startText = "";
-    endText = "";
-  }
+  const context = app.pageContext || {};
+  const state = app.state;
+  const next = resolveScheduleContext({
+    context,
+    selectionConfirmedOption,
+    currentSchedule: state.currentSchedule,
+    activeEventId: state.activeEventId,
+    getAssignment: () => state.channelAssignment || app.getDisplayAssignment(),
+    resolveLabel: (key, fallbackLabel, fallbackScheduleId) => app.resolveScheduleLabel(key, fallbackLabel, fallbackScheduleId),
+    metadataMap: state.scheduleMetadata instanceof Map ? state.scheduleMetadata : null,
+    eventsMap: state.eventsById instanceof Map ? state.eventsById : null
+  });
+  const { eventId, scheduleId, scheduleKey, scheduleLabel } = next;
 
   if (scheduleKey) {
-    app.state.currentSchedule = scheduleKey;
-    app.state.lastNormalSchedule = scheduleKey;
-  } else if (!applySelection) {
-    app.state.currentSchedule = "";
-    app.state.lastNormalSchedule = "";
+    state.currentSchedule = scheduleKey;
+    state.lastNormalSchedule = scheduleKey;
+  } else if (!next.applySelection) {
+    state.currentSchedule = "";
+    state.lastNormalSchedule = "";
   }
+  state.activeEventId = eventId;
+  state.activeScheduleId = scheduleId;
+  state.activeEventName = next.eventName;
+  state.activeScheduleLabel = scheduleLabel;
 
-  app.state.activeEventId = eventId;
-  app.state.activeScheduleId = scheduleId;
-  app.state.activeEventName = eventName;
-  app.state.activeScheduleLabel = scheduleLabel;
-  
-  // デバッグログ: activeEventIdの設定を確認
-
-
-  // 選択確定状態: applySelectionがtrueでeventIdとscheduleIdが存在し、
-  // selectionConfirmedOptionが明示的に指定されている場合はそれを使用、
-  // そうでない場合はcontextSelectionConfirmedまたはeventId/scheduleIdが存在することで判定
-  const nextSelectionConfirmed =
-    applySelection && eventId && scheduleId
-      ? typeof selectionConfirmedOption === "boolean"
-        ? selectionConfirmedOption
-        : contextSelectionConfirmed || (!assignmentDerivedSelection && Boolean(contextEventId || contextScheduleId))
-      : false;
-  
-  // デバッグログ: 選択状態を確認
-
-  // コンテキストが実際に変更されるかどうかをチェック（forceオプションが指定されている場合はスキップ）
-  let shouldSkipUpdate = false;
-  if (!force) {
-    const currentEventId = ensureString(context.eventId);
-    const currentScheduleId = ensureString(context.scheduleId);
-    const currentScheduleKey = ensureString(context.scheduleKey);
-    const currentEventName = ensureString(context.eventName);
-    const currentScheduleLabel = ensureString(context.scheduleLabel);
-    const currentStartAt = ensureString(context.startAt);
-    const currentEndAt = ensureString(context.endAt);
-    const currentSelectionConfirmed = context.selectionConfirmed === true;
-
-    const eventIdChanged = currentEventId !== eventId;
-    const scheduleIdChanged = currentScheduleId !== scheduleId;
-    const scheduleKeyChanged = currentScheduleKey !== scheduleKey;
-    const eventNameChanged = currentEventName !== eventName;
-    const scheduleLabelChanged = currentScheduleLabel !== scheduleLabel;
-    const startAtChanged = currentStartAt !== startText;
-    const endAtChanged = currentEndAt !== endText;
-    const selectionConfirmedChanged = currentSelectionConfirmed !== nextSelectionConfirmed;
-
-    const hasChanges = eventIdChanged || scheduleIdChanged || scheduleKeyChanged ||
-      eventNameChanged || scheduleLabelChanged || startAtChanged || endAtChanged || selectionConfirmedChanged;
-
-    // コンテキストに変更がなく、かつ明示的なオプション（syncPresence、trackIntent、selectionConfirmedOption）が指定されていない場合、更新をスキップ
-    // ただし、syncPresenceやtrackIntentが明示的にtrueの場合は、それらの処理は実行する必要があるため、スキップしない
-    shouldSkipUpdate = !hasChanges && 
-      syncPresence === false && 
-      trackIntent === false && 
-      typeof selectionConfirmedOption === "undefined";
-  }
-
-  // 更新をスキップする場合、早期リターン
-  if (shouldSkipUpdate) {
+  // 文脈が変わらず、在席も確定も頼まれていなければ、ここまで
+  const nothingRequested = !syncPresence && !trackIntent && typeof selectionConfirmedOption === "undefined";
+  if (!force && nothingRequested && !scheduleContextChanged(context, next)) {
     return;
   }
 
@@ -409,66 +252,48 @@ export function updateScheduleContext(app, options = {}) {
     ...context,
     eventId,
     scheduleId,
-    eventName,
+    eventName: next.eventName,
     scheduleLabel,
-    startAt: startText,
-    endAt: endText,
+    startAt: next.startAt,
+    endAt: next.endAt,
     scheduleKey: scheduleKey || "",
-    selectionConfirmed: nextSelectionConfirmed
+    selectionConfirmed: next.selectionConfirmed
   };
+  state.selectionConfirmed = next.selectionConfirmed;
 
-  if (app.state) {
-    app.state.selectionConfirmed = nextSelectionConfirmed;
-  }
-
-  if (trackIntent && typeof app?.markOperatorPresenceIntent === "function") {
+  if (trackIntent) {
     if (eventId && scheduleId) {
       app.markOperatorPresenceIntent(eventId, scheduleId, scheduleLabel);
-    } else if (typeof app?.clearOperatorPresenceIntent === "function") {
+    } else {
       app.clearOperatorPresenceIntent();
     }
   }
-
-  if (typeof app.refreshOperatorPresenceSubscription === "function") {
-    app.refreshOperatorPresenceSubscription();
-  }
-  if (syncPresence && typeof app.syncOperatorPresence === "function") {
+  app.refreshOperatorPresenceSubscription();
+  if (syncPresence) {
     app.syncOperatorPresence(presenceReason, presenceOptions);
   }
-  if (typeof app.refreshChannelSubscriptions === "function") {
-    app.refreshChannelSubscriptions();
-  }
+  app.refreshChannelSubscriptions();
 
-  // イベント・日程が選択確定されたときに、自動的にディスプレイのassignmentを設定
-  // ただし、assignmentDerivedSelectionがtrueの場合は既にassignmentから取得した情報なので、自動設定をスキップ
-  if (nextSelectionConfirmed && eventId && scheduleId && !assignmentDerivedSelection) {
-    const currentAssignment = app?.state?.channelAssignment || (typeof app.getDisplayAssignment === "function" ? app.getDisplayAssignment() : null);
-    const assignmentEventId = String(currentAssignment?.eventId || "").trim();
-    const assignmentScheduleId = String(currentAssignment?.scheduleId || "").trim();
-    const normalizedScheduleId = normalizeScheduleId(scheduleId);
-    
-    // 現在のassignmentと一致しない場合、またはassignmentが存在しない場合に自動設定
-    if (!currentAssignment || assignmentEventId !== eventId || assignmentScheduleId !== normalizedScheduleId) {
-      // ディスプレイが接続されている場合のみ自動設定
-      const displayActive = app.displayMonitor.isOnline();
-      if (displayActive && typeof app.lockDisplayToSchedule === "function") {
-        // デバッグ用ログ
-        // エラーが発生してもログに残すだけで、UI更新を阻害しない
-        app.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel || scheduleId, { silent: true }).then((result) => {
-        }).catch((err) => {
-          if (typeof console !== "undefined" && typeof console.warn === "function") {
-            console.warn("[DisplaySchedule] Failed to auto-lock display schedule:", err);
-          }
-        });
-      } else {
-        // デバッグ用ログ：なぜ実行されなかったか
-      }
-    } else {
-      // デバッグ用ログ：既に一致している場合
-    }
-  } else {
-    // デバッグ用ログ：条件を満たしていない場合
+  // 割り当てから決めたのでなければ、確定した日程にディスプレイを合わせる
+  if (next.selectionConfirmed && eventId && scheduleId && !next.assignmentDerivedSelection) {
+    autoLockDisplaySchedule(app, eventId, scheduleId, scheduleLabel);
   }
+}
+
+/**
+ * 確定した日程と、ディスプレイの日程の割り当てが違えば、ディスプレイをその日程に固定します（つながっているときだけ）。
+ * 失敗しても画面の更新は止めない。
+ */
+function autoLockDisplaySchedule(app, eventId, scheduleId, scheduleLabel) {
+  const assignment = app.state?.channelAssignment || app.getDisplayAssignment();
+  const matches =
+    assignment &&
+    String(assignment.eventId || "").trim() === eventId &&
+    String(assignment.scheduleId || "").trim() === normalizeScheduleId(scheduleId);
+  if (matches || !app.displayMonitor.isOnline()) return;
+  app.lockDisplayToSchedule(eventId, scheduleId, scheduleLabel || scheduleId, { silent: true }).catch((error) => {
+    console.warn("[DisplaySchedule] Failed to auto-lock display schedule:", error);
+  });
 }
 
 export function switchSubTab(app, tabName) {
@@ -947,7 +772,7 @@ function buildNormalQuestionCsvRows(records) {
   return rows;
 }
 
-function resolveScheduleContext(app, scheduleKey) {
+function scheduleKeyParts(app, scheduleKey) {
   const key = String(scheduleKey || "").trim();
   const metaMap = app?.state?.scheduleMetadata;
   const meta = key && metaMap instanceof Map ? metaMap.get(key) : null;
@@ -983,7 +808,7 @@ function exportNormalQuestionsCsv(app, { answered }) {
   const allQuestions = Array.isArray(app?.state?.allQuestions) ? app.state.allQuestions : [];
   const normalQuestions = allQuestions.filter((item) => !isPickUpQuestion(item));
   const selectedSchedule = resolveNormalScheduleKey(app);
-  const scheduleContext = resolveScheduleContext(app, selectedSchedule);
+  const scheduleContext = scheduleKeyParts(app, selectedSchedule);
   const activeEventId = String(app?.state?.activeEventId || "").trim();
   const fallbackEventId = scheduleContext.eventId;
   const eventId = activeEventId || fallbackEventId;
