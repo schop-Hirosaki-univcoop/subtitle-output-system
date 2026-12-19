@@ -60,6 +60,7 @@ import { AuthManager } from "./auth-manager.js";
 import { PresenceManager } from "./presence-manager.js";
 import { ChannelManager } from "./channel-manager.js";
 import { UIRenderer } from "./ui-renderer.js";
+import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 
 // ============================================================================
 // 状態管理
@@ -131,7 +132,6 @@ const DOM_EVENT_BINDINGS = [
   { element: "dictionaryToggle", type: "click", handler: "toggleDictionaryDrawer" },
   { element: "logsToggle", type: "click", handler: "toggleLogsDrawer" },
   { element: "logsRefreshButton", type: "click", handler: "fetchLogs" },
-  { element: "clearButton", type: "click", handler: "clearNowShowing" },
   { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
   { element: "addTermForm", type: "submit", handler: "addTerm" },
   { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
@@ -155,11 +155,7 @@ const DOM_EVENT_BINDINGS = [
   { element: "sideTelopDeleteButton", type: "click", handler: "handleSideTelopDeleteRequest" },
   { element: "sideTelopDialogForm", type: "submit", handler: "handleSideTelopDialogSubmit" },
   { element: "sideTelopDialogCancel", type: "click", handler: "closeSideTelopDialog" },
-  { element: "selectAllCheckbox", type: "change", handler: "handleSelectAll" },
   { element: "cardsContainer", type: "change", handler: "handleRowCheckboxChange" },
-  { element: "exportCsvUnansweredButton", type: "click", handler: "exportUnansweredCsv" },
-  { element: "exportCsvAnsweredButton", type: "click", handler: "exportAnsweredCsv" },
-  { element: "batchUnanswerBtn", type: "click", handler: "handleBatchUnanswer" },
   { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
   { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
   { element: "logSearch", type: "input", handler: (app) => app.scheduleRenderLogs() },
@@ -174,12 +170,6 @@ const DOM_EVENT_BINDINGS = [
   }
 ];
 
-
-const ACTION_BUTTON_BINDINGS = [
-  { index: 0, handler: "handleDisplay" },
-  { index: 1, handler: "handleUnanswer" },
-  { index: 2, handler: "handleEdit" }
-];
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 const DISPLAY_PRESENCE_HEARTBEAT_MS = 20_000;
@@ -358,23 +348,6 @@ function bindDomEvents(app) {
         }
       : (event) => handler(app, event);
     target.addEventListener(type, listener);
-  });
-}
-
-/**
- * テーブル行の操作ボタンと対応するハンドラを結び付け、
- * クリック時にOperatorAppコンテキストで処理が行われるように設定します。
- * @param {OperatorApp} app
- */
-function bindActionButtons(app) {
-  const buttons = app.dom.actionButtons || [];
-  ACTION_BUTTON_BINDINGS.forEach(({ index, handler }) => {
-    const target = buttons[index];
-    const method = app[handler];
-    if (!target || typeof target.addEventListener !== "function" || typeof method !== "function") {
-      return;
-    }
-    target.addEventListener("click", (event) => method.call(app, event));
   });
 }
 
@@ -928,9 +901,6 @@ export class OperatorApp {
    */
   setupEventListeners() {
     bindDomEvents(this);
-    bindActionButtons(this);
-    this.bindDatasetButtons(".sub-tab-button", "subTab", (value) => this.switchSubTab(value));
-    this.bindDatasetButtons(".genre-tab-button", "genre", (value) => this.switchGenre(value));
     if (this.dom.editDialog) {
       this.dom.editDialog.addEventListener("click", (event) => {
         if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
@@ -952,24 +922,6 @@ export class OperatorApp {
       }
     });
     this.setupConfirmDialog();
-  }
-
-  /**
-   * 指定セレクタで取得したボタン群に対し、dataset属性から値を取り出してコールバックへ渡します。
-   * @param {string} selector
-   * @param {string} datasetKey
-   * @param {(value: string, element: HTMLElement) => void} callback
-   */
-  bindDatasetButtons(selector, datasetKey, callback) {
-    document.querySelectorAll(selector).forEach((element) => {
-      if (!(element instanceof HTMLElement)) {
-        return;
-      }
-      element.addEventListener("click", () => {
-        const value = element.dataset?.[datasetKey];
-        callback(value, element);
-      });
-    });
   }
 
   /**
@@ -1211,20 +1163,10 @@ export class OperatorApp {
     this.state = createInitialState(autoScroll);
     this.resetPageContextSelection();
     this.applyContextToState();
-    if (this.dom.selectAllCheckbox) {
-      this.dom.selectAllCheckbox.checked = false;
-      this.dom.selectAllCheckbox.indeterminate = false;
-    }
-    document.querySelectorAll(".genre-tab-button").forEach((button, index) => {
-      const isDefault = index === 0;
-      button.classList.toggle("active", isDefault);
-      button.setAttribute("aria-selected", String(isDefault));
-    });
-    document.querySelectorAll(".sub-tab-button").forEach((button) => {
-      const isDefault = button.dataset.subTab === "all";
-      button.classList.toggle("active", isDefault);
-      button.setAttribute("aria-selected", String(isDefault));
-    });
+    // 帯の絞り込みと全選択を、初めの状態に戻す
+    telopControlsState.subTab = "all";
+    telopControlsState.genre = "";
+    telopControlsState.selectAll = { checked: false, indeterminate: false };
     if (this.dom.scheduleTimeRange) {
       this.dom.scheduleTimeRange.textContent = "";
       this.dom.scheduleTimeRange.hidden = true;

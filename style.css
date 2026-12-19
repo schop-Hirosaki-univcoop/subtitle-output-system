@@ -1372,19 +1372,8 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   justify-content:flex-end;
   gap:var(--space-related);
 }
-#op-action-panel [data-mode="multi"]{ display:none; }
+/* どのボタンを出すかは TelopActionBar.vue が決める。まとめての操作の欄は、チェックがあるときだけ */
 #op-action-panel[data-selection="multi"] .action-panel-right{ display:flex; }
-#op-action-panel[data-selection="multi"] [data-mode="multi"]{ display:flex; }
-#op-action-panel[data-selection="multi"] [data-mode="single"]{ display:none; }
-#op-action-panel[data-selection="multi"] [data-mode="any"]{ display:none; }
-/* hidden属性が設定されている場合は、data-modeやdata-selectionに関係なく非表示にする */
-#op-action-panel [data-mode="single"]:first-of-type[hidden],
-#op-action-panel [data-mode="any"][hidden]{ display:none !important; }
-/* hidden属性が設定されていない場合のみ、data-selectionに応じて表示/非表示を制御 */
-#op-action-panel[data-selection="single"] [data-mode="single"]:first-of-type:not([hidden]),
-#op-action-panel[data-selection="idle"] [data-mode="single"]:first-of-type:not([hidden]){ display:inline-flex; }
-#op-action-panel[data-selection="single"] [data-mode="any"]:not([hidden]),
-#op-action-panel[data-selection="idle"] [data-mode="any"]:not([hidden]){ display:inline-flex; }
 #op-channel-banner{
   margin:0;
   padding:var(--padding-surface);

@@ -35,23 +35,6 @@ function resolve(id) {
 }
 
 /**
- * CSSセレクタに対して埋め込みプレフィックスを適用したquerySelectorを実行します。
- * @param {string} selector
- * @returns {Element|null}
- */
-function resolveQuery(selector) {
-  const prefix = getPrefix();
-  if (prefix) {
-    const prefixedSelector = selector.replace(/#([a-zA-Z0-9_-]+)/g, (_, id) => `#${prefix}${id}`);
-    const prefixedResult = document.querySelector(prefixedSelector);
-    if (prefixedResult) {
-      return prefixedResult;
-    }
-  }
-  return document.querySelector(selector);
-}
-
-/**
  * オペレーター画面で利用するDOM要素を事前に取得し、アクセスを簡素化します。
  * @returns {Record<string, any>}
  */
@@ -60,7 +43,6 @@ export function queryDom() {
     loginButton: resolve("login-button"),
     loginContainer: resolve("login-container"),
     mainContainer: resolve("main-container"),
-    actionPanel: resolve("action-panel"),
     userInfo: resolve("user-info"),
     dictionaryToggle: resolve("dictionary-toggle"),
     dictionaryPanel: resolve("dictionary-panel"),
@@ -68,13 +50,9 @@ export function queryDom() {
     logsToggle: resolve("logs-toggle"),
     logsPanel: resolve("logs-panel"),
     cardsContainer: resolve("questions-cards"),
-    genreTabContainer: resolve("genre-tab-buttons"),
     scheduleEventName: resolve("schedule-event-name"),
     scheduleLabel: resolve("schedule-label"),
     scheduleTimeRange: resolve("schedule-time-range"),
-    exportScopeSelect: resolve("export-scope"),
-    exportCsvUnansweredButton: resolve("export-csv-unanswered"),
-    exportCsvAnsweredButton: resolve("export-csv-answered"),
     channelBanner: resolve("op-channel-banner"),
     channelStatus: resolve("op-channel-status"),
     channelLockButton: resolve("op-channel-lock-button"),
@@ -99,11 +77,6 @@ export function queryDom() {
     editTextarea: resolve("edit-textarea"),
     editSaveButton: resolve("edit-save-button"),
     editCancelButton: resolve("edit-cancel-button"),
-    actionButtons: ["btn-display", "btn-unanswer", "btn-edit"].map((id) => resolve(id)),
-    selectedInfo: resolve("selected-info"),
-    selectAllCheckbox: resolve("select-all-checkbox"),
-    batchUnanswerBtn: resolve("btn-batch-unanswer"),
-    clearButton: resolve("btn-clear"),
     logsRefreshButton: resolve("logs-refresh-button"),
     fetchDictionaryButton: resolve("fetch-dictionary-button"),
     logSearch: resolve("log-search"),
@@ -165,15 +138,6 @@ export function queryDom() {
     confirmTitle: resolve("confirm-dialog-title"),
     confirmMessage: resolve("confirm-dialog-message"),
     confirmAcceptButton: resolve("confirm-accept-button"),
-    confirmCancelButton: resolve("confirm-cancel-button"),
-    render: {
-      indicator: resolveQuery(".render-indicator"),
-      lamp: resolve("render-lamp"),
-      phase: resolve("render-phase"),
-      summary: resolve("render-summary"),
-      title: resolve("render-title"),
-      question: resolve("render-question"),
-      updated: resolve("render-updated")
-    }
+    confirmCancelButton: resolve("confirm-cancel-button")
   };
 }

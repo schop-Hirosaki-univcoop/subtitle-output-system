@@ -7,6 +7,7 @@ import {
   preflightContextMatchesUser
 } from "../shared/auth-preflight.js";
 import * as Questions from "./questions.js";
+import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 
 /**
  * 認証管理クラス
@@ -278,10 +279,7 @@ export class AuthManager {
       this.app.dom.mainContainer.style.display = "";
       this.app.dom.mainContainer.hidden = false;
     }
-    if (this.app.dom.actionPanel) {
-      this.app.dom.actionPanel.style.display = "flex";
-      this.app.dom.actionPanel.hidden = false;
-    }
+    telopControlsState.shown = true;
     const userChanged = !wasAuthorized || !previousUid || previousUid !== nextUid;
     this.app.isAuthorized = true;
     if (userChanged) {
@@ -389,10 +387,7 @@ export class AuthManager {
     if (this.app.dom.mainContainer) {
       this.app.dom.mainContainer.style.display = "none";
     }
-    if (this.app.dom.actionPanel) {
-      this.app.dom.actionPanel.style.display = "none";
-      this.app.dom.actionPanel.hidden = true;
-    }
+    telopControlsState.shown = false;
     if (this.app.dom.userInfo) {
       this.app.dom.userInfo.hidden = true;
       this.app.dom.userInfo.innerHTML = "";
