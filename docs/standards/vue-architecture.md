@@ -60,6 +60,7 @@
   - リセットと、`[hidden]{display:none !important}` などの全体の決まり
   - いくつもの部品で同じに使う形（ボタン・ダイアログの枠・入力欄など）
 - `scoped` の中でも [CSS のルール](./css-rules.md) ①〜⑦ に従います。`npm test`（`tests/css-rules.test.mjs`）は `.vue` の `<style>` も確かめます。
+- セレクタに書いたクラス・id は、どこかの部品・画面・スクリプトで使われていなければなりません（`tests/css-unused.test.mjs`。使わなくなった規則は消す）。
 - `style` 属性は書きません（`:style` で変数を渡すのは、位置など、CSS で決められないものだけ）。
 
 ## テスト
@@ -72,4 +73,4 @@
 - 1つの PR で、1つのパネルか1つの仕組みだけを移します。どの PR のあとでも main がそのまま動くようにします（GitHub Pages に自動で出るため）。
 - GAS・ルール・データの形は変えません。
 - 移したら、そのパネルの操作を手元の確認環境で一通り確かめます。
-- 移す順番：① 土台（events の画面の骨組みを `App.vue` に、ダイアログの外枠を共通の部品に）→ ② events の画面のパネルと仕組み → ③ テロップ操作（同じ Vue のアプリに入れ、`window.operatorEmbed` をなくす）→ ④ フォームと共通の関数（`scripts/*` を `src/services`・`src/lib` へ）→ ⑤ CSS（部品の `<style scoped>` へ）
+- 移す順番：① 土台（events の画面の骨組みを `App.vue` に、ダイアログの外枠を共通の部品に）→ ② events の画面のパネルと仕組み → ③ テロップ操作（同じ Vue のアプリに入れ、`window.operatorEmbed` をなくす）→ ④ フォームと共通の関数（`scripts/*` を `src/services`・`src/lib` へ）→ ⑤ CSS（部品の `<style scoped>` へ）。①〜⑤ は済んだ（`scripts/` に残るのはディスプレイだけ）
