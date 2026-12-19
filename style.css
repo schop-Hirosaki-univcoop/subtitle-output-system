@@ -609,8 +609,9 @@ body.events-page::after{ display:none; }
 .print-settings__custom-field .input{ width:8rem; }
 .print-settings__custom-suffix{ color:var(--muted); font-size:0.75rem; }
 .print-settings__custom-separator{ color:var(--muted); font-size:0.75rem; }
-.dictionary-body{ position:relative; display:flex; flex-direction:column; gap:var(--space-related); }
-.dictionary-body .cards-scroll{ flex:1; min-height:0; overflow:auto; }
+/* ルビ辞書・Pick Up・操作ログのパネルの本文（上に読み込み中の表示・知らせ・帯、下にスクロールする一覧） */
+.tool-body{ position:relative; display:flex; flex-direction:column; gap:var(--space-related); min-height:0; }
+.tool-body .cards-scroll{ flex:1; min-height:0; overflow:auto; }
 .dictionary-toolbar{
   display:flex;
   align-items:center;
@@ -622,14 +623,9 @@ body.events-page::after{ display:none; }
   box-shadow:inset 0 0.0625rem 0 rgba(255,255,255,.05);
 }
 .dictionary-count{ margin-left:auto; font-size:0.75rem; color:var(--muted); }
-.logs-body{ position:relative; display:flex; flex-direction:column; gap:var(--space-related); overflow:hidden; }
+.logs-body{ overflow:hidden; }
 
 .logs-body .log-stream{ flex:1 1 auto; }
-
-#op-dictionary-panel .dictionary-body,
-#op-logs-panel .logs-body{
-  min-height:0;
-}
 
 #op-logs-panel .logs-toolbar{
   display:flex;
@@ -637,14 +633,7 @@ body.events-page::after{ display:none; }
   align-items:flex-end;
 }
 
-.pickup-body{ position:relative; display:flex; flex-direction:column; gap:var(--space-related); }
 .pickup-add-body textarea{ min-height:clamp(4rem, 18vh,16rem); }
-.pickup-tabs{ display:flex; flex-wrap:wrap; gap:var(--space-related); margin:0; }
-.pickup-tab{ font-size: 0.75rem; padding:var(--padding-chip); border-radius:64rem; border:0.0625rem solid rgba(70,94,128,.5); background:rgba(12,20,34,.6); color:var(--muted); font-weight:600; cursor:pointer; transition:background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.pickup-tab.is-active,
-.pickup-tab[aria-selected="true"]{ color:var(--color-text); border-color:var(--color-standby); background:color-mix(in srgb, var(--color-standby) 28%, transparent); }
-.pickup-tab:focus-visible{ outline:0.125rem solid rgba(30,200,255,.8); outline-offset:0.125rem; }
-.pickup-body .cards-scroll{ flex:1; min-height:0; overflow:auto; }
 
 .logs-toolbar{ display:flex; gap:var(--space-related); align-items:center; flex-wrap:wrap; }
 .logs-toolbar .input{ flex:1 1 16rem; min-width:0; max-width:32rem; }
@@ -757,17 +746,12 @@ input[type="checkbox"]{
 
 .action-panel-right{ margin-left:auto; display:flex; align-items:center; gap:var(--space-related); }
 
-.sub-tabs{
+/* 絞り込みのタブ（テロップ操作のジャンル・質問種別、Pick Up のジャンル）。選んでいるタブは aria-selected="true" */
+.chip-tabs{
   display:flex;
+  flex-wrap:wrap;
   gap:var(--space-related);
   margin:0;
-  flex-wrap:wrap;
-}
-.genre-tabs{
-  display:flex;
-  gap:var(--space-related);
-  margin:0;
-  flex-wrap:wrap;
 }
 /* 絞り込みの帯（ジャンル・質問種別）。どの帯も同じ色にし、選んでいるものは青（--color-standby） */
 .tab-group{
@@ -786,8 +770,7 @@ input[type="checkbox"]{
   font-weight:700;
   color:var(--muted);
 }
-.genre-tab-button,
-.sub-tab-button{
+.chip-tab{
   font-size:0.75rem;
   padding:var(--padding-chip);
   border-radius:64rem;
@@ -798,13 +781,16 @@ input[type="checkbox"]{
   cursor:pointer;
   transition:background .18s ease, color .18s ease, border-color .18s ease;
 }
-.genre-tab-button.active,
-.sub-tab-button.active{
+.chip-tab[aria-selected="true"]{
   color:var(--color-text);
   border-color:var(--color-standby);
   background:color-mix(in srgb, var(--color-standby) 28%, transparent);
 }
-.genre-tab-button[disabled]{
+.chip-tab:focus-visible{
+  outline:0.125rem solid rgba(30,200,255,.8);
+  outline-offset:0.125rem;
+}
+.chip-tab[disabled]{
   opacity:.5;
   cursor:not-allowed;
 }
@@ -1258,12 +1244,6 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   color:var(--muted);
   margin-left:auto;
 }
-.entity-action-bar .action-panel-right{
-  margin-left:auto;
-  display:flex;
-  align-items:center;
-  gap:var(--space-related);
-}
 #op-action-panel{
   flex-wrap:wrap;
   align-items:flex-start;
@@ -1274,16 +1254,14 @@ table{ width:100%; border-collapse:separate; border-spacing:0; color:var(--text)
   order:10;
   color:var(--muted);
 }
+/* どのボタンを出すかは TelopActionBar.vue が決める。まとめての操作の欄は、チェックがあるときだけ */
 #op-action-panel .action-panel-right{
-  order:15;
-  width:100%;
+  order:50;
   margin-left:0;
   display:none;
   flex-wrap:wrap;
   justify-content:flex-end;
-  gap:var(--space-related);
 }
-/* どのボタンを出すかは TelopActionBar.vue が決める。まとめての操作の欄は、チェックがあるときだけ */
 #op-action-panel[data-selection="multi"] .action-panel-right{ display:flex; }
 #op-channel-banner{
   margin:0;
@@ -3687,19 +3665,6 @@ body.events-page .flow-stage-panel{
   line-height:1.25;
 }
 
-.operator-embedded #op-action-panel .action-panel-right{
-  order:50;
-  width:auto;
-  display:none;
-  align-items:center;
-  justify-content:flex-end;
-  gap:var(--space-related);
-}
-
-.operator-embedded #op-action-panel[data-selection="multi"] .action-panel-right{
-  display:flex;
-}
-
 .operator-embedded #op-action-panel .action-panel-right .btn{
   min-width:clamp(8rem, 14vw,16rem);
 }
@@ -4731,11 +4696,6 @@ body.events-page .flow-stage-panel{
   gap:var(--space-related);
   overflow:visible;
   height:100%;
-}
-
-#op-dictionary-panel .dictionary-body,
-#op-logs-panel .logs-body{
-  gap:var(--space-related);
 }
 
 #op-dictionary-panel{
