@@ -482,48 +482,8 @@
     hidden
   >
     <div class="modal-backdrop" data-dialog-dismiss="true"></div>
-    <div class="modal-panel">
-      <form id="flow-schedule-conflict-form" class="modal-form">
-        <div class="modal-header">
-          <h2 id="flow-schedule-conflict-title">ディスプレイの日程が異なります</h2>
-        </div>
-        <div class="modal-body">
-          <p id="flow-schedule-conflict-description" class="modal-helper">
-            ディスプレイが表示している日程と、あなたがテロップ操作に選んだ日程が異なります。
-          </p>
-          <div class="modal-field">
-            <h3 id="flow-schedule-conflict-presence-heading" class="modal-label">各オペレーターが開いている日程（参考）</h3>
-            <ul
-              id="flow-schedule-conflict-presence"
-              class="channel-presence-list"
-              aria-labelledby="flow-schedule-conflict-presence-heading"
-            ></ul>
-            <p
-              id="flow-schedule-conflict-presence-empty"
-              class="modal-helper"
-              aria-live="polite"
-              hidden
-            >他のオペレーターの選択情報はありません。</p>
-          </div>
-          <fieldset
-            id="flow-schedule-conflict-options"
-            class="modal-field"
-            aria-describedby="flow-schedule-conflict-description"
-          >
-            <legend class="modal-label">対応を選んでください</legend>
-          </fieldset>
-          <div id="flow-schedule-conflict-error" class="hub-alert hub-alert--error" role="alert" hidden></div>
-        </div>
-        <div class="modal-footer">
-          <button
-            type="submit"
-            class="btn btn-primary"
-            id="flow-schedule-conflict-confirm-button"
-            data-autofocus="true"
-          >決定する</button>
-        </div>
-      </form>
-    </div>
+    <!-- 中身は ScheduleConflictForm.vue（mount-shell.js がマウントする） -->
+    <div id="flow-schedule-conflict-root" class="modal-panel"></div>
   </div>
 
   <div
