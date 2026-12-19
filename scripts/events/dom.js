@@ -10,7 +10,6 @@ export function queryDom() {
     flowStage: document.querySelector(".flow-stage"),
     flowStagePanels: document.getElementById("flow-stage-panels"),
     chatContainer: document.querySelector(".events-chat"),
-    sidebarContainer: document.getElementById("events-sidebar"),
     eventsModule: document.querySelector('[data-panel="events"]'),
     schedulesModule: document.querySelector('[data-panel="schedules"]'),
     fullscreenPromptDialog: document.getElementById("flow-fullscreen-dialog"),
@@ -28,16 +27,10 @@ export function queryDom() {
     logsPanel: document.getElementById("op-logs-panel"),
     operatorTool: document.getElementById("operator-tool"),
     chatPanel: document.getElementById("flow-chat-panel"),
-    chatMobileToggle: document.getElementById("events-chat-toggle"),
-    chatMobileBadge: document.getElementById("events-chat-badge"),
-    chatMobileBadgeText: document.getElementById("events-chat-badge-text"),
     // チャットの中身は Vue が描く。入力欄とスクロールは、マウントのあとで入れ直す（src/events/mount.js）
     chatScroll: document.getElementById("flow-chat-scroll"),
     chatInput: document.getElementById("flow-chat-input"),
     glFacultyPanel: document.getElementById("flow-panel-gl-faculties"),
     navigationButtons: Array.from(document.querySelectorAll("[data-flow-nav-target]")),
-    mobileToggleButtons: Array.from(document.querySelectorAll("[data-mobile-target]")),
-    mobileCloseButtons: Array.from(document.querySelectorAll("[data-mobile-close]")),
-    mobileOverlay: document.getElementById("events-mobile-overlay")
   };
 }

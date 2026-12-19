@@ -6,7 +6,7 @@ import SidebarTools from "../components/events/SidebarTools.vue";
 import HeaderActions from "../components/events/HeaderActions.vue";
 import KeyboardHelpDialog from "../components/events/KeyboardHelpDialog.vue";
 import InternalStaffRegistrationForm from "../components/events/InternalStaffRegistrationForm.vue";
-import { mountAt, mountAll, mountConfirmDialog } from "../mount.js";
+import { mountAll, mountConfirmDialog } from "../mount.js";
 import { EVENTS_SHELL_KEY } from "./shell-actions.js";
 import { provideActions } from "./app-actions.js";
 import { toggleFullscreen } from "./fullscreen.js";
