@@ -2,6 +2,7 @@
 import { escapeHtml, formatOperatorName, formatRelative, normalizeUpdatedAt, renderRubyHtml } from "./utils.js";
 import { isPickUpQuestion } from "./question-list-model.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
+import * as Questions from "./questions.js";
 
 export function handleRenderUpdate(app, snapshot) {
   const rawSnapshotData = typeof snapshot?.val === "function" ? snapshot.val() : null;
@@ -46,8 +47,8 @@ export function handleRenderUpdate(app, snapshot) {
   } else {
     app.state.renderState = null;
   }
-  if (!areNowShowingEqual(previousNow, normalizedNow) && typeof app.renderQuestions === "function") {
-    app.renderQuestions();
+  if (!areNowShowingEqual(previousNow, normalizedNow)) {
+    Questions.renderQuestions(app);
   }
 }
 

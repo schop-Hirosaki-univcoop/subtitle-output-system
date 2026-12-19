@@ -8,6 +8,11 @@ import {
 import * as Questions from "./questions.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { GAS_ACTIONS } from "../shared/gas-actions.js";
+import * as Dictionary from "./panels/dictionary-panel.js";
+import * as Logs from "./panels/logs-panel.js";
+import * as Pickup from "./panels/pickup-panel.js";
+import * as SideTelop from "./panels/side-telop-panel.js";
+import * as UIHelpers from "./ui-helpers.js";
 
 /**
  * 認証管理クラス
@@ -28,7 +33,7 @@ export class AuthManager {
       // Ignore logout errors; UI state will refresh on auth callbacks.
     }
     this.app.preflightContext = null;
-    this.app.hideLoader();
+    UIHelpers.hideLoader(this.app);
   }
 
   /**
@@ -63,15 +68,15 @@ export class AuthManager {
     this.app.preflightContext = this.loadPreflightContextForUser(user);
     const preflight = this.app.preflightContext;
     try {
-      this.app.showLoader("利用準備を確認しています…");
+      UIHelpers.showLoader(this.app, "利用準備を確認しています…");
       // 利用できるアカウントか（users シートに載っているか）は、GAS の ensureAdmin が確かめる。
       // ログイン画面のプリフライトで済んでいれば、ここでは呼ばない
-      this.app.setLoaderStep(0, preflight ? "プリフライト結果を確認しています…" : "利用状態を確認しています…");
-      this.app.setLoaderStep(1, "必要な設定を確認しています…");
+      UIHelpers.setLoaderStep(this.app, 0, preflight ? "プリフライト結果を確認しています…" : "利用状態を確認しています…");
+      UIHelpers.setLoaderStep(this.app, 1, "必要な設定を確認しています…");
 
       const shouldEnsureAdmin = !preflight?.admin?.ensuredAt;
       if (shouldEnsureAdmin) {
-        this.app.setLoaderStep(2, "必要な権限を同期しています…");
+        UIHelpers.setLoaderStep(this.app, 2, "必要な権限を同期しています…");
         try {
           await this.app.api.apiPost({ action: GAS_ACTIONS.ENSURE_ADMIN });
         } catch (error) {
@@ -81,22 +86,22 @@ export class AuthManager {
             message = "あなたのアカウントはこのシステムへのアクセスが許可されていません。";
             this.app.toast(message, "error");
             await this.logout();
-            this.app.hideLoader();
+            UIHelpers.hideLoader(this.app);
             return;
           }
           // 技術的なエラー（ネットワークエラーなど）の場合も処理を中断
           throw new Error(message);
         }
       } else {
-        this.app.setLoaderStep(2, "管理者権限を適用しています…");
+        UIHelpers.setLoaderStep(this.app, 2, "管理者権限を適用しています…");
       }
 
       await this.renderLoggedInUi(user);
-      this.app.setLoaderStep(3, "初期データを準備しています…");
-      this.app.updateLoader("初期データを準備しています…");
+      UIHelpers.setLoaderStep(this.app, 3, "初期データを準備しています…");
+      UIHelpers.updateLoader(this.app, "初期データを準備しています…");
       // 質問は、選んでいるイベントの分だけを購読で読む（startQuestionsStream）。ここで全件は読まない
-      this.app.setLoaderStep(4, "リアルタイム購読を開始しています…");
-      this.app.updateLoader("データ同期中…");
+      UIHelpers.setLoaderStep(this.app, 4, "リアルタイム購読を開始しています…");
+      UIHelpers.updateLoader(this.app, "データ同期中…");
       // questionStatusはイベントごとに分離されているため、初期ロード時は取得しない
       // リアルタイム購読で取得する（startQuestionStatusStream）
       const [eventsSnapshot, schedulesSnapshot] = await Promise.all([
@@ -113,9 +118,9 @@ export class AuthManager {
       this.app.startQuestionStatusStream();
       this.app.startScheduleMetadataStreams();
       // 辞書は購読の最初の結果で読む（以前は同じ辞書を get でも読んでいた。再読み込みのボタンは fetchDictionary）
-      this.app.startDictionaryListener();
-      this.app.startPickupListener();
-      this.app.startSideTelopListener();
+      Dictionary.startDictionaryListener(this.app);
+      Pickup.startPickupListener(this.app);
+      SideTelop.startSideTelopListener(this.app);
       // 初期化時にchannelAssignmentをクリアして、古い割り当て情報が表示されないようにする
       if (this.app.state) {
         this.app.state.channelAssignment = null;
@@ -124,17 +129,17 @@ export class AuthManager {
       this.app.displayMonitor.startPresence();
       // ルビ辞書と操作ログは、パネルを開いたときに読む（setDictionaryPanelActive・setLogsPanelActive）。
       // ログインの前から開いていれば、ここで読む
-      this.app.finishLoaderSteps("準備完了");
-      this.app.hideLoader();
-      this.app.setDictionaryPanelActive(!this.app.dom.dictionaryPanel?.hidden);
-      this.app.setLogsPanelActive(!this.app.dom.logsPanel?.hidden);
+      UIHelpers.finishLoaderSteps(this.app, "準備完了");
+      UIHelpers.hideLoader(this.app);
+      Dictionary.setDictionaryPanelActive(this.app, !this.app.dom.dictionaryPanel?.hidden);
+      Logs.setLogsPanelActive(this.app, !this.app.dom.logsPanel?.hidden);
       this.app.toast(`ようこそ、${user.displayName || ""}さん`, "success");
-      this.app.startLogsUpdateMonitor();
+      Logs.startLogsUpdateMonitor(this.app);
       this.app.resolveEmbedReady();
     } catch (error) {
       this.app.toast("ユーザー権限の確認中にエラーが発生しました。", "error");
       await this.logout();
-      this.app.hideLoader();
+      UIHelpers.hideLoader(this.app);
     }
   }
 
@@ -182,12 +187,12 @@ export class AuthManager {
     this.app.isAuthorized = false;
     this.app.operatorIdentity = { uid: "", email: "", displayName: "" };
     this.app.dictionaryLoaded = false;
-    this.app.setDictionaryPanelActive(false);
-    this.app.setLogsPanelActive(false);
+    Dictionary.setDictionaryPanelActive(this.app, false);
+    Logs.setLogsPanelActive(this.app, false);
     this.app.cleanupRealtime();
     // オペレーター画面はいつも events の画面に埋め込まれていて、ログインは events 側が受け持つ
-    this.app.showLoader("サインイン状態を確認しています…");
-    this.app.closeEditDialog();
+    UIHelpers.showLoader(this.app, "サインイン状態を確認しています…");
+    UIHelpers.closeEditDialog(this.app);
     if (this.app.dom.mainContainer) this.app.dom.mainContainer.hidden = true;
     telopControlsState.shown = false;
   }

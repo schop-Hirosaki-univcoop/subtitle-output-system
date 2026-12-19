@@ -10,6 +10,7 @@ import {
   dictionarySelectionSummary
 } from "../../../src/operator/tool-lists-state.js";
 import { dictionaryState, DICTIONARY_LOADER_STEPS } from "../../../src/operator/dictionary-state.js";
+import * as Display from "../display.js";
 
 /** ダイアログの入力欄などに、描かれたあとで移ります（要素は Vue が描くので、そのときに探す）。 */
 function focusById(id) {
@@ -499,9 +500,7 @@ function applyDictionarySnapshot(app, rawEntries) {
   dictionaryListState.ready = true;
   updateDictionarySelectionState(app);
   app.dictionaryLoaded = true;
-  if (typeof app.refreshRenderSummary === "function") {
-    app.refreshRenderSummary();
-  }
+  Display.refreshRenderSummary(app);
   if (!wasLoaded) {
     completeDictionaryLoader(app);
   }

@@ -100,151 +100,18 @@ function createInitialState() {
   };
 }
 
+/** HTML に置いたボタンと、押したときに呼ぶ処理（パネルのファイルの関数。第1引数は app） */
 const DOM_EVENT_BINDINGS = [
-  { element: "fetchDictionaryButton", type: "click", handler: "fetchDictionary" },
-  { element: "dictionaryOpenAddButton", type: "click", handler: "openDictionaryAddDialog" },
-  { element: "pickupOpenAddButton", type: "click", handler: "openPickupAddDialog" },
-  { element: "pickupRefreshButton", type: "click", handler: "fetchPickupQuestions" },
-  { element: "editCancelButton", type: "click", handler: "closeEditDialog" },
-  { element: "editSaveButton", type: "click", handler: "handleEditSubmit" },
+  { element: "fetchDictionaryButton", type: "click", handler: Dictionary.fetchDictionary },
+  { element: "dictionaryOpenAddButton", type: "click", handler: Dictionary.openDictionaryAddDialog },
+  { element: "pickupOpenAddButton", type: "click", handler: Pickup.openPickupAddDialog },
+  { element: "pickupRefreshButton", type: "click", handler: Pickup.fetchPickupQuestions },
+  { element: "editCancelButton", type: "click", handler: UIHelpers.closeEditDialog },
+  { element: "editSaveButton", type: "click", handler: UIHelpers.handleEditSubmit },
 ];
 
 const OPERATOR_PRESENCE_HEARTBEAT_MS = 60_000;
 
-
-const MODULE_METHOD_GROUPS = [
-  {
-    module: Dictionary,
-    methods: [
-      "fetchDictionary",
-      "setDictionaryPanelActive",
-      "addTerm",
-      "openDictionaryAddDialog",
-      "closeDictionaryAddDialog",
-      "selectDictionaryEntry",
-      "toggleDictionaryEntry",
-      "toggleAllDictionaryEntries",
-      "clearDictionaryList",
-      "handleDictionaryEnable",
-      "handleDictionaryDisable",
-      "handleDictionaryEdit",
-      "handleDictionaryDelete",
-      "handleDictionaryBatchDelete",
-      "handleDictionaryEditSubmit",
-      "closeDictionaryEditDialog",
-      "answerDictionaryConfirm",
-      "startDictionaryListener",
-      "stopDictionaryListener"
-    ]
-  },
-  {
-    module: Pickup,
-    methods: [
-      "fetchPickupQuestions",
-      "applyInitialPickupState",
-      "startPickupListener",
-      "stopPickupListener",
-      "receivePickupSnapshot",
-      "handlePickupSnapshotError",
-      "openPickupAddDialog",
-      "closePickupAddDialog",
-      "handlePickupFormSubmit",
-      "setPickupFilter",
-      "handlePickupEditSubmit",
-      "selectPickupEntry",
-      "handlePickupActionEdit",
-      "handlePickupActionDelete",
-      "closePickupEditDialog",
-      "closePickupConfirmDialog",
-      "handlePickupDelete"
-    ]
-  },
-  {
-    module: SideTelop,
-    methods: [
-      "startSideTelopListener",
-      "stopSideTelopListener",
-      "toggleSideTelopPanel",
-      "selectSideTelop",
-      "activateSideTelop",
-      "registerSideTelopDialog",
-      "handleSideTelopAddRequest",
-      "handleSideTelopEditRequest",
-      "handleSideTelopDeleteRequest",
-      "handleSideTelopDialogSubmit",
-      "closeSideTelopDialog",
-      "syncSideTelopToChannel"
-    ]
-  },
-  {
-    module: Logs,
-    methods: [
-      "fetchLogs",
-      "scheduleRenderLogs",
-      "setLogsPanelActive",
-      "startLogsUpdateMonitor"
-    ]
-  },
-  {
-    module: Questions,
-    methods: [
-      "renderQuestions",
-      "updateScheduleContext",
-      "switchSubTab",
-      "switchGenre",
-      "handleDisplay",
-      "handleUnanswer",
-      "handleSelectAll",
-      "exportUnansweredCsv",
-      "exportAnsweredCsv",
-      "handleBatchUnanswer",
-      "clearNowShowing",
-      "refreshActionPanel"
-    ]
-  },
-  {
-    module: Display,
-    methods: ["handleRenderUpdate", "refreshRenderSummary"]
-  },
-  {
-    module: UIHelpers,
-    methods: [
-      "openDialog",
-      "closeEditDialog",
-      "handleDialogKeydown",
-      "handleEdit",
-      "handleEditSubmit",
-      "showLoader",
-      "updateLoader",
-      "hideLoader",
-      "setLoaderStep",
-      "finishLoaderSteps"
-    ]
-  }
-];
-
-/**
- * 各ドメインモジュールから公開されているメソッドをOperatorAppインスタンスにバインドします。
- * メソッド呼び出し時にアプリケーションコンテキストを暗黙的に先頭引数として渡すことで、
- * 個別モジュールが状態にアクセスしやすくします。
- * @param {OperatorApp} app
- */
-function bindModuleMethods(app) {
-  MODULE_METHOD_GROUPS.forEach(({ module, methods }) => {
-    methods.forEach((methodName) => {
-      const implementation = module?.[methodName];
-      if (typeof implementation !== "function") {
-        throw new Error(`Missing method "${methodName}" on module.`);
-      }
-      Object.defineProperty(app, methodName, {
-        configurable: true,
-        enumerable: false,
-        writable: true,
-        value: (...args) => implementation(app, ...args)
-      });
-    });
-  });
-}
 
 /**
  * DOMイベントの一覧定義を走査し、対応するハンドラをアプリケーションに紐付けます。
@@ -260,15 +127,7 @@ function bindDomEvents(app) {
     if (!target || typeof target.addEventListener !== "function") {
       return;
     }
-    const listener = typeof handler === "string"
-      ? (event) => {
-          const method = app[handler];
-          if (typeof method === "function") {
-            method.call(app, event);
-          }
-        }
-      : (event) => handler(app, event);
-    target.addEventListener(type, listener);
+    target.addEventListener(type, (event) => handler(app, event));
   });
 }
 
@@ -308,8 +167,8 @@ export class OperatorApp {
       ops: { ref, query, orderByChild, equalTo, onValue },
       paths: { tokens: QUESTION_INTAKE_TOKENS_PATH, normal: NORMAL_QUESTIONS_PATH, pickup: PICKUP_QUESTIONS_PATH },
       onChange: (questions) => this.applyEventQuestions(questions),
-      onPickup: (pickup) => this.receivePickupSnapshot(pickup),
-      onPickupError: (error) => this.handlePickupSnapshotError(error)
+      onPickup: (pickup) => Pickup.receivePickupSnapshot(this, pickup),
+      onPickupError: (error) => Pickup.handlePickupSnapshotError(this, error)
     });
     this.displayMonitor = new DisplayMonitor(this);
     this.updateTriggerUnsubscribe = null;
@@ -355,14 +214,9 @@ export class OperatorApp {
     this.preflightContext = null;
 
     this.toast = showToast;
-    bindModuleMethods(this);
-    if (typeof this.applyInitialPickupState === "function") {
-      try {
-        this.applyInitialPickupState();
-      } catch (error) {
-        // Swallow errors from optional pickup panel initialisation.
-      }
-    }
+    // ダイアログのキー操作（開いている間だけ document に付け外しするので、同じ関数を使い続ける）
+    this.handleDialogKeydown = (event) => UIHelpers.handleDialogKeydown(this, event);
+    Pickup.applyInitialPickupState(this);
     if (typeof Dictionary.resetDictionaryLoader === "function") {
       Dictionary.resetDictionaryLoader(this);
     }
@@ -416,7 +270,7 @@ export class OperatorApp {
       return;
     }
     if (this.activeDialog === this.dom.editDialog) {
-      this.closeEditDialog();
+      UIHelpers.closeEditDialog(this);
       return;
     }
     UIHelpers.closeDialog(this, this.activeDialog);
@@ -459,7 +313,7 @@ export class OperatorApp {
       this.dom.editDialog.addEventListener("click", (event) => {
         if (event.target instanceof HTMLElement && event.target.dataset.dialogDismiss) {
           event.preventDefault();
-          this.closeEditDialog();
+          UIHelpers.closeEditDialog(this);
         }
       });
     }
@@ -478,11 +332,11 @@ export class OperatorApp {
   applyPreferredSubTab() {
     const preferredSubTab = Questions.loadPreferredSubTab();
     if (preferredSubTab && preferredSubTab !== this.state.currentSubTab) {
-      this.switchSubTab(preferredSubTab);
+      Questions.switchSubTab(this, preferredSubTab);
     } else {
-      this.updateScheduleContext({ onlyIfChanged: true });
+      Questions.updateScheduleContext(this, { onlyIfChanged: true });
       this.channelManager.refreshChannelSubscriptions();
-      this.renderQuestions();
+      Questions.renderQuestions(this);
     }
   }
 
@@ -605,15 +459,9 @@ export class OperatorApp {
       this.schedulesUnsubscribe();
       this.schedulesUnsubscribe = null;
     }
-    if (typeof this.stopDictionaryListener === "function") {
-      this.stopDictionaryListener();
-    }
-    if (typeof this.stopPickupListener === "function") {
-      this.stopPickupListener();
-    }
-    if (typeof this.stopSideTelopListener === "function") {
-      this.stopSideTelopListener();
-    }
+    Dictionary.stopDictionaryListener(this);
+    Pickup.stopPickupListener(this);
+    SideTelop.stopSideTelopListener(this);
     if (this.renderTicker) {
       clearInterval(this.renderTicker);
       this.renderTicker = null;
@@ -638,18 +486,12 @@ export class OperatorApp {
     this.schedulesBranch = {};
     this.dictionaryData = [];
     this.dictionaryEntries = [];
-    this.clearDictionaryList();
+    Dictionary.clearDictionaryList(this);
     this.dictionaryLoaded = false;
     this.pickupEntries = [];
     this.pickupLoaded = false;
     this.pickupActiveFilter = "all";
-    if (typeof this.applyInitialPickupState === "function") {
-      try {
-        this.applyInitialPickupState();
-      } catch (error) {
-        // Ignore pickup reset issues while clearing operator state.
-      }
-    }
+    Pickup.applyInitialPickupState(this);
     this.dictionaryLoaderCompleted = false;
     this.pickupLoaderCompleted = false;
     this.logsLoaded = false;
@@ -665,7 +507,7 @@ export class OperatorApp {
     if (typeof Logs.resetLogsLoader === "function") {
       Logs.resetLogsLoader(this);
     }
-    this.updateScheduleContext({ onlyIfChanged: true });
+    Questions.updateScheduleContext(this, { onlyIfChanged: true });
   }
 
 
@@ -851,9 +693,9 @@ export class OperatorApp {
       list.push(status ? { ...base, 回答済: status.answered, 選択中: status.selecting } : base);
     });
     this.state.allQuestions = list;
-    this.updateScheduleContext({ onlyIfChanged: true });
+    Questions.updateScheduleContext(this, { onlyIfChanged: true });
     this.channelManager.refreshChannelSubscriptions();
-    this.renderQuestions();
+    Questions.renderQuestions(this);
   }
 
   /**

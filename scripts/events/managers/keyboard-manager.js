@@ -140,7 +140,7 @@ export class EventKeyboardManager {
       const sideTelopPanel = document.getElementById("side-telop-panel");
       if (sideTelopPanel && sideTelopPanel.getClientRects().length > 0) {
         event.preventDefault();
-        window.operatorEmbed?.app?.toggleSideTelopPanel?.(true);
+        window.operatorEmbed?.openSideTelopPanel();
         sideTelopPanel.focus();
         return true;
       }

@@ -73,7 +73,7 @@ export function settleLoadingUids(questions, uids, states) {
  */
 export function createQuestionListController(
   app,
-  { resolveNormalScheduleKey, loading, state = questionListState, doc = globalThis.document ?? null }
+  { resolveNormalScheduleKey, loading, refreshActionPanel = () => {}, state = questionListState, doc = globalThis.document ?? null }
 ) {
   let refreshQueued = false;
   let stopObservingApp = null;
@@ -124,7 +124,7 @@ export function createQuestionListController(
     takeFlash();
     keepVisibleChecks(state);
     syncSelection();
-    app.refreshActionPanel?.();
+    refreshActionPanel();
   }
 
   /** 読み直しの依頼。同じタイミングの依頼は1回にまとめる */
@@ -141,7 +141,7 @@ export function createQuestionListController(
     if (!app.state) return;
     state.selectedUid = "";
     app.state.selectedRowData = null;
-    app.refreshActionPanel?.();
+    refreshActionPanel();
   }
 
   /** カードを押したとき。選んでいるカードをもう一度押すと選択を外す */
@@ -155,13 +155,13 @@ export function createQuestionListController(
     }
     state.selectedUid = uid;
     app.state.selectedRowData = buildSelectedRowData(question);
-    app.refreshActionPanel?.();
+    refreshActionPanel();
   }
 
   /** カードのチェックを付け外ししたとき */
   function check(uid, checked) {
     setChecked(uid, checked, state);
-    app.refreshActionPanel?.();
+    refreshActionPanel();
   }
 
   // 一覧の余白を押したら選択を外す

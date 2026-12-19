@@ -4,6 +4,7 @@ import { auth } from "../shared/firebase/client.js";
 import { telopControlsState } from "../../src/operator/telop-controls-state.js";
 import { ensureString } from "../shared/text.js";
 import { derivePresenceScheduleKey } from "../shared/presence-keys.js";
+import * as Questions from "./questions.js";
 
 /**
  * コンテキスト管理クラス
@@ -251,9 +252,7 @@ export class ContextManager {
       telopControlsState.shown = true;
     }
 
-    if (typeof this.app.updateScheduleContext === "function") {
-      this.app.updateScheduleContext({ force: true });
-    }
+    Questions.updateScheduleContext(this.app, { force: true });
   }
 
   /**

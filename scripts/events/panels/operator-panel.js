@@ -143,7 +143,7 @@ export class OperatorToolManager {
   }
 
   /**
-   * ルビ辞書・操作ログのドロワー開閉状態を外部から制御します。
+   * ルビ辞書・操作ログのパネルを開いた・閉じたことを、オペレーター画面に知らせます（開いたときに読み込む）。
    * 真偽値が指定されたものだけ適用し、アプリ未初期化時の呼び出しにも安全に対応します。
    * @param {{ dictionary?: boolean, logs?: boolean }} param0
    * @returns {Promise<void>}
@@ -162,21 +162,10 @@ export class OperatorToolManager {
     if (!app) {
       return;
     }
-
-    if (typeof dictionary === "boolean") {
-      try {
-        app.setDictionaryPanelActive(dictionary);
-      } catch (error) {
-        logError("Failed to toggle dictionary drawer", error);
-      }
-    }
-
-    if (typeof logs === "boolean") {
-      try {
-        app.setLogsPanelActive(logs);
-      } catch (error) {
-        logError("Failed to toggle logs drawer", error);
-      }
+    try {
+      window.operatorEmbed.setToolPanelsActive({ dictionary, logs });
+    } catch (error) {
+      logError("Failed to set tool panels active", error);
     }
   }
 }
