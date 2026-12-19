@@ -9,6 +9,7 @@
 // - presence（誰がどの日程を見ているか）はダイアログで見せるだけで、判定には使わない。
 //
 // 状態は this.status の1つの文字列で持つ（evaluateScheduleConflict の戻り値）。
+// ダイアログの中身は ScheduleConflictForm.vue が scheduleConflictState から描く。
 
 import { onValue, getActiveScheduleRef } from "../../operator/firebase.js";
 import { ensureString, logError } from "../helpers.js";
@@ -20,11 +21,12 @@ import {
   isDisplayUnavailableError
 } from "../../shared/schedule-conflict.js";
 import { formatScheduleRange } from "../../operator/utils.js";
-
-const CHOICE_FOLLOW = "follow";
-const CHOICE_SWITCH = "switch";
-/** この日程のテロップ操作をやめる（日程の確定を外す。イベントのツールはそのまま使える） */
-const CHOICE_RELEASE = "release";
+import {
+  scheduleConflictState,
+  groupPresence,
+  CHOICE_FOLLOW,
+  CHOICE_RELEASE
+} from "../../../src/events/schedule-conflict-state.js";
 
 export class EventScheduleConflictManager {
   constructor(app) {
@@ -144,9 +146,11 @@ export class EventScheduleConflictManager {
 
     const promptKey = `${result.assignment?.scheduleKey || ""}|${result.selfKey}`;
     if (this.isDialogOpen()) {
-      // presence の更新のたびに描き直すと選びかけた選択肢が消えるので、状況が変わったときだけ描き直す
+      // 状況が変わったときだけ選択肢を初めに戻す（presence の更新のたびに戻すと、選びかけた選択肢が消える）
       if (promptKey !== this.renderedKey) {
         this.renderDialog(result);
+      } else {
+        this.renderPresence();
       }
     } else if (!this.claiming && promptKey !== this.promptedKey) {
       if (this.isOtherDialogOpen()) {
@@ -347,33 +351,18 @@ export class EventScheduleConflictManager {
     if (!dialog) {
       return;
     }
-    this.app.dom.scheduleConflictForm?.reset();
     if (this.isDialogOpen()) {
       this.app.closeDialog(dialog);
     }
   }
 
   setError(message = "") {
-    const el = this.app.dom.scheduleConflictError;
-    if (!el) {
-      return;
-    }
-    const text = ensureString(message);
-    el.hidden = !text;
-    el.textContent = text;
+    scheduleConflictState.error = ensureString(message);
   }
 
   setSubmitting(isSubmitting) {
     this.submitting = Boolean(isSubmitting);
-    const button = this.app.dom.scheduleConflictConfirmButton;
-    if (button) {
-      button.disabled = this.submitting;
-      if (this.submitting) {
-        button.setAttribute("aria-busy", "true");
-      } else {
-        button.removeAttribute("aria-busy");
-      }
-    }
+    scheduleConflictState.submitting = this.submitting;
   }
 
   findSchedule(scheduleId) {
@@ -388,146 +377,28 @@ export class EventScheduleConflictManager {
     return range ? `${label}（${range}）` : label;
   }
 
+  /** 状況をダイアログに入れ、選択肢を初め（ディスプレイに合わせる）に戻します。 */
   renderDialog(result = this.evaluate()) {
     const assignment = result.assignment;
     this.renderedKey = `${assignment?.scheduleKey || ""}|${result.selfKey}`;
-    const displayText = assignment ? this.describeSchedule(assignment.scheduleId) : "（未設定）";
-    const selfText = this.describeSchedule(this.app.hostCommittedScheduleId);
-    const lockedBy = ensureString(assignment?.lockedByName);
-
-    const description = this.app.dom.scheduleConflictDescription;
-    if (description) {
-      const byline = lockedBy ? `（${lockedBy} さんが設定）` : "";
-      description.textContent =
-        `ディスプレイは「${displayText}」${byline}を表示しています。` +
-        `あなたがテロップ操作に選んだ日程は「${selfText}」です。どうしますか？`;
-    }
+    scheduleConflictState.displayText = assignment ? this.describeSchedule(assignment.scheduleId) : "（未設定）";
+    scheduleConflictState.selfText = this.describeSchedule(this.app.hostCommittedScheduleId);
+    scheduleConflictState.lockedBy = ensureString(assignment?.lockedByName);
+    scheduleConflictState.choice = CHOICE_FOLLOW;
     this.renderPresence();
-    this.renderChoices({ displayText, selfText });
   }
 
-  /** 参考情報として、誰がどの日程を開いているかを表示します（判定には使いません）。 */
+  /** 参考情報として、誰がどの日程を開いているかを入れます（判定には使いません）。 */
   renderPresence() {
-    const list = this.app.dom.scheduleConflictPresence;
-    const placeholder = this.app.dom.scheduleConflictPresenceEmpty;
-    if (!list) {
-      return;
-    }
-    list.innerHTML = "";
-    const entries = this.getPresenceEntries();
-    const groups = new Map();
-    entries.forEach((entry) => {
-      const key = ensureString(entry.scheduleId) || "";
-      if (!groups.has(key)) {
-        groups.set(key, { label: entry.scheduleLabel || "未選択", range: entry.scheduleRange || "", members: [] });
-      }
-      groups.get(key).members.push(entry);
-    });
-    if (!groups.size) {
-      list.hidden = true;
-      if (placeholder) placeholder.hidden = false;
-      return;
-    }
-    list.hidden = false;
-    if (placeholder) placeholder.hidden = true;
-    groups.forEach((group) => {
-      const item = document.createElement("li");
-      item.className = "channel-presence-group";
-      const label = document.createElement("div");
-      label.className = "channel-presence-group__label";
-      label.textContent = group.range ? `${group.label}（${group.range}）` : group.label;
-      item.appendChild(label);
-      const names = document.createElement("div");
-      names.className = "channel-presence-group__names";
-      group.members.forEach((member) => {
-        const name = document.createElement("span");
-        name.className = "channel-presence-group__name";
-        name.textContent = member.displayName || member.uid || "—";
-        if (member.isSelf) {
-          const badge = document.createElement("span");
-          badge.className = "channel-presence-self";
-          badge.textContent = "自分";
-          name.appendChild(badge);
-        }
-        names.appendChild(name);
-      });
-      item.appendChild(names);
-      list.appendChild(item);
-    });
+    scheduleConflictState.presence = groupPresence(this.getPresenceEntries());
   }
 
-  renderChoices({ displayText, selfText }) {
-    const container = this.app.dom.scheduleConflictOptions;
-    if (!container) {
-      return;
-    }
-    const legend = container.querySelector("legend");
-    container.innerHTML = "";
-    if (legend) {
-      legend.textContent = "対応を選んでください";
-      container.appendChild(legend);
-    }
-    const choices = [
-      {
-        value: CHOICE_FOLLOW,
-        title: `ディスプレイの日程「${displayText}」に合わせる`,
-        description: "あなたのテロップ操作の日程を、ディスプレイが表示している日程に切り替えます。"
-      },
-      {
-        value: CHOICE_SWITCH,
-        title: `ディスプレイを「${selfText}」に切り替える`,
-        description: "ディスプレイの表示が切り替わります。ほかのオペレーターにも、日程が変わったことが通知されます。"
-      },
-      {
-        value: CHOICE_RELEASE,
-        title: "この日程のテロップ操作をやめる",
-        description: "日程の確定を外します。ディスプレイはそのままです。GL リストなど、イベントのツールは続けて使えます。"
-      }
-    ];
-    const radioName = this.app.scheduleConflictRadioName;
-    const updateSelected = () => {
-      container.querySelectorAll(".conflict-option").forEach((wrapper) => {
-        const input = wrapper.querySelector("input");
-        wrapper.classList.toggle("is-selected", Boolean(input?.checked));
-      });
-    };
-    choices.forEach((choice, index) => {
-      const wrapper = document.createElement("label");
-      wrapper.className = "conflict-option";
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.id = `flow-schedule-conflict-option-${index}`;
-      radio.name = radioName;
-      radio.value = choice.value;
-      radio.className = "visually-hidden";
-      radio.required = true;
-      radio.checked = index === 0;
-      radio.addEventListener("change", updateSelected);
-      wrapper.appendChild(radio);
-      const header = document.createElement("div");
-      header.className = "conflict-option__header";
-      const title = document.createElement("span");
-      title.className = "conflict-option__title";
-      title.textContent = choice.title;
-      header.appendChild(title);
-      wrapper.appendChild(header);
-      const detail = document.createElement("div");
-      detail.className = "conflict-option__members";
-      detail.textContent = choice.description;
-      wrapper.appendChild(detail);
-      container.appendChild(wrapper);
-    });
-    updateSelected();
-  }
-
-  async handleSubmit(event) {
-    event?.preventDefault?.();
+  /** ダイアログの「決定する」（ScheduleConflictForm.vue から）。 */
+  async handleSubmit() {
     if (this.submitting) {
       return;
     }
-    const radioName = this.app.scheduleConflictRadioName;
-    const selected = this.app.dom.scheduleConflictOptions?.querySelector(`input[name="${radioName}"]:checked`);
-    const choice = ensureString(selected?.value);
+    const choice = ensureString(scheduleConflictState.choice);
     if (!choice) {
       this.setError("対応を選んでください。");
       return;

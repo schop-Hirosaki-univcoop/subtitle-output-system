@@ -17,7 +17,7 @@ import {
   glIntakeFacultyCatalogRef
 } from "../operator/firebase.js";
 import { createApiClient } from "../operator/api-client.js";
-import { generateShortId, normalizeKey } from "../shared/admin-utils.js";
+import { normalizeKey } from "../shared/admin-utils.js";
 import { formatScheduleRange } from "../operator/utils.js";
 import { shellState, syncShellState } from "../../src/events/shell-state.js";
 import { eventsPanelState, computeEventsPanel } from "../../src/events/events-panel-state.js";
@@ -420,7 +420,6 @@ export class EventAdminApp {
     this.eventSelectionCommitted = false;
     this.scheduleSelectionCommitted = false;
     this.lastScheduleCommitChanged = false;
-    this.scheduleConflictRadioName = generateShortId("flow-conflict-radio-");
     // EventFirebaseManager に移行（プロパティはfirebaseManagerの初期化後に同期済み）
     // 後方互換性のため、app.jsでもプロパティを保持（firebaseManagerから同期）
     this.scheduleConsensusToastTimer = 0;
@@ -455,7 +454,6 @@ export class EventAdminApp {
     this.handleChatInteraction = this.handleChatInteraction.bind(this);
     this.handleFullscreenChange = this.handleFullscreenChange.bind(this);
     this.handleFullscreenError = this.handleFullscreenError.bind(this);
-    this.handleScheduleConflictSubmit = this.handleScheduleConflictSubmit.bind(this);
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -659,10 +657,6 @@ export class EventAdminApp {
           this.setFormError(this.dom.scheduleError, error.message || "日程の保存に失敗しました。");
         });
       });
-    }
-
-    if (this.dom.scheduleConflictForm) {
-      this.dom.scheduleConflictForm.addEventListener("submit", this.handleScheduleConflictSubmit);
     }
 
     this.bindDialogDismiss(this.dom.eventDialog);
@@ -2309,20 +2303,12 @@ export class EventAdminApp {
     this.clearPendingNavigationTimer();
     this.scheduleConflictManager.setSubmitting(false);
     this.scheduleConflictManager.setError("");
-    if (this.dom.scheduleConflictForm) {
-      this.dom.scheduleConflictForm.reset();
-    }
     if (this.dom.scheduleConflictDialog) {
       this.closeDialog(this.dom.scheduleConflictDialog);
     }
     this.clearScheduleConsensusState({ reason: "presence-reset" });
     this.lastScheduleCommitChanged = false;
     this.updateScheduleConflictState();
-  }
-
-  handleScheduleConflictSubmit(event) {
-    // EventScheduleConflictManager に委譲
-    void this.scheduleConflictManager.handleSubmit(event);
   }
 
   commitSelectedScheduleForTelop({ reason = "schedule-commit" } = {}) {
@@ -3313,9 +3299,6 @@ export class EventAdminApp {
       this.setFormError(this.dom.eventError, "");
     }
     if (element === this.dom.scheduleConflictDialog) {
-      if (this.dom.scheduleConflictForm) {
-        this.dom.scheduleConflictForm.reset();
-      }
       this.scheduleConflictManager.setError("");
       this.pendingNavigationTarget = "";
       this.pendingNavigationMeta = null;
