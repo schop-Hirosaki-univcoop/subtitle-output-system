@@ -1,7 +1,7 @@
 // schedules-panel-state.js: 日程の管理パネル（SchedulesPanel.vue）の状態です。
 // EventAdminApp が syncSchedulesPanel で合わせ、Vue が描きます。読み込み中は app が直接書きます。
 import { reactive, inject } from "vue";
-import { formatScheduleRange } from "../../scripts/operator/utils.js";
+import { formatScheduleRange } from "../../scripts/shared/schedule-range.js";
 import { selectionIds } from "./list-selection.js";
 
 export const SCHEDULES_PANEL_KEY = Symbol("schedules-panel-actions");

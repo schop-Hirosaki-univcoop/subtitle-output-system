@@ -172,7 +172,7 @@ export function parseUnitLevel(raw, fallbackLabel) {
  * @param {string} fallbackDate - フォールバック日付
  * @returns {string} フォーマットされた範囲文字列
  */
-export function formatScheduleRange(startAt, endAt, fallbackDate) {
+export function formatShiftRange(startAt, endAt, fallbackDate) {
   const shiftDateFormatter = new Intl.DateTimeFormat("ja-JP", {
     month: "numeric",
     day: "numeric",
@@ -235,7 +235,7 @@ export function formatScheduleRange(startAt, endAt, fallbackDate) {
  */
 export function formatScheduleOption(schedule) {
   const fallbackDate = ensureString(schedule.date);
-  const rangeText = ensureString(formatScheduleRange(schedule.startAt, schedule.endAt, fallbackDate));
+  const rangeText = ensureString(formatShiftRange(schedule.startAt, schedule.endAt, fallbackDate));
   const labelText = ensureString(schedule.label);
   if (rangeText && labelText && !rangeText.includes(labelText)) {
     return `${rangeText}（${labelText}）`;

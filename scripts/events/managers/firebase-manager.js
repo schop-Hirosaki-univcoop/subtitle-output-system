@@ -17,7 +17,7 @@ import {
 import { ensureString, logError } from "../helpers.js";
 import { normalizeScheduleId } from "../../shared/channel-paths.js";
 import { derivePresenceScheduleKey as sharedDerivePresenceScheduleKey } from "../../shared/presence-keys.js";
-import { formatScheduleRange } from "../../operator/utils.js";
+import { formatScheduleRange } from "../../shared/schedule-range.js";
 import { generateShortId } from "../../shared/admin-utils.js";
 
 const HOST_PRESENCE_HEARTBEAT_MS = 60_000;

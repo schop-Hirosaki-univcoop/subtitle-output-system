@@ -1,5 +1,5 @@
 // helpers.js: イベント管理機能で共有するフォーマットやバリデーションの補助関数集です。
-import { formatScheduleRange } from "../operator/utils.js";
+import { formatScheduleRange } from "../shared/schedule-range.js";
 
 /**
  * 文字列化した値をトリムして返します。

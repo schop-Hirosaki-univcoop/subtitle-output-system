@@ -9,10 +9,10 @@ import {
   formatOperatorName,
   normKey,
   resolveGenreLabel,
-  formatScheduleRange,
   parseLogTimestamp,
   getLogLevel
 } from '../scripts/operator/utils.js';
+import { formatScheduleRange } from '../scripts/shared/schedule-range.js';
 
 test('escapeHtml escapes HTML special characters', () => {
   assert.equal(escapeHtml('hello'), 'hello');

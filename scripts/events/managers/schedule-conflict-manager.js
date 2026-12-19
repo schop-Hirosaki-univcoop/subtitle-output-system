@@ -20,7 +20,7 @@ import {
   isLegacyLockedByOtherError,
   isDisplayUnavailableError
 } from "../../shared/schedule-conflict.js";
-import { formatScheduleRange } from "../../operator/utils.js";
+import { formatScheduleRange } from "../../shared/schedule-range.js";
 import {
   scheduleConflictState,
   groupPresence,

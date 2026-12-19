@@ -9,7 +9,7 @@ import {
   createUnitTreeFromArray,
   parseUnitOption,
   parseUnitLevel,
-  formatScheduleRange,
+  formatShiftRange,
   formatScheduleOption,
   parseFaculties,
   parseSchedules
@@ -160,32 +160,32 @@ test('parseUnitLevel returns null for invalid input', () => {
   assert.equal(parseUnitLevel([], 'fallback'), null);
 });
 
-test('formatScheduleRange formats range with start and end on same day', () => {
+test('formatShiftRange formats range with start and end on same day', () => {
   const startAt = new Date('2025-01-15T10:00:00+09:00').getTime();
   const endAt = new Date('2025-01-15T12:30:00+09:00').getTime();
-  const result = formatScheduleRange(startAt, endAt, null);
+  const result = formatShiftRange(startAt, endAt, null);
   assert(result.includes('1/15'));
   assert(result.includes('10:00'));
   assert(result.includes('12:30'));
   assert(result.includes('〜'));
 });
 
-test('formatScheduleRange formats range across different days', () => {
+test('formatShiftRange formats range across different days', () => {
   const startAt = new Date('2025-01-15T23:00:00+09:00').getTime();
   const endAt = new Date('2025-01-16T08:00:00+09:00').getTime();
-  const result = formatScheduleRange(startAt, endAt, null);
+  const result = formatShiftRange(startAt, endAt, null);
   assert(result.includes('1/15'));
   assert(result.includes('1/16'));
 });
 
-test('formatScheduleRange uses fallback date when times are missing', () => {
-  const result = formatScheduleRange(null, null, '2025-01-15');
+test('formatShiftRange uses fallback date when times are missing', () => {
+  const result = formatShiftRange(null, null, '2025-01-15');
   assert(result.includes('1/15'));
 });
 
-test('formatScheduleRange returns empty string when all inputs are missing', () => {
-  assert.equal(formatScheduleRange(null, null, ''), '');
-  assert.equal(formatScheduleRange(null, null, null), '');
+test('formatShiftRange returns empty string when all inputs are missing', () => {
+  assert.equal(formatShiftRange(null, null, ''), '');
+  assert.equal(formatShiftRange(null, null, null), '');
 });
 
 test('formatScheduleOption formats schedule with range and label', () => {
