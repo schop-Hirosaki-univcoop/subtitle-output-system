@@ -26,7 +26,7 @@ import { setAllChecked } from "../../src/operator/question-list-state.js";
 import { DisplayMonitor } from "./display-monitor.js";
 import { createConfirmDialogState, applyConfirmOptions } from "../../src/shared/confirm-dialog-state.js";
 import * as Questions from "./questions.js";
-import * as Dictionary from "./panels/dictionary-panel.js";
+import { openDictionaryAddDialog, refreshDictionary, enabledDictionaryEntries } from "../../src/operator/dictionary.js";
 import { stopLogs } from "../../src/operator/logs.js";
 import * as Display from "./display.js";
 import * as UIHelpers from "./ui-helpers.js";
@@ -52,8 +52,8 @@ import { isTypingInField } from "../shared/key-utils.js";
 
 /** HTML に置いたボタンと、押したときに呼ぶ処理（パネルのファイルの関数。第1引数は app） */
 const DOM_EVENT_BINDINGS = [
-  { element: "fetchDictionaryButton", type: "click", handler: Dictionary.fetchDictionary },
-  { element: "dictionaryOpenAddButton", type: "click", handler: Dictionary.openDictionaryAddDialog },
+  { element: "fetchDictionaryButton", type: "click", handler: () => void refreshDictionary() },
+  { element: "dictionaryOpenAddButton", type: "click", handler: () => openDictionaryAddDialog() },
   { element: "pickupOpenAddButton", type: "click", handler: () => openPickupAddDialog() },
   { element: "pickupRefreshButton", type: "click", handler: () => void refreshPickupQuestions() },
   { element: "editCancelButton", type: "click", handler: UIHelpers.closeEditDialog },
@@ -161,16 +161,6 @@ export class OperatorApp {
     this.currentRenderPath = null;
     this.eventsUnsubscribe = null;
     this.schedulesUnsubscribe = null;
-    this.dictionaryUnsubscribe = null;
-    this.dictionaryData = [];
-    this.dictionaryEntries = [];
-    this.dictionarySelectedId = "";
-    this.dictionaryBatchSelection = new Set();
-    this.dictionaryConfirmResolver = null;
-    this.dictionaryConfirmLastFocused = null;
-    this.dictionaryEditState = { uid: "", originalTerm: "", originalRuby: "", lastFocused: null };
-    this.dictionaryLoaderCompleted = false;
-    this.dictionaryLoaded = false;
     this.activeDialog = null;
     this.dialogLastFocused = null;
     this.pendingEditUid = null;
@@ -183,9 +173,6 @@ export class OperatorApp {
     this.toast = showToast;
     // ダイアログのキー操作（開いている間だけ document に付け外しするので、同じ関数を使い続ける）
     this.handleDialogKeydown = (event) => UIHelpers.handleDialogKeydown(this, event);
-    if (typeof Dictionary.resetDictionaryLoader === "function") {
-      Dictionary.resetDictionaryLoader(this);
-    }
     this.redirectingToIndex = false;
     this.embedReadyDeferred = null;
   }
@@ -264,6 +251,8 @@ export class OperatorApp {
         Questions.renderQuestions(this);
       }
     );
+    // ルビ辞書が変わったら、送出中の表示のルビを付け直す
+    watch(enabledDictionaryEntries, () => Display.refreshRenderSummary(this));
     // 日程の情報が変わったら、ディスプレイとの日程の食い違いを判定し直す
     watch(() => operatorState.scheduleMetadata, () => this.channelManager.evaluateScheduleConflict());
     this.attachRenderMonitor();
@@ -424,7 +413,6 @@ export class OperatorApp {
       this.schedulesUnsubscribe();
       this.schedulesUnsubscribe = null;
     }
-    Dictionary.stopDictionaryListener(this);
     if (this.renderTicker) {
       clearInterval(this.renderTicker);
       this.renderTicker = null;
@@ -439,16 +427,8 @@ export class OperatorApp {
     setAllChecked(false);
     // 操作ログの見張りを止め、取ったログを空にする
     stopLogs();
-    this.dictionaryData = [];
-    this.dictionaryEntries = [];
-    Dictionary.clearDictionaryList(this);
-    this.dictionaryLoaded = false;
     // Pick Up の選択・絞り込み・ダイアログを初めに戻す（一覧は購読のデータから求めるので、上で空になっている）
     resetPickup();
-    this.dictionaryLoaderCompleted = false;
-    if (typeof Dictionary.resetDictionaryLoader === "function") {
-      Dictionary.resetDictionaryLoader(this);
-    }
     Questions.updateScheduleContext(this, { onlyIfChanged: true });
   }
 

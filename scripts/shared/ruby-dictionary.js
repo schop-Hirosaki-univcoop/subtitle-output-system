@@ -52,6 +52,18 @@ export function normalizeDictionaryEntries(data) {
 }
 
 /**
+ * 辞書の一覧に出す順：長い語から（同じ長さならルビの長いものから、それも同じなら五十音順）。
+ * @template {{ term: string, ruby: string }} T
+ * @param {T[]} entries
+ * @returns {T[]}
+ */
+export function sortDictionaryEntries(entries) {
+  return [...entries].sort(
+    (a, b) => b.term.length - a.term.length || b.ruby.length - a.ruby.length || a.term.localeCompare(b.term, "ja")
+  );
+}
+
+/**
  * ルビを付けるのに使う語の一覧（有効なものだけ、長い語から順）。
  * @param {unknown} data dictionary の値、または normalizeDictionaryEntries の結果
  * @returns {Array<{ term: string, ruby: string }>}

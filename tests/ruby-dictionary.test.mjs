@@ -73,10 +73,21 @@ test("オペレーターのプレビューとディスプレイで、同じ辞�
     a: { uid: "a", term: "東京", ruby: "とうきょう", enabled: true },
     b: { uid: "b", term: "東京", ruby: "トウキョウ", enabled: true }
   };
-  // オペレーター画面: dictionary-panel が normalizeDictionaryEntries → 有効なものを app.dictionaryEntries にする
+  // オペレーター画面: src/operator/dictionary.js が normalizeDictionaryEntries → 有効なもの（enabledDictionaryEntries）
   const operatorEntries = normalizeDictionaryEntries(raw).filter((entry) => entry.enabled);
   // ディスプレイ: selectRubyEntries
   const displayEntries = selectRubyEntries(raw);
   assert.equal(renderOperatorRubyHtml("東京へ", operatorEntries), renderRubyHtml("東京へ", displayEntries));
   assert.equal(renderRubyHtml("東京へ", displayEntries), "<ruby>東京<rt>トウキョウ</rt></ruby>へ");
+});
+
+test("sortDictionaryEntries: 長い語から、同じ長さならルビの長いものから、それも同じなら五十音順", async () => {
+  const { sortDictionaryEntries } = await import("../scripts/shared/ruby-dictionary.js");
+  const sorted = sortDictionaryEntries([
+    { term: "い", ruby: "a" },
+    { term: "あ", ruby: "a" },
+    { term: "うう", ruby: "a" },
+    { term: "え", ruby: "aa" }
+  ]);
+  assert.deepEqual(sorted.map((entry) => entry.term), ["うう", "え", "あ", "い"]);
 });

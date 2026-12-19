@@ -34,7 +34,8 @@
 
 <script setup>
 import EntityList from '../common/EntityList.vue';
-import { dictionaryListState as state, useToolListsActions } from '../../operator/tool-lists-state.js';
+import { useToolListsActions } from '../../operator/tool-lists-state.js';
+import { dictionaryView as state } from '../../operator/dictionary.js';
 
 const actions = useToolListsActions().dictionary;
 </script>
