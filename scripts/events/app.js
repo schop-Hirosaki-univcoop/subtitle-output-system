@@ -61,24 +61,11 @@ import { EventScheduleConflictManager } from "./managers/schedule-conflict-manag
 import { EventQuestionLinkManager } from "./managers/question-link-manager.js";
 import { EventKeyboardManager } from "./managers/keyboard-manager.js";
 import { EventChatReadManager } from "./managers/chat-read-manager.js";
+import { EventLayoutManager } from "./managers/layout-manager.js";
 import { EventPrintManager } from "./managers/print-manager.js";
 import { EventFullscreenManager } from "./managers/fullscreen-manager.js";
 // consumeAuthTransfer, loadAuthPreflightContext, preflightContextMatchesUser は EventAuthManager に移行されました
 import { appendAuthDebugLog, replayAuthDebugLog } from "../shared/auth-debug-log.js";
-
-/**
- * CSSスタイル値を数値のピクセル値に変換します。
- * パースできない場合は 0 を返し、例外を発生させません。
- * @param {unknown} value
- * @returns {number}
- */
-function parseCssPixels(value) {
-  if (typeof value !== "string") {
-    return 0;
-  }
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
 
 function extractTimePart(value) {
   const text = ensureString(value).trim();
@@ -87,23 +74,6 @@ function extractTimePart(value) {
   }
   const match = text.match(/(\d{2}:\d{2})/);
   return match ? match[1] : "";
-}
-
-/**
- * 要素の style に変数を書きます。今と同じ値なら書かない（書くと、その下の要素のスタイルを計算し直すため）。
- * @param {HTMLElement} element
- * @param {string} name
- * @param {string} value 空なら消す
- */
-function setInlineVar(element, name, value) {
-  if (element.style.getPropertyValue(name) === value) {
-    return;
-  }
-  if (value) {
-    element.style.setProperty(name, value);
-  } else {
-    element.style.removeProperty(name);
-  }
 }
 
 export class EventAdminApp {
@@ -255,17 +225,8 @@ export class EventAdminApp {
     this.scheduleConsensusToastTimer = 0;
     this.scheduleConsensusHideTimer = 0;
     this.internalStaffRegistrationCatalogUnsubscribe = null;
-    this.handleWindowResize = this.handleWindowResize.bind(this);
-    this.updateChatLayoutMetrics = this.updateChatLayoutMetrics.bind(this);
-    this.chatLayoutResizeObserver = null;
-    this.chatLayoutRaf = 0;
-    this.chatLayoutHeight = 0;
-    this.chatLayoutScrollRaf = 0;
-    this.visualViewportResize = null;
-    this.activeMobilePanel = "";
     this.chatReads = new EventChatReadManager(this);
-    this.lastMobileFocus = null;
-    this.handleMobileKeydown = this.handleMobileKeydown.bind(this);
+    this.layout = new EventLayoutManager(this);
     
     // 内部スタッフ登録モーダル用の学部カタログを初期化
     this.initInternalStaffRegistrationCatalog();
@@ -299,9 +260,9 @@ export class EventAdminApp {
     this.applyMetaNote();
     this.chat.init();
     this.uiRenderer.refreshChatIndicators();
-    this.setupChatLayoutObservers();
+    this.layout.observe();
     this.observeAuthState();
-    this.syncMobilePanelAccessibility();
+    this.layout.syncPanelAccessibility();
     // flow-stage-panelsをフォーカス可能にする
     if (this.dom.flowStagePanels) {
       this.dom.flowStagePanels.setAttribute("tabindex", "0");
@@ -408,36 +369,7 @@ export class EventAdminApp {
 
     // 日程の管理パネルのボタンと一覧は Vue（SchedulesPanel.vue）。押したときの処理は mount-shell.js から呼ぶ
 
-    (this.dom.mobileToggleButtons || []).forEach((button) => {
-      if (!button) {
-        return;
-      }
-      button.addEventListener("click", () => {
-        const target = button.dataset.mobileTarget || "";
-        this.toggleMobilePanel(target);
-      });
-    });
-
-    (this.dom.mobileCloseButtons || []).forEach((button) => {
-      if (!button) {
-        return;
-      }
-      button.addEventListener("click", () => {
-        this.closeMobilePanel();
-      });
-    });
-
-    if (this.dom.mobileOverlay) {
-      this.dom.mobileOverlay.addEventListener("click", (event) => {
-        const target = event.target;
-        if (!(target instanceof Element)) {
-          return;
-        }
-        if (target === this.dom.mobileOverlay || target.closest("[data-mobile-overlay-dismiss]")) {
-          this.closeMobilePanel();
-        }
-      });
-    }
+    this.layout.bind();
 
     if (this.dom.chatContainer) {
       this.dom.chatContainer.addEventListener("pointerdown", this.chatReads.handleInteraction);
@@ -1533,7 +1465,7 @@ export class EventAdminApp {
       this.dom.chatContainer.removeEventListener("pointerdown", this.chatReads.handleInteraction);
       this.dom.chatContainer.removeEventListener("focusin", this.chatReads.handleInteraction);
     }
-    this.closeMobilePanel({ restoreFocus: false });
+    this.layout.closePanel({ restoreFocus: false });
     // EventStateManager のクリーンアップ
     if (this.stateManager) {
       this.stateManager.cleanup();
@@ -1542,361 +1474,9 @@ export class EventAdminApp {
     if (this.scheduleConflictManager) {
       this.scheduleConflictManager.cleanup();
     }
-    this.teardownChatLayoutObservers();
+    this.layout.unobserve();
     this.chatReads.stopListener();
     this.chat.dispose();
-  }
-
-  setupChatLayoutObservers() {
-    if (typeof window === "undefined" || typeof document === "undefined") {
-      return;
-    }
-    this.updateChatLayoutMetrics();
-    if (typeof ResizeObserver === "function") {
-      if (this.chatLayoutResizeObserver) {
-        this.chatLayoutResizeObserver.disconnect();
-      }
-      // 見張るのは、チャットの高さの計算に使う枠だけ。body は一覧などの中身が変わるたびに大きさが変わるので見張らない
-      const observer = new ResizeObserver(() => this.scheduleChatLayoutMetrics());
-      const header = document.querySelector(".op-header");
-      const layout = this.dom.chatContainer?.closest(".events-layout");
-      const telopPanel = typeof document !== "undefined" ? document.getElementById("side-telop-panel") : null;
-      const targets = [
-        header,
-        this.dom.main,
-        this.dom.flowStage,
-        layout,
-        this.dom.chatContainer,
-        this.dom.chatPanel,
-        telopPanel
-      ];
-      const uniqueTargets = Array.from(new Set(targets.filter(Boolean)));
-      uniqueTargets.forEach((target) => observer.observe(target));
-      this.chatLayoutResizeObserver = observer;
-    }
-    window.removeEventListener("resize", this.handleWindowResize);
-    window.removeEventListener("orientationchange", this.handleWindowResize);
-    window.addEventListener("resize", this.handleWindowResize, { passive: true });
-    window.addEventListener("orientationchange", this.handleWindowResize);
-    if (window.visualViewport) {
-      if (this.visualViewportResize) {
-        window.visualViewport.removeEventListener("resize", this.visualViewportResize);
-        window.visualViewport.removeEventListener("scroll", this.visualViewportResize);
-      }
-      this.visualViewportResize = () => this.scheduleChatLayoutMetrics();
-      window.visualViewport.addEventListener("resize", this.visualViewportResize);
-      window.visualViewport.addEventListener("scroll", this.visualViewportResize);
-    }
-  }
-
-  teardownChatLayoutObservers() {
-    if (this.chatLayoutResizeObserver) {
-      this.chatLayoutResizeObserver.disconnect();
-      this.chatLayoutResizeObserver = null;
-    }
-    if (typeof window !== "undefined") {
-      window.removeEventListener("resize", this.handleWindowResize);
-      window.removeEventListener("orientationchange", this.handleWindowResize);
-      if (this.chatLayoutRaf) {
-        window.cancelAnimationFrame(this.chatLayoutRaf);
-        this.chatLayoutRaf = 0;
-      }
-      if (this.chatLayoutScrollRaf) {
-        window.cancelAnimationFrame(this.chatLayoutScrollRaf);
-        this.chatLayoutScrollRaf = 0;
-      }
-      if (this.chatLayoutMetricsRaf) {
-        window.cancelAnimationFrame(this.chatLayoutMetricsRaf);
-        this.chatLayoutMetricsRaf = 0;
-      }
-      if (window.visualViewport && this.visualViewportResize) {
-        window.visualViewport.removeEventListener("resize", this.visualViewportResize);
-        window.visualViewport.removeEventListener("scroll", this.visualViewportResize);
-        this.visualViewportResize = null;
-      }
-    }
-    const layout = this.dom.chatContainer?.closest(".events-layout");
-    if (this.dom.chatContainer) {
-      this.dom.chatContainer.style.removeProperty("--events-chat-top");
-      this.dom.chatContainer.style.removeProperty("--events-chat-height");
-    }
-    if (layout) {
-      layout.style.removeProperty("--events-main-panel-height");
-    }
-  }
-
-  handleWindowResize() {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (this.chatLayoutRaf) {
-      return;
-    }
-    this.chatLayoutRaf = window.requestAnimationFrame(() => {
-      this.chatLayoutRaf = 0;
-      this.updateChatLayoutMetrics();
-      if (!this.isMobileLayout() && this.activeMobilePanel) {
-        this.closeMobilePanel({ restoreFocus: false });
-      }
-      this.syncMobilePanelAccessibility();
-      this.uiRenderer.refreshChatIndicators();
-    });
-  }
-
-  isMobileLayout() {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return false;
-    }
-    return window.matchMedia("(max-width: 960px)").matches;
-  }
-
-  getMobilePanel(target) {
-    if (!target) {
-      return null;
-    }
-    if (target === "sidebar") {
-      return this.dom.sidebarContainer || (typeof document !== "undefined" ? document.getElementById("events-sidebar") : null);
-    }
-    if (target === "chat") {
-      return this.dom.chatContainer || (typeof document !== "undefined" ? document.getElementById("events-chat") : null);
-    }
-    return null;
-  }
-
-  syncMobilePanelAccessibility() {
-    const isMobile = this.isMobileLayout();
-    ["sidebar", "chat"].forEach((target) => {
-      const panel = this.getMobilePanel(target);
-      if (!(panel instanceof HTMLElement)) {
-        return;
-      }
-      if (isMobile) {
-        const isOpen = panel.classList.contains("is-mobile-open");
-        panel.setAttribute("aria-hidden", isOpen ? "false" : "true");
-      } else {
-        panel.removeAttribute("aria-hidden");
-      }
-    });
-  }
-
-  toggleMobilePanel(target) {
-    if (!target) {
-      return;
-    }
-    if (!this.isMobileLayout()) {
-      const panel = this.getMobilePanel(target);
-      if (panel && typeof panel.scrollIntoView === "function") {
-        panel.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      if (panel instanceof HTMLElement) {
-        panel.removeAttribute("aria-hidden");
-      }
-      return;
-    }
-    if (this.activeMobilePanel === target) {
-      this.closeMobilePanel();
-    } else {
-      this.openMobilePanel(target);
-    }
-  }
-
-  openMobilePanel(target) {
-    if (!this.isMobileLayout()) {
-      return;
-    }
-    const panel = this.getMobilePanel(target);
-    if (!panel) {
-      return;
-    }
-    if (this.activeMobilePanel && this.activeMobilePanel !== target) {
-      this.closeMobilePanel({ restoreFocus: false });
-    }
-    this.activeMobilePanel = target;
-    if (panel instanceof HTMLElement) {
-      panel.classList.add("is-mobile-open");
-      panel.setAttribute("data-mobile-open", "true");
-      panel.setAttribute("aria-hidden", "false");
-    }
-    const body = typeof document !== "undefined" ? document.body : null;
-    if (body) {
-      body.classList.add("events-mobile-locked");
-    }
-    if (this.dom.mobileOverlay) {
-      this.dom.mobileOverlay.removeAttribute("hidden");
-    }
-    (this.dom.mobileToggleButtons || []).forEach((button) => {
-      if (!button) {
-        return;
-      }
-      const matches = (button.dataset.mobileTarget || "") === target;
-      button.setAttribute("aria-expanded", matches ? "true" : "false");
-    });
-    this.lastMobileFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const closeButton = panel.querySelector("[data-mobile-close]");
-    requestAnimationFrame(() => {
-      if (closeButton instanceof HTMLElement) {
-        closeButton.focus();
-      } else if (panel instanceof HTMLElement && typeof panel.focus === "function") {
-        panel.focus();
-      }
-    });
-    if (typeof document !== "undefined") {
-      document.addEventListener("keydown", this.handleMobileKeydown, true);
-    }
-    if (target === "chat") {
-      this.chatReads.acknowledge();
-    } else {
-      this.uiRenderer.refreshChatIndicators();
-    }
-    this.syncMobilePanelAccessibility();
-  }
-
-  closeMobilePanel({ restoreFocus = true } = {}) {
-    if (!this.activeMobilePanel) {
-      (this.dom.mobileToggleButtons || []).forEach((button) => {
-        if (button) {
-          button.setAttribute("aria-expanded", "false");
-        }
-      });
-      this.syncMobilePanelAccessibility();
-      this.uiRenderer.refreshChatIndicators();
-      return;
-    }
-    const target = this.activeMobilePanel;
-    const panel = this.getMobilePanel(target);
-    if (panel instanceof HTMLElement) {
-      panel.classList.remove("is-mobile-open");
-      panel.removeAttribute("data-mobile-open");
-      if (this.isMobileLayout()) {
-        panel.setAttribute("aria-hidden", "true");
-      } else {
-        panel.removeAttribute("aria-hidden");
-      }
-    }
-    if (this.dom.mobileOverlay && !this.dom.mobileOverlay.hasAttribute("hidden")) {
-      this.dom.mobileOverlay.setAttribute("hidden", "");
-    }
-    const body = typeof document !== "undefined" ? document.body : null;
-    if (body) {
-      body.classList.remove("events-mobile-locked");
-    }
-    (this.dom.mobileToggleButtons || []).forEach((button) => {
-      if (button) {
-        button.setAttribute("aria-expanded", "false");
-      }
-    });
-    if (typeof document !== "undefined") {
-      document.removeEventListener("keydown", this.handleMobileKeydown, true);
-    }
-    const focusTarget = restoreFocus ? this.lastMobileFocus : null;
-    this.activeMobilePanel = "";
-    this.lastMobileFocus = null;
-    this.syncMobilePanelAccessibility();
-    this.uiRenderer.refreshChatIndicators();
-    if (focusTarget && typeof focusTarget.focus === "function") {
-      focusTarget.focus();
-    }
-  }
-
-  handleMobileKeydown(event) {
-    // N でモバイルパネルを閉じる（ESCはフルスクリーン解除で使用されるため、Chromeのショートカットと競合しないようにNを使用）
-    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && this.activeMobilePanel) {
-      event.preventDefault();
-      this.closeMobilePanel();
-    }
-  }
-
-  requestChatScrollAfterLayout() {
-    if (typeof window === "undefined") {
-      return;
-    }
-    if (!this.chat || !this.chat.autoScroll) {
-      return;
-    }
-    if (this.chatLayoutScrollRaf) {
-      window.cancelAnimationFrame(this.chatLayoutScrollRaf);
-    }
-    this.chatLayoutScrollRaf = window.requestAnimationFrame(() => {
-      this.chatLayoutScrollRaf = 0;
-      this.chat.scrollToLatest(false);
-    });
-  }
-
-  /**
-   * チャットの高さの計算を、次の描画の前に1回だけ行います（大きさの変化が続けて届いても1回にまとめる）。
-   * 計算は大きさを読む（レイアウトを確定させる）ので、変化のたびにその場で行わない。
-   */
-  scheduleChatLayoutMetrics() {
-    if (typeof window === "undefined" || this.chatLayoutMetricsRaf) {
-      return;
-    }
-    this.chatLayoutMetricsRaf = window.requestAnimationFrame(() => {
-      this.chatLayoutMetricsRaf = 0;
-      this.updateChatLayoutMetrics();
-    });
-  }
-
-  updateChatLayoutMetrics() {
-    if (typeof window === "undefined" || typeof document === "undefined") {
-      return;
-    }
-    const chatPanel = this.dom.chatPanel;
-    const chatContainer = this.dom.chatContainer || chatPanel?.closest(".events-chat");
-    if (!chatPanel || !chatContainer) {
-      return;
-    }
-    let nextHeight = 0;
-    if (window.matchMedia && window.matchMedia("(max-width: 960px)").matches) {
-      setInlineVar(chatContainer, "--events-chat-top", "");
-      setInlineVar(chatContainer, "--events-chat-height", "");
-    } else {
-      const docEl = document.documentElement;
-      const header = document.querySelector(".op-header");
-      const layout = chatContainer.closest(".events-layout");
-      const flowStage = this.dom.flowStage || document.querySelector(".flow-stage");
-      const mainPanel =
-        layout?.querySelector(".flow-stage-panel.is-active") ||
-        layout?.querySelector(".flow-stage-panel");
-      const bodyStyles = window.getComputedStyle(document.body);
-      const docStyles = window.getComputedStyle(docEl);
-      const mainStyles = this.dom.main ? window.getComputedStyle(this.dom.main) : null;
-      const layoutStyles = layout ? window.getComputedStyle(layout) : null;
-
-      const safeAreaTop = parseCssPixels(docStyles.getPropertyValue("--safe-area-top"));
-      const safeAreaBottom = parseCssPixels(docStyles.getPropertyValue("--safe-area-bottom"));
-      const bodyPaddingTop = parseCssPixels(bodyStyles.paddingTop);
-      const bodyPaddingBottom = parseCssPixels(bodyStyles.paddingBottom);
-      const bodyGap = parseCssPixels(bodyStyles.gap);
-      const mainGap = mainStyles ? parseCssPixels(mainStyles.gap) : 0;
-      const layoutPaddingTop = layoutStyles ? parseCssPixels(layoutStyles.paddingTop) : 0;
-      const layoutPaddingBottom = layoutStyles ? parseCssPixels(layoutStyles.paddingBottom) : 0;
-
-      const headerHeight = header ? header.getBoundingClientRect().height : 0;
-      const flowStageHeight = flowStage ? flowStage.getBoundingClientRect().height : 0;
-      const mainPanelHeight = mainPanel ? mainPanel.getBoundingClientRect().height : 0;
-
-      if (layout) {
-        setInlineVar(layout, "--events-main-panel-height", mainPanelHeight > 0 ? `${mainPanelHeight}px` : "");
-      }
-
-      const chatStyles = window.getComputedStyle(chatContainer);
-      const cssStickyTop = parseCssPixels(chatStyles.top);
-      const fallbackStickyTop = bodyPaddingTop + safeAreaTop + headerHeight + bodyGap;
-      const stickyTop = cssStickyTop > 0 ? cssStickyTop : fallbackStickyTop;
-      const chatOffset = stickyTop + flowStageHeight + mainGap + layoutPaddingTop;
-      const viewportHeight = window.innerHeight || docEl.clientHeight;
-      const availableHeight = viewportHeight - chatOffset - layoutPaddingBottom - bodyPaddingBottom - safeAreaBottom;
-
-      const heightValue = Math.max(0, Math.round(availableHeight));
-      nextHeight = heightValue;
-      setInlineVar(chatContainer, "--events-chat-height", heightValue > 0 ? `${heightValue}px` : "");
-    }
-
-    const heightChanged = this.chatLayoutHeight !== nextHeight;
-    this.chatLayoutHeight = nextHeight;
-    if (heightChanged) {
-      this.requestChatScrollAfterLayout();
-    }
   }
 
   revealEventSelectionCue() {

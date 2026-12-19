@@ -106,8 +106,8 @@ export class EventUIRenderer {
     const srText = this.app.dom.chatMobileBadgeText;
     const count = this.app.chatReads.unreadCount;
     const hasAttention = this.app.chatReads.hasAttention();
-    const isMobile = this.app.isMobileLayout();
-    const isChatOpen = this.app.activeMobilePanel === "chat";
+    const isMobile = this.app.layout.isMobile();
+    const isChatOpen = this.app.layout.activeMobilePanel === "chat";
     const shouldShow = isMobile && !isChatOpen && hasAttention;
 
     if (button) {
