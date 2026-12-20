@@ -6,7 +6,6 @@ import { ensureString } from "./text.js";
  */
 export const CUSTOM_OPTION_VALUE = "__custom";
 
-
 /**
  * タイムスタンプをパース
  * @param {*} value - パースする値
@@ -48,113 +47,6 @@ export function formatPeriod(startAt, endAt) {
     return `${formatter.format(new Date(startAt))} から募集開始`;
   }
   return `${formatter.format(new Date(endAt))} まで募集`;
-}
-
-/**
- * 配列から単位ツリーを作成
- * @param {Array} list - 配列
- * @param {string} label - ラベル
- * @returns {Object|null} 単位ツリーオブジェクト
- */
-export function createUnitTreeFromArray(list, label) {
-  if (!Array.isArray(list)) return null;
-  const values = list.map(ensureString).filter(Boolean);
-  if (!values.length) return null;
-  const normalizedLabel = ensureString(label) || "学科";
-  return {
-    label: normalizedLabel,
-    placeholder: `${normalizedLabel}を選択してください`,
-    allowCustom: true,
-    options: values.map((value) => ({
-      value,
-      label: value,
-      children: null
-    }))
-  };
-}
-
-/**
- * 単位オプションをパース
- * @param {*} raw - 生データ
- * @param {string} fallbackValue - フォールバック値
- * @returns {Object|null} パースされたオプション
- */
-export function parseUnitOption(raw, fallbackValue) {
-  if (typeof raw === "string" || typeof raw === "number") {
-    const value = ensureString(raw);
-    if (!value) return null;
-    return { value, label: value, children: null };
-  }
-  if (!raw || typeof raw !== "object") return null;
-  const value = ensureString(raw.value ?? raw.id ?? raw.code ?? fallbackValue ?? raw.label ?? raw.name ?? "");
-  const label = ensureString(raw.label ?? raw.name ?? value);
-  if (!value && !label) return null;
-  const childLabel = ensureString(raw.childLabel ?? raw.nextLabel ?? "");
-  const childSource = raw.children ?? raw.next ?? raw.units ?? null;
-  let children = null;
-  if (childSource) {
-    children = parseUnitLevel(childSource, childLabel || undefined);
-  }
-  return {
-    value: value || label,
-    label: label || value,
-    children
-  };
-}
-
-/**
- * 単位レベルをパース
- * @param {*} raw - 生データ
- * @param {string} fallbackLabel - フォールバックラベル
- * @returns {Object|null} パースされたレベル
- */
-export function parseUnitLevel(raw, fallbackLabel) {
-  if (!raw) return null;
-  if (Array.isArray(raw)) {
-    const options = raw
-      .map((item, index) => parseUnitOption(item, String(index)))
-      .filter(Boolean);
-    if (!options.length) return null;
-    const label = ensureString(fallbackLabel) || "所属";
-    return {
-      label,
-      placeholder: `${label}を選択してください`,
-      allowCustom: true,
-      options
-    };
-  }
-  if (typeof raw !== "object") return null;
-  const label =
-    ensureString(raw.label ?? raw.name ?? raw.title ?? raw.type ?? fallbackLabel) || "学科";
-  const placeholder =
-    ensureString(raw.placeholder ?? raw.hint ?? "") || `${label}を選択してください`;
-  const allowCustom = raw.allowCustom !== false;
-  const source =
-    raw.options ??
-    raw.values ??
-    raw.items ??
-    raw.list ??
-    raw.departments ??
-    raw.choices ??
-    null;
-  let options = [];
-  if (Array.isArray(source)) {
-    options = source.map((item, index) => parseUnitOption(item, String(index))).filter(Boolean);
-  } else if (source && typeof source === "object") {
-    options = Object.entries(source)
-      .map(([key, item]) => parseUnitOption(item, key))
-      .filter(Boolean);
-  }
-  if (!options.length && Array.isArray(raw.children)) {
-    options = raw.children.map((item, index) => parseUnitOption(item, String(index))).filter(Boolean);
-  }
-  if (!options.length) return null;
-  return {
-    label,
-    placeholder,
-    allowCustom,
-    options
-  };
 }
 
 /**
@@ -236,46 +128,6 @@ export function formatScheduleOption(schedule) {
 }
 
 /**
- * 学部データをパース
- * @param {*} raw - 生データ
- * @returns {Array} パースされた学部データの配列
- */
-export function parseFaculties(raw) {
-  if (!raw || typeof raw !== "object") return [];
-  const entries = Array.isArray(raw) ? raw : Object.values(raw);
-  return entries
-    .map((entry) => {
-      if (typeof entry === "string" || typeof entry === "number") {
-        const facultyName = ensureString(entry);
-        if (!facultyName) return null;
-        return {
-          faculty: facultyName,
-          unitTree: null,
-          fallbackLabel: "学科"
-        };
-      }
-      const faculty = ensureString(entry?.faculty ?? entry?.name ?? "");
-      if (!faculty) return null;
-      const unitLabel = ensureString(entry?.departmentLabel ?? entry?.unitLabel ?? "");
-      const hierarchySource = entry?.units ?? entry?.unitTree ?? entry?.hierarchy ?? null;
-      let unitTree = parseUnitLevel(hierarchySource, unitLabel || "学科");
-      if (!unitTree) {
-        const departments = Array.isArray(entry?.departments)
-          ? entry.departments.map(ensureString).filter(Boolean)
-          : [];
-        unitTree = createUnitTreeFromArray(departments, unitLabel || "学科");
-      }
-      const fallbackLabel = unitLabel || unitTree?.label || "学科";
-      return {
-        faculty,
-        unitTree,
-        fallbackLabel
-      };
-    })
-    .filter(Boolean);
-}
-
-/**
  * スケジュールデータをパース
  * @param {*} raw - 生データ
  * @returns {Array} パースされたスケジュールデータの配列
@@ -311,7 +163,6 @@ export function parseSchedules(raw) {
   }
   return [];
 }
-
 
 /**
  * イベントの最終日（いちばん遅い日程の日付）を返します。学年をいつの時点で答えてもらうかに使います。

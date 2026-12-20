@@ -32,8 +32,8 @@ test("resolveTelopContent: Pick Up Question はラジオネームの見出しを
   assert.equal(isPickupLabel("太郎", false), false);
 });
 
-test("resolveTelopContent: nowShowing に直接入っている値（古いデータ）を優先し、質問が無ければ消す", () => {
-  assert.equal(resolveTelopContent({ data: { uid: "q1", question: "直接" }, normal: { question: "レコード" }, pickup: null }).question, "直接");
+test("resolveTelopContent: 質問のレコードから出し、質問が無ければ消す（nowShowing に直接入った文は使わない）", () => {
+  assert.equal(resolveTelopContent({ data: { uid: "q1", question: "直接" }, normal: { question: "レコード" }, pickup: null }).question, "レコード");
   assert.equal(resolveTelopContent({ data: null, normal: null, pickup: null }).hasQuestion, false);
   assert.equal(resolveTelopContent({ data: { uid: "gone" }, normal: null, pickup: null }).hasQuestion, false);
 });
