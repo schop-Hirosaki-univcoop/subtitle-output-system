@@ -1,6 +1,8 @@
 // gl-applications-state.js: GL リストの「応募一覧」（GlApplications.vue）の状態です。
 // src/events/gl-panel.js が中身を作って入れ、Vue が描きます。
 // 一覧の中身は大きくなるので、Vue に深く見張らせない（shallowReactive。中身は丸ごと入れ替える）。
+// 行ごとに中身の署名（signature）を持たせ、GlApplications.vue は署名が変わった行だけを描き直す（v-memo）。
+// 班割当を1つ変えるたびに、すべての行の選択肢を書き直して重かったため。
 import { shallowReactive, inject } from "vue";
 import {
   ASSIGNMENT_VALUE_ABSENT,
@@ -12,7 +14,6 @@ import {
   ASSIGNMENT_BUCKET_UNAVAILABLE,
   INTERNAL_ROLE_OPTIONS,
   getScheduleTeams,
-  buildScheduleBuckets,
   determineGradeBadgeVariant,
   resolveScheduleResponseValue,
   determineScheduleResponseVariant,
@@ -38,24 +39,18 @@ export const GL_BUCKET_FILTERS = [
   { value: "absent", label: "欠席" },
   { value: "staff", label: "運営待機" }
 ];
-export const GL_VIEWS = [
-  { value: "schedule", label: "日程別" },
-  { value: "applicant", label: "応募者別" }
-];
 
 export const glApplicationsState = shallowReactive({
   hasEvent: false,
   loading: false,
-  /** "schedule"（日程別）か "applicant"（応募者別） */
-  view: "schedule",
   sourceFilter: "all",
   roleFilter: "all",
   bucketFilter: "all",
   /** 見出しの下の知らせ（内部スタッフを追加・更新・削除したときなど） */
   notice: { message: "", variant: "info" },
-  /** 日程別：{ sections, visibleCount }（日程別を表示しているときだけ作る） */
-  board: { sections: [], visibleCount: 0 },
-  /** 応募者別：{ schedules, rows }（応募者別を表示しているときだけ作る） */
+  /** 増やすと、署名が同じ行も描き直す（班割当の保存に失敗したとき、選んだままの欄を元に戻すため） */
+  redraw: 0,
+  /** 応募者ごとの表：{ schedules, rows }（「応募一覧」のタブを開いているときだけ作る） */
   matrix: { schedules: [], rows: [] }
 });
 
@@ -94,7 +89,7 @@ function resolveAssignmentStatusKey(value, available) {
 const scheduleTitle = (schedule) => toText(schedule.label) || toText(schedule.date) || schedule.id || "日程";
 
 /**
- * 応募者1人・日程1つの割り当ての情報（日程別のカードと応募者別のマスで共通）。
+ * 応募者1人・日程1つの割り当ての情報（表のマス）。
  */
 function describeAssignment({ application, schedule, assignment, teams, matchesFilter }) {
   const value = resolveEffectiveAssignmentValue(application, assignment);
@@ -138,22 +133,21 @@ function describeApplicant(application) {
 const withValue = (entries) => entries.filter((entry) => entry.value);
 
 /**
- * 応募一覧の中身を作ります（Vue も DOM も使わない）。表示している方の見え方だけを作る。
+ * 応募一覧の表の中身を作ります（Vue も DOM も使わない）。
  * @param {{
  *   schedules: Array<{ id: string, label?: string, date?: string }>,
  *   applications: Array<object>,
  *   getAssignment: (glId: string, scheduleId: string) => object | null,
  *   config: object | null,
- *   view: "schedule" | "applicant" | "internal",
  *   sourceFilter?: string, roleFilter?: string, bucketFilter?: string
  * }} input
+ * @returns {{ schedules: Array<{ id: string, title: string, date: string }>, rows: Array<object> }}
  */
 export function computeGlApplications({
   schedules,
   applications,
   getAssignment,
   config,
-  view,
   sourceFilter = "all",
   roleFilter = "all",
   bucketFilter = "all"
@@ -163,113 +157,62 @@ export function computeGlApplications({
   const teamsBySchedule = new Map(scheduleList.map((schedule) => [schedule.id, getScheduleTeams(config || {}, schedule.id)]));
   const lookup = typeof getAssignment === "function" ? getAssignment : () => null;
 
-  // 応募者×日程の割り当ては、1回だけ求めて使い回す
-  const visible = [];
+  const rows = [];
   (Array.isArray(applications) ? applications : []).forEach((application) => {
     if (!application) return;
     const sourceType = application.sourceType === "internal" ? "internal" : "external";
     if (sourceFilter !== "all" && sourceFilter !== sourceType) return;
     if (roleFilter !== "all" && toText(application.role) !== roleFilter) return;
-    const cells = scheduleList.map((schedule) =>
-      describeAssignment({
+    const cells = scheduleList.map((schedule) => {
+      const cell = describeAssignment({
         application,
         schedule,
         assignment: lookup(application.id, schedule.id),
         teams: teamsBySchedule.get(schedule.id) || [],
         matchesFilter
-      })
-    );
-    if (!cells.some((cell) => cell.matches)) return;
-    visible.push({ application, cells });
-  });
-
-  const result = {
-    board: { sections: [], visibleCount: 0 },
-    matrix: { schedules: [], rows: [] }
-  };
-
-  if (view === "schedule") {
-    let total = 0;
-    result.board.sections = scheduleList.map((schedule, index) => {
-      const teams = teamsBySchedule.get(schedule.id) || [];
-      const columns = new Map(buildScheduleBuckets(teams).map((column) => [column.key, { ...column, entries: [] }]));
-      let count = 0;
-      visible.forEach(({ application, cells }) => {
-        const cell = cells[index];
-        if (!cell.matches) return;
-        let column = columns.get(cell.bucket);
-        if (!column && cell.bucket.startsWith("team:")) {
-          // 設定に無い班に割り当てられている人の列を足す
-          const teamId = cell.bucket.slice("team:".length);
-          column = { key: cell.bucket, label: teamId || "班", type: "team", teamId, entries: [] };
-          columns.set(cell.bucket, column);
-        }
-        if (!column) return;
-        const applicant = describeApplicant(application);
-        column.entries.push({
-          ...cell,
-          applicant,
-          info: withValue([
-            { label: "所属", value: applicant.academicPath },
-            { label: "性別", value: applicant.gender },
-            { label: "役割", value: applicant.role },
-            { label: "サークル", value: applicant.club }
-          ])
-        });
-        count += 1;
       });
-      total += count;
+      const response = resolveScheduleResponseValue(application, schedule.id);
       return {
-        id: schedule.id,
-        title: scheduleTitle(schedule),
-        date: toText(schedule.date),
-        count,
-        columns: Array.from(columns.values())
+        ...cell,
+        scheduleTitle: scheduleTitle(schedule),
+        responseText: response.text || "未回答",
+        responseVariant: determineScheduleResponseVariant(response.raw, response.text)
       };
     });
-    result.board.visibleCount = total;
-  }
+    // どの日程も「表示」の絞り込みに合わない人は出さない
+    if (!cells.some((cell) => cell.matches)) return;
+    const applicant = describeApplicant(application);
+    const row = {
+      applicant,
+      meta: withValue([
+        { label: "所属", value: applicant.academicPath },
+        { label: "性別", value: applicant.gender },
+        { label: "役割", value: applicant.role },
+        { label: "メール", value: applicant.email },
+        { label: "サークル", value: applicant.club }
+      ]),
+      cells
+    };
+    row.signature = JSON.stringify(row);
+    rows.push(row);
+  });
 
-  if (view === "applicant") {
-    result.matrix.schedules = scheduleList.map((schedule) => ({
+  return {
+    schedules: scheduleList.map((schedule) => ({
       id: schedule.id,
       title: scheduleTitle(schedule),
       date: toText(schedule.date)
-    }));
-    result.matrix.rows = visible.map(({ application, cells }) => {
-      const applicant = describeApplicant(application);
-      return {
-        applicant,
-        meta: withValue([
-          { label: "所属", value: applicant.academicPath },
-          { label: "性別", value: applicant.gender },
-          { label: "役割", value: applicant.role },
-          { label: "メール", value: applicant.email },
-          { label: "サークル", value: applicant.club }
-        ]),
-        cells: cells.map((cell, index) => {
-          const response = resolveScheduleResponseValue(application, scheduleList[index].id);
-          return {
-            ...cell,
-            scheduleTitle: scheduleTitle(scheduleList[index]),
-            responseText: response.text || "未回答",
-            responseVariant: determineScheduleResponseVariant(response.raw, response.text)
-          };
-        })
-      };
-    });
-  }
-
-  return result;
+    })),
+    rows
+  };
 }
 
-/** 表示中の見え方で、該当する応募が1件も無いか。 */
+/** 該当する応募が1件も無いか。 */
 export function isGlApplicationsEmpty(state) {
-  if (state.view === "applicant") return state.matrix.rows.length === 0;
-  return state.board.visibleCount === 0;
+  return state.matrix.rows.length === 0;
 }
 
-/** @returns {{ setView: Function, setSourceFilter: Function, setRoleFilter: Function, setBucketFilter: Function, assign: Function, print: Function, printStaff: Function, addInternal: Function, editInternal: Function }} */
+/** @returns {{ setSourceFilter: Function, setRoleFilter: Function, setBucketFilter: Function, assign: Function, print: Function, printStaff: Function, addInternal: Function, editInternal: Function }} */
 export function useGlApplicationsActions() {
   return inject(GL_APPLICATIONS_KEY);
 }

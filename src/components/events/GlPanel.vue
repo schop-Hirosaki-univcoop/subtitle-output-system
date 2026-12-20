@@ -138,7 +138,8 @@
         :hidden="state.tab !== 'applications'"
       >
         <div class="gl-panel-scroll">
-          <GlApplications />
+          <!-- 応募一覧は大きいので、タブを開いているときだけ描く -->
+          <GlApplications v-if="state.tab === 'applications'" />
         </div>
       </section>
     </div>

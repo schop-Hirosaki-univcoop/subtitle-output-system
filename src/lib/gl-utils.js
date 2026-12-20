@@ -172,22 +172,6 @@ export function getScheduleTeams(config, scheduleId) {
   return defaultTeams;
 }
 
-export function buildScheduleBuckets(teams = []) {
-  const columns = [];
-  teams.forEach((teamId) => {
-    const value = ensureString(teamId);
-    if (!value) {
-      return;
-    }
-    columns.push({ key: `team:${value}`, label: value, type: "team", teamId: value });
-  });
-  columns.push({ key: ASSIGNMENT_BUCKET_UNASSIGNED, label: "未割当", type: "unassigned" });
-  columns.push({ key: ASSIGNMENT_BUCKET_ABSENT, label: "欠席", type: "absent" });
-  columns.push({ key: ASSIGNMENT_BUCKET_STAFF, label: "運営待機", type: "staff" });
-  columns.push({ key: ASSIGNMENT_BUCKET_UNAVAILABLE, label: "参加不可", type: "unavailable" });
-  return columns;
-}
-
 // 学年関連の関数
 export function determineGradeBadgeVariant(grade) {
   const raw = ensureString(grade).trim();

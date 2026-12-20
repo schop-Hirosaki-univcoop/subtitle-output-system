@@ -1,6 +1,6 @@
 // gl-panel.js: GL リストのパネル（GlPanel.vue・GlApplications.vue・GlInternalStaffDialog.vue）の動きです。
 // - パネルを開いている間だけ、選んでいるイベントの募集設定・応募・割り当てと、学部の一覧を購読する
-// - 応募一覧と「日程ごとの班数」の欄は、届いたデータと絞り込みから作る（見張りで作り直す）
+// - 応募一覧と「日程ごとの班数」の欄は、届いたデータと絞り込みから作る（見張りで作り直す）。応募一覧は、そのタブを開いているときだけ作る
 // - 読み書きは src/services/gl-data.js、形を整える関数は src/lib/gl-utils.js
 import { computed, effectScope, onScopeDispose, shallowReactive, watch, watchEffect } from "vue";
 import { onValue, glIntakeFacultyCatalogRef } from "../services/firebase/client.js";
@@ -214,11 +214,6 @@ export async function copyFormUrl() {
 
 // --- 応募一覧（GlApplications.vue） ---
 
-/** 見え方（日程別・応募者別）を切り替える */
-export function setActiveApplicationView(view) {
-  glApplicationsState.view = view === "applicant" ? "applicant" : "schedule";
-}
-
 /** 絞り込みを変える（key は sourceFilter・roleFilter・bucketFilter） */
 export function setApplicationFilter(key, value) {
   if (["sourceFilter", "roleFilter", "bucketFilter"].includes(key)) {
@@ -231,7 +226,10 @@ export function handleAssignmentChange(glId, scheduleId, value) {
   if (!ensureString(glId) || !ensureString(scheduleId)) return;
   applyGlAssignment(eventId.value, { glId, scheduleId, value, user: authState.user }).catch((error) => {
     console.error("班割当を更新できませんでした", error);
-    setStatus("班割当の更新に失敗しました。", "error");
+    // 応募一覧のタブで操作しているので、応募一覧の知らせに出す（募集設定の欄に出すと見えない）
+    setApplicationsNotice("班割当の更新に失敗しました。", "error");
+    // 選んだ欄は保存されていないので、届いているデータのとおりに描き直す
+    glApplicationsState.redraw += 1;
   });
 }
 
@@ -422,7 +420,6 @@ export const glConfigActions = {
   copyUrl: () => void copyFormUrl()
 };
 export const glApplicationsActions = {
-  setView: setActiveApplicationView,
   setSourceFilter: (value) => setApplicationFilter("sourceFilter", value),
   setRoleFilter: (value) => setApplicationFilter("roleFilter", value),
   setBucketFilter: (value) => setApplicationFilter("bucketFilter", value),
@@ -512,29 +509,24 @@ export function initGlPanel(options) {
       }));
     });
 
-    // 応募一覧の中身（開いているときだけ作る）
+    // 応募一覧の中身（パネルの「応募一覧」のタブを開いているときだけ作る。募集設定のタブを見ている間は作らない）
     watchEffect(() => {
-      if (!isOpen.value) return;
       const hasEvent = Boolean(eventId.value);
       glApplicationsState.hasEvent = hasEvent;
       glApplicationsState.loading = hasEvent && glData.loading;
-      if (!hasEvent || glData.loading) {
-        glApplicationsState.board = { sections: [], visibleCount: 0 };
+      if (!isOpen.value || glConfigState.tab !== "applications" || !hasEvent || glData.loading) {
         glApplicationsState.matrix = { schedules: [], rows: [] };
         return;
       }
-      const { board, matrix } = computeGlApplications({
+      glApplicationsState.matrix = computeGlApplications({
         schedules: renderableSchedules.value,
         applications: glData.applications,
         getAssignment: findAssignment,
         config: glData.config,
-        view: glApplicationsState.view,
         sourceFilter: glApplicationsState.sourceFilter,
         roleFilter: glApplicationsState.roleFilter,
         bucketFilter: glApplicationsState.bucketFilter
       });
-      glApplicationsState.board = board;
-      glApplicationsState.matrix = matrix;
     });
 
     onScopeDispose(() => {
