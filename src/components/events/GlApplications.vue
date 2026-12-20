@@ -1,4 +1,4 @@
-<!-- GlApplications.vue: GL リストの「応募一覧」（絞り込み・印刷・内部スタッフの追加・日程別と応募者別の切り替え） -->
+<!-- GlApplications.vue: GL リストの「応募一覧」（絞り込み・印刷・内部スタッフの追加・応募者ごとの表） -->
 <template>
   <section class="gl-applications-card" aria-labelledby="gl-application-title">
     <div class="gl-card-header">
@@ -56,224 +56,110 @@
         <span class="spinner" aria-hidden="true"></span>
         <span>応募情報を読み込んでいます…</span>
       </div>
-      <div v-show="state.hasEvent && !state.loading" class="gl-application-views">
-        <div class="gl-application-view-tabs" role="tablist" aria-label="応募一覧の表示切替">
-          <button
-            v-for="(tab, index) in GL_VIEWS"
-            :id="`gl-view-${tab.value}`"
-            :key="tab.value"
-            :ref="(el) => (tabButtons[index] = el)"
-            class="gl-application-view-tab"
-            :class="{ 'is-active': state.view === tab.value }"
-            type="button"
-            role="tab"
-            :aria-selected="state.view === tab.value ? 'true' : 'false'"
-            :aria-controls="`gl-application-view-${tab.value}`"
-            :tabindex="state.view === tab.value ? 0 : -1"
-            :disabled="!state.hasEvent"
-            @click="actions.setView(tab.value)"
-            @keydown.left.prevent="moveTab(index, -1)"
-            @keydown.right.prevent="moveTab(index, 1)"
-          >
-            {{ tab.label }}
-          </button>
-        </div>
-
-        <section
-          v-if="state.view === 'schedule'"
-          id="gl-application-view-schedule"
-          class="gl-application-view"
-          role="tabpanel"
-          aria-labelledby="gl-view-schedule"
-        >
-          <div class="gl-shift-board" aria-live="polite">
-            <section v-for="section in state.board.sections" :key="section.id" class="gl-shift-section">
-              <header class="gl-shift-section__header">
-                <h4 class="gl-shift-section__title">{{ section.title }}</h4>
-                <p v-if="section.date" class="gl-shift-section__meta">{{ section.date }}</p>
-                <span class="gl-shift-section__count">{{ section.count }}名</span>
-              </header>
-              <div class="gl-shift-table">
-                <div class="gl-shift-columns">
-                  <section
-                    v-for="column in section.columns"
-                    :key="column.key"
-                    class="gl-shift-column"
-                    :data-variant="column.type"
-                    :data-team-id="column.type === 'team' ? column.teamId : undefined"
+      <section v-show="state.hasEvent && !state.loading" class="gl-application-view" aria-label="応募者ごとの班割当">
+        <div class="gl-applicant-matrix-container">
+          <p v-if="!state.matrix.schedules.length" class="gl-applicant-matrix__empty">日程がまだ設定されていません。</p>
+          <div v-else class="gl-applicant-matrix-wrapper">
+            <div class="gl-applicant-matrix-scroll">
+              <table class="gl-applicant-matrix">
+                <thead>
+                  <tr>
+                    <th class="gl-applicant-matrix__header gl-applicant-matrix__header--applicant" scope="col">応募者</th>
+                    <th
+                      v-for="schedule in state.matrix.schedules"
+                      :key="schedule.id"
+                      class="gl-applicant-matrix__header gl-applicant-matrix__header--schedule"
+                      scope="col"
+                    >
+                      <div class="gl-applicant-matrix__schedule">
+                        <span class="gl-applicant-matrix__schedule-label">{{ schedule.title }}</span>
+                        <span v-if="schedule.date" class="gl-applicant-matrix__schedule-date">{{ schedule.date }}</span>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- 中身が変わっていない行は描き直さない（班割当を1つ変えるたびに、すべての選択肢を書き直していた） -->
+                  <tr
+                    v-for="row in state.matrix.rows"
+                    :key="row.applicant.id"
+                    v-memo="[row.signature, state.redraw]"
+                    class="gl-applicant-matrix__row"
                   >
-                    <header class="gl-shift-column__header">
-                      <h5 class="gl-shift-column__title">{{ column.label }}</h5>
-                      <span class="gl-shift-column__count">{{ column.entries.length }}名</span>
-                    </header>
-                    <div class="gl-shift-column__body">
-                      <p v-if="!column.entries.length" class="gl-shift-column__empty">該当なし</p>
-                      <article
-                        v-for="entry in column.entries"
-                        :key="entry.key"
-                        class="gl-shift-entry"
-                        :data-bucket="entry.bucket"
-                        :data-source-type="entry.applicant.sourceType"
-                        :data-assignment-status="entry.status"
-                        :data-team-id="entry.teamId || undefined"
-                      >
-                        <header class="gl-shift-entry__header">
-                          <div class="gl-shift-entry__identity">
-                            <span class="gl-shift-entry__name">{{ entry.applicant.name }}</span>
-                            <span v-if="entry.applicant.phonetic" class="gl-shift-entry__phonetic">{{ entry.applicant.phonetic }}</span>
-                          </div>
-                          <button
-                            v-if="entry.applicant.sourceType === 'internal'"
-                            class="btn btn-ghost btn-sm"
-                            type="button"
-                            :aria-label="`${entry.applicant.name}を編集`"
-                            @click="actions.editInternal(entry.applicant.id)"
-                          >
-                            編集
-                          </button>
+                    <th scope="row" class="gl-applicant-matrix__applicant">
+                      <div class="gl-applicant-matrix__badges">
+                        <span class="gl-badge gl-badge--source" :data-source-type="row.applicant.sourceType">{{ row.applicant.sourceLabel }}</span>
+                        <span v-if="row.applicant.role" class="gl-badge gl-badge--role">{{ row.applicant.role }}</span>
+                      </div>
+                      <div class="gl-applicant-matrix__identity-header">
+                        <div class="gl-applicant-matrix__identity">
+                          <span class="gl-applicant-matrix__name">{{ row.applicant.name }}</span>
+                          <span v-if="row.applicant.phonetic" class="gl-applicant-matrix__phonetic">{{ row.applicant.phonetic }}</span>
+                        </div>
+                        <button
+                          v-if="row.applicant.sourceType === 'internal'"
+                          class="btn btn-ghost btn-sm"
+                          type="button"
+                          :aria-label="`${row.applicant.name}を編集`"
+                          @click="actions.editInternal(row.applicant.id)"
+                        >
+                          編集
+                        </button>
+                        <span
+                          v-if="row.applicant.grade"
+                          class="gl-applicant-matrix__grade gl-grade-badge"
+                          :class="`gl-grade-badge--${row.applicant.gradeVariant}`"
+                        >
+                          {{ row.applicant.grade }}
+                        </span>
+                      </div>
+                      <dl v-if="row.meta.length" class="gl-applicant-matrix__meta">
+                        <template v-for="meta in row.meta" :key="meta.label">
+                          <dt class="gl-applicant-matrix__meta-label">{{ meta.label }}</dt>
+                          <dd class="gl-applicant-matrix__meta-value">{{ meta.value }}</dd>
+                        </template>
+                      </dl>
+                      <p v-if="row.applicant.note" class="gl-applicant-matrix__note">{{ row.applicant.note }}</p>
+                    </th>
+                    <td
+                      v-for="cell in row.cells"
+                      :key="cell.key"
+                      class="gl-applicant-matrix__cell"
+                      :data-source-type="row.applicant.sourceType"
+                      :data-bucket="cell.bucket"
+                      :data-matches-filter="cell.matches ? 'true' : 'false'"
+                      :data-assignment-status="cell.status"
+                      :data-team-id="cell.teamId || undefined"
+                    >
+                      <div class="gl-applicant-matrix__cell-content">
+                        <div class="gl-applicant-matrix__cell-header">
                           <span
-                            v-if="entry.applicant.grade"
-                            class="gl-shift-entry__grade gl-grade-badge"
-                            :class="`gl-grade-badge--${entry.applicant.gradeVariant}`"
+                            class="gl-applicant-matrix__response-badge"
+                            :class="cell.responseVariant ? `gl-applicant-matrix__response-badge--${cell.responseVariant}` : ''"
                           >
-                            {{ entry.applicant.grade }}
-                          </span>
-                        </header>
-                        <ul v-if="entry.info.length" class="gl-shift-entry__info">
-                          <li v-for="info in entry.info" :key="info.label" class="gl-shift-entry__info-item">
-                            <span class="gl-shift-entry__info-label">{{ info.label }}</span>
-                            <span class="gl-shift-entry__info-value">{{ info.value }}</span>
-                          </li>
-                        </ul>
-                        <p v-if="entry.applicant.note" class="gl-shift-entry__note">{{ entry.applicant.note }}</p>
-                        <div class="gl-shift-entry__controls">
-                          <label class="gl-shift-entry__assignment">
-                            <span class="gl-shift-entry__assignment-text">班割当</span>
-                            <select
-                              class="input input--dense"
-                              :value="entry.value"
-                              @change="actions.assign(entry.glId, entry.scheduleId, $event.target.value)"
-                            >
-                              <option v-for="option in entry.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-                            </select>
-                          </label>
-                          <span v-if="entry.updatedLabel" class="gl-shift-entry__updated">{{ entry.updatedLabel }}</span>
-                        </div>
-                      </article>
-                    </div>
-                  </section>
-                </div>
-              </div>
-            </section>
-          </div>
-        </section>
-
-        <section
-          v-if="state.view === 'applicant'"
-          id="gl-application-view-applicant"
-          class="gl-application-view"
-          role="tabpanel"
-          aria-labelledby="gl-view-applicant"
-        >
-          <div class="gl-applicant-matrix-container">
-            <p v-if="!state.matrix.schedules.length" class="gl-applicant-matrix__empty">日程がまだ設定されていません。</p>
-            <div v-else class="gl-applicant-matrix-wrapper">
-              <div class="gl-applicant-matrix-scroll">
-                <table class="gl-applicant-matrix">
-                  <thead>
-                    <tr>
-                      <th class="gl-applicant-matrix__header gl-applicant-matrix__header--applicant" scope="col">応募者</th>
-                      <th
-                        v-for="schedule in state.matrix.schedules"
-                        :key="schedule.id"
-                        class="gl-applicant-matrix__header gl-applicant-matrix__header--schedule"
-                        scope="col"
-                      >
-                        <div class="gl-applicant-matrix__schedule">
-                          <span class="gl-applicant-matrix__schedule-label">{{ schedule.title }}</span>
-                          <span v-if="schedule.date" class="gl-applicant-matrix__schedule-date">{{ schedule.date }}</span>
-                        </div>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in state.matrix.rows" :key="row.applicant.id" class="gl-applicant-matrix__row">
-                      <th scope="row" class="gl-applicant-matrix__applicant">
-                        <div class="gl-applicant-matrix__badges">
-                          <span class="gl-badge gl-badge--source" :data-source-type="row.applicant.sourceType">{{ row.applicant.sourceLabel }}</span>
-                          <span v-if="row.applicant.role" class="gl-badge gl-badge--role">{{ row.applicant.role }}</span>
-                        </div>
-                        <div class="gl-applicant-matrix__identity-header">
-                          <div class="gl-applicant-matrix__identity">
-                            <span class="gl-applicant-matrix__name">{{ row.applicant.name }}</span>
-                            <span v-if="row.applicant.phonetic" class="gl-applicant-matrix__phonetic">{{ row.applicant.phonetic }}</span>
-                          </div>
-                          <button
-                            v-if="row.applicant.sourceType === 'internal'"
-                            class="btn btn-ghost btn-sm"
-                            type="button"
-                            :aria-label="`${row.applicant.name}を編集`"
-                            @click="actions.editInternal(row.applicant.id)"
-                          >
-                            編集
-                          </button>
-                          <span
-                            v-if="row.applicant.grade"
-                            class="gl-applicant-matrix__grade gl-grade-badge"
-                            :class="`gl-grade-badge--${row.applicant.gradeVariant}`"
-                          >
-                            {{ row.applicant.grade }}
+                            {{ cell.responseText }}
                           </span>
                         </div>
-                        <dl v-if="row.meta.length" class="gl-applicant-matrix__meta">
-                          <template v-for="meta in row.meta" :key="meta.label">
-                            <dt class="gl-applicant-matrix__meta-label">{{ meta.label }}</dt>
-                            <dd class="gl-applicant-matrix__meta-value">{{ meta.value }}</dd>
-                          </template>
-                        </dl>
-                        <p v-if="row.applicant.note" class="gl-applicant-matrix__note">{{ row.applicant.note }}</p>
-                      </th>
-                      <td
-                        v-for="cell in row.cells"
-                        :key="cell.key"
-                        class="gl-applicant-matrix__cell"
-                        :data-source-type="row.applicant.sourceType"
-                        :data-bucket="cell.bucket"
-                        :data-matches-filter="cell.matches ? 'true' : 'false'"
-                        :data-assignment-status="cell.status"
-                        :data-team-id="cell.teamId || undefined"
-                      >
-                        <div class="gl-applicant-matrix__cell-content">
-                          <div class="gl-applicant-matrix__cell-header">
-                            <span
-                              class="gl-applicant-matrix__response-badge"
-                              :class="cell.responseVariant ? `gl-applicant-matrix__response-badge--${cell.responseVariant}` : ''"
-                            >
-                              {{ cell.responseText }}
-                            </span>
-                          </div>
-                          <div class="gl-applicant-matrix__assignment">
-                            <select
-                              class="input input--dense gl-applicant-matrix__select"
-                              :value="cell.value"
-                              :aria-label="`${cell.scheduleTitle}の班割当`"
-                              @change="actions.assign(cell.glId, cell.scheduleId, $event.target.value)"
-                            >
-                              <option v-for="option in cell.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-                            </select>
-                            <span v-if="cell.updatedLabel" class="gl-applicant-matrix__updated">{{ cell.updatedLabel }}</span>
-                          </div>
+                        <div class="gl-applicant-matrix__assignment">
+                          <select
+                            class="input input--dense gl-applicant-matrix__select"
+                            :value="cell.value"
+                            :aria-label="`${cell.scheduleTitle}の班割当`"
+                            @change="actions.assign(cell.glId, cell.scheduleId, $event.target.value)"
+                          >
+                            <option v-for="option in cell.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                          </select>
+                          <span v-if="cell.updatedLabel" class="gl-applicant-matrix__updated">{{ cell.updatedLabel }}</span>
                         </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
-        </section>
-
-      </div>
+        </div>
+      </section>
     </div>
   </section>
 </template>
@@ -286,19 +172,11 @@ import {
   isGlApplicationsEmpty,
   GL_SOURCE_FILTERS,
   GL_ROLE_FILTERS,
-  GL_BUCKET_FILTERS,
-  GL_VIEWS
+  GL_BUCKET_FILTERS
 } from '../../events/gl-applications-state.js';
 
 const actions = useGlApplicationsActions();
 const empty = computed(() => isGlApplicationsEmpty(state));
-const tabButtons = [];
-
-function moveTab(index, direction) {
-  const next = (index + direction + GL_VIEWS.length) % GL_VIEWS.length;
-  actions.setView(GL_VIEWS[next].value);
-  tabButtons[next]?.focus();
-}
 </script>
 
 <style scoped>
@@ -321,50 +199,12 @@ function moveTab(index, direction) {
 .gl-badge--source[data-source-type="internal"]{background:rgba(40, 130, 90, .35);border-color:rgba(80, 200, 140, .6);color:#caffe0;}
 .gl-badge--source[data-source-type="external"]{background:rgba(70, 110, 160, .35);border-color:rgba(120, 170, 220, .5);color:#dbeaff;}
 .gl-badge--role{background:rgba(110, 90, 180, .3);border-color:rgba(170, 150, 230, .45);color:#f1e7ff;}
-.gl-shift-entry[data-source-type="internal"]{border-color:rgba(90, 180, 130, .35);}
-.gl-shift-entry[data-source-type="internal"] .gl-shift-entry__name{color:#d0ffe6;}
 .gl-card-tools{
   display:flex;
   align-items:center;
   justify-content:flex-end;
   flex-wrap:wrap;
   gap:var(--space-related);
-}
-.gl-application-views{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-}
-.gl-application-view-tabs{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-}
-.gl-application-view-tab{
-  font-size:0.75rem;
-  padding:var(--padding-control);
-  border-radius:64rem;
-  border:0.0625rem solid rgba(80, 110, 150, .55);
-  background:rgba(12, 24, 40, .6);
-  color:rgba(200, 225, 255, .75);
-  font-weight:600;
-  cursor:pointer;
-  transition:background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
-}
-.gl-application-view-tab:disabled{
-  cursor:not-allowed;
-  opacity:.45;
-  box-shadow:none;
-}
-.gl-application-view-tab[aria-selected="true"]{
-  color:#e8f4ff;
-  border-color:rgba(90, 180, 255, .6);
-  background:linear-gradient(180deg, rgba(40, 150, 255, .28), rgba(18, 90, 160, .24));
-  box-shadow:0 1rem 2rem rgba(0, 0, 0, .3);
-}
-.gl-application-view-tab:focus-visible{
-  outline:0.125rem solid rgba(90, 190, 255, .8);
-  outline-offset:0.25rem;
 }
 .gl-application-view{
   display:flex;
@@ -579,204 +419,5 @@ function moveTab(index, direction) {
   font-size:0.75rem;
   color:rgba(200, 225, 255, .7);
   white-space:nowrap;
-}
-.gl-shift-board{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-item);
-}
-.gl-shift-section{
-  border:0.0625rem solid rgba(110, 150, 190, .2);
-  border-radius:var(--radius-control);
-  padding:var(--padding-control);
-  background:rgba(10, 24, 40, .78);
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  box-shadow:0 1rem 2rem rgba(5, 14, 30, .32);
-}
-.gl-shift-section__header{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:flex-end;
-  justify-content:space-between;
-  gap:var(--space-related);
-}
-.gl-shift-section__title{
-  margin:0;
-  font-size:0.75rem;
-  color:#e6f3ff;
-}
-.gl-shift-section__meta{
-  margin:0;
-  font-size:0.75rem;
-  color:rgba(195, 220, 250, .65);
-}
-.gl-shift-section__count{
-  font-size:0.75rem;
-  color:rgba(200, 225, 250, .7);
-  margin-left:auto;
-}
-.gl-shift-table{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-item);
-}
-.gl-shift-columns{
-  display:grid;
-  gap:var(--space-item);
-  grid-template-columns:repeat(auto-fit, minmax(8rem, 1fr));
-  align-items:start;
-}
-.gl-shift-column{
-  border:0.0625rem solid rgba(110, 150, 190, .24);
-  border-radius:var(--radius-control);
-  background:rgba(12, 28, 48, .68);
-  padding:var(--padding-control);
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  min-height:100%;
-}
-.gl-shift-column[data-variant="team"]{
-  background:rgba(10, 32, 54, .72);
-  border-color:rgba(120, 200, 255, .28);
-}
-.gl-shift-column[data-variant="unassigned"]{
-  border-style:dashed;
-  border-color:rgba(145, 190, 240, .35);
-  background:rgba(14, 30, 52, .6);
-}
-.gl-shift-column[data-variant="absent"]{
-  border-color:rgba(255, 154, 168, .55);
-  background:rgba(84, 24, 40, .55);
-}
-.gl-shift-column[data-variant="staff"]{
-  border-color:rgba(255, 205, 140, .55);
-  background:rgba(68, 40, 10, .55);
-}
-.gl-shift-column[data-variant="unavailable"]{
-  border-color:rgba(160, 190, 220, .28);
-  background:rgba(20, 28, 42, .6);
-}
-.gl-shift-column__header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:var(--space-related);
-}
-.gl-shift-column__title{
-  margin:0;
-  font-size:0.75rem;
-  color:#e2f0ff;
-}
-.gl-shift-column__count{
-  font-size:0.75rem;
-  color:rgba(200, 225, 255, .65);
-}
-.gl-shift-column__body{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-}
-.gl-shift-column__empty{
-  margin:0;
-  font-size:0.75rem;
-  padding:var(--padding-control);
-  border-radius:var(--radius-control);
-  background:rgba(14, 32, 52, .6);
-  color:rgba(195, 220, 245, .55);
-  text-align:center;
-}
-.gl-shift-entry{
-  border:0.0625rem solid rgba(120, 160, 205, .26);
-  border-radius:var(--radius-control);
-  background:rgba(8, 20, 36, .78);
-  padding:var(--padding-control);
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  box-shadow:0 1rem 2rem rgba(5, 14, 32, .28);
-}
-.gl-shift-entry[data-assignment-status="team"]{
-  border-color:rgba(122, 230, 255, .4);
-  background:rgba(8, 36, 54, .85);
-}
-.gl-shift-entry[data-assignment-status="absent"]{
-  border-color:rgba(255, 160, 180, .45);
-  background:rgba(70, 18, 32, .7);
-}
-.gl-shift-entry[data-assignment-status="staff"]{
-  border-color:rgba(255, 210, 150, .45);
-  background:rgba(74, 44, 14, .68);
-}
-.gl-shift-entry[data-assignment-status="unavailable"]{
-  border-color:rgba(150, 180, 210, .3);
-  background:rgba(18, 26, 38, .75);
-}
-.gl-shift-entry__header{
-  display:flex;
-  justify-content:space-between;
-  gap:var(--space-related);
-  align-items:flex-start;
-}
-.gl-shift-entry__identity{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-inner);
-}
-.gl-shift-entry__name{font-weight:600;color:#f0f7ff;}
-.gl-shift-entry__phonetic{font-size:0.75rem;color:rgba(205, 225, 250, .68);}
-.gl-shift-entry__grade{margin-left:auto;}
-.gl-shift-entry__info{
-  margin:0;
-  padding:0;
-  list-style:none;
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-inner);
-}
-.gl-shift-entry__info-item{
-  display:flex;
-  gap:var(--space-inner);
-  font-size:0.75rem;
-  color:rgba(205, 225, 245, .78);
-  flex-wrap:wrap;
-}
-.gl-shift-entry__info-label{
-  font-weight:600;
-  color:rgba(210, 232, 255, .85);
-}
-.gl-shift-entry__info-value{
-  color:rgba(220, 240, 255, .9);
-}
-.gl-shift-entry__note{
-  margin:0;
-  font-size:0.75rem;
-  color:rgba(215, 235, 255, .75);
-  background:rgba(18, 42, 66, .55);
-  border-radius:var(--radius-control);
-  padding:var(--padding-control);
-}
-.gl-shift-entry__controls{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  gap:var(--space-related) var(--space-item);
-}
-.gl-shift-entry__assignment{
-  display:flex;
-  flex-wrap:wrap;
-  flex:1 1 auto;
-  min-width:0;
-  align-items:center;
-  gap:var(--space-related);
-  font-size:0.75rem;
-  color:rgba(210, 230, 255, .85);
-}
-.gl-shift-entry__assignment-text{font-weight:600;white-space:nowrap;}
-.gl-shift-entry__updated{
-  font-size:0.75rem;
-  color:rgba(195, 220, 245, .65);
 }
 </style>

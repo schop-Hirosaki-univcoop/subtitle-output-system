@@ -22,57 +22,45 @@ const assignments = { "a:s1": { status: "team", teamId: "1班" }, "b:s2": { stat
 const getAssignment = (glId, scheduleId) => assignments[`${glId}:${scheduleId}`] || null;
 const base = { schedules, applications, getAssignment, config };
 
-const columnOf = (section, key) => section.columns.find((column) => column.key === key);
-
-test("日程別：応募者を、割り当てに合う列（班・未割当・欠席・参加不可）に入れる", () => {
-  const { board } = computeGlApplications({ ...base, view: "schedule" });
-  const [day1, day2] = board.sections;
-  assert.deepEqual(columnOf(day1, "team:1班").entries.map((entry) => entry.glId), ["a"]);
-  assert.deepEqual(columnOf(day1, "__unassigned").entries.map((entry) => entry.glId), ["b"]);
-  assert.deepEqual(columnOf(day2, "__bucket_absent").entries.map((entry) => entry.glId), ["b"]);
-  assert.deepEqual(columnOf(day2, "__bucket_unavailable").entries.map((entry) => entry.glId), ["a"], "出られない日は参加不可の列");
-  assert.equal(day1.count, 3);
-  assert.equal(board.visibleCount, 6);
-  const entry = columnOf(day1, "team:1班").entries[0];
-  assert.equal(entry.status, "team");
-  assert.equal(entry.teamId, "1班");
-  assert.equal(entry.applicant.gradeVariant, "year2");
-});
-
-test("日程別：内部スタッフは、割り当てが無ければ役割の列に入る（設定に無い班の列を足す）", () => {
-  const { board } = computeGlApplications({ ...base, view: "schedule" });
-  assert.deepEqual(columnOf(board.sections[0], "team:司会").entries.map((entry) => entry.glId), ["c"]);
-});
-
 test("絞り込み：区分・役割・表示で絞り、どの日程にも合わない人は出さない", () => {
-  const internal = computeGlApplications({ ...base, view: "applicant", sourceFilter: "internal" });
-  assert.deepEqual(internal.matrix.rows.map((row) => row.applicant.id), ["c"]);
-  const role = computeGlApplications({ ...base, view: "applicant", roleFilter: "司会" });
-  assert.deepEqual(role.matrix.rows.map((row) => row.applicant.id), ["c"]);
-  const absent = computeGlApplications({ ...base, view: "applicant", bucketFilter: "absent" });
-  assert.deepEqual(absent.matrix.rows.map((row) => row.applicant.id), ["b"]);
-  assert.deepEqual(absent.matrix.rows[0].cells.map((cell) => cell.matches), [false, true]);
+  const internal = computeGlApplications({ ...base, sourceFilter: "internal" });
+  assert.deepEqual(internal.rows.map((row) => row.applicant.id), ["c"]);
+  const role = computeGlApplications({ ...base, roleFilter: "司会" });
+  assert.deepEqual(role.rows.map((row) => row.applicant.id), ["c"]);
+  const absent = computeGlApplications({ ...base, bucketFilter: "absent" });
+  assert.deepEqual(absent.rows.map((row) => row.applicant.id), ["b"]);
+  assert.deepEqual(absent.rows[0].cells.map((cell) => cell.matches), [false, true]);
 });
 
-test("応募者別：日程ごとに回答と班割当の選択肢を出す", () => {
-  const { matrix, board } = computeGlApplications({ ...base, view: "applicant" });
-  assert.deepEqual(matrix.schedules.map((schedule) => schedule.title), ["1日目", "2日目"]);
-  const rowA = matrix.rows.find((row) => row.applicant.id === "a");
+test("応募者ごとの表：日程ごとに回答と班割当の選択肢を出す", () => {
+  const { schedules: columns, rows } = computeGlApplications(base);
+  assert.deepEqual(columns.map((schedule) => schedule.title), ["1日目", "2日目"]);
+  const rowA = rows.find((row) => row.applicant.id === "a");
   assert.equal(rowA.cells[0].responseText, "参加可能");
   assert.equal(rowA.cells[1].responseText, "参加不可");
   assert.equal(rowA.cells[0].value, "1班");
+  assert.equal(rowA.applicant.gradeVariant, "year2");
   assert.deepEqual(
     rowA.cells[0].options.map((option) => option.value),
     ["", "1班", "2班", "__unavailable", "__absent", "__staff"]
   );
-  assert.equal(board.sections.length, 0, "表示していない日程別は作らない");
+  // 内部スタッフは、割り当てが無ければ役割が入る
+  assert.equal(rows.find((row) => row.applicant.id === "c").cells[0].value, "司会");
 });
 
-test("該当なし：表示している見え方で判定する", () => {
-  const none = computeGlApplications({ ...base, applications: [], view: "schedule" });
-  assert.equal(isGlApplicationsEmpty({ view: "schedule", ...none }), true);
-  const some = computeGlApplications({ ...base, view: "applicant" });
-  assert.equal(isGlApplicationsEmpty({ view: "applicant", ...some }), false);
+test("行の署名：その行の中身が変わったときだけ変わる（変わらない行は描き直さない）", () => {
+  const before = computeGlApplications(base);
+  const changed = { ...assignments, "b:s1": { status: "team", teamId: "2班", updatedAt: 1, updatedByName: "確認" } };
+  const after = computeGlApplications({ ...base, getAssignment: (glId, scheduleId) => changed[`${glId}:${scheduleId}`] || null });
+  const signature = (result, id) => result.rows.find((row) => row.applicant.id === id).signature;
+  assert.equal(signature(before, "a"), signature(after, "a"));
+  assert.equal(signature(before, "c"), signature(after, "c"));
+  assert.notEqual(signature(before, "b"), signature(after, "b"));
+});
+
+test("該当なし：表の行が無いとき", () => {
+  assert.equal(isGlApplicationsEmpty({ matrix: computeGlApplications({ ...base, applications: [] }) }), true);
+  assert.equal(isGlApplicationsEmpty({ matrix: computeGlApplications(base) }), false);
 });
 
 test("列の決め方と「表示」の絞り込み", () => {

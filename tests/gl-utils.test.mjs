@@ -24,7 +24,6 @@ import {
   sanitizeTeamList,
   normalizeScheduleTeamConfig,
   getScheduleTeams,
-  buildScheduleBuckets,
   determineGradeBadgeVariant,
   getGradeSortWeight,
   formatAssignmentLabelForPrint,
@@ -166,13 +165,6 @@ test('getScheduleTeams gets teams for schedule', () => {
   };
   const teams = getScheduleTeams(config, 'schedule-1');
   assert(Array.isArray(teams));
-});
-
-test('buildScheduleBuckets builds schedule buckets', () => {
-  const teams = ['1班', '2班', '3班'];
-  const buckets = buildScheduleBuckets(teams);
-  assert(Array.isArray(buckets));
-  assert(buckets.length > 0);
 });
 
 test('determineGradeBadgeVariant determines badge variant', () => {

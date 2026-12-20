@@ -1563,12 +1563,6 @@ body.events-page .flow-stage-panel{
 .gl-card-tools .input{width:auto;}
 
 /* Vue のマウント先（GlPanel.vue）。中のタブとカードを .gl-panel の子として並べる */
-.gl-application-view-tab.is-active{
-  color:#e8f4ff;
-  border-color:rgba(90, 180, 255, .6);
-  background:linear-gradient(180deg, rgba(40, 150, 255, .28), rgba(18, 90, 160, .24));
-  box-shadow:0 1rem 2rem rgba(0, 0, 0, .3);
-}
 .gl-applicant-matrix thead th{
   text-align:left;
   font-weight:600;
@@ -1591,8 +1585,6 @@ body.events-page .flow-stage-panel{
 .gl-applicant-matrix__row td:last-child{
   border-right:none;
 }
-
-.gl-shift-entry__assignment .input{flex:1 1 auto;min-width:0;}
 
 .embedded-tool__surface.operator-embedded{
   padding:0;
