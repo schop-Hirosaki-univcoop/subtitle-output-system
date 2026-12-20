@@ -61,7 +61,7 @@ GitHub の **Environment**（環境）を作り、反映の前に承認が必要
    - 説明: `GitHub Actions から Realtime Database のルールを反映する`
 3. **ロール** に次の2つを付けて **完了** を押します（**別のロールを追加** で2つ目を足せます）。
    - **Firebase Realtime Database 管理者**（`roles/firebasedatabase.admin`）: ルールを書き換える
-   - **Service Usage ユーザー**（`roles/serviceusage.serviceUsageConsumer`）: 反映の前に、`firebase-tools` が Realtime Database の API が有効か確かめる
+   - **Service Usage コンシューマー**（`roles/serviceusage.serviceUsageConsumer`）: 反映の前に、`firebase-tools` が Realtime Database の API が有効か確かめる
    - 「Firebase 管理者」「オーナー」などの広いロールは付けないでください。
 4. 作ったサービスアカウントを開き、**鍵 → 鍵を追加 → 新しい鍵を作成 → JSON** を選びます。JSON ファイルがダウンロードされます。
 
@@ -246,7 +246,7 @@ jobs:
 
 | 症状 | 考えられる原因と対処 |
 | --- | --- |
-| Firebase: `HTTP Error: 403` / `PERMISSION_DENIED` | サービスアカウントのロールが足りません。2-1 のロールが付いているか確かめます。API の確認で失敗している場合は、**Service Usage ユーザー**（`roles/serviceusage.serviceUsageConsumer`）も追加します |
+| Firebase: `HTTP Error: 403` / `PERMISSION_DENIED` | サービスアカウントのロールが足りません。2-1 のロールが付いているか確かめます。API の確認で失敗している場合は、**Service Usage コンシューマー**（`roles/serviceusage.serviceUsageConsumer`）も追加します |
 | Firebase: ルールの読み込みエラー | ルールの式の誤りです。`rules-test.yml` でも同じエラーが出るはずなので、そちらで直します |
 | GAS: `User has not enabled the Apps Script API` | 3-2 を、`CLASPRC_JSON` を作ったアカウントで行っていません |
 | GAS: `invalid_grant` / 認証エラー | 預けた認証情報が無効になっています（パスワード変更、長期間の未使用、アカウントでの取り消しなど）。3-4・3-5 をやり直します |
