@@ -33,7 +33,7 @@
 ### あなたにやってもらうことと、Claude ができること
 
 - **あなたにやってもらうこと**: Google Cloud・Apps Script・GitHub の設定画面での操作（鍵の作成、ログイン、Secrets への登録、承認者の設定）。鍵や認証情報は、Claude が代わりに作ったり入力したりできません。
-- **Claude ができること**: ワークフローのファイル（`.github/workflows/*.yml`）、`.claspignore`、`appsscript.json` をリポジトリに追加する PR の作成。
+- **Claude ができること**: ワークフローのファイル（`.github/workflows/*.yml`）、`.claspignore`、`appsscript.json` をリポジトリに追加する PR の作成。Firebase ルールのワークフロー（`deploy-rules.yml`）は追加済みです。
 
 ---
 
@@ -59,7 +59,9 @@ GitHub の **Environment**（環境）を作り、反映の前に承認が必要
 2. **IAM と管理 → サービス アカウント → サービス アカウントを作成** を開きます。
    - 名前: `github-actions-rules`（任意）
    - 説明: `GitHub Actions から Realtime Database のルールを反映する`
-3. **ロール** に **Firebase Realtime Database 管理者**（`roles/firebasedatabase.admin`）を付けて **完了** を押します。
+3. **ロール** に次の2つを付けて **完了** を押します（**別のロールを追加** で2つ目を足せます）。
+   - **Firebase Realtime Database 管理者**（`roles/firebasedatabase.admin`）: ルールを書き換える
+   - **Service Usage ユーザー**（`roles/serviceusage.serviceUsageConsumer`）: 反映の前に、`firebase-tools` が Realtime Database の API が有効か確かめる
    - 「Firebase 管理者」「オーナー」などの広いロールは付けないでください。
 4. 作ったサービスアカウントを開き、**鍵 → 鍵を追加 → 新しい鍵を作成 → JSON** を選びます。JSON ファイルがダウンロードされます。
 
@@ -69,62 +71,18 @@ GitHub の **Environment**（環境）を作り、反映の前に承認が必要
 2. 名前を `FIREBASE_SERVICE_ACCOUNT` にし、ダウンロードした JSON ファイルの中身をすべて貼り付けて保存します。
 3. **ダウンロードした JSON ファイルは削除してください。** 手元に残す必要はありません（作り直せます）。
 
-### 2-3. ワークフローを追加する
+### 2-3. ワークフロー
 
-`.github/workflows/deploy-rules.yml` を追加します（Claude に頼めば PR を作ります）。
+`.github/workflows/deploy-rules.yml` で反映します。`rules-test.yml` を呼んでテストし、成功したら Environment `production-backend` の承認を待ってから `firebase deploy --only database` を実行します。
 
-```yaml
-name: Deploy Firebase Rules
-
-on:
-  push:
-    branches:
-      - main
-    paths:
-      - firebase.rules.json
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: deploy-rules
-  cancel-in-progress: false
-
-jobs:
-  test:
-    # rules-test.yml と同じ内容。テストが成功しないと反映しない
-    uses: ./.github/workflows/rules-test.yml
-
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    environment: production-backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-      - run: npm ci
-      - name: Write service account key
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-      - name: Deploy rules
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx firebase deploy --only database --project subtitle-output-system-9bc14 --non-interactive
-      - name: Remove key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
-```
-
-あわせて、`rules-test.yml` の `on:` に `workflow_call:` を1行追加します（ほかのワークフローから呼べるようにするため）。
+- 動くのは、main の `firebase.rules.json` か `firebase.json` が変わったときと、Actions の画面から手で実行したとき（**Run workflow**）です。
+- **1章の Environment を作る前に、このワークフローを main に入れないでください。** Environment が無いと GitHub が保護ルールの無い Environment を自動で作り、承認なしで動いてしまいます（鍵が無いので反映は失敗しますが、意図しない動きです）。
 
 ### 2-4. 初回の確認
 
-1. `firebase.rules.json` を変える PR をマージすると、Actions に **Deploy Firebase Rules** が現れ、テストのあと **Waiting for review** で止まります。
+最初は、ルールを変えずに手で動かして、準備が正しいか確かめます（今の本番と同じルールを反映し直すだけなので、影響はありません）。
+
+1. Actions の **Deploy Firebase Rules → Run workflow**（ブランチは `main`）を押します。テストのあと **Waiting for review** で止まります。
 2. **Review deployments → production-backend にチェック → Approve and deploy** を押します。
 3. 成功したら、[Firebase コンソール](https://console.firebase.google.com/) の **Realtime Database → ルール** を開き、内容がリポジトリと同じになっていることを確かめます（ルールの画面の「履歴」にも記録が残ります）。
 4. [チェックリストの B-2 節](./manual-deploy-checklist.md#b-2-反映できたか確かめる) の確認を行います。

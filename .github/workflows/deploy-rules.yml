@@ -1,0 +1,62 @@
+name: Deploy Firebase Rules
+
+# main の firebase.rules.json を本番の Realtime Database に反映する。
+# ルールのテスト（rules-test.yml）が成功し、Environment「production-backend」で承認されたときだけ動く。
+# 準備（Environment・サービスアカウント・Secrets）は docs/ci-backend-deploy-guide.md の1章・2章。
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - firebase.rules.json
+      - firebase.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-rules
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/rules-test.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production-backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # firebase-tools 16 は Node.js 22 以上が必要
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write service account key
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Environment secret FIREBASE_SERVICE_ACCOUNT がありません（docs/ci-backend-deploy-guide.md の 2-2）"
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+
+      - name: Deploy rules
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx firebase deploy --only database --project subtitle-output-system-9bc14 --non-interactive
+
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
