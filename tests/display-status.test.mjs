@@ -12,7 +12,8 @@ import {
   normalizeDisplayPresence,
   isDisplayPresenceStale,
   hasDisplayConnection,
-  DISPLAY_PRESENCE_STALE_THRESHOLD_MS
+  DISPLAY_PRESENCE_STALE_THRESHOLD_MS,
+  hasUnapprovedLiveSession
 } from "../src/lib/display-status.js";
 
 test("display.html の確かめ：結果を1つの状態にし、無いと分かったときだけ「無い」とする", () => {
@@ -131,4 +132,20 @@ test("ディスプレイ：選んでいるイベントとつながっている�
   assert.equal(hasDisplayConnection({ sessions: [], presence, activeEventId: "e2", now }), false);
   // イベントを選んでいないときは、どれでもよい
   assert.equal(hasDisplayConnection({ sessions: [], presence, activeEventId: "", now }), true);
+});
+
+test("ディスプレイ：日程の割り当てを持たない有効なセッション（あとからつないだもの）を見つける", () => {
+  const now = 1_000_000;
+  const live = { status: "active", expiresAt: now + 60_000 };
+  const key = "evt::s1";
+  const approved = { ...live, uid: "a", assignment: { eventId: "evt", scheduleId: "s1" } };
+  const late = { ...live, uid: "b" };
+  const other = { ...live, uid: "c", assignment: { eventId: "evt", scheduleId: "s2" } };
+  const expired = { status: "active", expiresAt: now - 1, uid: "d" };
+  assert.equal(hasUnapprovedLiveSession([approved], key, now), false);
+  assert.equal(hasUnapprovedLiveSession([approved, late], key, now), true);
+  assert.equal(hasUnapprovedLiveSession([approved, other], key, now), true);
+  // 期限切れのセッションは数えない
+  assert.equal(hasUnapprovedLiveSession([approved, expired], key, now), false);
+  assert.equal(hasUnapprovedLiveSession([late], "", now), false);
 });

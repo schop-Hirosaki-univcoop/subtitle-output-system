@@ -110,6 +110,8 @@ function applySessions(raw) {
     });
     copyVolatileSessionFields(operatorState.displaySession, representative);
     evaluateConnection();
+    // 自動の固定・承認し直しが失敗していたら、ここで間隔を空けてやり直す
+    evaluateScheduleConflict();
     return;
   }
   run.sessionSignature = signature;

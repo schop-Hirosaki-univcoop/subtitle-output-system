@@ -5,6 +5,8 @@
 //   - 在席（render/displayPresence/{uid}）のうち、新しいもの
 //   - 選んでいるイベントのディスプレイとつながっているか
 
+import { buildScheduleKey, normalizeScheduleId } from "./channel-paths.js";
+
 // --- ページ（display.html）があるか ---------------------------------------------
 // 「確かめたか」「確かめている途中か」「あったか」を別々の旗で持つと、ありえない組み合わせ（確かめていないのに無い等）が作れるので、1つの文字列で持つ。
 
@@ -79,6 +81,24 @@ export function collectLiveSessions(raw, now) {
 /** セッションの日程の割り当て（無ければ null） */
 export function sessionAssignment(session) {
   return session?.assignment && typeof session.assignment === "object" ? session.assignment : null;
+}
+
+/**
+ * 有効なセッションのうち、日程 scheduleKey の割り当てを持っていないもの（まだ承認されていないディスプレイ）があるか。
+ * GAS は固定したときにつながっていたディスプレイだけを承認し、そのセッションに割り当てを書く。
+ * あとからつないだディスプレイ（固定済みのあとに開いた display2.html など）は、割り当てが無く、表示の状態を書けない。
+ * @param {Array<object>} sessions セッションの一覧
+ * @param {string} scheduleKey 今の割り当ての日程（eventId::scheduleId）
+ * @param {number} now
+ */
+export function hasUnapprovedLiveSession(sessions, scheduleKey, now) {
+  const key = String(scheduleKey || "");
+  if (!key) return false;
+  return liveDisplaySessions(sessions, now).some((session) => {
+    const assignment = sessionAssignment(session);
+    if (!assignment) return true;
+    return buildScheduleKey(assignment.eventId, normalizeScheduleId(assignment.scheduleId)) !== key;
+  });
 }
 
 /** 期限や在席の記録など、書き込まれるたびに変わるが表示には関わらない項目 */
