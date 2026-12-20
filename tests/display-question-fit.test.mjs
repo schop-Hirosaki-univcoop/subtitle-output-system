@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { chooseQuestionFit, QUESTION_FIT_RULES } from "../scripts/display/question-fit.js";
+import { chooseQuestionFit, QUESTION_FIT_RULES, chooseLargeQuestionSize, LARGE_QUESTION_RULES } from "../scripts/display/question-fit.js";
 
 // 試しの組み方：幅 available / scale で組むと、行数は「1行の幅 × scale ÷ 使える幅」の切り上げ
 const AVAILABLE = 1000;
@@ -53,4 +53,22 @@ test("75% で3行にも収まらなければ、75% のまま行を増やす", ()
 test("幅が測れないときは、縮めない", () => {
   assert.deepEqual(chooseQuestionFit({ naturalWidth: 0, availableWidth: 1000, linesAt: () => 1 }), { scale: 1, lines: 1 });
   assert.deepEqual(chooseQuestionFit({ naturalWidth: 500, availableWidth: 0, linesAt: () => 1 }), { scale: 1, lines: 1 });
+});
+
+// display2.html：箱に収まる、いちばん大きな字
+test("display2：短い質問は、いちばん大きな字のまま", () => {
+  assert.equal(chooseLargeQuestionSize({ fitsAt: () => true }), LARGE_QUESTION_RULES.maxSize);
+});
+
+test("display2：長い質問は、収まるいちばん大きな字に小さくする（今の display.html の大きさより小さくはしない）", () => {
+  const limit = 4.4; // この大きさ（vw）までなら収まる
+  const size = chooseLargeQuestionSize({ fitsAt: (s) => s <= limit });
+  assert.ok(size <= limit && limit - size < 0.03, String(size));
+  assert.ok(size >= LARGE_QUESTION_RULES.minSize);
+  assert.equal(chooseLargeQuestionSize({ fitsAt: () => false }), LARGE_QUESTION_RULES.minSize);
+});
+
+test("display2：いちばん大きい字は今の 1.35 倍ほど、いちばん小さい字は今と同じ", () => {
+  assert.equal(LARGE_QUESTION_RULES.minSize, 90 / 23.7);
+  assert.ok(Math.abs(LARGE_QUESTION_RULES.maxSize / LARGE_QUESTION_RULES.minSize - 1.354) < 0.01);
 });

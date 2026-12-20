@@ -1,8 +1,8 @@
 // telop-view.js: ディスプレイの質問のテロップ（ラジオネーム・ジャンル・質問）の表示とアニメーションです。
 // 何を出すかは now-showing.js が決め、ここは受け取った内容を画面に出すだけです。
 // 表示の段階（showing → visible、hiding → hidden）は reportRender で報告します（display-session.js）。
-// 質問文の行数と長体は question-fit.js が決めます（文字を入れたとき・フォントが読めたとき・画面の大きさが変わったとき）。
-import { createQuestionFitter } from "./question-fit.js";
+// 質問文の行数と長体（display2.html では字の大きさ）は question-fit.js が決めます（文字を入れたとき・フォントが読めたとき・画面の大きさが変わったとき）。
+import { createQuestionFitter, createLargeQuestionFitter } from "./question-fit.js";
 
 /**
  * @param {{
@@ -22,7 +22,9 @@ export function createTelopView({ document, applyRuby, reportRender, logger }) {
   const telopWrap = document.querySelector("#telop-canvas .telop-wrap");
   const nameTagEl = document.getElementById("name-tag");
   const window = document.defaultView;
-  const questionFitter = createQuestionFitter({ questionEl, textEl: questionTextEl });
+  // display2.html（#telop-canvas に data-layout="large"）は、箱に収まるいちばん大きな字にする。display.html は行数と長体を決める
+  const createFitter = telopCanvas.dataset.layout === "large" ? createLargeQuestionFitter : createQuestionFitter;
+  const questionFitter = createFitter({ questionEl, textEl: questionTextEl });
   /** 質問文を入れて、行数と長体を決める */
   const setQuestion = (html) => {
     questionTextEl.innerHTML = html;

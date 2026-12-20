@@ -21,6 +21,7 @@ npm run dev:local
 | --- | --- |
 | ログイン | http://localhost:3000/subtitle-output-system/login.html 。Google のログイン画面の代わりに Auth エミュレータの画面が出るので、`operator1@example.com` か `operator2@example.com` を選ぶ |
 | ディスプレイ | `display.html?evt=evt_local&sch=sch_day1&key=local-display-key-0000000000000000`（`key` はイベントの合言葉。本番では管理画面の「表示URLをコピー」で付く） |
+| ディスプレイ（質問拡大版） | `display2.html?evt=evt_local&sch=sch_day1&key=local-display-key-0000000000000000`（`display.html` を `display2.html` に変えるだけ） |
 | 質問フォーム | `question-form.html?token=tok-local-day1-0001`（2日目は `tok-local-day2-0001`） |
 | GL 応募フォーム | `gl-form.html?evt=evt_local` |
 

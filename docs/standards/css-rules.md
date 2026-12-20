@@ -1,7 +1,7 @@
 # CSS のルール
 
 画面が多少変わっても、次のルールを必ず守ります（2026-12-18 に決めたもの）。
-`npm test`（`tests/css-rules.test.mjs`）が、すべての CSS（`*.css`、HTML と Vue の `<style>`）を確かめます。`display.html`（放送の画面）は対象外で、[ディスプレイの決まり](./display-rules.md) に従います。
+`npm test`（`tests/css-rules.test.mjs`）が、すべての CSS（`*.css`、HTML と Vue の `<style>`）を確かめます。`display.html`・`display2.html`・`display.css`・`display2.css`（放送の画面）は対象外で、[ディスプレイの決まり](./display-rules.md) に従います。
 
 | ルール | 内容 |
 | --- | --- |

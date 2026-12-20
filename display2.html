@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!-- display2.html: 質問を大きく出すテロップ画面（左 60% に質問の箱、右 40% はカメラのワイプを重ねる場所）。
+     中身と動きは display.html と同じで、display2.css で箱の位置と大きさだけを変える。マークアップを変えるときは両方を変える（tests/display-rules.test.mjs が確かめる） -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>Telop Display（質問拡大）</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <!-- 主要フォントを先読み（同一オリジン想定） -->
+  <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-Regular.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-Bold.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="assets/fonts/genei-gothic/GenEiGothicP-H-KL.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="display.css">
+  <link rel="stylesheet" href="display2.css">
+</head>
+<body>
+  <!-- 縁取りの外側・ぼかし・ネオンの光（SVG のフィルター）。
+       文字をぼかしてから一定の濃さで切ると、どの向きにも同じだけ太り、角がわずかに丸い縁取りになる。
+       ぼかしの値（stdDeviation）は 1920×1080 での px。画面の幅が変わったら、scripts/display/filter-scale.js が
+       data-base の値を「画面の幅 ÷ 1920」倍にして掛け直す -->
+  <svg class="telop-filters" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- ラジオネーム・ジャンル・左サイドテロップ -->
+      <filter id="telop-outline" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.65" data-base="0.65"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="3" data-base="3"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="0.9"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="8" data-base="8"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+        <feMerge><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <!-- 質問文：濃いぼかしとネオンの光 -->
+      <filter id="telop-outline-question" x="-10%" y="-40%" width="120%" height="180%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.95" data-base="0.95"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="5" data-base="5"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="1"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="12" data-base="12"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.95"/></feComponentTransfer>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="9.6" data-base="9.6"/><feComponentTransfer result="glow1"><feFuncA type="linear" slope="0.22"/></feComponentTransfer>
+        <feFlood flood-color="#00eaff"/><feComposite in2="glow1" operator="in" result="glowA"/>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="14.4" data-base="14.4"/><feComponentTransfer result="glow2"><feFuncA type="linear" slope="0.16"/></feComponentTransfer>
+        <feFlood flood-color="#ff2a6d"/><feComposite in2="glow2" operator="in" result="glowB"/>
+        <feMerge><feMergeNode in="glowA"/><feMergeNode in="glowB"/><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <!-- 右サイドテロップ：濃いぼかしとネオンの光 -->
+      <filter id="telop-outline-glow" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceAlpha" stdDeviation="0.65" data-base="0.65"/>
+        <feComponentTransfer result="dilated"><feFuncA type="linear" slope="40" intercept="-0.9"/></feComponentTransfer>
+        <feFlood flood-color="#06101f" flood-opacity="0.95"/><feComposite in2="dilated" operator="in" result="outline"/>
+        <feGaussianBlur in="outline" stdDeviation="5" data-base="5"/><feComponentTransfer result="halo1"><feFuncA type="linear" slope="1"/></feComponentTransfer>
+        <feGaussianBlur in="outline" stdDeviation="12" data-base="12"/><feComponentTransfer result="halo2"><feFuncA type="linear" slope="0.95"/></feComponentTransfer>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="9.6" data-base="9.6"/><feComponentTransfer result="glow1"><feFuncA type="linear" slope="0.22"/></feComponentTransfer>
+        <feFlood flood-color="#00eaff"/><feComposite in2="glow1" operator="in" result="glowA"/>
+        <feGaussianBlur in="SourceAlpha" stdDeviation="14.4" data-base="14.4"/><feComponentTransfer result="glow2"><feFuncA type="linear" slope="0.16"/></feComponentTransfer>
+        <feFlood flood-color="#ff2a6d"/><feComposite in2="glow2" operator="in" result="glowB"/>
+        <feMerge><feMergeNode in="glowA"/><feMergeNode in="glowB"/><feMergeNode in="halo2"/><feMergeNode in="halo1"/><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <!-- 表示領域: 画面下部に固定する 16:9 のテロップキャンバス -->
+  <div id="telop-canvas" data-layout="large">
+    <div class="side-telops" aria-live="polite">
+      <div id="side-telop-left" class="side-telop" aria-label="サイドテロップ（左）">
+        <span class="side-telop__body">
+          <span class="side-telop__line side-telop__line--primary"></span>
+          <span class="side-telop__line side-telop__line--secondary"></span>
+        </span>
+      </div>
+      <div id="side-telop-right" class="side-telop" aria-label="サイドテロップ（右）">
+        <span class="side-telop__body">
+          <span class="side-telop__line side-telop__line--primary"></span>
+        </span>
+      </div>
+    </div>
+    <!-- テロップラッパ: 名前タグと本文を同時にアニメーションさせる -->
+    <div class="telop-wrap">
+      <!-- ラジオネーム座布団: 名前の差し替えと入退場を演出 -->
+      <div class="name-tag" id="name-tag">
+        <span id="radio-name"></span>
+      </div>
+      <!-- 質問本文: 文言とジャンルラベルを収める本体 -->
+      <div class="telop-box">
+        <div class="telop-box__inner">
+          <div id="genre-panel" class="genre-panel is-empty" aria-live="polite">
+            <span class="genre-panel__label" aria-hidden="true">ジャンル</span>
+            <span id="genre-label" class="genre-panel__value"></span>
+          </div>
+          <div id="question" role="status" aria-live="polite"><span id="question-text" class="question__text"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase の接続設定は src/services/firebase/config.js にまとめています -->
+  <script type="module" src="./scripts/display/main.js"></script>
+</body>
+</html>

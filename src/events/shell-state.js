@@ -146,6 +146,8 @@ export const shellState = reactive({
   },
   copyResult: "idle",
   copyResultMessage: "",
+  /** どのディスプレイの URL をコピーしたか（DISPLAY_PAGES の id。結果は、そのボタンにだけ出す） */
+  copyTarget: "",
   /** ヘッダーの操作（HeaderActions.vue） */
   header: {
     backupBusy: false,

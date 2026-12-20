@@ -23,6 +23,15 @@ export function generateDisplayKey(cryptoSource = globalThis.crypto) {
 }
 
 /**
+ * ディスプレイのページ。OBS のブラウザソースに、どちらの URL も貼れる（同時に動かせる）。
+ * label はコピーのボタン、copied はコピーしたときの知らせ
+ */
+export const DISPLAY_PAGES = Object.freeze([
+  Object.freeze({ id: "display", page: "display.html", label: "表示URLをコピー", copied: "ディスプレイURLをコピーしました。" }),
+  Object.freeze({ id: "display2", page: "display2.html", label: "質問拡大版のURLをコピー", copied: "質問拡大版のディスプレイURLをコピーしました。" })
+]);
+
+/**
  * ディスプレイの URL を作ります（evt と key）。
  * @param {string} baseUrl display.html の URL
  * @param {string} eventId

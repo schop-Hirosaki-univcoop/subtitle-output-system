@@ -13,13 +13,16 @@
       </span>
     </button>
     <div v-if="shellState.event" class="sidebar-card-actions">
+      <!-- ディスプレイの URL（display.html と質問拡大版の display2.html）。コピーの結果は、押したボタンにだけ出す -->
       <button
+        v-for="target in DISPLAY_PAGES"
+        :key="target.id"
         class="sidebar-card-actions__button"
-        :class="{ 'is-success': shellState.copyStatus === 'success', 'is-error': shellState.copyStatus === 'error' }"
+        :class="{ 'is-success': statusOf(target) === 'success', 'is-error': statusOf(target) === 'error' }"
         type="button"
-        @click="actions.copyDisplayUrl()"
+        @click="actions.copyDisplayUrl(target.id)"
       >
-        {{ copyLabel }}
+        {{ labelOf(target) }}
       </button>
       <button class="sidebar-card-actions__button" type="button" @click="actions.gotoTelopSchedule()">
         テロップ操作の日程へ移動
@@ -53,16 +56,18 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
 import { shellState } from '../../events/shell-state.js';
 import { useShellActions } from '../../events/shell-actions.js';
+import { DISPLAY_PAGES } from '../../lib/display-key.js';
 
 const actions = useShellActions();
-const copyLabel = computed(() => {
-  if (shellState.copyStatus === 'success') return 'コピーしました';
-  if (shellState.copyStatus === 'error') return 'コピーできません';
-  return '表示URLをコピー';
-});
+const statusOf = (target) => (shellState.copyTarget === target.id ? shellState.copyStatus : 'idle');
+const labelOf = (target) => {
+  const status = statusOf(target);
+  if (status === 'success') return 'コピーしました';
+  if (status === 'error') return 'コピーできません';
+  return target.label;
+};
 </script>
 
 <style scoped>

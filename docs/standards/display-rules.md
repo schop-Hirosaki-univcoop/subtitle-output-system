@@ -1,6 +1,6 @@
-# ディスプレイの決まり（display.html）
+# ディスプレイの決まり（display.html・display2.html）
 
-テロップを映像に重ねて出す `display.html` だけの決まりです。ほかの画面（events・オペレーター・フォーム）は [CSS のルール](./css-rules.md) と [デザインの基準](./design-tokens.md) に従いますが、ディスプレイは放送の画面なので、作り方が違います。`npm test`（`tests/display-rules.test.mjs`）が一部を確かめます。
+テロップを出す `display.html`（映像に重ねる）と `display2.html`（質問拡大版。背景を塗る）だけの決まりです。見た目は `display.css`、display2 の差分は `display2.css` に書きます。ほかの画面（events・オペレーター・フォーム）は [CSS のルール](./css-rules.md) と [デザインの基準](./design-tokens.md) に従いますが、ディスプレイは放送の画面なので、作り方が違います。`npm test`（`tests/display-rules.test.mjs`）が一部を確かめます。
 
 ## 表示する環境
 
@@ -24,7 +24,7 @@
 - 白い文字の色は `--telop-text` の1つだけです。
 - **縁取り**は、座布団と同じ深い紺（`--telop-outline`）で、2つを重ねて作ります。見える太さは質問文 0.25vw、ほかの文字 0.17vw。影（`text-shadow`）を何方向にも重ねて縁取りを作らない（角が段になるため）。
   - 内側の6割：文字の外側に引く線（`-webkit-text-stroke` と `paint-order: stroke fill`）。線は輪郭の内と外に半分ずつ描かれ、内側は文字で隠れるので、線の幅は見える太さの2倍にする（`--telop-stroke`・`--telop-stroke-question`・`--telop-stroke-ruby`）。
-  - 外側の4割とぼかし・ネオンの光：display.html の SVG のフィルター（`.telop-filters`。`telop-outline`・`telop-outline-question`・`telop-outline-glow`）。文字をぼかしてから一定の濃さで切るので、角がわずかに丸くなる。HTML の文字の線には `stroke-linejoin` が効かないため、こうしている。
+  - 外側の4割とぼかし・ネオンの光：display.html・display2.html の SVG のフィルター（`.telop-filters`。`telop-outline`・`telop-outline-question`・`telop-outline-glow`）。文字をぼかしてから一定の濃さで切るので、角がわずかに丸くなる。HTML の文字の線には `stroke-linejoin` が効かないため、こうしている。
   - 質問文と右サイドテロップは、外側を濃くぼかす。合成（`mix-blend-mode`）は使わない（質問文・サイドテロップは独立した層なので、座布団や映像の色と混ざらず、ふつうに重ねるのと同じになる）。
   - **例外：フィルターのぼかしの値は px**（SVG のフィルターには vw が使えない）。1920×1080 での値を `data-base` に書き、`scripts/display/filter-scale.js` が画面の幅が変わるたびに「画面の幅 ÷ 1920」倍にして掛け直す。値を変えるときは `stdDeviation` と `data-base` の両方を変える（`tests/display-filter-scale.test.mjs` が確かめる）。
 
@@ -44,6 +44,13 @@
   4. 2行に収まるまで縮める（75% まで）
   5. それでも収まらなければ3行（3行に収まる、いちばん縮めない割合）
 - 縮めは CSS（`scaleX`）。JS は CSS の変数（`--q-scale`・`--q-text-width`・`--q-box-width`）を書くだけにする。
+- display2.html（質問拡大版）は、長体と行数ではなく、**箱に収まるいちばん大きな字**にします（`createLargeQuestionFitter`。今の 1.35 倍から、display.html と同じ大きさまで）。JS は `--q-font-size` を書くだけにする。
+
+## display2.html（質問拡大版）
+
+- マークアップは display.html と同じにし、`#telop-canvas` に `data-layout="large"` を付け、`display2.css` を足すだけにする（`tests/display-rules.test.mjs` が確かめる）。マークアップを変えるときは、両方を変える。
+- 背景は `body` ではなく `#telop-canvas` に塗る。OBS のブラウザソースは、初期設定の「カスタム CSS」で `body` の背景を透明にするため。
+- display2.html は、名前を付けた別の Firebase アプリ（`display2`）でつなぐ。OBS のブラウザソースはログインの状態を共有するので、同じアプリだと display.html と同じ匿名のユーザーになり、同時に動かすとセッションと在席を取り合うため。別のユーザーなので、両方を同時に動かせる（オペレーター画面には2台のディスプレイとして出る）。
 
 ## CSS と JS
 

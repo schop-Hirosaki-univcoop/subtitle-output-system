@@ -30,6 +30,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         operator: resolve(__dirname, 'operator.html'),
         display: resolve(__dirname, 'display.html'),
+        display2: resolve(__dirname, 'display2.html'),
         login: resolve(__dirname, 'login.html'),
         questionForm: resolve(__dirname, 'question-form.html'),
         glForm: resolve(__dirname, 'gl-form.html'),

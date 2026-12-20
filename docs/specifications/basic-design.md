@@ -66,6 +66,8 @@
 ├── question-form.html      # 質問フォーム
 ├── gl-form.html            # GL 応募フォーム
 ├── display.html            # テロップ表示（OBS のブラウザソース）
+├── display2.html           # テロップ表示の質問拡大版（左 60% に質問、右はカメラのワイプ）
+├── display.css             # ディスプレイの見た目（display2.css は質問拡大版の差分）
 ├── src/
 │   ├── main-*.js           # 画面ごとの入口（createApp とマウント）
 │   ├── components/         # Vue の部品（events/・operator/・common/ など）
@@ -392,12 +394,13 @@ operatorChat/
 
 - `src/components/LoginPage.vue`・`src/composables/useLoginFlow.js`。ログインの結果は `src/services/auth-transfer.js` で operator.html に引き継ぐ
 
-### 4.5 テロップ表示（display.html・scripts/display/）
+### 4.5 テロップ表示（display.html・display2.html・scripts/display/）
 
 - Firebase Realtime Database の `render/events/{eventId}/{scheduleId}/nowShowing` を監視
 - 質問データを `questions/normal/{uid}` または `questions/pickup/{uid}` から取得
 - ルビ辞書（`dictionary`）を適用して表示
 - FLIP アニメーションによるスムーズな切り替え
+- display2.html（質問拡大版）は同じスクリプトで動き、`#telop-canvas` の `data-layout="large"` で、質問文の大きさの決め方だけが変わる（`scripts/display/question-fit.js`）
 
 ## 5. ユーザーインターフェース設計
 
