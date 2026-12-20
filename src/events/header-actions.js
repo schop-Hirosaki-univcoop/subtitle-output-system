@@ -3,6 +3,7 @@ import { ensureString } from "../lib/text.js";
 import { GAS_ACTIONS } from "../lib/gas-actions.js";
 import { gasApi } from "../services/gas-api.js";
 import { getDisplayUrlForEvent } from "../services/display-key.js";
+import { DISPLAY_PAGES } from "../lib/display-key.js";
 import { shellState } from "./shell-state.js";
 import { selectionState } from "./selection-state.js";
 import { openDialog } from "./dialog-state.js";
@@ -74,12 +75,13 @@ export async function restoreDatabase(reloadEvents) {
 let copyTimer = 0;
 let copying = false;
 
-/** 表示URLのコピーの結果を、サイドバーのボタンに出す（3.2秒で元に戻す） */
-function announceCopy(success, url = "") {
+/** 表示URLのコピーの結果を、押したサイドバーのボタンに出す（3.2秒で元に戻す） */
+function announceCopy(target, success, url = "") {
   clearTimeout(copyTimer);
+  shellState.copyTarget = target.id;
   shellState.copyResult = success ? "success" : "error";
   shellState.copyResultMessage = success
-    ? "ディスプレイURLをコピーしました。"
+    ? target.copied
     : url
       ? `コピーに失敗しました。URL: ${url}`
       : "コピーに失敗しました。";
@@ -89,23 +91,27 @@ function announceCopy(success, url = "") {
   }, COPY_RESULT_MS);
 }
 
-/** 選んでいるイベントのディスプレイの URL（合言葉つき）をコピーする */
-export async function copyDisplayUrl() {
+/**
+ * 選んでいるイベントのディスプレイの URL（合言葉つき）をコピーする
+ * @param {string} [targetId] DISPLAY_PAGES の id（display か display2）
+ */
+export async function copyDisplayUrl(targetId = "display") {
   if (copying) return;
+  const target = DISPLAY_PAGES.find((page) => page.id === targetId) || DISPLAY_PAGES[0];
   const eventId = ensureString(selectionState.selectedEventId);
   if (!eventId) {
-    announceCopy(false);
+    announceCopy(target, false);
     return;
   }
   copying = true;
   try {
     let url = "";
     try {
-      url = await getDisplayUrlForEvent(eventId);
+      url = await getDisplayUrlForEvent(eventId, target.page);
     } catch (error) {
       console.error("ディスプレイの URL を作れませんでした", error);
     }
-    announceCopy(Boolean(url) && (await copyText(url)), url);
+    announceCopy(target, Boolean(url) && (await copyText(url)), url);
   } finally {
     copying = false;
   }

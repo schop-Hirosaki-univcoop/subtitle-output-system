@@ -6,7 +6,7 @@ export const EVENTS_SHELL_KEY = Symbol("eventsShell");
 /**
  * @returns {{
  *   showPanel: (panelId: string) => void,
- *   copyDisplayUrl: () => void,
+ *   copyDisplayUrl: (targetId?: string) => void,
  *   gotoTelopSchedule: () => void,
  *   backup: () => void,
  *   restore: () => void,

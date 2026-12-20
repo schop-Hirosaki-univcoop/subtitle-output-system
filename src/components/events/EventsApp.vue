@@ -47,7 +47,7 @@ import { initTelop, telopProvides } from "../../operator/telop.js";
 // --- 部品に渡す操作 ---
 provide(EVENTS_SHELL_KEY, {
   showPanel: flow.showPanel,
-  copyDisplayUrl: () => void copyDisplayUrl(),
+  copyDisplayUrl: (targetId) => void copyDisplayUrl(targetId),
   gotoTelopSchedule: flow.navigateToTelopSchedule,
   backup: () => void backupDatabase(),
   restore: () => void restoreDatabase(flow.loadEvents),

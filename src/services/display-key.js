@@ -14,9 +14,13 @@ export async function ensureDisplayKey(eventId) {
   return created;
 }
 
-/** ディスプレイの URL（イベントと合言葉）。OBS のブラウザソースに貼る */
-export async function getDisplayUrlForEvent(eventId, href = window.location.href) {
+/**
+ * ディスプレイの URL（イベントと合言葉）。OBS のブラウザソースに貼る
+ * @param {string} eventId
+ * @param {string} [page] display.html か display2.html（質問拡大版）。合言葉はどちらも同じ
+ */
+export async function getDisplayUrlForEvent(eventId, page = "display.html", href = window.location.href) {
   const id = String(eventId || "").trim();
   if (!id) return "";
-  return buildDisplayUrl(new URL("display.html", href).toString(), id, await ensureDisplayKey(id));
+  return buildDisplayUrl(new URL(page, href).toString(), id, await ensureDisplayKey(id));
 }

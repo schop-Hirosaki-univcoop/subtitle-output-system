@@ -33,13 +33,16 @@ import { info as logDisplayLinkInfo, warn as logDisplayLinkWarn, error as logDis
 // 縁取りのフィルターを、画面の幅に合わせる（1920×1080 での値を掛け直す）
 watchFilterScale(document);
 
-const app = getFirebaseApp();
+// display2.html（質問拡大版）は、名前を付けた別の Firebase アプリでつなぐ。OBS のブラウザソースはログインの状態を共有するので、
+// 同じアプリだと display.html と同じ匿名のユーザーになり、同時に動かすとセッションと在席を取り合う
+const DISPLAY_APP_NAME = document.getElementById('telop-canvas')?.dataset.layout === 'large' ? 'display2' : undefined;
+const app = getFirebaseApp(DISPLAY_APP_NAME);
 const urlSearchParams = new URL(location.href).searchParams;
 // 低負荷モード (?lowgpu=1) を有効化
 if (urlSearchParams.get('lowgpu') === '1') {
   document.body.classList.add('low-gpu');
 }
-const database = getFirebaseDatabase();
+const database = getFirebaseDatabase(app);
 const auth = prepareAuth(getAuth(app));
 
 const initialChannel = parseChannelParams(urlSearchParams);
