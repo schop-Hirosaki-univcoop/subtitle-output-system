@@ -1,6 +1,7 @@
 // display-lock.js: ディスプレイを日程に固定します（GAS の lockDisplaySchedule）。
 // - 利用者が「固定」を押したとき（lockDisplayToCurrentSchedule）
 // - ディスプレイに割り当てが無いとき、確定した日程を自動で設定する（evaluateScheduleConflict）
+// - 自分の日程に固定済みのあとでつないだディスプレイを、同じ日程のまま承認する（evaluateScheduleConflict）
 // 日程の競合の判断とダイアログは、events の画面（src/events/schedule-conflict.js）が受け持つ（docs/schedule-conflict.md）。
 import { operatorState, operatorSession } from "./operator-state.js";
 import { showToast } from "./toast-state.js";
@@ -14,7 +15,7 @@ import {
   resolveScheduleLabel,
   describeChannelAssignment
 } from "../lib/operator-channel.js";
-import { isDisplayAssetMissing } from "../lib/display-status.js";
+import { isDisplayAssetMissing, hasUnapprovedLiveSession } from "../lib/display-status.js";
 import { normalizeScheduleId, buildScheduleKey, extractScheduleKeyParts } from "../lib/channel-paths.js";
 import { parseActiveSchedule, parseLockResponse } from "../lib/schedule-conflict.js";
 import { GAS_ACTIONS } from "../lib/gas-actions.js";
@@ -23,6 +24,8 @@ import { error as logDisplayLinkError } from "../lib/display-link-logger.js";
 
 // ディスプレイ未割り当て時の自動設定を、同じ日程で再試行するまでの間隔
 const AUTO_LOCK_RETRY_MS = 15_000;
+/** あとからつないだディスプレイを承認し直した時刻 */
+let lateApprovalAttemptAt = 0;
 
 const view = () => ({ state: operatorState, pageContext: operatorSession.pageContext });
 /** 選んでいるイベントの割り当て（無ければ GAS が書いたもの） */
@@ -203,18 +206,30 @@ export function autoLockDisplaySchedule(eventId, scheduleId, scheduleLabel) {
 /**
  * ディスプレイに割り当てが無いとき、自分の確定した日程を設定します。
  * GAS には「割り当て無し」を前提として送るので、先に誰かが設定していたら上書きしない。
+ * 割り当てが自分の日程と同じで、まだ承認されていないディスプレイがあれば、同じ日程でもう一度固定して承認する
+ * （GAS は固定したときにつながっていたディスプレイだけを承認するため。あとから開いた display2.html などが表示を書けなかった）。
+ * このときは割り当てを前提として送るので、直前に日程が変わっていたら上書きしない。
  */
 export function evaluateScheduleConflict() {
   if (operatorState.selectionConfirmed !== true) return;
   const eventId = operatorState.activeEventId || "";
   if (!eventId || operatorState.isChannelLocking) return;
-  const assignment = parseActiveSchedule(knownAssignment());
-  if (assignment && assignment.eventId === eventId) return;
   if (!isDisplayOnline()) return;
   const scheduleKey = resolveCurrentScheduleKey(view());
   const { scheduleId } = extractScheduleKeyParts(scheduleKey);
   if (!scheduleId) return;
+  const assignment = parseActiveSchedule(knownAssignment());
   const now = Date.now();
+  if (assignment && assignment.eventId === eventId) {
+    const selfKey = buildScheduleKey(eventId, normalizeScheduleId(scheduleId));
+    if (assignment.scheduleKey !== selfKey || !hasUnapprovedLiveSession(operatorState.displaySessions, selfKey, now)) return;
+    // 固定に成功すると autoLockAttempt* は消えるので、承認し直しは別に間隔を空ける（セッションに割り当てが届くまで繰り返さない）
+    if (now - lateApprovalAttemptAt < AUTO_LOCK_RETRY_MS) return;
+    lateApprovalAttemptAt = now;
+    const label = resolveScheduleLabel(view(), scheduleKey, operatorState.activeScheduleLabel, scheduleId);
+    void lockDisplayToSchedule(eventId, scheduleId, label, { silent: true, autoLock: true, takeover: true });
+    return;
+  }
   const attemptAt = Number(operatorState.autoLockAttemptAt || 0);
   if (String(operatorState.autoLockAttemptKey || "") === scheduleKey && attemptAt && now - attemptAt < AUTO_LOCK_RETRY_MS) return;
   operatorState.autoLockAttemptKey = scheduleKey;
