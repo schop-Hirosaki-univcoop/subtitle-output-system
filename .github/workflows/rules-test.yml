@@ -11,6 +11,8 @@ on:
     branches:
       - main
   workflow_dispatch:
+  # deploy-rules.yml から呼び、テストが成功したときだけ反映する
+  workflow_call:
 
 permissions:
   contents: read
