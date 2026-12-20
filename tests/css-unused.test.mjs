@@ -5,7 +5,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { extractStyleBlocks } from "../tools/css-rules/rules.mjs";
 
 // CSS のセレクタに書いたクラス・id が、どこかの画面・部品・スクリプトで使われているかを確かめます（使われていない規則を残さない）。
-// display.html は放送の画面なので、別の決まり（tests/display-rules.test.mjs）に従う
+// ディスプレイ（display.html・display2.html と、その CSS）は放送の画面なので、別の決まり（tests/display-rules.test.mjs）に従う
+const DISPLAY_FILES = new Set(["display.html", "display2.html", "display.css", "display2.css"]);
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const listFiles = (dir, exts) =>
@@ -16,7 +17,7 @@ const listFiles = (dir, exts) =>
 
 const vueFiles = listFiles("src/", [".vue"]);
 const sources = [...vueFiles, ...listFiles("src/", [".js"]), ...listFiles("scripts/", [".js"])]
-  .concat(readdirSync(root).filter((name) => name.endsWith(".html") && name !== "display.html"))
+  .concat(readdirSync(root).filter((name) => name.endsWith(".html") && !DISPLAY_FILES.has(name)))
   .map((path) => ({ path, text: read(path) }));
 // テンプレートの文字列で作るクラス（`toastify-${type}` など）の前の部分
 const dynamicPrefixes = sources.flatMap(({ text }) =>
@@ -44,7 +45,9 @@ const used = (name) => {
 };
 
 const cssSources = [
-  ...readdirSync(root).filter((name) => name.endsWith(".css")).map((path) => ({ path, css: read(path) })),
+  ...readdirSync(root)
+    .filter((name) => name.endsWith(".css") && !DISPLAY_FILES.has(name))
+    .map((path) => ({ path, css: read(path) })),
   ...vueFiles.map((path) => ({ path, css: extractStyleBlocks(read(path).replace(/<style[^>]*>/g, "<style>")) }))
 ];
 

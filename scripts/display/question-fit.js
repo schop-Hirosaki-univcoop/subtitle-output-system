@@ -118,3 +118,55 @@ export function createQuestionFitter({ questionEl, textEl }) {
 
   return { fit };
 }
+
+// --- display2.html（質問を大きく出す版）：箱に収まる、いちばん大きな字にする ---
+
+/**
+ * 字の大きさの範囲（画面の幅に対する vw）。いちばん大きいときは今の display.html の 1.35 倍（セーフエリアに 17.5 文字）、
+ * いちばん小さいときは display.html と同じ（23.7 文字）。それでも収まらなければ、いちばん小さい字のまま（箱の外は隠す）。
+ */
+export const LARGE_QUESTION_RULES = Object.freeze({
+  maxSize: 90 / 17.5,
+  minSize: 90 / 23.7
+});
+
+/**
+ * 箱に収まる、いちばん大きな字の大きさ（vw）を、二分探索で決めます（DOM を使わない）。
+ * 大きくするほど行が増えて高くなるので、「収まる」は大きさについて単調。
+ * @param {{ fitsAt: (size: number) => boolean, rules?: typeof LARGE_QUESTION_RULES, precision?: number }} input
+ * @returns {number}
+ */
+export function chooseLargeQuestionSize({ fitsAt, rules = LARGE_QUESTION_RULES, precision = 0.02 }) {
+  if (fitsAt(rules.maxSize)) return rules.maxSize;
+  if (!fitsAt(rules.minSize)) return rules.minSize;
+  let fits = rules.minSize;
+  let tooBig = rules.maxSize;
+  while (tooBig - fits > precision) {
+    const mid = (fits + tooBig) / 2;
+    if (fitsAt(mid)) fits = mid;
+    else tooBig = mid;
+  }
+  return Math.floor(fits * 100) / 100;
+}
+
+/**
+ * display2.html の質問文（#question）に、箱に収まるいちばん大きな字の大きさを当てます。
+ * CSS の変数 --q-font-size を書くだけで、形は display2.css が決める（#question は残りの高さいっぱいの枠）。
+ * @param {{ questionEl: HTMLElement, textEl: HTMLElement }} els
+ */
+export function createLargeQuestionFitter({ questionEl, textEl }) {
+  function fit() {
+    if (!textEl.textContent.trim()) {
+      questionEl.style.removeProperty("--q-font-size");
+      return { size: 0 };
+    }
+    const fitsAt = (size) => {
+      questionEl.style.setProperty("--q-font-size", `${size}vw`);
+      return textEl.offsetHeight <= questionEl.clientHeight;
+    };
+    const size = chooseLargeQuestionSize({ fitsAt });
+    questionEl.style.setProperty("--q-font-size", `${size}vw`);
+    return { size };
+  }
+  return { fit };
+}

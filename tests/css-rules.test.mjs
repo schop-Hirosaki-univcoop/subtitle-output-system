@@ -5,10 +5,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { checkCss, collectTokens, extractStyleBlocks } from "../tools/css-rules/rules.mjs";
 import { snapPow2, evaluatePx } from "../tools/css-rules/convert.mjs";
 
-// display.html は放送の画面なので、別の決まり（docs/standards/display-rules.md、tests/display-rules.test.mjs）に従う
-const EXCLUDED = new Set(["display.html"]);
+// ディスプレイ（display.html・display2.html と、その CSS）は放送の画面なので、別の決まり（docs/standards/display-rules.md、tests/display-rules.test.mjs）に従う
+const EXCLUDED = new Set(["display.html", "display2.html", "display.css", "display2.css"]);
 const root = new URL("../", import.meta.url);
-const cssFiles = readdirSync(root).filter((name) => name.endsWith(".css"));
+const cssFiles = readdirSync(root).filter((name) => name.endsWith(".css") && !EXCLUDED.has(name));
 const htmlFiles = readdirSync(root).filter((name) => name.endsWith(".html") && !EXCLUDED.has(name));
 // src/components の下の .vue（フォルダの中も）
 const vueFiles = readdirSync(new URL("src/components/", root), { recursive: true })
