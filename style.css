@@ -1533,30 +1533,6 @@ body.events-page .flow-stage-panel{
   align-items:center;
   gap:var(--space-related);
 }
-.gl-faculty-label{
-  font-size:0.75rem;
-  color:rgba(210, 235, 255, .78);
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-}
-.gl-faculty-option-footer .btn{
-  padding:var(--padding-control);
-}
-.gl-faculty-card-actions .btn,
-.gl-faculty-level-footer .btn{
-  padding:var(--padding-control);
-}
-.gl-faculty-card-actions .btn-ghost{
-  background:rgba(20, 32, 52, .55);
-}
-.gl-faculty-card-actions .btn-danger{
-  min-width:2rem;
-}
-.gl-faculty-card .input{
-  min-height:2rem;
-}
-
 .gl-card-note{
   margin:0;
   color:rgba(200, 225, 255, .7);

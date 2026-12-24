@@ -1,9 +1,11 @@
-<!-- FacultyLevel.vue: 学部カードの中の1つの階層（階層ラベル・「その他」を許すか・選択肢）。
-  選択肢の下に階層を足すと、この部品を入れ子にして描く。最上位の階層は消せない -->
+<!-- FacultyLevel.vue: 学部・研究科カードの中の1つの段（段の名前・「その他」を選べるか・選択肢）。
+  選択肢の下に段を足すと、この部品を入れ子にして描く。入れ子は枠で囲まず、左の線と字下げで表す（囲いが重なって見づらかったため）。
+  1段目（root）は消せない -->
 <template>
-  <section class="gl-faculty-level" :data-depth="depth">
-    <header class="gl-faculty-level-header">
-      <label class="gl-faculty-label">階層ラベル
+  <div class="faculty-level" :class="{ 'faculty-level--nested': !root }" :data-depth="depth">
+    <div class="faculty-level__head">
+      <label class="faculty-level__name">
+        <span class="faculty-level__caption">{{ root ? '1段目の名前' : '下の段の名前' }}</span>
         <input
           v-model="level.label"
           type="text"
@@ -11,36 +13,36 @@
           list="gl-faculty-level-suggestions"
           placeholder="例: 学科"
           :data-focus-key="level.key"
-          @input="$emit('label-input')"
         >
       </label>
-      <label class="gl-faculty-checkbox">
+      <label class="faculty-level__custom">
         <input v-model="level.allowCustom" type="checkbox">
-        <span>「その他」の自由入力を許可</span>
+        <span>「その他」（自由に書く）も選べる</span>
       </label>
-      <button v-if="!root" type="button" class="btn btn-ghost btn-sm" @click="$emit('remove')">階層を削除</button>
-    </header>
-    <div class="gl-faculty-options">
-      <article v-for="(option, index) in level.options" :key="option.key" class="gl-faculty-option">
-        <div class="gl-faculty-option-header">
-          <label class="gl-faculty-label">名称
-            <input v-model="option.label" type="text" class="input" placeholder="選択肢名を入力" :data-focus-key="option.key">
-          </label>
-          <button type="button" class="btn btn-ghost btn-sm" aria-label="選択肢を削除" @click="level.options.splice(index, 1)">削除</button>
-        </div>
-        <div class="gl-faculty-option-children">
-          <FacultyLevel v-if="option.child" :level="option.child" :depth="depth + 1" @remove="option.child = null" />
-        </div>
-        <div class="gl-faculty-option-footer">
-          <button v-if="!option.child" type="button" class="btn btn-ghost btn-sm" @click="addChild(option)">下位階層を追加</button>
-          <button v-else type="button" class="btn btn-ghost btn-sm" @click="option.child = null">下位階層を削除</button>
-        </div>
-      </article>
+      <button v-if="!root" type="button" class="btn btn-ghost btn-sm faculty-level__remove" @click="$emit('remove')">この段を削除</button>
     </div>
-    <div class="gl-faculty-level-footer">
-      <button type="button" class="btn btn-ghost btn-sm" @click="addOption">選択肢を追加</button>
-    </div>
-  </section>
+    <p v-if="root && !level.options.length" class="faculty-level__hint">
+      選択肢を足さないと、応募フォームでは「{{ level.label || '学科' }}」を自由に書く欄になります。
+    </p>
+    <ul v-if="level.options.length" class="faculty-options">
+      <li v-for="(option, index) in level.options" :key="option.key" class="faculty-options__item">
+        <div class="faculty-option">
+          <input
+            v-model="option.label"
+            type="text"
+            class="input faculty-option__name"
+            :placeholder="`${level.label || '選択肢'}の名前`"
+            :aria-label="`${level.label || '選択肢'}の名前`"
+            :data-focus-key="option.key"
+          >
+          <button v-if="!option.child" type="button" class="btn btn-ghost btn-sm" @click="addChild(option)">下の段を追加</button>
+          <button type="button" class="btn btn-ghost btn-sm" :aria-label="`${option.label || '選択肢'}を削除`" @click="level.options.splice(index, 1)">削除</button>
+        </div>
+        <FacultyLevel v-if="option.child" :level="option.child" :depth="depth + 1" @remove="option.child = null" />
+      </li>
+    </ul>
+    <button type="button" class="btn btn-ghost btn-sm faculty-level__add" @click="addOption">{{ level.label || '選択肢' }}を追加</button>
+  </div>
 </template>
 
 <script setup>
@@ -52,7 +54,7 @@ const props = defineProps({
   depth: { type: Number, default: 0 },
   root: { type: Boolean, default: false }
 });
-defineEmits(['remove', 'label-input']);
+defineEmits(['remove']);
 
 function addOption() {
   const option = draftOption();
@@ -67,67 +69,77 @@ function addChild(option) {
 </script>
 
 <style scoped>
-.gl-faculty-checkbox{
+.faculty-level{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:var(--space-related);
+}
+/* 下の段は枠で囲まず、左の線と字下げで親の選択肢にぶら下げる */
+.faculty-level--nested{
+  position:relative;
+  margin-inline-start:var(--space-section);
+}
+.faculty-level--nested::before{
+  content:"";
+  position:absolute;
+  inset-block:0;
+  inset-inline-start:calc(var(--space-item) * -1);
+  border-inline-start:0.125rem solid rgba(90, 140, 200, .4);
+}
+.faculty-level__head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:flex-end;
+  gap:var(--space-related) var(--space-item);
+}
+.faculty-level__name{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-inner);
+  font-size:0.75rem;
+  color:rgba(210, 235, 255, .78);
+}
+.faculty-level__name .input{
+  width:8rem;
+}
+.faculty-level__custom{
   display:inline-flex;
   align-items:center;
   gap:var(--space-related);
   font-size:0.75rem;
   color:rgba(200, 225, 255, .74);
 }
-.gl-faculty-level{
+.faculty-level__hint{
+  margin:0;
+  font-size:0.75rem;
+  color:rgba(190, 215, 245, .6);
+}
+.faculty-options{
   display:flex;
   flex-direction:column;
   gap:var(--space-related);
-  border:0.0625rem solid rgba(115, 155, 205, .2);
-  border-radius:var(--radius-control);
-  padding:var(--padding-control);
-  background:rgba(10, 26, 46, .65);
-}
-.gl-faculty-level-header{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-  align-items:center;
-  justify-content:space-between;
-}
-.gl-faculty-options{
-  display:grid;
-  gap:var(--space-item);
-}
-.gl-faculty-level-footer{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-}
-.gl-faculty-option{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-inner);
-  border:0.0625rem solid rgba(110, 150, 210, .22);
-  border-radius:var(--radius-control);
-  padding:var(--padding-control);
-  background:rgba(6, 18, 32, .7);
-}
-.gl-faculty-option-header{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-  align-items:flex-start;
-  justify-content:space-between;
-}
-.gl-faculty-option-footer{
-  display:flex;
-  flex-wrap:wrap;
-  gap:var(--space-related);
-}
-.gl-faculty-option-children{
-  display:flex;
-  flex-direction:column;
-  gap:var(--space-related);
-  border-left:0.125rem solid rgba(90, 140, 200, .45);
+  margin:0;
   padding:0;
-  margin-inline-start:var(--space-item);
+  list-style:none;
+  align-self:stretch;
 }
-.gl-faculty-option-children .gl-faculty-level{
+.faculty-options__item{
+  display:flex;
+  flex-direction:column;
+  gap:var(--space-related);
+}
+.faculty-option{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--space-related);
+}
+.faculty-option__name{
+  flex:0 1 16rem;
+  min-width:8rem;
+}
+.faculty-level__add{
+  color:rgba(150, 200, 255, .9);
 }
 </style>
