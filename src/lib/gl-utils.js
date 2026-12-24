@@ -18,16 +18,21 @@ export const SCHEDULE_RESPONSE_POSITIVE_KEYWORDS = ["yes", "true", "1", "availab
 export const SCHEDULE_RESPONSE_NEGATIVE_KEYWORDS = ["no", "false", "0", "unavailable", "不可", "欠席", "参加不可", "不参加", "参加できない"];
 export const SCHEDULE_RESPONSE_STAFF_KEYWORDS = ["staff", "運営", "待機", "サポート"];
 export const INTERNAL_ROLE_OPTIONS = ["司会", "受付", "ラジオ", "機材", "GL", "撮影", "その他"];
-export const INTERNAL_GRADE_OPTIONS = [
+// 学年の選択肢（GL 応募フォームと内部スタッフのフォームで共通）。学部は6年まで（医学部医学科など）、博士は4年まで（医学研究科）。
+// 学年で、出す学部・研究科を絞る（src/lib/gl-faculty-utils.js の facultyKindForGrade）
+export const GRADE_OPTIONS = [
   "1年",
   "2年",
   "3年",
   "4年",
+  "5年",
+  "6年",
   "修士1年",
   "修士2年",
   "博士1年",
   "博士2年",
   "博士3年",
+  "博士4年",
   "その他（備考欄に記入してください）"
 ];
 export const INTERNAL_CUSTOM_OPTION_VALUE = "__custom";
@@ -179,6 +184,9 @@ export function determineGradeBadgeVariant(grade) {
     return "";
   }
   const normalized = raw.replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xFEE0)).toLowerCase();
+  // 大学院は学部の学年と分ける（修士1年が学部1年と同じ色・同じ並びにならないように）
+  if (normalized.startsWith("修士")) return "master";
+  if (normalized.startsWith("博士")) return "doctoral";
   const digitMatch = normalized.match(/\d/);
   if (digitMatch) {
     const digit = digitMatch[0];
@@ -198,6 +206,8 @@ export function getGradeSortWeight(grade) {
     year4: 4,
     year5: 5,
     year6: 6,
+    master: 7,
+    doctoral: 8,
     other: 9
   };
   if (!variant) {

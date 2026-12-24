@@ -203,3 +203,14 @@ test("古い形の変換：2回目は何も変えない。今の形だけのデ�
   const next = apply(data, plan(data).updates);
   assert.deepEqual(plan(next).updates, {});
 });
+
+test("古い形の変換：学部・研究科の種別（kind）は今の形なので、消さずに残す", () => {
+  const data = legacyData();
+  const current = [
+    { faculty: "理工学研究科", kind: "master", fallbackLabel: "専攻", departmentLabel: "専攻" },
+    { faculty: "教育学部", kind: "undergraduate", fallbackLabel: "学科", departmentLabel: "学科" }
+  ];
+  data.glIntake.facultyCatalog.faculties = current;
+  const updates = plan(data).updates;
+  assert.equal(updates["glIntake/facultyCatalog/faculties"], undefined, "今の形の一覧は書き換えない");
+});

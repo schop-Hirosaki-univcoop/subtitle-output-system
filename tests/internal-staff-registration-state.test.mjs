@@ -39,7 +39,7 @@ test("内部スタッフ登録：足りない所を、前と同じ順・同じ�
   assert.deepEqual(buildInternalStaffRegistration({ eventId: "evt", form: filledForm({ email: "" }) }), { error: "メールアドレスを入力してください。", focus: "email" });
   assert.deepEqual(buildInternalStaffRegistration({ eventId: "evt", form: filledForm({ email: "taro@" }) }), { error: "有効なメールアドレスを入力してください。", focus: "email" });
   const noFaculty = { ...emptyInternalStaffForm(), name: "山田", email: "taro@example.com" };
-  assert.deepEqual(buildInternalStaffRegistration({ eventId: "evt", form: noFaculty }), { error: "学部を選択してください。", focus: "faculty" });
+  assert.deepEqual(buildInternalStaffRegistration({ eventId: "evt", form: noFaculty }), { error: "学部・研究科を選択してください。", focus: "faculty" });
   const noDepartment = { ...noFaculty, faculty: "医学部", academic: academicStateForFaculty(faculties, "医学部") };
   assert.deepEqual(buildInternalStaffRegistration({ eventId: "evt", form: noDepartment }), { error: "学科を入力してください。", focus: "academic-custom" });
 });

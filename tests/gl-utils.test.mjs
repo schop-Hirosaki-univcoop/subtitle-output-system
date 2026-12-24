@@ -14,7 +14,7 @@ import {
   SCHEDULE_RESPONSE_NEGATIVE_KEYWORDS,
   SCHEDULE_RESPONSE_STAFF_KEYWORDS,
   INTERNAL_ROLE_OPTIONS,
-  INTERNAL_GRADE_OPTIONS,
+  GRADE_OPTIONS,
   INTERNAL_CUSTOM_OPTION_VALUE,
   toDateTimeLocalString,
   toTimestamp,
@@ -83,9 +83,9 @@ test('INTERNAL constants are defined', () => {
   assert(INTERNAL_ROLE_OPTIONS.includes('司会'));
   assert(INTERNAL_ROLE_OPTIONS.includes('GL'));
   
-  assert(Array.isArray(INTERNAL_GRADE_OPTIONS));
-  assert(INTERNAL_GRADE_OPTIONS.includes('1年'));
-  assert(INTERNAL_GRADE_OPTIONS.includes('修士1年'));
+  assert(Array.isArray(GRADE_OPTIONS));
+  assert(GRADE_OPTIONS.includes('1年'));
+  assert(GRADE_OPTIONS.includes('修士1年'));
   
   assert.equal(INTERNAL_CUSTOM_OPTION_VALUE, '__custom');
 });

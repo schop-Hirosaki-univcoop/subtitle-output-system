@@ -1,12 +1,13 @@
 // faculty-draft.js: 学部・学科設定（FacultiesPanel.vue）で編集する「下書き」と、保存する形との変換です（Vue も DOM も使わない）。
 import { ensureString } from "../lib/text.js";
+import { normalizeFacultyKind } from "../lib/gl-faculty-utils.js";
 //
 // 保存する形（normalizeFacultyList と同じ）:
-//   { faculty, fallbackLabel, departmentLabel, unitTree: Level|null }
+//   { faculty, kind, fallbackLabel, departmentLabel, unitTree: Level|null }  kind は学部・大学院（修士）・大学院（博士）
 //   Level  = { label, placeholder, allowCustom, options: Option[] }
 //   Option = { label, value, children?: Level }
 // 下書き:
-//   Faculty = { key, name, fallback, fallbackEdited, root: DraftLevel }
+//   Faculty = { key, name, kind, fallback, fallbackEdited, root: DraftLevel }
 //   DraftLevel  = { key, label, allowCustom, options: DraftOption[] }
 //   DraftOption = { key, label, child: DraftLevel|null }
 
@@ -54,6 +55,7 @@ export function draftFaculty(raw = {}) {
   return {
     key: nextKey(),
     name: ensureString(raw?.faculty),
+    kind: normalizeFacultyKind(raw?.kind),
     fallback: fallbackEdited ? fallback : root.label || DEFAULT_LEVEL_LABEL,
     fallbackEdited,
     root
@@ -97,7 +99,7 @@ export function suggestNextLabel(currentLabel) {
 function buildLevel(level, errors, meta) {
   if (!level) return null;
   const label = ensureString(level.label) || ensureString(meta.levelLabel) || "所属";
-  const prefix = meta.faculty ? `学部「${meta.faculty}」の` : "";
+  const prefix = meta.faculty ? `「${meta.faculty}」の` : "";
   const options = level.options
     .map((option) => buildOption(option, errors, { faculty: meta.faculty, levelLabel: label }))
     .filter(Boolean);
@@ -112,7 +114,7 @@ function buildLevel(level, errors, meta) {
 
 function buildOption(option, errors, meta) {
   const label = ensureString(option.label);
-  const prefix = meta.faculty ? `学部「${meta.faculty}」の` : "";
+  const prefix = meta.faculty ? `「${meta.faculty}」の` : "";
   if (!label) {
     errors.push(`${prefix}${ensureString(meta.levelLabel) || "所属"}の選択肢名を入力してください。`);
     return null;
@@ -139,12 +141,12 @@ export function fromDraft(drafts) {
   (Array.isArray(drafts) ? drafts : []).forEach((draft, index) => {
     const faculty = ensureString(draft.name);
     if (!faculty) {
-      errors.push(`学部カード${index + 1}の学部名を入力してください。`);
+      errors.push(`カード${index + 1}の学部・研究科名を入力してください。`);
       return;
     }
     const fallbackLabel = ensureString(draft.fallback) || DEFAULT_LEVEL_LABEL;
     const unitTree = buildLevel(draft.root, errors, { faculty, levelLabel: fallbackLabel });
-    faculties.push({ faculty, fallbackLabel, departmentLabel: fallbackLabel, unitTree: unitTree || null });
+    faculties.push({ faculty, kind: normalizeFacultyKind(draft.kind), fallbackLabel, departmentLabel: fallbackLabel, unitTree: unitTree || null });
   });
   return { faculties, errors };
 }

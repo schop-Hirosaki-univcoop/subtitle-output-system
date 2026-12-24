@@ -1,5 +1,6 @@
 <!-- FacultiesPanel.vue: 学部・学科設定のカード（学部カードの一覧・保存・変更を破棄）。
-  GL 応募フォームで使う「学部 → 学科 / 課程 → 専攻 → コース」の階層を編集する -->
+  GL 応募フォームで使う「学部 → 学科 / 課程 → 専攻 → コース」「研究科 → 専攻 → コース」の階層と、種別（学部・大学院（修士）・大学院（博士））を編集する。
+  応募フォームは、学年に合う種別の学部・研究科だけを出す -->
 <template>
   <section class="gl-config-card" aria-labelledby="gl-faculty-admin-title">
     <div class="gl-card-header">
@@ -14,16 +15,21 @@
         <p v-if="state.meta" class="gl-config-meta">{{ state.meta }}</p>
         <div class="gl-faculty-builder">
           <div class="gl-faculty-builder-header">
-            <button class="btn btn-primary btn-sm" type="button" @click="addFaculty">学部を追加</button>
-            <p class="gl-faculty-builder-note">弘前大学の「学部 → 学科 / 課程 → 専攻 → コース」のような階層をカード形式で設定できます。</p>
+            <button class="btn btn-primary btn-sm" type="button" @click="addFaculty">学部・研究科を追加</button>
+            <p class="gl-faculty-builder-note">弘前大学の「学部 → 学科 / 課程 → 専攻 → コース」「研究科 → 専攻 → コース」のような階層をカード形式で設定できます。種別に合わせて、応募フォームでは学年に合う学部・研究科だけが出ます（1〜6年は学部、修士は大学院（修士）、博士は大学院（博士））。</p>
           </div>
-          <p v-if="!state.faculties.length" class="gl-faculty-empty">学部カードを追加して所属の階層構造を設定してください。</p>
+          <p v-if="!state.faculties.length" class="gl-faculty-empty">学部・研究科のカードを追加して所属の階層構造を設定してください。</p>
           <div class="gl-faculty-list" aria-live="polite">
             <article v-for="(faculty, index) in state.faculties" :key="faculty.key" class="gl-faculty-card" :data-card-key="faculty.key">
               <header class="gl-faculty-card-header">
                 <div class="gl-faculty-card-title">
-                  <label class="gl-faculty-label">学部名
-                    <input v-model="faculty.name" type="text" class="input" placeholder="学部名を入力してください" :data-focus-key="faculty.key">
+                  <label class="gl-faculty-label">種別
+                    <select v-model="faculty.kind" class="input">
+                      <option v-for="kind in FACULTY_KINDS" :key="kind.value" :value="kind.value">{{ kind.label }}</option>
+                    </select>
+                  </label>
+                  <label class="gl-faculty-label">学部・研究科名
+                    <input v-model="faculty.name" type="text" class="input" placeholder="学部・研究科名を入力してください" :data-focus-key="faculty.key">
                   </label>
                 </div>
                 <div class="gl-faculty-card-actions">
@@ -53,7 +59,7 @@
             </article>
           </div>
         </div>
-        <p class="gl-config-hint">各カードで学部名と階層ラベル（例: 学科・課程・専攻）を入力し、必要に応じて選択肢や下位階層を追加してください。選択肢を作成しない場合は自由入力欄として扱われます。</p>
+        <p class="gl-config-hint">各カードで種別・学部・研究科名と階層ラベル（例: 学科・課程・専攻）を入力し、必要に応じて選択肢や下位階層を追加してください。選択肢を作成しない場合は自由入力欄として扱われます。</p>
         <div class="gl-config-actions">
           <button class="btn btn-primary btn-sm" type="button" :disabled="state.saving" @click="actions.save()">共通設定を保存</button>
           <button class="btn btn-ghost btn-sm" type="button" :disabled="resetDisabled" @click="actions.reset()">変更を破棄</button>
@@ -71,6 +77,7 @@ import { computed, nextTick } from 'vue';
 import FacultyLevel from './FacultyLevel.vue';
 import { facultiesState as state, useFacultiesActions } from '../../events/faculties-state.js';
 import { draftFaculty, editFallback, syncFallbackFromRoot, FACULTY_LEVEL_SUGGESTIONS } from '../../events/faculty-draft.js';
+import { FACULTY_KINDS } from '../../lib/gl-faculty-utils.js';
 import { focusByKey } from '../../events/focus-by-key.js';
 
 const actions = useFacultiesActions();
@@ -83,7 +90,7 @@ function addFaculty() {
   focusByKey(faculty.key);
 }
 
-/** 学部カードを1つ上・下へ（端なら何もしない）。動かしたカードが見えるようにする */
+/** カードを1つ上・下へ（端なら何もしない）。動かしたカードが見えるようにする */
 async function move(index, direction) {
   const target = index + direction;
   if (target < 0 || target >= state.faculties.length) return;
@@ -166,6 +173,9 @@ function onFallbackInput(faculty, event) {
 }
 .gl-faculty-card-title{
   flex:1 1 16rem;
+  display:grid;
+  grid-template-columns:minmax(8rem, auto) minmax(0, 1fr);
+  gap:var(--space-related);
 }
 .gl-faculty-card-actions{
   display:flex;

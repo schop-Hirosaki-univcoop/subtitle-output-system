@@ -21,9 +21,9 @@
           </label>
           <label class="gl-input" for="gl-internal-grade">
             <span class="gl-input__label">学年</span>
-            <select id="gl-internal-grade" v-model="form.grade" class="input">
+            <select id="gl-internal-grade" v-model="form.grade" class="input" @change="changeGrade(state.form, state.faculties)">
               <option value="" disabled>学年を選択してください</option>
-              <option v-for="grade in INTERNAL_GRADE_OPTIONS" :key="grade" :value="grade">{{ grade }}</option>
+              <option v-for="grade in GRADE_OPTIONS" :key="grade" :value="grade">{{ grade }}</option>
             </select>
           </label>
           <label class="gl-input" for="gl-internal-gender">
@@ -34,10 +34,10 @@
             </select>
           </label>
           <label class="gl-input" for="gl-internal-faculty">
-            <span class="gl-input__label">学部</span>
+            <span class="gl-input__label">学部・研究科</span>
             <select id="gl-internal-faculty" v-model="form.faculty" class="input" required @change="actions.changeFaculty()">
-              <option value="" disabled>学部を選択してください</option>
-              <option v-for="entry in state.faculties" :key="entry.faculty" :value="entry.faculty">{{ entry.faculty }}</option>
+              <option value="" disabled>学部・研究科を選択してください</option>
+              <option v-for="entry in visibleFaculties" :key="entry.faculty" :value="entry.faculty">{{ entry.faculty }}</option>
               <option :value="ACADEMIC_CUSTOM_VALUE">その他</option>
             </select>
           </label>
@@ -116,14 +116,18 @@ import { computed } from 'vue';
 import {
   glInternalStaffState as state,
   useGlInternalStaffActions,
-  INTERNAL_GRADE_OPTIONS,
+  GRADE_OPTIONS,
   GENDER_OPTIONS,
-  ACADEMIC_CUSTOM_VALUE
+  ACADEMIC_CUSTOM_VALUE,
+  facultiesForForm,
+  changeGrade
 } from '../../events/gl-internal-staff-state.js';
 
 const actions = useGlInternalStaffActions();
 const form = computed(() => state.form);
 const isEdit = computed(() => state.mode === 'edit');
+/** 学年に合う学部・研究科 */
+const visibleFaculties = computed(() => facultiesForForm(state.faculties, state.form));
 </script>
 
 <style scoped>
