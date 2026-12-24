@@ -73,6 +73,14 @@ export function suggestNextLabel(currentLabel) {
   return label;
 }
 
+/** 2回以上出てくる名前（出てきた順、重ならない） */
+function duplicatesOf(names) {
+  const seen = new Set();
+  const repeated = new Set();
+  names.forEach((name) => (seen.has(name) ? repeated.add(name) : seen.add(name)));
+  return [...repeated];
+}
+
 function buildLevel(level, errors, meta) {
   if (!level) return null;
   const label = ensureString(level.label) || ensureString(meta.levelLabel) || "所属";
@@ -86,6 +94,10 @@ function buildLevel(level, errors, meta) {
     }
     return null;
   }
+  // 同じ段に同じ名前の選択肢があると、応募フォームで選んだときにどちらか分からない（値は名前そのもの）
+  duplicatesOf(options.map((option) => option.label)).forEach((name) => {
+    errors.push(`${prefix}${label}に「${name}」が2つ以上あります。名前を分けるか、1つにしてください。`);
+  });
   return { label, placeholder: `${label}を選択してください`, allowCustom: level.allowCustom !== false, options };
 }
 
@@ -124,6 +136,11 @@ export function fromDraft(drafts) {
     const fallbackLabel = ensureString(draft.root?.label) || DEFAULT_LEVEL_LABEL;
     const unitTree = buildLevel(draft.root, errors, { faculty, levelLabel: fallbackLabel });
     faculties.push({ faculty, kind: normalizeFacultyKind(draft.kind), fallbackLabel, departmentLabel: fallbackLabel, unitTree: unitTree || null });
+  });
+  // 学部・研究科は名前で探す（応募フォーム・内部スタッフのフォーム・保存する所属）。同じ名前が2つあると、
+  // 種別が違っても先のカードの中身が出てしまう（修士と博士で同じ「理工学研究科」にしていて、博士なのに修士の専攻が出た）
+  duplicatesOf(faculties.map((entry) => entry.faculty)).forEach((name) => {
+    errors.push(`「${name}」という名前のカードが2つ以上あります。修士と博士で分けるときは「（博士前期）」「（博士後期）」のように名前を分けてください。`);
   });
   return { faculties, errors };
 }
