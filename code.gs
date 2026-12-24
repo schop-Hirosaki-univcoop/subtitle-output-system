@@ -1852,33 +1852,101 @@ function assertOperatorForEvent_(principal, eventId) {
     throw new Error("eventId is required.");
   }
 }
-// === 日次バッチでフォームや状態をリセットする =====================
-// Apps Scriptの時間主導トリガーから1日1回呼び出す想定の処理。
-// ユーザーフォームの状態や期限付きのフラグなどをチェックし、
-// 期限切れのものをOFFにする・リセットするなどのメンテナンスを行う。
-function dailyCheckAndResetUserForm() {
-  const today = new Date();
-  const month = today.getMonth() + 1;
-  const day = today.getDate();
+// === 年度が変わったら、利用者の登録（users シートと登録フォーム）をリセットする ====
+// Apps Script の時間主導トリガーから1日1回呼び出す（docs/manual-deploy-checklist.md の C-4）。
+// 年度は5月1日から。年度が変わってから最初の実行で、次の2つを行う。
+//   1. スプレッドシートにつながっている登録フォームの回答を消す（フォームにもう一度答えられるようになる）
+//   2. users シートと、フォームの回答が入るシートの行を消す（前の年度の人がログインできないようにする）
+// 消したあと、users シートに載っていない人の管理者権限は、夜間の pruneAdmins が消す。
+// 以前は「5月1日に動いたときだけ」で、フォームがあるとフォームの回答しか消さず、users シートが残っていた。
+// リセットした年度はスクリプトプロパティ USER_REGISTRATION_RESET_YEAR に記録する（同じ年度に2回リセットしない）。
+const USER_REGISTRATION_RESET_PROPERTY_ = "USER_REGISTRATION_RESET_YEAR";
+const USER_REGISTRATION_RESET_MONTH_ = 5;
 
-  if (month === 5 && day === 1) {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const formUrl = ss.getFormUrl();
+// 年度（5月1日から翌年4月30日まで）。2026年4月30日は2025年度、2026年5月1日は2026年度
+function userRegistrationFiscalYear_(date) {
+  const year = date.getFullYear();
+  return date.getMonth() + 1 >= USER_REGISTRATION_RESET_MONTH_ ? year : year - 1;
+}
 
-    if (formUrl) {
-      const form = FormApp.openByUrl(formUrl);
-      form.deleteAllResponses();
-      Logger.log("User registration form has been reset.");
-    } else {
-      const userSheet = ss.getSheetByName("users");
-      if (userSheet && userSheet.getLastRow() > 1) {
-        userSheet
-          .getRange(2, 1, userSheet.getLastRow() - 1, userSheet.getLastColumn())
-          .clearContent();
-        Logger.log("User sheet has been cleared.");
+// リセットするかを決める（Apps Script を使わないので、テストで確かめられる）。
+// 記録が無い（この仕組みを入れたばかり）ときは、リセットせずに今の年度を記録するだけにする
+// （反映した日にいきなり全員の登録が消えないように）。
+function planUserRegistrationReset_(now, recordedYear) {
+  const fiscalYear = userRegistrationFiscalYear_(now);
+  const recorded = Number(recordedYear);
+  if (!recordedYear || !Number.isFinite(recorded)) {
+    return { reset: false, record: fiscalYear };
+  }
+  if (fiscalYear > recorded) {
+    return { reset: true, record: fiscalYear };
+  }
+  return { reset: false, record: null };
+}
+
+// 見出しの行（1行目）を残して、下の行を消す。シートの行をすべて消すことはできないので、
+// 消すと行が残らない場合は先に空の行を1つ足す
+function deleteSheetDataRows_(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const count = lastRow - 1;
+  const frozen = sheet.getFrozenRows();
+  if (sheet.getMaxRows() - frozen <= count) {
+    sheet.insertRowAfter(lastRow);
+  }
+  sheet.deleteRows(2, count);
+  return count;
+}
+
+// 利用者の登録をリセットする（年度に関係なく、すぐに消す）
+function resetUserRegistration_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const formUrl = ss.getFormUrl();
+  if (formUrl) {
+    FormApp.openByUrl(formUrl).deleteAllResponses();
+    console.log("[resetUserRegistration_] 登録フォームの回答を消しました");
+  }
+  const usersSheet = ss.getSheetByName("users");
+  const targets = ss.getSheets().filter((sheet) => sheet.getFormUrl() || sheet.getName() === "users");
+  targets.forEach((sheet) => {
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      // users シートが、フォームの回答のシートを式で写しているだけなら、写し元を消せば空になる。式は消さない
+      const formulas = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getFormulas();
+      if (formulas.some((row) => row.some((formula) => formula))) {
+        console.log(`[resetUserRegistration_] 「${sheet.getName()}」は式で作られているので、行を消しません`);
+        return;
       }
     }
+    const removed = deleteSheetDataRows_(sheet);
+    console.log(`[resetUserRegistration_] 「${sheet.getName()}」の ${removed} 行を消しました`);
+  });
+  if (!usersSheet) {
+    console.warn("[resetUserRegistration_] users シートが見つかりません");
   }
+}
+
+// トリガーに設定する関数（名前は以前と同じ。設定済みのトリガーがそのまま使える）
+function dailyCheckAndResetUserForm() {
+  const properties = PropertiesService.getScriptProperties();
+  const plan = planUserRegistrationReset_(new Date(), properties.getProperty(USER_REGISTRATION_RESET_PROPERTY_));
+  if (plan.reset) {
+    resetUserRegistration_();
+  }
+  if (plan.record !== null) {
+    properties.setProperty(USER_REGISTRATION_RESET_PROPERTY_, String(plan.record));
+  }
+  console.log("[dailyCheckAndResetUserForm]", JSON.stringify(plan));
+}
+
+// 手で、今すぐ登録をリセットするとき（Apps Script エディタで選んで実行する）。
+// 全員の登録が消え、登録フォームに答え直すまで誰もログインできなくなる
+function resetUserRegistrationNow() {
+  resetUserRegistration_();
+  PropertiesService.getScriptProperties().setProperty(
+    USER_REGISTRATION_RESET_PROPERTY_,
+    String(userRegistrationFiscalYear_(new Date()))
+  );
 }
 
 // === Firebase RTDB用のアクセストークンを取得する ==================
