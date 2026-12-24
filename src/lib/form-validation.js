@@ -80,7 +80,7 @@ export function validateGlApplication(input) {
   if (!ensureString(input.grade)) errors.grade = "学年を選択してください。";
   if (!ensureString(input.gender)) errors.gender = "性別を選択してください。";
   const faculty = ensureString(input.faculty);
-  if (!faculty || faculty === CUSTOM_OPTION_VALUE) errors.faculty = "学部を選択してください。";
+  if (!faculty || faculty === CUSTOM_OPTION_VALUE) errors.faculty = "学部・研究科を選択してください。";
   input.levels.forEach((level, depth) => {
     if (!input.selections[depth]) errors[`academic-${depth}`] = `${ensureString(level?.label) || "所属"}を選択してください。`;
   });

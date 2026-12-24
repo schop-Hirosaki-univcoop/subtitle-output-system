@@ -162,6 +162,7 @@
             "$index": {
               ".validate": "!newData.exists() || (newData.hasChildren(['faculty']) && newData.child('faculty').isString() && (!newData.child('fallbackLabel').exists() || newData.child('fallbackLabel').isString()) && (!newData.child('departmentLabel').exists() || newData.child('departmentLabel').isString()) && (!newData.child('unitTree').exists() || (newData.child('unitTree').hasChildren(['label','options']) && newData.child('unitTree').child('label').isString())))",
               "faculty": { ".validate": "newData.isString()" },
+              "kind": { ".validate": "newData.isString() && newData.val().matches(/^(undergraduate|master|doctoral)$/)" },
               "fallbackLabel": { ".validate": "newData.isString() || !newData.exists()" },
               "departmentLabel": { ".validate": "newData.isString() || !newData.exists()" },
               "unitTree": {
@@ -295,6 +296,7 @@
           "$index": {
             ".validate": "!newData.exists() || (newData.hasChildren(['faculty']) && newData.child('faculty').isString() && (!newData.child('fallbackLabel').exists() || newData.child('fallbackLabel').isString()) && (!newData.child('departmentLabel').exists() || newData.child('departmentLabel').isString()) && (!newData.child('unitTree').exists() || (newData.child('unitTree').hasChildren(['label','options']) && newData.child('unitTree').child('label').isString())))",
             "faculty": { ".validate": "newData.isString()" },
+            "kind": { ".validate": "newData.isString() && newData.val().matches(/^(undergraduate|master|doctoral)$/)" },
             "fallbackLabel": { ".validate": "newData.isString() || !newData.exists()" },
             "departmentLabel": { ".validate": "newData.isString() || !newData.exists()" },
             "unitTree": {

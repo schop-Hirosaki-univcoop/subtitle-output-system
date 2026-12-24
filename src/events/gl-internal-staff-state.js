@@ -1,7 +1,7 @@
 // gl-internal-staff-state.js: GL リストの「内部スタッフを追加・編集」のダイアログ（GlInternalStaffDialog.vue）の状態です。
 // src/events/gl-panel.js が開くときに中身を入れ、Vue が描きます。入力の確かめと保存する形づくりは、ここの関数で行う（Vue も DOM も使わない）。
 import { reactive, inject } from "vue";
-import { INTERNAL_GRADE_OPTIONS } from "../lib/gl-utils.js";
+import { GRADE_OPTIONS } from "../lib/gl-utils.js";
 import {
   ACADEMIC_CUSTOM_VALUE,
   emptyAcademicState,
@@ -10,10 +10,11 @@ import {
   collectAcademicPath
 } from "./academic-path.js";
 import { ensureString } from "../lib/text.js";
+import { facultiesForGrade } from "../lib/gl-faculty-utils.js";
 
 export const GL_INTERNAL_STAFF_KEY = Symbol("gl-internal-staff-actions");
 export const GENDER_OPTIONS = ["男性", "女性", "その他", "回答しない"];
-export { INTERNAL_GRADE_OPTIONS, ACADEMIC_CUSTOM_VALUE };
+export { GRADE_OPTIONS, ACADEMIC_CUSTOM_VALUE };
 
 
 /** 日程を日時の順に並べ、チェックの欄に出す形にします。 */
@@ -86,6 +87,25 @@ export function changeFaculty(form, faculties) {
 }
 
 /**
+ * 学年に合う学部・研究科（学部の学年なら学部だけ、など）。
+ * 選んである学部・研究科は、合わなくても残す（保存済みの内部スタッフを開いたとき、欄が空にならないように）。
+ */
+export function facultiesForForm(faculties, form) {
+  return facultiesForGrade(faculties, form?.grade, { keep: form?.faculty });
+}
+
+/** 学年を変えたとき。選んでいた学部・研究科がその学年に合わなければ、選び直してもらう */
+export function changeGrade(form, faculties) {
+  const selected = ensureString(form.faculty);
+  if (!selected || selected === ACADEMIC_CUSTOM_VALUE) return;
+  const fits = facultiesForGrade(faculties, form.grade).some((entry) => ensureString(entry?.faculty) === selected);
+  if (!fits) {
+    form.faculty = "";
+    changeFaculty(form, faculties);
+  }
+}
+
+/**
  * フォームを確かめて、保存する形にします。足りなければ { error, focus }（focus は直す欄の名前）を返す。
  * @returns {{ data: object } | { error: string, focus: string }}
  */
@@ -95,7 +115,7 @@ export function validateInternalStaffForm(form) {
   const email = ensureString(form.email);
   if (!email) return { error: "メールアドレスを入力してください。", focus: "email" };
   const faculty = ensureString(form.faculty);
-  if (!faculty || faculty === ACADEMIC_CUSTOM_VALUE) return { error: "学部を選択してください。", focus: "faculty" };
+  if (!faculty || faculty === ACADEMIC_CUSTOM_VALUE) return { error: "学部・研究科を選択してください。", focus: "faculty" };
   const academic = collectAcademicPath(form.academic, form.academicCustom);
   if (academic.error) {
     return { error: academic.error, focus: academic.focus === "custom" ? "academic-custom" : `academic-${academic.focus.depth}` };

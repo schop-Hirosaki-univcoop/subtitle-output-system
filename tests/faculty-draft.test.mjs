@@ -33,22 +33,22 @@ test("学部・学科：選択肢の無い学部は、最上位の階層名の�
   assert.equal(faculties[1].fallbackLabel, "課程");
 });
 
-test("学部・学科：足りない所は、前と同じ言葉で上から順に知らせる", () => {
+test("学部・学科：足りない所は、上から順に知らせる", () => {
   const empty = draftFaculty();
-  assert.deepEqual(fromDraft([empty]).errors, ["学部カード1の学部名を入力してください。"]);
+  assert.deepEqual(fromDraft([empty]).errors, ["カード1の学部・研究科名を入力してください。"]);
 
   const blankOption = draftFaculty({ faculty: "教育学部" });
   blankOption.root.options.push(draftOption());
   assert.deepEqual(fromDraft([blankOption]).errors, [
-    "学部「教育学部」の学科の選択肢名を入力してください。",
-    "学部「教育学部」の学科の選択肢を入力してください。"
+    "「教育学部」の学科の選択肢名を入力してください。",
+    "「教育学部」の学科の選択肢を入力してください。"
   ]);
 
   const emptyChild = draftFaculty({ faculty: "医学部" });
   const option = draftOption({ label: "医学科" });
   option.child = draftLevel({ label: "専攻" });
   emptyChild.root.options.push(option);
-  assert.deepEqual(fromDraft([emptyChild]).errors, ["学部「医学部」の専攻の選択肢を追加するか、階層を削除してください。"]);
+  assert.deepEqual(fromDraft([emptyChild]).errors, ["「医学部」の専攻の選択肢を追加するか、階層を削除してください。"]);
 });
 
 test("学部・学科：最上位の階層名は、書き換えていなければ階層ラベルに合わせる", () => {
@@ -84,4 +84,13 @@ test("学部・学科：下位階層のおすすめのラベル", () => {
   assert.equal(suggestNextLabel("数物科学科"), "専攻");
   assert.equal(suggestNextLabel("教員養成課程"), "専攻");
   assert.equal(suggestNextLabel("系"), "系");
+});
+
+test("学部・学科：種別（学部・大学院（修士）・大学院（博士））を下書きにし、保存する形に戻す", () => {
+  const graduate = draftFaculty({ faculty: "理工学研究科", kind: "master" });
+  assert.equal(graduate.kind, "master");
+  // 種別の無い（前に保存した）ものは学部
+  assert.equal(draftFaculty({ faculty: "教育学部" }).kind, "undergraduate");
+  graduate.kind = "doctoral";
+  assert.equal(fromDraft([graduate]).faculties[0].kind, "doctoral");
 });

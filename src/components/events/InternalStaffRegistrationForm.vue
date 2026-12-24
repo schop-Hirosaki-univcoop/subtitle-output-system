@@ -29,9 +29,9 @@
       </div>
       <div class="modal-field">
         <label for="flow-internal-staff-grade">学年</label>
-        <select id="flow-internal-staff-grade" v-model="form.grade" name="grade" class="input">
+        <select id="flow-internal-staff-grade" v-model="form.grade" name="grade" class="input" @change="changeGrade(state.form, state.faculties)">
           <option value="" disabled>学年を選択してください</option>
-          <option v-for="grade in INTERNAL_GRADE_OPTIONS" :key="grade" :value="grade">{{ grade }}</option>
+          <option v-for="grade in GRADE_OPTIONS" :key="grade" :value="grade">{{ grade }}</option>
         </select>
       </div>
       <div class="modal-field">
@@ -42,7 +42,7 @@
         </select>
       </div>
       <div class="modal-field">
-        <label for="flow-internal-staff-faculty">学部 <span class="required">必須</span></label>
+        <label for="flow-internal-staff-faculty">学部・研究科 <span class="required">必須</span></label>
         <select
           id="flow-internal-staff-faculty"
           v-model="form.faculty"
@@ -51,8 +51,8 @@
           required
           @change="changeFaculty(form, state.faculties)"
         >
-          <option value="" disabled>学部を選択してください</option>
-          <option v-for="entry in state.faculties" :key="entry.faculty" :value="entry.faculty">{{ entry.faculty }}</option>
+          <option value="" disabled>学部・研究科を選択してください</option>
+          <option v-for="entry in visibleFaculties" :key="entry.faculty" :value="entry.faculty">{{ entry.faculty }}</option>
           <option :value="ACADEMIC_CUSTOM_VALUE">その他</option>
         </select>
       </div>
@@ -116,15 +116,19 @@ import {
   internalStaffRegistrationState as state
 } from "../../events/internal-staff-registration-state.js";
 import {
-  INTERNAL_GRADE_OPTIONS,
+  GRADE_OPTIONS,
   GENDER_OPTIONS,
   ACADEMIC_CUSTOM_VALUE,
-  changeFaculty
+  changeFaculty,
+  changeGrade,
+  facultiesForForm
 } from "../../events/gl-internal-staff-state.js";
 import { selectAcademicLevel } from "../../events/academic-path.js";
 
 const actions = useInternalStaffRegistrationActions();
 const form = computed(() => state.form);
+/** 学年に合う学部・研究科 */
+const visibleFaculties = computed(() => facultiesForForm(state.faculties, state.form));
 
 /** 所属の段で選んだとき（その段より下を作り直す） */
 function selectAcademic(depth, value) {

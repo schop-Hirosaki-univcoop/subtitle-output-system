@@ -34,7 +34,7 @@ async function save() {
   }
   const normalized = normalizeFacultyList(faculties);
   if (!normalized.length) {
-    setStatus("学部カードを1件以上追加してください。", "error");
+    setStatus("学部・研究科のカードを1件以上追加してください。", "error");
     return;
   }
   if (signatureOf(normalized) === signatureOf(saved)) {

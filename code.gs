@@ -435,7 +435,12 @@ function normalizeLegacyFaculties_(raw) {
         }
       }
       const fallbackLabel = legacyString_(entry.fallbackLabel) || unitLabel || (unitTree && unitTree.label) || "学科";
-      const result = { faculty, fallbackLabel, departmentLabel: unitLabel || fallbackLabel };
+      const result = { faculty };
+      // 種別（学部・大学院（修士）・大学院（博士））は今の形なので、そのまま残す（もう一度実行しても消さない）。
+      // 項目の順は画面（normalizeFacultyList）と同じにする（順が違うと、変わったとみなして書き直してしまう）
+      if (["undergraduate", "master", "doctoral"].indexOf(entry.kind) >= 0) result.kind = entry.kind;
+      result.fallbackLabel = fallbackLabel;
+      result.departmentLabel = unitLabel || fallbackLabel;
       if (unitTree) result.unitTree = unitTree;
       return result;
     })

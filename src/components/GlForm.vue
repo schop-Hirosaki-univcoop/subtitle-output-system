@@ -106,19 +106,10 @@
             :aria-invalid="fieldErrors.grade ? 'true' : undefined"
             :aria-describedby="fieldErrors.grade ? 'gl-grade-error' : undefined"
             @blur="validateField('grade')"
-            @change="clearFieldError('grade')"
+            @change="handleGradeChange"
           >
             <option value="" data-placeholder="true" disabled>学年を選択してください</option>
-            <option value="1年">1年</option>
-            <option value="2年">2年</option>
-            <option value="3年">3年</option>
-            <option value="4年">4年</option>
-            <option value="修士1年">修士1年</option>
-            <option value="修士2年">修士2年</option>
-            <option value="博士1年">博士1年</option>
-            <option value="博士2年">博士2年</option>
-            <option value="博士3年">博士3年</option>
-            <option value="その他（備考欄に記入してください）">その他（備考欄に記入してください）</option>
+            <option v-for="option in GRADE_OPTIONS" :key="option" :value="option">{{ option }}</option>
           </select>
         </FormField>
 
@@ -149,9 +140,9 @@
           </select>
         </FormField>
 
-        <!-- 学部 -->
+        <!-- 学部・研究科（学年に合うものだけを出す） -->
         <FormField
-          label="学部"
+          label="学部・研究科"
           field-id="gl-faculty"
           :required="true"
           :error="fieldErrors.faculty"
@@ -168,8 +159,8 @@
             @change="handleFacultyChange"
             @blur="validateField('faculty')"
           >
-            <option value="" data-placeholder="true" disabled>学部を選択してください</option>
-            <option v-for="facultyOption in facultyOptions" :key="facultyOption.faculty" :value="facultyOption.faculty">
+            <option value="" data-placeholder="true" disabled>学部・研究科を選択してください</option>
+            <option v-for="facultyOption in visibleFacultyOptions" :key="facultyOption.faculty" :value="facultyOption.faculty">
               {{ facultyOption.faculty }}
             </option>
             <option :value="CUSTOM_OPTION_VALUE">その他</option>
@@ -317,6 +308,8 @@ import { ref, computed, onMounted } from 'vue';
 import { createGlFormApi } from '../services/gl-form-api.js';
 import { CUSTOM_OPTION_VALUE, formatPeriod, formatScheduleOption, formatJapaneseDate, resolveLastEventDate } from '../lib/gl-form-utils.js';
 import { buildAcademicPath, validateGlApplication } from "../lib/form-validation.js";
+import { GRADE_OPTIONS } from '../lib/gl-utils.js';
+import { facultiesForGrade } from '../lib/gl-faculty-utils.js';
 import IntakeFormLayout from './IntakeFormLayout.vue';
 import ContextGuard from './ContextGuard.vue';
 import ContextBanner from './ContextBanner.vue';
@@ -331,7 +324,6 @@ import { useFormValidation } from '../composables/useFormValidation.js';
 const api = createGlFormApi();
 
 // 定数
-const GRADE_OPTIONS = ['1年', '2年', '3年', '4年', '修士1年', '修士2年', '博士1年', '博士2年', '博士3年', 'その他（備考欄に記入してください）'];
 const GENDER_OPTIONS = ['男性', '女性', 'その他', '回答しない'];
 
 // 状態管理
@@ -360,6 +352,8 @@ const selectedShifts = ref([]);
 
 // 学部・学歴データ
 const facultyOptions = ref([]);
+/** 学年に合う学部・研究科（学部の学年なら学部だけ、修士なら大学院（修士）だけ） */
+const visibleFacultyOptions = computed(() => facultiesForGrade(facultyOptions.value, grade.value));
 const academicLevels = ref([]);
 const academicSelections = ref([]);
 const academicCustomVisible = ref(false);
@@ -454,6 +448,15 @@ const handleAcademicLevelChange = (depth) => {
   const option = levelData.options.find((opt) => opt.value === selectedValue);
   if (option?.children) {
     renderAcademicLevel(option.children, depth + 1);
+  }
+};
+
+/** 学年を変えたとき。選んでいた学部・研究科がその学年に合わなければ、選び直してもらう */
+const handleGradeChange = () => {
+  clearFieldError('grade');
+  if (faculty.value && faculty.value !== CUSTOM_OPTION_VALUE && !visibleFacultyOptions.value.some((entry) => entry.faculty === faculty.value)) {
+    faculty.value = '';
+    handleFacultyChange();
   }
 };
 

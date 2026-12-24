@@ -286,7 +286,8 @@ GL（グループリーダー）の受付情報を管理。
 - `eventName` → イベント名は別の場所（`questionIntake/events/{eventId}/name` など）から取得する必要があります
 - `faculties` (array, 任意): 学部情報の配列
   - `$index` (object): 各学部の情報
-    - `faculty` (string, 必須): 学部名
+    - `faculty` (string, 必須): 学部・研究科名
+    - `kind` (string, 任意): 種別。`undergraduate`（学部）・`master`（大学院（修士））・`doctoral`（大学院（博士））のどれか。無ければ学部として扱う。GL 応募フォームなどは、学年に合う種別だけを出す（1〜6年は学部、修士○年は修士、博士○年は博士）
     - `fallbackLabel` (string, 任意): フォールバックラベル
     - `departmentLabel` (string, 任意): 学科ラベル
     - `unitTree` (object, 任意): 単位ツリー構造
@@ -378,7 +379,7 @@ GL 応募情報を管理。
 
 ### glIntake/facultyCatalog
 
-学部カタログ情報を管理。
+学部・研究科の一覧（全体で共通）を管理。学部・学科設定の画面で編集し、GL 応募フォームと内部スタッフのフォームが使う。
 
 **読み取り権限:** 全員（true）
 

@@ -538,3 +538,15 @@ test("古い形の場所・項目（ローテーション・送信エラーの�
   await assertFails(update(ref(asAdmin(), "glIntake/events/ev"), { teams: ["1班"] }));
   await assertFails(update(ref(asAdmin(), "questionIntake/tokens/tok-valid"), { participantId: "p1" }));
 });
+
+// 学部・学科の一覧（全体で共通・イベントごと）の種別
+test("学部・学科: 種別は学部・大学院（修士）・大学院（博士）だけ書ける", async () => {
+  const db = asAdmin();
+  const entry = (kind) => ({ faculty: "理工学研究科", kind, fallbackLabel: "専攻", departmentLabel: "専攻" });
+  await assertSucceeds(set(ref(db, "glIntake/facultyCatalog"), { faculties: [entry("undergraduate"), entry("master"), entry("doctoral")] }));
+  await assertFails(set(ref(db, "glIntake/facultyCatalog"), { faculties: [entry("graduate")] }));
+  await assertSucceeds(set(ref(db, "glIntake/events/ev-open/faculties"), [entry("master")]));
+  await assertFails(set(ref(db, "glIntake/events/ev-open/faculties"), [entry("phd")]));
+  // 種別の無いもの（前に保存した形）も書ける
+  await assertSucceeds(set(ref(db, "glIntake/facultyCatalog"), { faculties: [{ faculty: "教育学部" }] }));
+});

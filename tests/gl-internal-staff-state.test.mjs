@@ -13,7 +13,9 @@ import {
   emptyInternalStaffForm,
   internalStaffFormFromApplication,
   validateInternalStaffForm,
-  changeFaculty
+  changeFaculty,
+  changeGrade,
+  facultiesForForm
 } from "../src/events/gl-internal-staff-state.js";
 
 const faculties = [
@@ -113,4 +115,23 @@ test("フォーム：足りない項目を順に知らせ、そろえば保存�
   const { data } = validateInternalStaffForm(form);
   assert.equal(data.department, "文化創生課程");
   assert.deepEqual(data.shifts, { __default__: true, s1: false });
+});
+
+test("学年：学年に合う学部・研究科だけを出し、合わなくなったら選び直してもらう", () => {
+  const list = [...faculties, { faculty: "理工学研究科", kind: "master", fallbackLabel: "専攻" }];
+  const form = emptyInternalStaffForm();
+  form.grade = "修士1年";
+  assert.deepEqual(facultiesForForm(list, form).map((entry) => entry.faculty), ["理工学研究科"]);
+  form.faculty = "理工学研究科";
+  changeFaculty(form, list);
+  // 学部の学年に変えると、研究科は合わないので外す
+  form.grade = "2年";
+  changeGrade(form, list);
+  assert.equal(form.faculty, "");
+  assert.deepEqual(form.academic.levels, []);
+  // 合っていれば、そのまま
+  form.faculty = "理工学部";
+  form.grade = "3年";
+  changeGrade(form, list);
+  assert.equal(form.faculty, "理工学部");
 });
