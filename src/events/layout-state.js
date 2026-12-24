@@ -1,9 +1,11 @@
 // layout-state.js: events の画面のレイアウトの状態です（EventsWorkspace.vue が描く）。動きは src/events/layout.js。
-// モバイル（幅 960px 以下）では、サイドバーとチャットを、ボタンで開く重ねたパネルにする。
+// モバイル（幅 64em＝1024px 以下）では、サイドバーとチャットを、ボタンで開く重ねたパネルにする。
 import { reactive, computed } from "vue";
 import { chatUnreadCount } from "./chat.js";
 
-export const MOBILE_QUERY = "(max-width: 960px)";
+// style.css の「@media (max-width: 64em)」と同じ幅にする（違うと、CSS はモバイルの見た目なのに、ボタンを押しても開かない幅ができる。
+// tests/events-layout.test.mjs で確かめる）
+export const MOBILE_QUERY = "(max-width: 64em)";
 
 export const layoutState = reactive({
   /** モバイルの幅か */

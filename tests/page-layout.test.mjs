@@ -34,3 +34,15 @@ test("ヘッダーとフッターは、HTML か Vue の部品に書いている�
     assert.doesNotMatch(read(page), /telop-(header|footer)|layout\.js/, `${page} に古い部品が残っている`);
   }
 });
+
+test("events の画面：モバイルの幅は、JS（layout-state.js）と CSS（style.css・EventsWorkspace.vue）で同じ", () => {
+  const query = readFileSync("src/events/layout-state.js", "utf8").match(/MOBILE_QUERY = "([^"]+)"/)?.[1];
+  assert.ok(query, "layout-state.js に MOBILE_QUERY がある");
+  // サイドバーとチャットを重ねたパネルにする CSS と、開け閉めのボタンを出す CSS が、同じ幅で切り替わる
+  const style = readFileSync("style.css", "utf8");
+  const sidebarBlock = style.match(/@media ([^{]+)\{\s*\.events-layout\{\s*grid-template-columns:minmax\(0,1fr\);/)?.[1].trim();
+  assert.equal(sidebarBlock, query);
+  const workspace = readFileSync("src/components/events/layout/EventsWorkspace.vue", "utf8");
+  const controlsBlock = workspace.match(/@media ([^{]+)\{\s*\.events-mobile-controls\{/)?.[1].trim();
+  assert.equal(controlsBlock, query);
+});

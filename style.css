@@ -1285,6 +1285,8 @@ body.events-page .flow-stage-panel{
 @media (max-width: 64em){
   .events-layout{
     grid-template-columns:minmax(0,1fr);
+    /* 並ぶのはボタンの列とパネルだけ（サイドバーとチャットは重ねて出す）。余った高さはパネルに回す */
+    grid-template-rows:auto minmax(0,1fr);
     --events-layout-padding: clamp(0.5rem, 3vw,2rem);
   }
   .events-sidebar,
