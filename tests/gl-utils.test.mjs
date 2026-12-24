@@ -429,3 +429,18 @@ test("getAssignmentForSchedule は、その日程の割り当てを返す（無�
   assert.equal(getAssignmentForSchedule(assignments, "g1", "s2"), null);
   assert.equal(getAssignmentForSchedule(assignments, "g2", "s1"), null);
 });
+
+test('シフト表の印刷のマス：参加できる日は ○、できない日は ×、班に割り当てていれば班の数字、答えていなければ空', async () => {
+  const { formatShiftCellForPrint, SHIFT_PRINT_MARKS } = await import('../src/lib/gl-utils.js');
+  const app = { id: 'a', sourceType: 'external', shifts: { s1: true, s2: false, s4: '参加できます', s5: '午前だけ' } };
+  assert.equal(formatShiftCellForPrint(app, null, 's1'), SHIFT_PRINT_MARKS.available);
+  assert.equal(formatShiftCellForPrint(app, null, 's2'), SHIFT_PRINT_MARKS.unavailable);
+  assert.equal(formatShiftCellForPrint(app, null, 's3'), '', '答えていない日は空（印刷では「—」）');
+  assert.equal(formatShiftCellForPrint(app, null, 's4'), '○', '「参加」を含む答えも ○');
+  assert.equal(formatShiftCellForPrint(app, null, 's5'), '午前だけ', '決まった答え以外はそのまま');
+  assert.equal(formatShiftCellForPrint(app, { status: 'team', teamId: '3班' }, 's1'), '3');
+  assert.equal(formatShiftCellForPrint(app, { status: 'absent' }, 's1'), '欠席');
+  assert.equal(formatShiftCellForPrint(app, { status: 'unavailable' }, 's1'), '×');
+  // 内部スタッフは、割り当てが無ければ役割
+  assert.equal(formatShiftCellForPrint({ id: 'b', sourceType: 'internal', role: '司会', shifts: { s1: true } }, null, 's1'), '司会');
+});

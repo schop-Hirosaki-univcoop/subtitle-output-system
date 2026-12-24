@@ -18,10 +18,8 @@ import {
   deriveTeamCountFromConfig,
   normalizeScheduleTeamConfig,
   getGradeSortWeight,
-  formatAssignmentLabelForPrint,
-  resolveScheduleResponseValue,
+  formatShiftCellForPrint,
   buildRenderableSchedules,
-  resolveEffectiveAssignmentValue,
   buildAcademicPathText,
   buildStaffPrintGroups,
   buildGlFormUrl,
@@ -334,9 +332,8 @@ export function buildShiftTablePrintPreview({ printSettings } = {}) {
   const entries = glData.applications.filter(Boolean).map((application) => {
     const values = {};
     schedules.forEach((schedule) => {
-      const value = resolveEffectiveAssignmentValue(application, findAssignment(application.id, schedule.id));
-      values[schedule.id] =
-        formatAssignmentLabelForPrint(value) || ensureString(resolveScheduleResponseValue(application, schedule.id).text) || "未回答";
+      // 参加できる・できないは文字ではなく ○・×（文字だと見づらかった）。答えていなければ空（印刷では「—」）
+      values[schedule.id] = formatShiftCellForPrint(application, findAssignment(application.id, schedule.id), schedule.id);
     });
     return {
       id: ensureString(application.id),

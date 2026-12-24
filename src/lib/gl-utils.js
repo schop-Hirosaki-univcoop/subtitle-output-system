@@ -242,6 +242,27 @@ export function formatAssignmentLabelForPrint(value) {
   return normalized;
 }
 
+// シフト表の印刷の記号。✗（U+2717）は日本語の書体に無いことが多く、書体が混ざるので、どの書体にもある ○・× を使う
+export const SHIFT_PRINT_MARKS = Object.freeze({ available: "○", unavailable: "×" });
+
+/**
+ * シフト表の印刷の、応募者1人・日程1つのマス。
+ * 班などに割り当てていればその名前（班は数字だけ）。割り当てが無ければ、参加できるなら ○、できないなら ×、
+ * 答えていなければ空（印刷では「—」）。決まった答え以外の文はそのまま出す。
+ */
+export function formatShiftCellForPrint(application, assignment, scheduleId) {
+  const value = resolveEffectiveAssignmentValue(application, assignment);
+  if (value === ASSIGNMENT_VALUE_UNAVAILABLE) return SHIFT_PRINT_MARKS.unavailable;
+  const assigned = formatAssignmentLabelForPrint(value);
+  if (assigned) return assigned;
+  const response = resolveScheduleResponseValue(application, scheduleId);
+  const variant = determineScheduleResponseVariant(response.raw, response.text);
+  if (variant === "available") return SHIFT_PRINT_MARKS.available;
+  if (variant === "unavailable") return SHIFT_PRINT_MARKS.unavailable;
+  if (variant === "unknown") return "";
+  return ensureString(response.text);
+}
+
 export function resolveScheduleResponseValue(application, scheduleId) {
   if (!application || typeof application !== "object") {
     return { raw: undefined, text: "" };

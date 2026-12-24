@@ -769,6 +769,8 @@ function buildGlShiftTablePrintHtml({
     metaItems.push(`<li class="print-meta__item"><span class="print-meta__label">イベント:</span> <span class="print-meta__value">${escapeHtml(eventName)}</span></li>`);
   }
   metaItems.push(`<li class="print-meta__item"><span class="print-meta__label">スタッフ数:</span> <span class="print-meta__value">${escapeHtml(`${totalCount}名`)}</span></li>`);
+  // マスの記号の見方（src/lib/gl-utils.js の formatShiftCellForPrint）
+  metaItems.push('<li class="print-meta__item"><span class="print-meta__label">記号:</span> <span class="print-meta__value">○ 参加可能 ／ × 参加不可 ／ — 未回答 ／ 数字は班</span></li>');
   if (printSettings.showDate || printSettings.showTime) {
     const generatedParts = [
       printSettings.showDate ? generatedDateText : "",
@@ -870,9 +872,12 @@ function buildGlShiftTablePrintHtml({
         const identityCell = buildIdentityCell(entry);
         const cells = scheduleList
           .map((schedule) => {
-            const value = formatPrintCell(entry?.values?.[schedule.id] ?? "—", { placeholder: "—" });
+            const raw = entry?.values?.[schedule.id] ?? "—";
+            const value = formatPrintCell(raw, { placeholder: "—" });
             const weekendClass = schedule.isWeekend ? " gl-shift-print__value--weekend" : "";
-            return `<td class="gl-shift-print__value${weekendClass}">${value}</td>`;
+            // ○・× は字より大きくして、ひと目で分かるようにする
+            const markClass = raw === "○" || raw === "×" ? " gl-shift-print__value--mark" : "";
+            return `<td class="gl-shift-print__value${weekendClass}${markClass}">${value}</td>`;
           })
           .join("");
         return `<tr>${identityCell}${cells}</tr>`;
@@ -957,6 +962,7 @@ function buildGlShiftTablePrintHtml({
     .gl-shift-print__schedule-weekday--weekend { background: #d0d0d0; color: #222; }
     .gl-shift-print__value { text-align: center; vertical-align: middle; }
     .gl-shift-print__value--weekend { background: #f0f0f0; }
+    .gl-shift-print__value--mark { font-size: 12pt; font-weight: 700; }
     .gl-shift-print__table tbody tr { break-inside: avoid-page; }
   </style>
 </head>
