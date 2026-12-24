@@ -85,3 +85,20 @@ test("学部・学科：種別（学部・大学院（修士）・大学院（�
   graduate.kind = "doctoral";
   assert.equal(fromDraft([graduate]).faculties[0].kind, "doctoral");
 });
+
+test("学部・学科：同じ名前のカードや、同じ段の同じ名前の選択肢は保存しない（名前で探すので、どちらか分からなくなる）", () => {
+  const master = draftFaculty({ faculty: "理工学研究科", kind: "master" });
+  const doctoral = draftFaculty({ faculty: "理工学研究科", kind: "doctoral" });
+  assert.deepEqual(fromDraft([master, doctoral]).errors, [
+    "「理工学研究科」という名前のカードが2つ以上あります。修士と博士で分けるときは「（博士前期）」「（博士後期）」のように名前を分けてください。"
+  ]);
+  doctoral.name = "理工学研究科（博士後期）";
+  assert.deepEqual(fromDraft([master, doctoral]).errors, []);
+
+  const faculty = draftFaculty({ faculty: "理工学部", unitTree: { label: "学科", options: [{ label: "数物科学科" }, { label: "数物科学科" }] } });
+  assert.deepEqual(fromDraft([faculty]).errors, ["「理工学部」の学科に「数物科学科」が2つ以上あります。名前を分けるか、1つにしてください。"]);
+  // 別の親の下なら、同じ名前の選択肢（「未割当」など）があってよい
+  const courses = { label: "コース", options: [{ label: "Aコース" }, { label: "未割当" }] };
+  const ok = draftFaculty({ faculty: "人文社会科学部", unitTree: { label: "課程", options: [{ label: "文化創生課程", children: courses }, { label: "社会経営課程", children: courses }] } });
+  assert.deepEqual(fromDraft([ok]).errors, []);
+});
